@@ -7,7 +7,7 @@
 // Chargé à la demande avec billing-hub-ui.js.
 import {normalize} from './utils.js';
 import {active} from './farm-memory.js';
-import {DOC_LABELS,STATUS_LABELS,UNITS,MORE_UNITS,addDays,addMonths,allocateNumber,billableItems,compileNumbering,dateFr,docTypeOf,documentTotals,ibanValid,invoiceBalance,invoiceSettings,invoiceStatus,invoices,isoDay,legalMentions,lineKind,lineTotal,quoteStatus,round2,billingDocs,luhnValid,validateSettings,numberingIssues} from './invoices.js';
+import {DOC_LABELS,STATUS_LABELS,UNITS,MORE_UNITS,addDays,addMonths,allocateNumber,billableItems,compileNumbering,dateFr,docTypeOf,documentTotals,ibanValid,invoiceBalance,invoiceSettings,sellerSnapshot,invoiceStatus,invoices,isoDay,legalMentions,lineKind,lineTotal,quoteStatus,round2,billingDocs,luhnValid,validateSettings,numberingIssues} from './invoices.js';
 import {FREQUENCIES,catalogItems,schedules,scheduleOccurrences,validateCatalogItem,catalogPrice} from './billing.js';
 import {DEFAULT_MESSAGES,QUOTE_FOLLOW_UP,documentMessage,quoteFollowUpMessage} from './billing-messages.js';
 import {AGED_BUCKETS,billingDashboard,clientRisk,paymentDelays,probableDuplicates,quotesToFollow,remindersDue,riskyClients,unbilledAlerts} from './billing-insights.js';
@@ -251,7 +251,7 @@ export function sampleDocument(state,{docType='facture',today=isoDay(),draft={}}
   const numbering=numberingPreview(state,draft,docType,today);
   const doc={id:'apercu',farmKind:docType==='devis'?'quote':'invoice',docType,status:'emise',number:numbering.number||'F-APERCU',issueDate:today,dueDate:addDays(today,settings.paymentDays),validUntil:docType==='devis'?addDays(today,settings.quoteValidityDays):'',deliveryDate:addDays(today,-9),
     clientId:'',clientName:client?.name||'GAEC des Exemples',clientAddress:client?.billingAddress||client?.address||'12 chemin des Prés\n01000 Bourg-en-Bresse',clientKind:'pro',clientSiren:client?.siren||'',lines,payments:[],operationNature:settings.operationNature};
-  doc.totals=documentTotals(doc);doc.legalMentions=legalMentions(s,{...doc,status:'brouillon'});
+  doc.seller=sellerSnapshot(settings);doc.totals=documentTotals(doc);doc.legalMentions=legalMentions(s,{...doc,status:'brouillon'});
   return{doc,state:s,settings};
 }
 

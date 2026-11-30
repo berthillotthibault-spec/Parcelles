@@ -6,6 +6,7 @@
 // « billingDocs », createBillingDocsUI) : on ne l’appelle que par openDocument / openNew / openList /
 // openPayment / openSend ; s’il ne se charge pas, un message « écran indisponible » propose l’ancien écran.
 // Boutons repérés par data-bh : un seul écouteur délégué, installé une fois.
+import {rubriquesRepliees, rubriqueTitre, rubriquesLabel} from './billing-refonte-model.js';
 import {html, raw} from './safe-html.js';
 import {canMutate, normalizeRole} from './permissions.js';
 import {active} from './farm-memory.js';
@@ -18,15 +19,22 @@ import {createHubCatalogUI} from './billing-hub-catalog-ui.js';
 import {createHubSettingsUI} from './billing-hub-settings-ui.js';
 import {FEC_DISCLAIMER, billingFecText, billingLinesCsv} from './billing-export.js';
 import {download} from './utils.js';
+import {icon} from './ui.js';
 import {loadSheet} from './lazy-styles.js';
 
 // Feuille du centre, hors d'index.html : le module n'est livré (lazy.load) qu'une fois la feuille appliquée.
 await loadSheet('billing-hub.css');
 
 const DISMISS_KEY = 'parcelles:billing-duplicates-ignored';
+// Barre du bas de l'appli (maquette) : Accueil, Suivi, + Nouvelle facture, À faire, Clients. Ces onglets ne sont
+// pas répétés en haut : le haut ne garde que Catalogue, Récurrences, Réglages (ferme : aucune fonction perdue).
+const APP_TABS = [['suivi', 'Suivi', 'wallet'], ['afaire', 'À faire', 'check'], ['clients', 'Clients', 'users']];
+const TOP_TABS = HUB_TABS.filter(([k]) => !APP_TABS.some(([a]) => a === k));
 const TONE = {payee: 'ok', accepte: 'ok', converti: 'ok', retard: 'bad', refuse: 'bad', expire: 'muted', annulee: 'muted', brouillon: 'warn'};
 // Dernière instance créée : l'écran des documents (chantier A) peut appeler open(tab) sur le module lui-même.
 let current = null;
+// Rubriques « Tout le reste » ouvertes par l'utilisateur : elles restent ouvertes après chaque rendu (un filtre ne les referme pas).
+const rubriquesOuvertes = new Set();
 export const openHub = (tab, options) => current?.open(tab, options);
 export {openHub as open};
 export const openSettings = section => current?.openSettings(section);
@@ -83,9 +91,20 @@ export function createBillingHubUI(host = {}) {
   const settings = createHubSettingsUI(shared);
 
   // ——— Coque : onglets accessibles (tablist, flèches) ———
-  function tabsHtml(todoCount) {
-    return html`<div class="bh-tabs" role="tablist" aria-label="Sections de la facturation">${HUB_TABS.map(([k, label]) => html`<button type="button" role="tab" class="bh-tab${k === tab ? ' is-on' : ''}" id="bh-tab-${k}" aria-selected="${k === tab}" aria-controls="bh-panel" tabindex="${k === tab ? 0 : -1}" data-bh="tab" data-value="${k}">${label}${k === 'afaire' && todoCount ? html`<span class="bh-count" aria-label="${plural(todoCount, 'élément', 'éléments')}">${todoCount}</span>` : ''}</button>`)}</div>`;
+  function tabsHtml() {
+    const roving = rovingTop();
+    return html`<div class="bh-tabs" role="tablist" aria-label="Autres sections de la facturation">${TOP_TABS.map(([k, label]) => html`<button type="button" role="tab" class="bh-tab${k === tab ? ' is-on' : ''}" id="bh-tab-${k}" aria-selected="${k === tab}" aria-controls="bh-panel" tabindex="${k === roving ? 0 : -1}" data-bh="tab" data-value="${k}">${label}</button>`)}</div>`;
   }
+  // Onglet du haut qui reçoit le focus de tabulation (le premier si l'onglet actif est dans la barre du bas).
+  function rovingTop() { return TOP_TABS.some(([k]) => k === tab) ? tab : TOP_TABS[0][0]; }
+  // Barre du bas : Accueil ferme le centre, « + » crée une facture (écrivains), le compteur suit « À faire ».
+  function appNavHtml() {
+    const item = ([k, label, name]) => html`<button type="button" class="bh-appnav-item${k === tab ? ' is-on' : ''}" data-bh="tab" data-value="${k}"${k === tab ? raw(' aria-current="page"') : ''}>${raw(icon(name, {size: 22}))}<span>${label}</span>${k === 'afaire' ? html`<span class="bh-count" data-bh-count="afaire" hidden></span>` : ''}</button>`;
+    const [suivi, afaire, clients] = APP_TABS;
+    return String(html`<nav class="bh-appnav" aria-label="Navigation de la facturation"><button type="button" class="bh-appnav-item" data-action="close-modal">${raw(icon('home', {size: 22}))}<span>Accueil</span></button>${item(suivi)}${canWrite('invoice') ? html`<button type="button" class="bh-appnav-plus" data-bh="new" data-doc="facture" aria-label="Nouvelle facture">${raw(icon('plus', {size: 24}))}<span>Nouvelle facture</span></button>` : ''}${item(afaire)}${item(clients)}</nav>`);
+  }
+  // Actions de création de l'ancien pied (devis, facture, toutes les pièces) : en tête des onglets autres que le Suivi.
+  function quickHtml() { return tab === 'suivi' ? '' : footerHtml(); }
   function footerHtml() {
     const w = canWrite('invoice');
     return String(w ? html`<button type="button" class="button secondary" data-bh="new" data-doc="devis">Nouveau devis</button><button type="button" class="button primary" data-bh="new" data-doc="facture">Nouvelle facture</button>` : html`<button type="button" class="button secondary" data-bh="list" data-doc="all">Toutes les pièces</button>`);
@@ -100,8 +119,8 @@ export function createBillingHubUI(host = {}) {
     tab = hubTab(wanted || data().preferences?.billingHubTab || 'suivi');
     panelView = null;
     install();
-    const todo = safeTodo();
-    modal('Facturation', 'Suivi, relances, catalogue et réglages', String(html`<div class="bh" data-bh-root>${tabsHtml(todo.count)}<div id="bh-panel" class="bh-panel" role="tabpanel" aria-labelledby="bh-tab-${tab}" tabindex="-1"></div></div>`), footerHtml(), 'large');
+    // Écran plein (maquette) : en-tête « ‹ Facturation », pas de pied sur le Suivi (le bouton « Créer la facture » est en tête).
+    modal('Facturation', 'Suivi, relances, catalogue et réglages', String(html`<div class="bh" data-bh-root>${tabsHtml()}<div class="bh-quick-slot" data-bh-quick></div><div id="bh-panel" class="bh-panel" role="tabpanel" tabindex="-1"></div></div>`), '', 'page', {back: 'Accueil'});
     paint({section: section || (tab === 'reglages' ? detail : '')});
     revealTab();
     if (tab === 'clients' && detail) openClient(detail);
@@ -114,12 +133,36 @@ export function createBillingHubUI(host = {}) {
     if (bar && bar.scrollWidth > bar.clientWidth) bar.scrollLeft = Math.max(0, t.offsetLeft - (bar.clientWidth - t.offsetWidth) / 2);
   }
   function safeTodo() { try { return hubTodo(data(), {today: today(), dismissed: readDismissed()}); } catch (error) { console.warn('[Parcelles] « À faire » indisponible.', error); return {count: 0, reminders: [], quotes: [], recurring: [], unbilled: [], duplicates: [], risky: [], lateTotal: 0}; } }
+  // Pied de la feuille : absent sur le Suivi, boutons de création sur les autres onglets.
+  // Barre du bas, actions de création, retour et nom du panneau : à chaque rendu.
+  function syncFooter() {
+    const sheet = doc.querySelector('#modal-root .modal');
+    if (!sheet) return;
+    const nav = appNavHtml(), foot = sheet.querySelector(':scope > .modal-footer');
+    const hadFocus = foot?.contains(doc.activeElement);
+    if (foot) foot.innerHTML = nav; else sheet.insertAdjacentHTML('beforeend', `<footer class="modal-footer">${nav}</footer>`);
+    if (hadFocus) sheet.querySelector(`.modal-footer [data-value="${tab}"]`)?.focus({preventScroll: true});
+    // « Retour » seulement hors barre du bas (catalogue, récurrences, réglages) : il mène à l'Accueil de l'appli.
+    const back = sheet.querySelector('.modal-back');
+    if (back) back.classList.toggle('bh-back-off', APP_TABS.some(([k]) => k === tab));
+    const quick = sheet.querySelector('[data-bh-quick]');
+    if (quick) quick.innerHTML = String(quickHtml());
+    labelPanel();
+  }
+  function labelPanel() {
+    const p = panel();
+    if (!p) return;
+    if (TOP_TABS.some(([k]) => k === tab)) { p.setAttribute('aria-labelledby', `bh-tab-${tab}`); p.removeAttribute('aria-label'); }
+    else { p.removeAttribute('aria-labelledby'); p.setAttribute('aria-label', HUB_TABS.find(([k]) => k === tab)[1]); }
+  }
   function selectTab(next, {focus = false} = {}) {
     tab = hubTab(next); panelView = null;
-    doc.querySelectorAll('.bh-tab').forEach(b => { const on = b.dataset.value === tab; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
-    panel()?.setAttribute('aria-labelledby', `bh-tab-${tab}`);
+    const roving = rovingTop();
+    doc.querySelectorAll('.bh-tab').forEach(b => { const on = b.dataset.value === tab; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); b.tabIndex = b.dataset.value === roving ? 0 : -1; });
     paint();
     revealTab();
+    // Le focus suit l'onglet choisi au clavier, qu'il soit en haut ou dans la barre du bas (rendue à nouveau par paint).
+    if (focus) (doc.querySelector(`.bh-tab[data-value="${tab}"]`) || doc.querySelector(`.bh-appnav-item[data-value="${tab}"]`))?.focus({preventScroll: true});
   }
   function paint({section = ''} = {}) {
     const box = panel();
@@ -128,6 +171,7 @@ export function createBillingHubUI(host = {}) {
     const hadFocus = box.contains(doc.activeElement) || !doc.activeElement || doc.activeElement === doc.body;
     try { draw(box, section); } finally {
       markForms(box);
+      syncFooter();
       updateBadge();
       if (hadFocus && !box.contains(doc.activeElement)) box.focus({preventScroll: true});
     }
@@ -147,15 +191,14 @@ export function createBillingHubUI(host = {}) {
     }
   }
   // Compteur de l'onglet « À faire » : texte et nom accessible à jour, retiré à zéro.
+  // Compteur de « À faire » (barre du bas) : texte et nom accessible à jour, masqué à zéro.
   function updateBadge() {
-    const t = doc.getElementById('bh-tab-afaire');
-    if (!t) return;
     const count = safeTodo().count;
-    let badge = t.querySelector('.bh-count');
-    if (!count) { badge?.remove(); return; }
-    if (!badge) { badge = doc.createElement('span'); badge.className = 'bh-count'; t.append(badge); }
-    badge.textContent = String(count);
-    badge.setAttribute('aria-label', plural(count, 'élément', 'éléments'));
+    doc.querySelectorAll('[data-bh-count="afaire"]').forEach(badge => {
+      badge.hidden = !count;
+      badge.textContent = count ? String(count) : '';
+      badge.setAttribute('aria-label', plural(count, 'élément', 'éléments'));
+    });
   }
   // Saisies non enregistrées : les formulaires marqués data-bh-guard gardent leur état initial ; quitter
   // (onglet, section, retour) demande confirmation s'il a changé.
@@ -171,30 +214,62 @@ export function createBillingHubUI(host = {}) {
 
   // ——— Suivi ———
   const filterAttr = f => JSON.stringify(f || {});
+  // Lignes « À faire » du Suivi (maquette) : une ligne par famille non vide, ouvre l'onglet « À faire ».
+  function todoRows(t) {
+    const rows = [];
+    if (t.reminders.length) rows.push({title: 'Factures à relancer', detail: `${plural(t.reminders.reduce((n, g) => n + g.items.length, 0), 'facture', 'factures')} · échéance dépassée`, value: moneyShort(t.reminders.reduce((s, g) => s + g.total, 0)), tone: 'bad'});
+    if (t.quotes.length) rows.push({title: 'Devis à suivre', detail: `${plural(t.quotes.length, 'devis', 'devis')} en attente de réponse`, value: String(t.quotes.length), tone: 'warn'});
+    if (t.unbilled.length) rows.push({title: 'Prestations réalisées non facturées', detail: `${plural(t.unbilled.reduce((n, u) => n + u.count, 0), 'prestation', 'prestations')} · ${plural(t.unbilled.length, 'client', 'clients')}`, value: moneyShort(t.unbilled.reduce((s, u) => s + u.amountHt, 0)), tone: 'warn'});
+    if (t.recurring.length) rows.push({title: 'Factures récurrentes dues', detail: `${plural(t.recurring.length, 'échéance', 'échéances')} à préparer`, value: String(t.recurring.length), tone: 'warn'});
+    if (t.duplicates.length) rows.push({title: 'Doublons probables', detail: 'à vérifier avant envoi', value: String(t.duplicates.length), tone: 'muted'});
+    if (t.risky.length) rows.push({title: 'Clients à surveiller', detail: 'paiements en retard', value: String(t.risky.length), tone: 'muted'});
+    return rows;
+  }
+  function todoBlock(t) {
+    const rows = todoRows(t);
+    return html`<section class="bh-card bh-todo-card" aria-labelledby="bh-suivi-todo"><div class="bh-card-head"><h3 id="bh-suivi-todo">À faire</h3><span class="bh-count-label">${plural(t.count, 'élément', 'éléments')}</span></div>${rows.length ? html`<ul class="bh-todo-rows">${rows.map(r => html`<li><button type="button" class="bh-todo-row" data-bh="tab" data-value="afaire"><span class="bh-todo-main"><strong>${r.title}</strong><small>${r.detail}</small></span><span class="bh-pill is-${r.tone}">${r.value}</span><span class="bh-chev" aria-hidden="true">›</span></button></li>`)}</ul>` : html`<p class="bh-empty">Aucune action urgente.</p>`}</section>`;
+  }
   function renderDashboard(box) {
     const d = hubDashboard(data(), {today: today(), ...filters});
+    const t = safeTodo();
     const clients = active(data(), 'clients').filter(c => !c.archived).sort((a, b) => String(a.name).localeCompare(String(b.name), 'fr'));
     const maxAged = Math.max(1, ...d.aged.map(a => a.amount));
-    box.innerHTML = String(html`<form class="bh-filters" data-bh-form="filters" aria-label="Filtres du tableau de bord">
-        <div class="field-label"><span id="bh-period-label">Période</span><input type="hidden" name="period" value="${filters.period}"><div class="chip-choices" data-chip-target="period" aria-labelledby="bh-period-label">${PERIODS.map(([k, l]) => html`<button type="button" class="choice-chip${k === filters.period ? ' is-on' : ''}" data-value="${k}" aria-pressed="${k === filters.period}">${l}</button>`)}</div></div>
-        <label class="bh-client-filter">Client<select name="clientId"><option value="">Tous les clients</option>${clients.map(c => html`<option value="${c.id}"${c.id === filters.clientId ? raw(' selected') : ''}>${c.name}</option>`)}</select></label><button type="button" class="text-button bh-all" data-bh="list" data-doc="all" data-filter="${filterAttr(filters.clientId ? {clientId: filters.clientId} : {})}">Toutes les pièces</button></form>
-      <div class="bh-kpis">${d.kpis.map(k => html`<button type="button" class="bh-kpi${k.tone ? ` is-${k.tone}` : ''}" data-bh="list" data-doc="${k.link[0]}" data-filter="${filterAttr(k.link[1])}" data-kpi="${k.key}"><span class="bh-kpi-label">${k.label}</span><strong class="bh-kpi-value">${k.value}</strong><small>${k.hint}</small></button>`)}</div>
-      <section class="bh-card" aria-labelledby="bh-ca-title"><div class="bh-card-head"><h3 id="bh-ca-title">Chiffre d’affaires par mois</h3><p class="bh-legend" aria-hidden="true"><span class="bh-key is-invoiced"></span>Facturé HT <span class="bh-key is-collected"></span>Encaissé</p></div>
-        ${raw(revenueChartSvg(d.series))}
-        <details class="bh-figures"><summary>Voir les chiffres</summary><table class="bh-table"><caption class="sr-only">Chiffre d’affaires mensuel</caption><thead><tr><th scope="col">Mois</th><th scope="col" class="n">Facturé HT</th><th scope="col" class="n">Encaissé</th><th scope="col" class="n">Pièces</th></tr></thead><tbody>${d.series.map(r => html`<tr><th scope="row">${monthLabel(r.month)}</th><td class="n">${money(r.invoicedHt)}</td><td class="n">${money(r.collected)}</td><td class="n">${r.count}</td></tr>`)}</tbody><tfoot><tr><th scope="row">Total</th><td class="n">${money(d.totals.invoicedHt)}</td><td class="n">${money(d.totals.collected)}</td><td class="n">${d.totals.count}</td></tr></tfoot></table></details></section>
-      <div class="bh-grid2">
-        <section class="bh-card" aria-labelledby="bh-aged-title"><div class="bh-card-head"><h3 id="bh-aged-title">Balance âgée</h3><strong>${moneyShort(d.agedTotal)}</strong></div>
-          <ul class="bh-rows">${d.aged.map(a => html`<li><button type="button" class="bh-row" data-bh="list" data-doc="facture" data-filter="${filterAttr(a.link[1])}"><span>${a.label}</span><span class="bh-meter" aria-hidden="true"><i style="width:${Math.round(a.amount / maxAged * 100)}%" class="${a.key === 'aEchoir' ? '' : 'is-late'}"></i></span><strong>${moneyShort(a.amount)}</strong></button></li>`)}</ul></section>
-        <section class="bh-card" aria-labelledby="bh-top-title"><div class="bh-card-head"><h3 id="bh-top-title">Meilleurs clients</h3><small>HT sur la période</small></div>
-          ${d.top.length ? html`<ul class="bh-rows">${d.top.map(c => html`<li><button type="button" class="bh-row" ${c.clientId ? raw(`data-bh="client" data-id="${String(html`${c.clientId}`)}"`) : raw(`data-bh="list" data-doc="all" data-filter="${String(html`${filterAttr(c.link[1])}`)}"`)}><span>${c.name}</span><small>${c.due ? `${moneyShort(c.due)} dû${c.late ? `, dont ${moneyShort(c.late)} en retard` : ''}` : 'à jour'}</small><strong>${moneyShort(c.invoicedHt)}</strong></button></li>`)}</ul>` : html`<p class="bh-empty">Aucune facture émise sur la période.</p>`}</section>
-      </div>
-      <section class="bh-card" aria-labelledby="bh-fc-title"><div class="bh-card-head"><h3 id="bh-fc-title">Encaissements attendus</h3><strong>${moneyShort(d.forecast.next4)} sur 4 semaines</strong></div>
-        ${raw(forecastChartSvg(d.forecast.weeks))}
-        <details class="bh-figures"><summary>Voir les semaines</summary><table class="bh-table"><caption class="sr-only">Encaissements attendus par semaine</caption><thead><tr><th scope="col">Semaine du</th><th scope="col" class="n">Attendu</th><th scope="col" class="n">Dont retard</th></tr></thead><tbody>${d.forecast.weeks.map(w => html`<tr><th scope="row">${dateFr(w.week)}</th><td class="n">${money(w.amount)}</td><td class="n">${w.late ? money(w.late) : '—'}</td></tr>`)}</tbody></table></details>
-        <p class="bh-note">Ces montants alimentent le prévisionnel de trésorerie (reste dû par échéance, paiements partiels et avoirs déduits). <button type="button" class="text-button" data-action="open-treasury">Voir la trésorerie</button></p></section>
-      <section class="bh-card" aria-labelledby="bh-exp-title"><div class="bh-card-head"><h3 id="bh-exp-title">Exports comptables</h3><small>Pièces émises du ${dateFr(d.from)} au ${dateFr(d.today)}, tous clients</small></div>
-        <div class="bh-actions"><button type="button" class="button secondary" data-bh="export-fec" data-from="${d.from}" data-to="${d.today}">Journal des ventes (FEC)</button><button type="button" class="button secondary" data-bh="export-csv" data-from="${d.from}" data-to="${d.today}">Lignes facturées (CSV)</button><button type="button" class="text-button" data-action="open-accounting-export">Pour mon comptable</button></div>
-        <p class="bh-note">${FEC_DISCLAIMER}</p></section>`);
+    const kpi = key => d.kpis.find(k => k.key === key);
+    // Trois indicateurs de la maquette : Facturé HT, Encaissé, Dont retard.
+    const indicateurs = [kpi('invoiced'), kpi('collected'), {...kpi('late'), label: 'Dont retard'}].filter(Boolean);
+    const [chiffres, exports, controles] = rubriquesRepliees({chiffres: d.aged.length, exports: 2, controles: t.duplicates.length + t.risky.length});
+    const creer = canWrite('invoice')
+      ? html`<button type="button" class="button primary bh-create" data-bh="new" data-doc="facture">+ Créer la facture</button>`
+      : html`<button type="button" class="button secondary bh-create" data-bh="list" data-doc="all">Toutes les pièces</button>`;
+    box.innerHTML = String(html`<div class="bh-suivi-head"><div><p class="bh-eyebrow">Facturation · mon exploitation</p><p class="bh-lead">À encaisser <strong>${kpi('receivable')?.value ?? '—'}</strong></p></div>${creer}</div>
+      <div class="bh-kpis bh-kpis-3">${indicateurs.map(k => html`<button type="button" class="bh-kpi${k.tone ? ` is-${k.tone}` : ''}" data-bh="list" data-doc="${k.link[0]}" data-filter="${filterAttr(k.link[1])}" data-kpi="${k.key}"><span class="bh-kpi-label">${k.label}</span><strong class="bh-kpi-value">${k.value}</strong><small>${k.hint}</small></button>`)}</div>
+      ${todoBlock(t)}
+      <section class="bh-rubrics" aria-labelledby="bh-rubrics-title"><h3 class="bh-rubrics-title" id="bh-rubrics-title">Tout le reste <span>${rubriquesLabel(rubriquesRepliees({chiffres: d.aged.length, exports: 2, controles: t.duplicates.length + t.risky.length}))}</span></h3>
+        <details class="bh-rubric" data-rubric="chiffres"${rubriquesOuvertes.has('chiffres') ? ' open' : ''}><summary>${rubriqueTitre(chiffres)}</summary><div class="bh-rubric-body">
+        <form class="bh-filters" data-bh-form="filters" aria-label="Filtres du tableau de bord">
+          <div class="field-label"><span id="bh-period-label">Période</span><input type="hidden" name="period" value="${filters.period}"><div class="chip-choices" data-chip-target="period" aria-labelledby="bh-period-label">${PERIODS.map(([k, l]) => html`<button type="button" class="choice-chip${k === filters.period ? ' is-on' : ''}" data-value="${k}" aria-pressed="${k === filters.period}">${l}</button>`)}</div></div>
+          <label class="bh-client-filter">Client<select name="clientId"><option value="">Tous les clients</option>${clients.map(c => html`<option value="${c.id}"${c.id === filters.clientId ? raw(' selected') : ''}>${c.name}</option>`)}</select></label><button type="button" class="text-button bh-all" data-bh="list" data-doc="all" data-filter="${filterAttr(filters.clientId ? {clientId: filters.clientId} : {})}">Toutes les pièces</button></form>
+        <section class="bh-card" aria-labelledby="bh-kpis-title"><div class="bh-card-head"><h3 id="bh-kpis-title">Autres indicateurs</h3></div><dl class="bh-kpi-list">${d.kpis.filter(k => !['invoiced', 'collected', 'late', 'receivable'].includes(k.key)).map(k => html`<div class="bh-kpi-line" data-kpi="${k.key}"><dt>${k.label}</dt><dd><strong class="bh-kpi-value">${k.value}</strong>${k.hint ? html` <small>${k.hint}</small>` : ''}</dd></div>`)}</dl></section>
+        <section class="bh-card" aria-labelledby="bh-ca-title"><div class="bh-card-head"><h3 id="bh-ca-title">Chiffre d’affaires par mois</h3><p class="bh-legend" aria-hidden="true"><span class="bh-key is-invoiced"></span>Facturé HT <span class="bh-key is-collected"></span>Encaissé</p></div>
+          ${raw(revenueChartSvg(d.series))}
+          <details class="bh-figures"><summary>Voir les chiffres</summary><table class="bh-table"><caption class="sr-only">Chiffre d’affaires mensuel</caption><thead><tr><th scope="col">Mois</th><th scope="col" class="n">Facturé HT</th><th scope="col" class="n">Encaissé</th><th scope="col" class="n">Pièces</th></tr></thead><tbody>${d.series.map(r => html`<tr><th scope="row">${monthLabel(r.month)}</th><td class="n">${money(r.invoicedHt)}</td><td class="n">${money(r.collected)}</td><td class="n">${r.count}</td></tr>`)}</tbody><tfoot><tr><th scope="row">Total</th><td class="n">${money(d.totals.invoicedHt)}</td><td class="n">${money(d.totals.collected)}</td><td class="n">${d.totals.count}</td></tr></tfoot></table></details></section>
+        <div class="bh-grid2">
+          <section class="bh-card" aria-labelledby="bh-aged-title"><div class="bh-card-head"><h3 id="bh-aged-title">Balance âgée</h3><strong>${moneyShort(d.agedTotal)}</strong></div>
+            <ul class="bh-rows">${d.aged.map(a => html`<li><button type="button" class="bh-row" data-bh="list" data-doc="facture" data-filter="${filterAttr(a.link[1])}"><span>${a.label}</span><span class="bh-meter" aria-hidden="true"><i style="width:${Math.round(a.amount / maxAged * 100)}%" class="${a.key === 'aEchoir' ? '' : 'is-late'}"></i></span><strong>${moneyShort(a.amount)}</strong></button></li>`)}</ul></section>
+          <section class="bh-card" aria-labelledby="bh-top-title"><div class="bh-card-head"><h3 id="bh-top-title">Meilleurs clients</h3><small>HT sur la période</small></div>
+            ${d.top.length ? html`<ul class="bh-rows">${d.top.map(c => html`<li><button type="button" class="bh-row" ${c.clientId ? raw(`data-bh="client" data-id="${String(html`${c.clientId}`)}"`) : raw(`data-bh="list" data-doc="all" data-filter="${String(html`${filterAttr(c.link[1])}`)}"`)}><span>${c.name}</span><small>${c.due ? `${moneyShort(c.due)} dû${c.late ? `, dont ${moneyShort(c.late)} en retard` : ''}` : 'à jour'}</small><strong>${moneyShort(c.invoicedHt)}</strong></button></li>`)}</ul>` : html`<p class="bh-empty">Aucune facture émise sur la période.</p>`}</section>
+        </div>
+        <section class="bh-card" aria-labelledby="bh-fc-title"><div class="bh-card-head"><h3 id="bh-fc-title">Encaissements attendus</h3><strong>${moneyShort(d.forecast.next4)} sur 4 semaines</strong></div>
+          ${raw(forecastChartSvg(d.forecast.weeks))}
+          <details class="bh-figures"><summary>Voir les semaines</summary><table class="bh-table"><caption class="sr-only">Encaissements attendus par semaine</caption><thead><tr><th scope="col">Semaine du</th><th scope="col" class="n">Attendu</th><th scope="col" class="n">Dont retard</th></tr></thead><tbody>${d.forecast.weeks.map(w => html`<tr><th scope="row">${dateFr(w.week)}</th><td class="n">${money(w.amount)}</td><td class="n">${w.late ? money(w.late) : '—'}</td></tr>`)}</tbody></table></details>
+          <p class="bh-note">Ces montants alimentent le prévisionnel de trésorerie (reste dû par échéance, paiements partiels et avoirs déduits). <button type="button" class="text-button" data-action="open-treasury">Voir la trésorerie</button></p></section>
+        </div></details>
+        <details class="bh-rubric" data-rubric="exports"${rubriquesOuvertes.has('exports') ? ' open' : ''}><summary>${rubriqueTitre(exports)}</summary><div class="bh-rubric-body"><section class="bh-card" aria-labelledby="bh-exp-title"><div class="bh-card-head"><h3 id="bh-exp-title">Exports comptables</h3><small>Pièces émises du ${dateFr(d.from)} au ${dateFr(d.today)}, tous clients</small></div>
+          <div class="bh-actions"><button type="button" class="button secondary" data-bh="export-fec" data-from="${d.from}" data-to="${d.today}">Journal des ventes (FEC)</button><button type="button" class="button secondary" data-bh="export-csv" data-from="${d.from}" data-to="${d.today}">Lignes facturées (CSV)</button><button type="button" class="text-button" data-action="open-accounting-export">Pour mon comptable</button></div>
+          <p class="bh-note">${FEC_DISCLAIMER}</p></section></div></details>
+        <details class="bh-rubric" data-rubric="controles"${rubriquesOuvertes.has('controles') ? ' open' : ''}><summary>${rubriqueTitre(controles)}</summary><div class="bh-rubric-body"><p class="bh-note">Doublons probables et clients à surveiller : détail dans « À faire ».</p><div class="bh-actions"><button type="button" class="button secondary" data-bh="tab" data-value="afaire">Ouvrir « À faire »</button></div></div></details>
+        ${canWrite('invoice') ? html`<div class="bh-actions bh-rubrics-foot"><button type="button" class="button secondary" data-bh="new" data-doc="devis">Nouveau devis</button></div>` : ''}
+      </section>`);
     const form = box.querySelector('[data-bh-form="filters"]');
     bindChipChoices(form);
     form.querySelector('.chip-choices')?.addEventListener('click', event => { if (event.target.closest('.choice-chip')) { filters = {...filters, period: form.elements.period.value}; renderDashboard(box); box.querySelector(`.choice-chip[data-value="${filters.period}"]`)?.focus(); } });
@@ -353,7 +428,9 @@ export function createBillingHubUI(host = {}) {
       else if (a === 'quote-follow') await followQuote(id);
       else if (a === 'bill-client') billClient(id);
       else if (a === 'export-fec' || a === 'export-csv') exportBooks(a === 'export-fec' ? 'fec' : 'csv', el.dataset.from || '', el.dataset.to || today());
-      else if (a === 'dup-ignore') { const key = el.dataset.key, list = readDismissed(); writeDismissed([...list, key]); paint(); toast('Doublon ignoré.', 'success', {label: 'Annuler', run: () => { writeDismissed(readDismissed().filter(k => k !== key)); if (panel()) paint(); }}); }
+      else if (a === 'dup-ignore') { const key = el.dataset.key, list = readDismissed(), rang = [...doc.querySelectorAll('[data-bh="dup-ignore"]')].indexOf(el); writeDismissed([...list, key]); paint();
+        // Le bouton disparaît : le focus passe au doublon suivant (ou au panneau), jamais sur <body>.
+        { const restants = doc.querySelectorAll('[data-bh="dup-ignore"]'); (restants[Math.min(Math.max(rang, 0), restants.length - 1)] || panel())?.focus?.({preventScroll: true}); } toast('Doublon ignoré.', 'success', {label: 'Annuler', run: () => { writeDismissed(readDismissed().filter(k => k !== key)); if (panel()) paint(); }}); }
       else if (a.startsWith('cat-') || a.startsWith('rec-')) await catalog.handle(a, el, event);
       else if (a.startsWith('set-')) await settings.handle(a, el, event);
     } catch (error) {
@@ -363,7 +440,8 @@ export function createBillingHubUI(host = {}) {
     } finally { delete el.dataset.bhBusy; }
   }
   function onKey(event) {
-    const t = event.target.closest?.('.bh-tab');
+    // Onglets du haut et barre du bas (Suivi, À faire, Clients) : une seule suite de flèches, dans l'ordre du centre.
+    const t = event.target.closest?.('.bh-tab, .bh-appnav-item[data-bh="tab"]');
     if (!t || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
     // Écouteur en capture : le gestionnaire global des onglets (app.js) ne reçoit pas la touche et ne
     // déplace pas le focus sur un autre onglet que celui sélectionné ici.
@@ -378,6 +456,7 @@ export function createBillingHubUI(host = {}) {
     installed = true;
     doc.addEventListener('click', event => { onClick(event); });
     doc.addEventListener('keydown', onKey, true);
+    doc.addEventListener('toggle', event => { const d = event.target; if (d?.matches?.('details.bh-rubric[data-rubric]')) { if (d.open) rubriquesOuvertes.add(d.dataset.rubric); else rubriquesOuvertes.delete(d.dataset.rubric); } }, true);
   }
 
   const api = {

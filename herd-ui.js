@@ -11,6 +11,7 @@ import {SEXES,ENTRY_REASONS,EXIT_REASONS,EVENT_KINDS,BREEDS,BDNI_NOTICE,BDNI_REM
   expectedCalvings,pendingBdni,animalLabel,formatNationalId,isPresent,grazingCandidates,candidatesToAnimals,readHerdCsv,herdRowsFromTable,guessColumns,herdImportPreview,herdImportEntities,bdniDeadline,addIsoDays} from './herd.js';
 
 import {herdWatch,herdIvv} from './herd-watch.js';
+import {splitIdentity,animalMetrics} from './herd-refonte-model.js';
 
 const fr=d=>d?localDate(`${d}T12:00:00`):'—';
 const ddmm=d=>`${d.slice(8,10)}/${d.slice(5,7)}`;
@@ -107,19 +108,26 @@ export function createHerdUI({store,modal,closeModal,toast,bindChipChoices=()=>{
     const canEdit=can('animals','update',a),canEvent=kind=>can('animalEvents','create',{kind,animalId:a.id}),canDelete=can('animals','delete',a),canLot=can('grazingSessions','update');
     const dl=[['Numéro national',a.nationalId?formatNationalId(a.nationalId):'Non renseigné'],['Sexe',SEXES[a.sex]||'Non précisé'],['Race',a.breed||'—'],['Naissance',a.birthDate?`${fr(a.birthDate)} (${ageLabel(a.birthDate,today())})`:'—'],
       ['Entrée',[fr(a.entryDate),a.entryReason].filter(x=>x&&x!=='—').join(' · ')||'—'],...(a.exitDate?[['Sortie',`${fr(a.exitDate)} · ${a.exitReason}`]]:[]),['Lot actuel',lot?lotLabel(lot):'Aucun'],...(w?[['Dernière pesée',`${w.weightKg} kg le ${fr(w.date)}${gain!==null?` · GMQ ${gain} g/j`:''}`]]:[]),...(due?[['Vêlage prévu',fr(due.date)]]:[])];
+    // Maquette troupeau.png : identité en tête, tuile « Prochain événement », trois chiffres, détails repliés.
+    const split=splitIdentity(dl),metrics=animalMetrics({weightKg:w?.weightKg,weightDate:w?.date,gain,calves:kids.length});
+    const foldedHtml=split.folded.map(([k,v])=>`<div><dt>${e(k)}</dt><dd>${e(v)}</dd></div>`).join('');
+    const nextTile=due?`<section class="herd-now"><p class="herd-now-kicker">Prochain événement</p><b class="herd-now-title">Vêlage dans ${Math.max(0,Math.round((Date.parse(`${due.date}T12:00:00Z`)-Date.parse(`${today()}T12:00:00Z`))/864e5))} jour${Math.round((Date.parse(`${due.date}T12:00:00Z`)-Date.parse(`${today()}T12:00:00Z`))/864e5)>1?'s':''}</b><small class="herd-now-sub">${e(fr(due.date))}${lot?` · ${e(lotLabel(lot))}`:''}</small></section>`:'';
+    const sheetTop=`${nextTile}<div class="herd-sheet-actions">${present&&female&&canEvent('calving')?'<button type="button" class="button primary" id="herd-calving">Vêlage</button>':''}${present&&canEvent('weighing')?'<button type="button" class="button secondary" id="herd-weigh">Pesée</button>':''}<button type="button" class="button secondary" data-action="open-herd-health">Soin</button></div>
+      <div class="herd-metrics">${metrics.map(m=>`<div class="herd-metric"><b>${e(m.value)}${m.unit?` <small>${e(m.unit)}</small>`:''}</b><small>${e(m.label)}</small></div>`).join('')}</div>`;
     modal(animalLabel(a),a.nationalId?formatNationalId(a.nationalId):'Animal sans numéro national',`
       ${bdniHtml(pending)}
-      <dl class="definition-list">${dl.map(([k,v])=>`<div><dt>${e(k)}</dt><dd>${e(v)}</dd></div>`).join('')}
-        <div><dt>Mère</dt><dd>${mother?`<button type="button" class="text-button" data-herd-animal="${e(mother.id)}">${e(animalLabel(mother))}</button>`:e(a.motherNationalId?formatNationalId(a.motherNationalId):'—')}</dd></div></dl>
+      ${sheetTop}
+      <dl class="definition-list">${split.identity.map(([k,v])=>`<div><dt>${e(k)}</dt><dd>${e(v)}</dd></div>`).join('')}</dl>
+      <details class="herd-fold"><summary>Détails</summary><dl class="definition-list">${foldedHtml}
+        <div><dt>Mère</dt><dd>${mother?`<button type="button" class="text-button" data-herd-animal="${e(mother.id)}">${e(animalLabel(mother))}</button>`:e(a.motherNationalId?formatNationalId(a.motherNationalId):'—')}</dd></div></dl></details>
       ${kids.length?`<h3>Descendance</h3><div class="stack-list">${kids.map(k=>`<button type="button" class="list-row is-button" data-herd-animal="${e(k.id)}"><div><strong>${e(animalLabel(k))}</strong><small>${e([SEXES[k.sex],fr(k.birthDate)].filter(Boolean).join(' · '))}</small></div><b>›</b></button>`).join('')}</div>`:''}
       ${present&&canLot&&lots(lot?.id).length?`<label class="field-label">Lot de pâturage<select id="herd-move-lot"><option value="">Aucun lot</option>${lotOptions(lot?.id)}</select></label>`:''}
-      <h3>Historique</h3>
-      <ul class="timeline">${timeline.map(r=>`<li><strong>${e(fr(r.date))} · ${e(r.label)}</strong><small>${e(timelineText(r,birth))}</small></li>`).join('')||'<li><small>Aucun événement. Les soins se saisissent dans le carnet sanitaire (champ « Animal » : numéro ou nom).</small></li>'}</ul>
+      <details class="herd-fold"><summary>Historique · ${timeline.length}</summary><ul class="timeline">${timeline.map(r=>`<li><strong>${e(fr(r.date))} · ${e(r.label)}</strong><small>${e(timelineText(r,birth))}</small></li>`).join('')||'<li><small>Aucun événement. Les soins se saisissent dans le carnet sanitaire (champ « Animal » : numéro ou nom).</small></li>'}</ul></details>
       <p class="form-note">Traitements : carnet sanitaire (délais d’attente, ordonnances). Ils apparaissent ici quand le soin cite le numéro, le n° de travail ou le nom de l’animal.</p>`,
-      `<button type="button" class="button secondary" id="herd-back">Retour</button>${canDelete?'<button type="button" class="button danger" id="herd-delete">Supprimer</button>':''}${canEdit?'<button type="button" class="button secondary" id="herd-edit">Modifier</button>':''}<button type="button" class="button secondary" data-action="open-herd-health">Soin</button>${present&&canEvent('weighing')?'<button type="button" class="button secondary" id="herd-weigh">Pesée</button>':''}${present&&female&&canEvent('insemination')?'<button type="button" class="button secondary" id="herd-service">Insémination / saillie</button>':''}${present&&female&&canEvent('calving')?'<button type="button" class="button primary" id="herd-calving">Vêlage</button>':''}`,'large');
+      `<button type="button" class="button secondary" id="herd-back">Retour</button>${canEdit?'<button type="button" class="button secondary" id="herd-edit">Modifier</button>':''}${present&&female&&canEvent('insemination')?'<button type="button" class="button secondary" id="herd-service">Insémination / saillie</button>':''}${canDelete?'<button type="button" class="button danger" id="herd-delete">Supprimer</button>':''}`,'page herd-page',{back:'Troupeau'});
     bindRows();
     bindNotified(()=>openAnimal(a.id));
-    $('#herd-back').onclick=()=>open();
+    $('#herd-back')?.addEventListener('click',()=>open());
     $('#herd-edit')?.addEventListener('click',()=>openForm(a));
     $('#herd-delete')?.addEventListener('click',()=>confirmDelete('animals',a.id,`la fiche de ${animalLabel(a)}`));
     $('#herd-weigh')?.addEventListener('click',()=>openEvent(a,'weighing'));
@@ -173,7 +181,7 @@ export function createHerdUI({store,modal,closeModal,toast,bindChipChoices=()=>{
       <label>Note<input name="note" value="${e(x.note||'')}"></label>
       <p class="form-error span-2" id="herd-error" role="alert" hidden></p></form>
       <p class="form-note">Le numéro national figure sur le passeport et les boucles : FR suivi de 10 chiffres. Les 4 derniers forment le n° de travail. Une entrée ou une sortie se notifie aussi à l’EDE : Parcelles ne le fait pas.</p>`,
-      `<button type="button" class="button secondary" id="herd-cancel">Retour</button><button type="button" class="button primary" id="herd-save">Enregistrer</button>`,'large');
+      `<button type="button" class="button secondary" id="herd-cancel">Retour</button><button type="button" class="button primary" id="herd-save">Enregistrer</button>`,'page herd-page',{back:'Troupeau'});
     const form=$('#herd-animal-form');bindChipChoices(form);
     $('#herd-cancel').onclick=()=>a?openAnimal(a.id):open();
     $('#herd-save').onclick=async()=>{
@@ -193,14 +201,14 @@ export function createHerdUI({store,modal,closeModal,toast,bindChipChoices=()=>{
 
   function openEvent(a,kind){
     const service=kind!=='weighing';
-    modal(service?'Insémination ou saillie':'Pesée',animalLabel(a),`<form id="herd-event-form" class="form-grid" novalidate>
+    modal(service?'Insémination ou saillie':'Pesée',animalLabel(a),`<form id="herd-event-form" class="form-grid herd-form" novalidate>
       ${service?`<div class="field-label span-2"><span>Nature</span>${chips('kind',[['insemination','Insémination'],['mating','Saillie naturelle']],'insemination')}</div>`:'<input type="hidden" name="kind" value="weighing">'}
       <label>Date *<input name="date" type="date" required value="${e(today())}" max="${e(today())}"></label>
       ${service?'<label>Taureau (nom ou code)<input name="sire"></label>':'<label>Poids (kg) *<input name="weightKg" type="number" min="1" max="3000" step="0.1" inputmode="decimal" required></label>'}
       <label class="span-2">Note<input name="note"></label>
       ${service?`<p class="form-note span-2" id="herd-due">Vêlage prévu le ${e(fr(addIsoDays(today(),283)))} (date + 283 jours), affiché dans le calendrier et sur l’accueil.</p>`:''}
       <p class="form-error span-2" id="herd-error" role="alert" hidden></p></form>`,
-      `<button type="button" class="button secondary" id="herd-cancel">Retour</button><button type="button" class="button primary" id="herd-save">Enregistrer</button>`);
+      `<button type="button" class="button secondary" id="herd-cancel">Retour</button><button type="button" class="button primary" id="herd-save">Enregistrer</button>`,'herd-modal');
     const form=$('#herd-event-form');bindChipChoices(form);
     form.querySelector('[name="date"]').addEventListener('input',ev=>{const due=$('#herd-due');if(due&&ev.target.value)due.textContent=`Vêlage prévu le ${fr(addIsoDays(ev.target.value,283))} (date + 283 jours), affiché dans le calendrier et sur l’accueil.`;});
     $('#herd-cancel').onclick=()=>openAnimal(a.id);
@@ -227,7 +235,7 @@ export function createHerdUI({store,modal,closeModal,toast,bindChipChoices=()=>{
       <label class="span-2">Note<input name="note"></label>
       <p class="form-error span-2" id="herd-error" role="alert" hidden></p></form>
       <div class="notice warning"><p id="herd-bdni-text">Une tâche « Notifier la naissance à l’EDE/BDNI avant le ${e(ddmm(bdniDeadline(date)))} » sera créée, avec un rappel à J+${BDNI_REMINDER_DAYS}.</p><p>${e(BDNI_NOTICE)}</p></div>`,
-      `<button type="button" class="button secondary" id="herd-cancel">Retour</button><button type="button" class="button primary" id="herd-save">Enregistrer le vêlage</button>`,'large');
+      `<button type="button" class="button secondary" id="herd-cancel">Retour</button><button type="button" class="button primary" id="herd-save">Enregistrer le vêlage</button>`,'page herd-page',{back:'Troupeau'});
     const form=$('#herd-calving-form');bindChipChoices(form);
     form.querySelector('[name="date"]').addEventListener('input',ev=>{if(ev.target.value)$('#herd-bdni-text').textContent=`Une tâche « Notifier la naissance à l’EDE/BDNI avant le ${ddmm(bdniDeadline(ev.target.value))} » sera créée, avec un rappel à J+${BDNI_REMINDER_DAYS}.`;});
     $('#herd-cancel').onclick=()=>openAnimal(mother.id);

@@ -1,0 +1,44 @@
+/* Refonte Matériel, style B (Plein champ, toujours sombre) : règles scopées html[data-style="champ"], couche overrides.
+   Cibles 56 px, lignes d’engin de 80 px, Space Grotesk pour les titres, IBM Plex Mono pour les libellés techniques. Jetons seulement. */
+@layer overrides{
+html[data-style="champ"] .mat-hub,html[data-style="champ"] .mat-engins{font-family:var(--font-display);color:var(--text-primary)}
+html[data-style="champ"] .mat-kicker{font:600 12px/16px var(--font-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--brand)}
+html[data-style="champ"] .mat-title{font:700 32px/36px var(--font-display);color:var(--text-primary)}
+html[data-style="champ"] .mat-sub{font:400 14px/20px var(--font-display);color:var(--text-secondary)}
+html[data-style="champ"] .mat-now{gap:var(--s2);padding:var(--s3);border-radius:var(--r-card);background:var(--surface);border:1px solid var(--border-subtle)}
+html[data-style="champ"] .mat-now-title{font:600 18px/24px var(--font-display);color:var(--text-primary)}
+html[data-style="champ"] .mat-now-title svg{color:var(--danger)}
+html[data-style="champ"] .mat-now-big{margin:0;font:700 56px/60px var(--font-display);color:var(--text-primary);font-variant-numeric:tabular-nums}
+html[data-style="champ"] .mat-now-big span{font:600 20px/24px var(--font-display);color:var(--text-secondary)}
+html[data-style="champ"] .mat-now-meta{font:400 14px/20px var(--font-display);color:var(--text-secondary)}
+html[data-style="champ"] .mat-now-actions{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--s2)}
+html[data-style="champ"] .mat-cta{min-height:56px;border-radius:var(--r-control);font:600 16px/20px var(--font-display)}
+html[data-style="champ"] .mat-conso{display:grid;gap:var(--s1);padding:var(--s3);border-radius:var(--r-card);background:var(--surface-secondary);border:1px solid var(--border-subtle)}
+html[data-style="champ"] .mat-conso-big{margin:0;font:700 48px/52px var(--font-display);color:var(--warning);font-variant-numeric:tabular-nums}
+html[data-style="champ"] .mat-conso-big span{font:600 20px/24px var(--font-display);color:var(--text-secondary)}
+html[data-style="champ"] .mat-conso-meta{margin:0;font:400 14px/20px var(--font-display);color:var(--text-secondary)}
+html[data-style="champ"] .mat-tools{border:1px solid var(--border-subtle);border-radius:var(--r-card);background:var(--surface)}
+html[data-style="champ"] .mat-tools>summary{display:grid;gap:4px;min-height:56px;padding:var(--s2) var(--s3);cursor:pointer;list-style:none}
+html[data-style="champ"] .mat-tools>summary::-webkit-details-marker{display:none}
+html[data-style="champ"] .mat-tools-title{font:600 16px/20px var(--font-display);color:var(--text-primary)}
+html[data-style="champ"] .mat-tools>summary small{font:400 13px/18px var(--font-mono);color:var(--text-secondary)}
+html[data-style="champ"] .mat-tools[open]>.mat-tool-list{padding:0 var(--s3) var(--s3)}
+html[data-style="champ"] .mat-tool{min-height:56px;background:var(--bg);border-color:var(--border-subtle);color:var(--text-primary)}
+html[data-style="champ"] .mat-tool-text strong{font:600 16px/20px var(--font-display)}
+html[data-style="champ"] .mat-tool-text small{font:400 13px/18px var(--font-mono)}
+html[data-style="champ"] .mat-chips{display:flex;flex-wrap:wrap;gap:var(--s2)}
+html[data-style="champ"] .mat-chip{min-height:56px;border-radius:999px;font:600 15px/20px var(--font-display)}
+html[data-style="champ"] .mat-chip.is-active{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
+html[data-style="champ"] .mat-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--s2)}
+html[data-style="champ"] .mat-actions .mat-cta{flex:none;width:100%}
+html[data-style="champ"] .mat-engins .mat-row{min-height:80px;padding:var(--s2) var(--s3);border-radius:var(--r-card);background:var(--surface);border:1px solid var(--border-subtle)}
+html[data-style="champ"] .mat-engins .mat-row .row-main strong{font:600 17px/22px var(--font-display);color:var(--text-primary)}
+html[data-style="champ"] .mat-engins .mat-row .row-main small{font:400 13px/18px var(--font-mono);color:var(--text-secondary);white-space:normal;overflow:visible;text-overflow:clip}
+html[data-style="champ"] .mat-pill{font:500 12px/16px var(--font-mono);border-radius:6px;padding:4px var(--s2)}
+html[data-style="champ"] .mat-qr-row{min-height:56px;font:600 15px/20px var(--font-display);background:var(--surface);border-color:var(--border-strong)}
+html[data-style="champ"][data-app="materiel"] .nav-plus-label{white-space:nowrap;font:600 12px/16px var(--font-display)}
+/* Feuilles Matériel (fiche, Carburant, Coûts, panne, entretien) : boutons de pied à 56 px ; croix et « ? » gardent leur dessin, la zone de clic fait 56 px. */
+html[data-style="champ"][data-app="materiel"] .modal-footer .button{min-height:56px}
+html[data-style="champ"][data-app="materiel"] .modal-header .modal-help,html[data-style="champ"][data-app="materiel"] .modal-close{position:relative}
+html[data-style="champ"][data-app="materiel"] .modal-header .modal-help::after,html[data-style="champ"][data-app="materiel"] .modal-close::after{content:"";position:absolute;top:50%;left:50%;width:56px;height:56px;transform:translate(-50%,-50%)}
+}

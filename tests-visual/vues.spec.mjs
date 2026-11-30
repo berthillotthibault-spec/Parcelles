@@ -131,10 +131,10 @@ test('Formulaire Travail', async ({page}) => {
   await stabiliser(page);
   await capture(page, 'saisie-etape-1', {pleinePage: false});
   await saisie.locator('.qw-tile:not([data-type="Pâturage"])').first().click();
-  await expect(saisie).toHaveAttribute('data-step', '2');
-  await saisie.locator('.qw-parcel').first().click();
-  await saisie.locator('[data-qw="next"]').click();
+  // Parcelle proposée (prévu du jour ou dernière utilisée) : l'étape 2 est sautée, la saisie passe à l'étape 3 avec elle cochée.
   await expect(saisie).toHaveAttribute('data-step', '3');
+  await expect(saisie.locator('#qw-summary-text')).not.toBeEmpty();
+  await expect(saisie.locator('[data-qw="change-parcels"]')).toBeVisible();
   await stabiliser(page);
   await capture(page, 'saisie-etape-3', {pleinePage: false});
   await saisie.locator('[data-qw="full"]').click();
@@ -189,9 +189,12 @@ test('Recherche', async ({page}) => {
   await capture(page, 'recherche', {pleinePage: false});
 });
 
+// La refonte a retiré les boutons (i) de l’accueil : la feuille s’ouvre depuis le Pilotage (Gestion), où ils restent.
 test('Feuille Pourquoi ?', async ({page}) => {
-  await aller(page, 'today');
-  await page.locator('[data-explain]').locator('visible=true').first().click();
+  await aller(page, 'more');
+  await page.locator('#modal-root [data-action="open-statistics"]').locator('visible=true').first().click();
+  await expect(page.locator('#modal-root [data-explain]').first()).toBeAttached();
+  await page.locator('#modal-root [data-explain]').locator('visible=true').first().click();
   await expect(page.locator('dialog.why-dialog[open]')).toBeVisible();
   await stabiliser(page);
   await capture(page, 'pourquoi', {pleinePage: false});
@@ -285,10 +288,12 @@ test('Cibles de 48 px (n° 160)', async ({page}) => {
   expect(await petites('.qw-tile, .qw-close')).toEqual([]);
   // Pâturage (n° 160, lot 1) ouvre la saisie des animaux : on prend une tuile de travail.
   await page.locator('#modal-root .qw-tile:not([data-type="Pâturage"])').first().click();
+  // Parcelle proposée : l'étape 2 est sautée (on arrive à l'étape 3) ; « Changer » ramène à l'étape 2, à contrôler aussi.
+  await expect(page.locator('#modal-root .qw')).toHaveAttribute('data-step', '3');
+  await page.locator('#modal-root .qw-change').click();
   await expect(page.locator('#modal-root .qw')).toHaveAttribute('data-step', '2');
   expect(await petites('.qw-back, .qw-parcel, .qw-pill, .qw-map-link, .qw-next, .qw-count .text-button')).toEqual([]);
   // Étape 3 : dates, heure et matériel aussi (PF-22).
-  await page.locator('#modal-root .qw-parcel').first().click();
   await page.locator('#modal-root .qw-next').click();
   await expect(page.locator('#modal-root .qw')).toHaveAttribute('data-step', '3');
   expect(await petites('.qw-dates .qw-pill, #qw-time, .qw-machines .qw-pill, .qw-next, .qw-summary .qw-change')).toEqual([]);

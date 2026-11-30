@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import fs from 'node:fs';
-import {HOME_CARDS,HOME_PRESETS,normalizePersonalization,moveHomeCard,filterMapParcels} from './personalization.js';
+import {HOME_CARDS,HOME_PRESETS,normalizePersonalization,moveHomeCard,filterMapParcels,normalizeVisualStyle} from './personalization.js';
 import {Store,migrateData,emptyState} from './state.js';
 import {bootRemaining} from './motion.js';
 
@@ -65,4 +65,14 @@ test('personalization resources are included in the offline release',()=>{
   const read=file=>fs.readFileSync(new URL(file,import.meta.url),'utf8');
   for(const file of ['runtime.js','sw.js'])for(const asset of ['personalization.js','personalization-ui.js','personalization.css'])assert.ok(read(file).includes(`'./${asset}'`));
   assert.match(read('index.html'),/href="\.\/personalization\.css(\?v=[\d.]+)?"/);
+});
+
+// Refonte : style visuel (terroir par défaut, champ = Plein champ) et micro/assistant flottants sur téléphone.
+test('style visuel : terroir par défaut, champ accepté, valeur inconnue ramenée à terroir', () => {
+  assert.equal(normalizePersonalization({}).visualStyle, 'terroir');
+  assert.equal(normalizePersonalization({visualStyle: 'champ'}).visualStyle, 'champ');
+  assert.equal(normalizePersonalization({visualStyle: 'x'}).visualStyle, 'terroir');
+  assert.equal(normalizeVisualStyle(undefined), 'terroir');
+  assert.equal(normalizePersonalization({}).assistantDockPhone, false);
+  assert.equal(normalizePersonalization({assistantDockPhone: true}).assistantDockPhone, true);
 });

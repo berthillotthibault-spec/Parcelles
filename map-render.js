@@ -29,7 +29,7 @@ export function planParcelLayers(previous,parcels){
 // Style complet d'une parcelle. dashArray et lineCap toujours présents pour qu'un setStyle efface l'état précédent.
 export function parcelStyle({selected=false,color='#4d8f67',fill=null,reentry=false,late=false,hatch=false,overlay=false,focus=null,label=''}={}){
   const dash=reentry&&!selected?{dashArray:'7 5',lineCap:'round'}:late?{dashArray:'1 7',lineCap:'round'}:{dashArray:null,lineCap:'round'};
-  return legendStyle({color:selected?'#092c1c':reentry?'#b3261e':late?'#c33b36':color,weight:selected?5:3,opacity:1,...dash,fill:true,fillColor:fill||color,fillOpacity:overlay?0:hatch?.7:(selected?.52:.3)},{focus,label});
+  return legendStyle({color:selected?'#092c1c':reentry?'#b3261e':late?'#c33b36':color,weight:selected?5:3,opacity:1,...dash,fill:true,fillColor:fill||color,fillOpacity:overlay?0:hatch?.7:(selected?.52:(globalThis.document?.documentElement?.dataset?.style==='champ'?.5:.3))},{focus,label});
 }
 
 // Signature d'un style : évite un setStyle (et un redessin) quand rien ne change.
@@ -55,3 +55,43 @@ export function boxPixelSize(box,zoom){
 }
 export const LABEL_MIN_PX={w:44,h:18};
 export function labelHasRoom(box,zoom,min=LABEL_MIN_PX){const {w,h}=boxPixelSize(box,zoom);return w>=min.w&&h>=min.h;}
+
+// Mode « État » de la carte (plan-carte §2) : une seule classe par parcelle, par priorité
+// retard > portance à éviter > au pré > travail prévu > à jour. Logique pure, sans DOM.
+// Les aplats sont en hex (Leaflet) ; tests/test-map-etat.mjs les compare aux jetons de tokens.css.
+export const ETAT_PALETTE={
+  late:{label:'En retard',fill:'#8f2c27'},
+  avoid:{label:'À éviter',fill:'#8a5a12'},
+  grazing:{label:'Au pré',fill:'#33735f'},
+  planned:{label:'Travail prévu',fill:'#286a4a'},
+  ok:{label:'À jour',fill:'#526158'}
+};
+export const ETAT_ORDER=['late','avoid','grazing','planned','ok'];
+const shortDay=day=>`${String(day).slice(8,10)}/${String(day).slice(5,7)}`;
+// flags : parcelDayFlags ({today,late,grazing}) ; portance : assessParcel(...).portance ({level}) ou null ;
+// situation : parcelSituation (context.next) ou null. Sans portance, la règle portance est simplement sautée.
+export function etatCarte({flags=null,portance=null,situation=null}={}){
+  const next=situation?.next;
+  let key='ok',detail='À jour · rien d’urgent';
+  if(flags?.late){key='late';detail='Travail en retard';}
+  else if(portance?.level==='avoid'){key='avoid';detail='Portance à éviter';}
+  else if(flags?.grazing){key='grazing';detail='Animaux au pré';}
+  else if(flags?.today||next){
+    key='planned';
+    detail=flags?.today?'Travail prévu aujourd’hui':next?.date?`Travail prévu le ${shortDay(next.date)}`:'Travail prévu';
+  }
+  const {label,fill}=ETAT_PALETTE[key];
+  return {key,label,color:fill,fill,order:ETAT_ORDER.indexOf(key),detail};
+}
+
+// Nombre de couches « actives » (hors réglage par défaut) : badge du bouton Couches.
+export function mapLayersActiveCount({colorMode='culture',baseLayer='osm',cadastreOn=false,rpgVisible=false}={}){
+  return [colorMode!=='culture',(baseLayer||'osm')!=='osm',Boolean(cadastreOn),Boolean(rpgVisible)].filter(Boolean).length;
+}
+
+// Carte parcelle -> portance (Map id -> portance) à partir du cache « Eau du sol ». assess = assessParcel.
+export function portanceByParcel(parcels=[],cache=null,assess=()=>null){
+  const map=new Map();if(!cache?.days?.length)return map;
+  for(const parcel of parcels||[]){if(!parcel?.id||parcel.deletedAt)continue;const portance=assess(parcel,cache)?.portance;if(portance)map.set(parcel.id,portance);}
+  return map;
+}

@@ -17,10 +17,12 @@ import {orderedWorkTypes, typeBadge, doseConfig, parseDose, formatDose, parcelCh
   draftSummary, draftDate, buildQuickWorks, closingCandidates, fullFormLeftovers, draftFields, defaultsFor, isGrazingType,
   isObservationType, WORK_KINDS, workFamily, addRoutes, doseSuggestion, plannedPrefill, quickWorksProblem, missingDose, hedgeBlock, assignWriteIds, writeQuickWorks, writesStarted, prefillHolds,
   freshDetails, productChoices, entryWorks, quickEffects, coversToDestroy, nitrogenHint, harvestDarWarnings, billingProblem, dropForbidden,
-  isSoilBase, SOIL_TYPES, isMowCut, isForageFollowup, isGrainHarvest, HARVEST_UNITS, nextCut, hoursBetween, dateNotice} from './quick-work.js';
+  isSoilBase, SOIL_TYPES, isMowCut, isForageFollowup, isGrainHarvest, HARVEST_UNITS, nextCut, hoursBetween, dateNotice, plannedToday} from './quick-work.js';
 import {createQuickGrazingUI} from './quick-grazing-ui.js';
 import {worksEntryWarnings, warningsSignature} from './entry-guard.js';
 import {templatesForType, templateSummary} from './templates.js';
+import {quickStartPlan, afterTypeStep, foldMustOpen, isSuggested} from './quick-start.js';
+import {isPending} from './home-priorities.js';
 
 // Clé calculée à chaque usage : elle dépend de l’exploitation ouverte.
 const draftKeyNow = () => draftKey('quick-work', 'nouveau');
@@ -62,7 +64,9 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
       doseTouched: false, equipmentId: '', note: '', startTime: '', showTime: false, filter: 'all', query: '', showMore: false, reason: '', needReason: false, error: '', skip: [], include: [],
       details: freshDetails(), showDetails: false, soilBase: '', otherMachine: false, unitTouched: false,
       // order : ordre de l'étape 2 figé (PF-16) ; fixed : parcelles venues du contexte, l'étape 2 est sautée (PF-17).
-      order: null, fixed: false, gpsId: '', gpsAccuracy: null};
+      order: null, fixed: false, gpsId: '', gpsAccuracy: null,
+      // suggested : source de la parcelle proposée (gps, planned, recent) ; suggestedId : sa parcelle ; foldOpen : « Produit, dose, notes » ouvert par l'utilisateur.
+      suggested: '', suggestedId: '', foldOpen: false};
   }
   function persist() {
     if (s.step < 2 || !s.type) return;
@@ -101,8 +105,13 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
   const badge = type => { const b = typeBadge(type); return html`<span class="wk-badge" data-family="${b.family}" aria-hidden="true">${raw(GLYPHS[b.family] || GLYPHS.other)}</span>`; };
   const chip = (attrs, label, on) => html`<button type="button" class="qw-pill${on ? ' is-on' : ''}" aria-pressed="${on ? 'true' : 'false'}" ${attrs}>${label}</button>`;
 
+  // Résumé des parcelles et du travail ; une parcelle proposée (et non choisie) porte la mention « suggérée ».
+  function summaryText() {
+    const text = draftSummary(state(), {...s, date: s.step === 3 ? dateOf() : '', today: todayIso()});
+    return isSuggested(s) && text ? `${text} · suggérée` : text;
+  }
   function headHtml() {
-    const summary = s.step > 1 ? draftSummary(state(), {...s, date: s.step === 3 ? dateOf() : '', today: todayIso()}) : '';
+    const summary = s.step > 1 ? summaryText() : '';
     return html`<div class="qw-head">
       <div class="qw-bar"><button type="button" class="qw-back" data-qw="back"${s.step > 1 && !s.pending ? '' : raw(' hidden')}>${raw(icon('back', {size: 18}))}Retour</button>
         <span class="qw-kicker" aria-hidden="true">Étape ${s.step} / 3</span>
@@ -126,6 +135,7 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     const tile = t => html`<button type="button" class="qw-tile${s.type === t.type ? ' is-on' : ''}" data-qw="type" data-type="${t.type}" aria-pressed="${s.type === t.type ? 'true' : 'false'}">${badge(t.type)}<b>${t.type}</b></button>`;
     return html`${resumeHtml()}${hasParcels() ? '' : noParcelHtml()}<div class="qw-tiles" role="group" aria-labelledby="qw-title">${top.map(tile)}
       <button type="button" class="qw-tile qw-other" data-qw="more" aria-expanded="${s.showMore ? 'true' : 'false'}"><span class="wk-badge" data-family="other" aria-hidden="true">${raw(icon('more', {size: 20}))}</span><b>Autre…</b></button></div>
+      <div class="qw-tools" role="group" aria-label="Dictée et assistant"><button type="button" class="qw-tool" data-action="voice-journal">${raw(icon('mic', {size: 22}))}<span>Dicter</span></button><button type="button" class="qw-tool" data-action="open-assistant">${raw(icon('sparkles', {size: 22}))}<span>Assistant</span></button></div>
       ${s.showMore ? html`<div class="qw-more">${more.length ? html`<div class="qw-tiles">${more.map(tile)}</div>` : ''}
         <label class="qw-field"><span>Autre type de travail</span><span class="qw-inline"><input id="qw-custom-type" autocomplete="off" placeholder="ex. Broyage" value="${s.customType}"><button type="button" class="button primary" data-qw="custom-type">OK</button></span></label>
         <div class="qw-field"><span id="qw-kind">Ce travail utilise (facultatif)</span><div class="qw-machines" role="group" aria-labelledby="qw-kind">${WORK_KINDS.map(([id, label]) => chip(html`data-qw="kind" data-kind="${id}"`, label, s.kind === id))}</div></div></div>` : ''}
@@ -427,27 +437,31 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     const c = cfg(), data = state();
     const products = productChoices(data, {type: s.type, kind: s.kind, culture: det().culture});
     const operator = det().operator ?? defaultsFor(s.type, data).operator;
+    // « Produit, dose, notes » : replié, ouvert de force pour un traitement sans produit (rien ne s'enregistre sans).
+    const mustOpen = foldMustOpen({needsProduct: !c.none && isSpray(), product: s.product});
     return html`<div class="qw-details">
       <div class="qw-field"><span id="qw-when">Quand ?</span><div class="qw-dates" role="group" aria-labelledby="qw-when">${DATES.map(([id, label]) => chip(html`data-qw="date" data-date="${id}"`, label, s.dateChoice === id))}</div>
         <input id="qw-custom-date" type="date" value="${s.customDate || todayIso()}"${s.dateChoice === 'custom' ? '' : raw(' hidden')} aria-label="Date du travail">
         <div id="qw-date-note">${dateNoteHtml()}</div>
         ${timeHtml()}</div>
       ${soilHtml()}${cultureHtml()}
+      <details class="qw-fold" id="qw-fold"${mustOpen || s.foldOpen ? raw(' open') : ''}><summary>Produit, dose, notes <small>facultatif</small></summary>
       ${templatesHtml()}
       <label class="qw-field"><span>${c.label}</span><input id="qw-product" value="${s.product}" placeholder="${c.placeholder}" autocomplete="off"${c.none ? '' : raw(' list="qw-products"')}>
         ${c.none ? '' : html`<datalist id="qw-products">${products.map(p => html`<option value="${p}"></option>`)}</datalist>`}</label>
       <div id="qw-sheet">${sheetHtml()}</div>
       ${sprayHtml()}
       ${isSpray() ? html`<label class="qw-field"><span>Opérateur</span><input id="qx-operator" data-qx="operator" value="${operator}" autocomplete="off"></label>` : ''}
-      <div id="qw-phyto">${phytoHtml()}</div>
-      <div id="qw-hedge-box">${hedgeHtml()}</div>
-      <div id="qw-closing">${closingHtml()}</div>
       ${c.none ? '' : html`<div class="qw-field"><span id="qw-dose-label">Dose</span><div class="qw-dose" role="group" aria-labelledby="qw-dose-label">
         <button type="button" class="qw-step" data-qw="dose" data-dir="-1" aria-label="Moins">−</button>
         <label class="qw-dose-value"><input id="qw-dose" inputmode="decimal" value="${s.dose === null ? '' : formatDose(s.dose, c.digits)}" placeholder="${dosePlaceholder()}" aria-label="Dose en ${s.doseUnit || c.unit}"><span>${s.doseUnit || c.unit}</span></label>
         <button type="button" class="qw-step" data-qw="dose" data-dir="1" aria-label="Plus">+</button></div>
         <div id="qw-units">${unitsHtml()}</div>
         <div id="qw-habit-box">${habitHtml()}</div><div id="qw-dose-warn">${doseWarnHtml()}</div></div>`}
+      </details>
+      <div id="qw-phyto">${phytoHtml()}</div>
+      <div id="qw-hedge-box">${hedgeHtml()}</div>
+      <div id="qw-closing">${closingHtml()}</div>
       ${harvestHtml()}
       <div id="qw-info" class="qw-info">${infoHtml()}</div>
       ${clientHtml()}
@@ -462,7 +476,9 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     if (s.step === 1) return '';
     const ready = s.step === 3 || s.parcelIds.length > 0;
     const label = s.step === 3 ? footLabel() : ready ? 'Continuer' : hasParcels() ? 'Choisissez au moins une parcelle' : 'Aucune parcelle';
-    return html`<div class="qw-foot"><button type="button" class="button primary qw-next" data-qw="next"${ready ? '' : raw(' disabled')}>${label}</button></div>`;
+    // Dictée et assistant dans la feuille, à côté d'Enregistrer (étape 3) ; le même appui long sur « + » ouvre la dictée.
+    const tools = s.step === 3 && !s.pending ? html`<button type="button" class="qw-icon-btn" data-action="voice-journal" aria-label="Dicter" title="Dicter">${raw(icon('mic', {size: 22}))}<span class="qw-icon-label">Dicter</span></button><button type="button" class="qw-icon-btn" data-action="open-assistant" aria-label="Assistant" title="Assistant">${raw(icon('sparkles', {size: 22}))}<span class="qw-icon-label">Assistant</span></button>` : '';
+    return html`<div class="qw-foot">${tools}<button type="button" class="button primary qw-next" data-qw="next"${ready ? '' : raw(' disabled')}>${label}</button></div>`;
   }
 
   function render({focus = ''} = {}) {
@@ -470,6 +486,7 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     if (!el) return;
     const body = s.step === 1 ? step1Html() : s.step === 2 ? step2Html() : step3Html();
     el.innerHTML = String(html`${headHtml()}<div class="qw-body">${body}</div>${footHtml()}`);
+    el.querySelector('#qw-fold')?.addEventListener('toggle', event => { s.foldOpen = event.currentTarget.open; });
     // Changement d'étape annoncé (la barre de progression est décorative) (PF-22).
     if (el.dataset.step !== String(s.step) || !announced) announce(`Étape ${s.step} sur 3 : ${TITLES[s.step - 1]}${s.step === 2 ? `. ${countText()}` : ''}`);
     el.dataset.step = String(s.step);
@@ -733,7 +750,18 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     if (step === 2) s.order = null;
     s.step = step; s.error = ''; if (step === 3) { applyPrefill(); prefillCulture(); } persist(); render(); }
   // Après le choix du type : parcelles déjà connues par le contexte (fiche, carte, terrain), on passe aux détails (PF-17).
-  const afterType = () => go(s.fixed && s.parcelIds.length ? 3 : 2);
+  // Parcelle proposée après le choix du type, sans parcelle venue du contexte ni du GPS : prévu du jour, puis dernière utilisée.
+  // Affichée comme « suggérée » : l'enregistrement se fait sur elle directement, « Annuler » du toast la défait.
+  function suggestParcel() {
+    if (s.fixed || s.parcelIds.length) return;
+    const data = state(), today = todayIso();
+    const recent = live(data.interventions).filter(w => w.parcelId && !isPending(w)).sort((a, b) => String(b.date || b.plannedDate || '').localeCompare(String(a.date || a.plannedDate || '')))[0];
+    const plan = quickStartPlan({plannedIds: [...plannedToday(data, {type: s.type, today, date: dateOf()}).parcelIds], recentId: recent?.parcelId || null,
+      liveIds: live(data.parcelles).filter(p => !p.archived).map(p => p.id)});
+    if (!plan.parcelIds.length) return;
+    s.parcelIds = plan.parcelIds; s.suggested = plan.source; s.suggestedId = plan.parcelIds[0];
+  }
+  const afterType = () => { suggestParcel(); go(afterTypeStep(s)); };
   // Semis : culture de la rotation de la campagne, sinon celle de la parcelle, si toutes les parcelles choisies l'ont.
   function prefillCulture() {
     if (family() !== 'seed' || det().culture) return;
@@ -781,7 +809,7 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     setBox('#qw-full-box', fullHtml());
     if (s.step === 3) {
       setBox('#qw-date-note', dateNoteHtml());
-      const summary = root()?.querySelector('#qw-summary-text'), text = draftSummary(state(), {...s, date: dateOf(), today: todayIso()});
+      const summary = root()?.querySelector('#qw-summary-text'), text = summaryText();
       if (summary && summary.textContent !== text) summary.textContent = text;
       const button = root()?.querySelector('.qw-next'); if (button && button.textContent !== footLabel()) button.textContent = footLabel();
     }
@@ -951,7 +979,7 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
 
   // Ouvre la feuille (en-tête de modal() masqué, écouteurs posés) sans encore rien afficher dedans.
   function mount() {
-    modal('Ajouter', '', '<div class="qw" data-step="1"></div><p class="sr-only" id="qw-live" role="status" aria-live="polite"></p>', '', 'quick-work-sheet');
+    modal('Nouveau travail', '', '<div class="qw" data-step="1"></div><p class="sr-only" id="qw-live" role="status" aria-live="polite"></p>', '', 'quick-work-sheet');
     announced = false;
     const el = root();
     if (!el) return null;
@@ -992,7 +1020,7 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     else if (!parcelIds.length) {
       // Parcelle sous les pieds (GPS précis et récent), comme l'ancienne saisie « J'ai fait » : signalée, jamais muette.
       const located = rankParcels(state(), {gps: gps()});
-      if (located.reason === 'gps' && located.selectedId) { s.parcelIds = [located.selectedId]; s.gpsId = located.selectedId; s.gpsAccuracy = located.accuracy; }
+      if (located.reason === 'gps' && located.selectedId) { s.parcelIds = [located.selectedId]; s.gpsId = located.selectedId; s.gpsAccuracy = located.accuracy; s.suggested = 'gps'; s.suggestedId = located.selectedId; }
     }
     if (!mount()) return;
     if (saved?.grazing) grazing.start({type: saved.type, entry: saved.grazing.entry, screen: saved.grazing.screen, workId: saved.grazing.workId});

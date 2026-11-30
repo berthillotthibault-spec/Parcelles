@@ -9,8 +9,19 @@ import {moveGrazingLot, endGrazingSession, grazingReentryAlert} from './grazing-
 import {filterAnimals} from './herd.js';
 import {longOpenLots} from './grazing.js';
 import {herdWatch} from './herd-watch.js';
+import {foldRows, splitUpcoming} from './herd-refonte-model.js';
 
 const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
+// « Autres outils » (repliés) : les mêmes outils que le menu Outils de l'appli, sans en retirer.
+const MORE_TOOLS = [
+  ['open-herd-health', 'Carnet sanitaire', 'Soins, délais d’attente et prophylaxie'],
+  ['open-forage', 'Bilan fourrager', 'Stocks en t MS, besoins d’hivernage et coupes d’herbe'],
+  ['open-herd-economics', 'Atelier bovin', 'Marge, UGB et coût de l’herbe'],
+  ['open-herd-import', 'Import CSV', 'Inventaire du portail éleveur (BDNI)'],
+];
+// Ligne « À venir » (même bouton, mêmes data-action qu'avant).
+const eventRow = e => html`<button type="button" class="herd-event" data-action="${e.action}"${e.id ? html` data-id="${e.id}"` : ''}>
+          ${dayBlock(e.date)}<span class="herd-event-text"><b>${e.title}</b>${e.sub ? html`<small>${e.sub}</small>` : ''}</span></button>`;
 const dayBlock = iso => {
   const d = new Date(`${iso}T12:00:00`);
   return html`<span class="herd-date"><small>${d.toLocaleDateString('fr-FR', {weekday: 'short'}).replace('.', '')}</small><b>${d.getDate()}</b></span>`;
@@ -24,6 +35,9 @@ export function createHerdHomeUI({store, state, modal, closeModal, toast, todayI
     if (!root) return;
     const data = state(), today = todayIso();
     const lots = herdLots(data, {today}), inside = animalsInside(data, {today}), upcoming = herdUpcoming(data, {today});
+    // Plein champ : premier événement dans la tuile « Maintenant » ; Terroir épuré + : liste complète.
+    const champ = doc.documentElement?.dataset?.style === 'champ';
+    const {now, rest} = splitUpcoming(upcoming, {champ}), shownEvents = foldRows(rest, 2);
     const long = new Set(longOpenLots(data, {date: today}).map(l => l.id));
     let watch = [];
     try {watch = herdWatch(data, {today});} catch {watch = [];}
@@ -44,36 +58,47 @@ export function createHerdHomeUI({store, state, modal, closeModal, toast, todayI
       });
     }
     const summary = doc.getElementById('herd-summary');
-    if (summary) summary.textContent = herdHeadline(data, {today});
+    // Sous-titre de la maquette : « 62 têtes · 2 lots au pré · 3 vêlages attendus » ; sans animal, le libellé d'avant.
+    const out = lots.reduce((sum, l) => sum + l.n, 0), total = out + inside.length;
+    const calvings = upcoming.filter(e => e.title.startsWith('Vêlage')).length;
+    if (summary) summary.textContent = total ? `${plural(total, 'tête', 'têtes')} · ${plural(lots.length, 'lot au pré', 'lots au pré')} · ${plural(calvings, 'vêlage attendu', 'vêlages attendus')}` : herdHeadline(data, {today});
     root.innerHTML = String(html`
+      <div class="herd-top"><button type="button" class="text-button herd-register" data-action="open-herd">Registre complet</button></div>
+      ${now ? html`<section class="herd-now" aria-labelledby="herd-now-title"><p class="herd-now-kicker" id="herd-now-title">Maintenant</p>
+        <b class="herd-now-title">${now.title}</b>${now.sub ? html`<small class="herd-now-sub">${now.sub}</small>` : ''}
+        <button type="button" class="herd-now-button" data-action="${now.action}"${now.id ? html` data-id="${now.id}"` : ''}>Ouvrir</button></section>` : ''}
       <div class="herd-actions" role="group" aria-label="Actions rapides">
         <button type="button" class="herd-action" data-action="herd-pick" data-kind="calving">${raw(icon('herd', {size: 22}))}<b>Vêlage</b><small>Naissance</small></button>
         <button type="button" class="herd-action" data-action="open-herd-health">${raw(icon('shield', {size: 22}))}<b>Soin</b><small>Traitement</small></button>
         <button type="button" class="herd-action" data-action="herd-pick" data-kind="weighing">${raw(icon('ruler', {size: 22}))}<b>Pesée</b><small>Poids</small></button>
       </div>
       <section class="herd-section" aria-labelledby="herd-lots-title"><h2 id="herd-lots-title" class="herd-h" tabindex="-1">Lots</h2>
-        ${lots.length ? lots.map(l => html`<article class="herd-lot">
+        ${lots.length ? lots.map(l => html`<article class="herd-lot herd-lot-row"><div class="herd-lot-main">
           <div class="herd-lot-head"><span class="herd-badge is-out"><b>${l.n}</b><small>${l.n > 1 ? 'têtes' : 'tête'}</small></span>
             <span class="herd-lot-text"><b>${l.name}</b><small>${l.parcelName} · depuis le ${new Date(`${l.startDate}T12:00:00`).toLocaleDateString('fr-FR', {day: 'numeric', month: 'short'})}</small></span></div>
           <p class="herd-lot-days">Jour ${l.days} au pré</p>
           ${long.has(l.id) ? html`<p class="herd-lot-days">Ouvert depuis longtemps : encore au pré ? <button type="button" class="text-button" data-herd-still="${l.id}">Toujours là</button></p>` : ''}
-          <button type="button" class="herd-lot-button" data-action="herd-move" data-id="${l.id}">Déplacer le lot</button></article>`)
+          </div><button type="button" class="herd-lot-button" data-action="herd-move" data-id="${l.id}">Déplacer le lot</button></article>`)
         : html`<p class="herd-empty">Aucun lot au pré.</p>`}
-        ${inside.length ? html`<article class="herd-lot">
+        ${inside.length ? html`<article class="herd-lot herd-lot-row"><div class="herd-lot-main">
           <div class="herd-lot-head"><span class="herd-badge"><b>${inside.length}</b><small>${inside.length > 1 ? 'têtes' : 'tête'}</small></span>
             <span class="herd-lot-text"><b>Au bâtiment</b><small>${plural(inside.length, 'animal enregistré', 'animaux enregistrés')} hors d’un lot au pré</small></span></div>
-          <button type="button" class="herd-lot-button" data-action="new-grazing">Mettre au pré</button></article>` : ''}
+          </div><button type="button" class="herd-lot-button" data-action="new-grazing">Mettre au pré</button></article>` : ''}
       </section>
-      <section class="herd-section" aria-labelledby="herd-next-title"><h2 id="herd-next-title" class="herd-h">À venir</h2>
-        ${upcoming.length ? html`<div class="herd-events">${upcoming.map(e => html`<button type="button" class="herd-event" data-action="${e.action}"${e.id ? html` data-id="${e.id}"` : ''}>
-          ${dayBlock(e.date)}<span class="herd-event-text"><b>${e.title}</b>${e.sub ? html`<small>${e.sub}</small>` : ''}</span></button>`)}</div>`
+      <section class="herd-section" aria-labelledby="herd-next-title"><h2 id="herd-next-title" class="herd-h">À venir <small class="herd-h-note">· 14 jours</small></h2>
+        ${upcoming.length ? html`<div class="herd-events">${shownEvents.visible.map(eventRow)}</div>
+        ${shownEvents.hidden ? html`<details class="herd-fold"><summary>+ ${plural(shownEvents.hidden, 'autre', 'autres')}</summary><div class="herd-events">${rest.slice(2).map(eventRow)}</div></details>` : ''}`
         : html`<p class="herd-empty">Rien de prévu dans les 14 prochains jours.</p>`}
       </section>
-      ${animalsToWatch.length ? html`<section class="herd-section" aria-labelledby="herd-watch-title"><h2 id="herd-watch-title" class="herd-h">À surveiller</h2>
+      ${animalsToWatch.length ? html`<details class="herd-section herd-fold" aria-labelledby="herd-watch-title"><summary id="herd-watch-title" class="herd-h">À surveiller · ${plural(animalsToWatch.length, 'animal', 'animaux')}</summary>
         <div class="herd-events">${animalsToWatch.slice(0, 5).map(([w, ...more]) => html`<button type="button" class="herd-event herd-watch is-${w.level}" data-action="open-herd-animal" data-id="${w.animalId}"><span class="herd-event-text"><b>${w.label}</b><small>${w.text.slice(w.label.length + 3)}${more.length ? ` (+ ${plural(more.length, 'autre point', 'autres points')})` : ''}</small></span></button>`)}</div>
         ${animalsToWatch.length > 5 ? html`<p class="herd-empty">Et ${plural(animalsToWatch.length - 5, 'autre animal', 'autres animaux')} dans le registre complet.</p>` : ''}
-        <p class="herd-empty">Repères indicatifs tirés de vos vêlages, inséminations, pesées et soins.</p></section>` : ''}
-      <p class="herd-more"><button type="button" class="text-button" data-action="open-herd">Ouvrir le registre complet</button><button type="button" class="text-button" data-action="open-grazing">Tout le pâturage</button></p>`);
+        <p class="herd-empty">Repères indicatifs tirés de vos vêlages, inséminations, pesées et soins.</p></details>` : html`<details class="herd-section herd-fold" aria-labelledby="herd-watch-title"><summary id="herd-watch-title" class="herd-h">À surveiller · aucun</summary><p class="herd-empty">Aucun repère à signaler.</p></details>`}
+      <details class="herd-section herd-fold herd-tools" aria-labelledby="herd-tools-title"><summary id="herd-tools-title" class="herd-h">Autres outils · ${2 + MORE_TOOLS.length}</summary>
+        <div class="herd-events"><button type="button" class="herd-event" data-action="open-herd"><span class="herd-event-text"><b>Registre complet</b><small>Tous les animaux, fiches et imports</small></span><span aria-hidden="true">›</span></button>
+        <button type="button" class="herd-event" data-action="open-grazing"><span class="herd-event-text"><b>Tout le pâturage</b><small>Lots, parcelles et rotations</small></span><span aria-hidden="true">›</span></button>
+        ${MORE_TOOLS.map(([action, title, desc]) => html`<button type="button" class="herd-event" data-action="${action}"><span class="herd-event-text"><b>${title}</b><small>${desc}</small></span><span aria-hidden="true">›</span></button>`)}</div>
+      </details>`);
   }
 
   function openMove(sessionId) {

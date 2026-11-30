@@ -20,7 +20,7 @@ import {workCosts, estimatedCostPatch} from './costs.js';
 import {requiredStock} from './work-effects.js';
 import {harvestCampaign} from './harvest-traceability.js';
 
-export const QUICK_STEP_TYPES = 8;
+export const QUICK_STEP_TYPES = 10;
 export const BASE_TYPES = ['Semis', 'Traitement', 'Fertilisation', 'Travail du sol', 'Récolte', 'Fauche', 'Pâturage', 'Observation'];
 // Vrais gestes d'animaux : liste fermée, jamais typeFamily (la famille « graze » mêle clôture, abreuvoir et troupeau)
 // ni /patur/ (« Broyage pâture » n'a pas d'animaux). Sert au « + », à finish-work, au formulaire et à l'assistant.
@@ -61,7 +61,7 @@ export function typeBadge(type) {
 
 /**
  * Types proposés : les plus utilisés sur 90 jours d'abord, puis le classement habituel (rankTypes),
- * complétés par les types courants. Les 8 premiers sont des tuiles, le reste est derrière « Autre… ».
+ * complétés par les types courants. Les 10 premiers sont des tuiles, le reste est derrière « Autre… ».
  * @param {any} data @param {{today: string, limit?: number}} options
  */
 export function orderedWorkTypes(data, {today, limit = QUICK_STEP_TYPES}) {

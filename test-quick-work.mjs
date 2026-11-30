@@ -42,9 +42,11 @@ const data = () => ({
   grazingSessions: [], materiels: [{id: 'm1', nom: 'Pulvé'}], templates: []
 });
 
-test('types : usage sur 90 jours d’abord, 8 tuiles, le reste derrière « Autre… »', () => {
+test('types : usage sur 90 jours d’abord, 10 tuiles, le reste derrière « Autre… »', () => {
   const {top, more} = orderedWorkTypes(data(), {today: TODAY});
-  assert.equal(top.length, 8);
+  // Refonte : jusqu'à 10 tuiles (QUICK_STEP_TYPES). Le jeu de test ne compte que 9 types (Pâturage absent sans module Élevage).
+  assert.ok(top.length <= 10);
+  assert.equal(top.length, 9);
   assert.equal(top[0].type, 'Traitement');
   assert.ok(top.some(t => t.type === 'Observation') || more.some(t => t.type === 'Observation'));
   assert.deepEqual(typeBadge('Traitement'), {ab: 'Tr', family: 'spray'});

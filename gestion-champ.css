@@ -1,0 +1,46 @@
+/* Refonte, appli gestion, style B (Plein champ) : règles scopées html[data-style="champ"], couche overrides.
+   Toujours sombre. Cibles : 56 px minimum. Jetons seulement. */
+@layer overrides{
+html[data-style="champ"] .gr-home{display:grid;gap:14px;padding-block:6px 20px}
+html[data-style="champ"] .gr-hero{background:var(--surface);border:2px solid var(--brand);border-radius:16px;padding:16px;margin:0}
+html[data-style="champ"] .gr-hero.is-negative{border-color:var(--danger)}
+html[data-style="champ"] .gr-kicker{margin:0;font-family:var(--font-mono);font-size:12px;line-height:16px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-secondary)}
+html[data-style="champ"] .gr-big{display:block;margin-top:6px;font-family:var(--font-display);font-weight:700;font-size:44px;line-height:48px;color:var(--text-primary);overflow-wrap:anywhere}
+html[data-style="champ"] .gr-hero.is-negative .gr-big{color:var(--danger)}
+html[data-style="champ"] .gr-sub{margin:6px 0 14px;font-size:15px;line-height:22px;color:var(--text-secondary)}
+html[data-style="champ"] .gr-cta-btn{width:100%;min-height:56px;border-radius:16px;font-family:var(--font-display);font-weight:700}
+html[data-style="champ"] .gr-h{margin:4px 0 8px;font-family:var(--font-mono);font-size:12px;line-height:16px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-secondary);font-weight:500}
+html[data-style="champ"] .gr-section-link{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:56px;padding:0 4px;border:0;background:transparent;color:var(--text-primary);font-family:var(--font-display);font-weight:700;font-size:16px;text-align:left;cursor:pointer}
+html[data-style="champ"] .gr-list{display:grid;gap:8px}
+html[data-style="champ"] .gr-alert,html[data-style="champ"] .gr-tool,html[data-style="champ"] .gr-more summary{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;padding:10px 14px;border:1px solid var(--border);border-radius:14px;background:var(--surface);color:var(--text-primary);font:inherit;text-align:left;cursor:pointer;list-style:none}
+html[data-style="champ"] .gr-alert.is-danger{border-color:var(--danger)}
+html[data-style="champ"] .gr-alert.is-warning{border-color:var(--warning)}
+html[data-style="champ"] .gr-alert-mark,html[data-style="champ"] .gr-tool-ico{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;width:40px;height:40px;border-radius:12px;background:var(--surface-secondary);color:var(--brand)}
+html[data-style="champ"] .gr-alert-text,html[data-style="champ"] .gr-tool-text,html[data-style="champ"] .gr-more summary>span:nth-child(2){display:grid;flex:1 1 auto;gap:2px;min-width:0}
+html[data-style="champ"] .gr-alert strong,html[data-style="champ"] .gr-tool strong,html[data-style="champ"] .gr-more summary strong{font-family:var(--font-display);font-weight:700;font-size:16px}
+html[data-style="champ"] .gr-alert small,html[data-style="champ"] .gr-tool small,html[data-style="champ"] .gr-more summary small{font-family:var(--font-mono);font-size:12px;line-height:16px;color:var(--text-secondary);overflow-wrap:anywhere}
+html[data-style="champ"] .gr-chev{color:var(--text-tertiary);font-size:20px}
+html[data-style="champ"] .gr-calm{display:flex;align-items:center;gap:8px;margin:0;color:var(--text-secondary);font-size:15px}
+html[data-style="champ"] .gr-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
+html[data-style="champ"] .gr-tile{display:flex;flex-direction:column;gap:2px;min-width:0;padding:12px;border:1px solid var(--border);border-radius:14px;background:var(--surface)}
+html[data-style="champ"] .gr-tile strong{font-family:var(--font-mono);font-size:15px;line-height:20px;overflow-wrap:anywhere}
+html[data-style="champ"] .gr-tile small{font-size:12px;line-height:16px;color:var(--text-secondary)}
+html[data-style="champ"] .gr-more summary::-webkit-details-marker{display:none}
+html[data-style="champ"] .gr-more summary::after{content:none;display:none}
+html[data-style="champ"] .gr-more[open] summary{margin-bottom:8px}
+html[data-style="champ"] .gr-other-apps{margin-top:8px}
+html[data-style="champ"] .gr-cta{margin:14px 0}
+html[data-style="champ"] .gr-cta .button{width:100%;min-height:56px;border-radius:16px}
+@media (max-width:360px){html[data-style="champ"] .gr-tiles{grid-template-columns:1fr}}
+}
+
+@layer overrides{
+/* Gestion · correctifs des écrans secondaires (passe 5) : onglets sur la couleur du style, cibles 56 px dans l'appli. */
+html[data-style="champ"][data-app="gestion"] .app-nav{--app-color:var(--brand)}
+html[data-style="champ"][data-app="gestion"] .modal button:not(.why-button),html[data-style="champ"][data-app="gestion"] .modal a.button{min-height:56px}
+html[data-style="champ"][data-app="gestion"] .modal select,html[data-style="champ"][data-app="gestion"] .modal input:not([type="checkbox"]):not([type="radio"]){min-height:56px}
+html[data-style="champ"][data-app="gestion"] .modal .why-button{position:relative}
+html[data-style="champ"][data-app="gestion"] .modal .why-button::after{content:"";position:absolute;inset:-16px;border-radius:50%}
+html[data-style="champ"][data-app="gestion"] .app-return{min-height:56px}
+html[data-style="champ"][data-app="gestion"] .modal .tr-app-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:1 1 100%;padding:0;border:0;background:transparent;box-shadow:none}
+}

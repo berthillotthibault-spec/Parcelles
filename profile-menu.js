@@ -12,7 +12,10 @@
 export const EXTRA_ITEMS = {
   planning: {id: 'planning', title: 'Planning', desc: 'À faire, semaine, calendrier et chantiers', view: 'work', icon: 'calendar'},
   gloves: {id: 'gloves', title: 'Mode gants', desc: 'Boutons encore plus grands · dans Personnaliser', action: 'personalize', icon: 'settings'},
-  personalize: {id: 'personalize', title: 'Personnaliser', desc: 'Accueil, raccourcis et activités', action: 'personalize', icon: 'settings'}
+  personalize: {id: 'personalize', title: 'Personnaliser', desc: 'Accueil, raccourcis et activités', action: 'personalize', icon: 'settings'},
+  // Refonte : la cloche de l’en-tête disparaît en style Terroir épuré + ; les notifications passent ici.
+  notifications: {id: 'notifications', title: 'Notifications', desc: 'Alertes à surveiller', action: 'open-notifications', icon: 'bell'},
+  network: {id: 'network', title: 'Synchronisation', desc: 'État de la connexion et des données', action: 'network-details', icon: 'cloud'}
 };
 
 /** Libellés revus pour le menu (l'action reste la même). */
@@ -24,7 +27,7 @@ export const RENAMES = {
 
 /** Groupes du menu, dans l'ordre : actions de MORE_CATEGORIES ou clés d'EXTRA_ITEMS. */
 export const PROFILE_GROUPS = [
-  {id: 'farm', title: 'Exploitation', ids: ['open-equipment', 'open-stock', 'open-rotations', 'open-seeds', 'open-soil-analyses', 'open-hedges',
+  {id: 'farm', title: 'Exploitation', ids: ['open-materiel-hub', 'open-equipment', 'open-stock', 'open-rotations', 'open-seeds', 'open-soil-analyses', 'open-hedges',
     'open-grazing', 'open-herd', 'open-herd-health', 'open-forage', 'open-observations', 'planning', 'open-calendar', 'open-templates', 'open-itinerary', 'open-day-route',
     'open-team-work', 'open-weather', 'open-field-mode', 'open-chantiers', 'open-public-works']},
   {id: 'management', title: 'Gestion', ids: ['open-clients', 'open-invoices', 'open-statistics', 'open-treasury', 'open-crop-margins',
@@ -32,7 +35,7 @@ export const PROFILE_GROUPS = [
     'open-documents', 'open-accounting-export', 'open-reports', 'open-messages', 'open-green-indicators']},
   {id: 'rules', title: 'Réglementaire', ids: ['open-traceability', 'open-phyto-register', 'open-phyto-catalog', 'open-nitrogen', 'open-covers',
     'open-pac', 'open-parcel-check', 'open-compliance']},
-  {id: 'settings', title: 'Réglages', ids: ['open-assistant', 'open-automations', 'open-integrations', 'open-farm', 'new-machine-mission',
+  {id: 'settings', title: 'Réglages', ids: ['notifications', 'network', 'open-assistant', 'open-automations', 'open-integrations', 'open-farm', 'new-machine-mission',
     'open-telepac-import', 'open-regulated-ops', 'open-team-roles', 'open-account', 'open-data-center', 'open-log', 'gloves', 'personalize',
     'open-settings', 'open-privacy', 'open-app-lock', 'open-advanced-tools', 'open-help']}
 ];

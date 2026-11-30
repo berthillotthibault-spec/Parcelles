@@ -139,6 +139,8 @@ html.theme-dark .small-button.danger{color:var(--danger);border-color:color-mix(
 
 /* ---------- Aujourd'hui ---------- */
 .today-page{gap:0}
+/* Titre de l’accueil sans salutation (refonte 10.41) : gardé pour les lecteurs d’écran, invisible à l’écran. */
+.today-title-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .today-welcome{display:block}
 .today-welcome h1{font-size:44px;line-height:1.05;margin:8px 0 6px}
 .today-welcome p#today-subtitle{margin:0;font-size:16px;color:var(--text-secondary);text-wrap:pretty}
@@ -297,6 +299,7 @@ html.theme-dark .small-button.danger{color:var(--danger);border-color:color-mix(
 .theme-dark .next-action-card.is-overdue small{color:var(--c-salmon)}
 .theme-dark .next-action-card .cockpit-actions .next-done{background:var(--c-mint);border-color:var(--c-mint);color:var(--c-forest)}
 .theme-dark .next-action-card .cockpit-actions .button.secondary{color:var(--c-night-text);border-color:rgba(255,255,255,.3)}
+.theme-dark .next-action-card .cockpit-actions .button.secondary.next-done{background:var(--c-mint);border-color:var(--c-mint);color:var(--c-forest)}
 .today-summary button.summary-card{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}
 .today-summary button.summary-card:hover{border-color:var(--c-sand)}
 .today-grid [data-home-card="recent"] .stack-list>.activity-row{justify-content:flex-start}
@@ -407,10 +410,13 @@ html.theme-dark .small-button.danger{color:var(--danger);border-color:color-mix(
   #view-parcel .parcel-detail-page{padding:0 0 170px}
   #view-parcel .detail-topbar,#view-parcel .detail-hero{background:color-mix(in srgb,var(--crop) 22%,var(--bg));margin:0;padding-left:max(20px,var(--safe-left));padding-right:max(20px,var(--safe-right))}
   #view-parcel .detail-topbar{padding-top:calc(8px + var(--safe-top));padding-bottom:0}
+  #view-parcel .detail-top-actions{gap:6px;align-items:center}
+  #view-parcel .detail-top-actions .profile-chip{width:40px;height:40px;min-width:40px;padding:0;border-radius:20px;border:0;background:var(--surface-secondary);color:var(--text-primary);font:700 14px/1 var(--font-sans);display:inline-grid;place-items:center}
   #view-parcel .detail-hero{padding-top:22px;padding-bottom:20px}
   #view-parcel .detail-tabs,#view-parcel .detail-body{padding-left:max(20px,var(--safe-left));padding-right:max(20px,var(--safe-right))}
 }
 .detail-topbar{margin-bottom:0}
+@media(min-width:1024px){#view-parcel .detail-global{display:none}}
 .back-button{height:36px;min-height:36px;padding:0 14px 0 8px;border-radius:18px;background:rgba(255,255,255,.7);color:var(--text-primary);font-size:14px;font-weight:600;gap:2px}
 .theme-dark .back-button{background:rgba(0,0,0,.25)}
 #view-more-category .back-button{background:var(--surface-tertiary)}
@@ -588,6 +594,8 @@ html.theme-dark .small-button.danger{color:var(--danger);border-color:color-mix(
 .modal-header p{font-size:13px;color:var(--text-secondary);margin-top:2px;line-height:1.5}
 .modal-close{width:32px;height:32px;border-radius:16px;background:var(--surface-secondary);color:var(--text-secondary);font-size:16px;display:grid;place-items:center}
 .modal-close .ui-icon{width:16px;height:16px}
+/* Focus donné par programme à l'ouverture : pas d'anneau ; l'anneau revient dès la première touche (clavier). */
+.modal-close[data-init-focus]:focus-visible{outline:0;box-shadow:none}
 .modal-body{padding:8px 20px 16px}
 .modal-footer{border-top:0;padding:8px 20px calc(14px + var(--safe-bottom));gap:8px;background:var(--surface)}
 .modal-footer .button{min-height:48px;height:48px;border-radius:24px;font-size:15px}
@@ -2468,9 +2476,9 @@ html[data-map-mode] .map-whereami,.map-whereami.hidden{display:none}
 .detail-hero.has-shape>*{grid-column:1}
 .detail-hero.has-shape::before{grid-column:1}
 /* La 3e ligne absorbe la hauteur de la silhouette : pastille contre le titre. */
-.detail-hero.has-shape{grid-template-rows:min-content min-content 1fr}
+.detail-hero.has-shape{grid-template-rows:auto}
 .detail-hero.has-shape .detail-subtitle{align-self:start}
-.detail-hero .hero-shape{grid-column:2;grid-row:1/span 3;align-self:center;width:112px;height:112px}
+.detail-hero .hero-shape{grid-column:2;grid-row:1/-1;align-self:center;width:112px;height:112px}
 .detail-hero .hero-shape svg{width:100%;height:100%;display:block}
 .detail-hero .hero-shape path{fill:var(--crop);fill-opacity:.85;stroke:color-mix(in srgb,var(--crop) 70%,var(--text-primary));stroke-width:1.5;stroke-linejoin:round}
 .hero-rotation{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;max-width:460px}
@@ -3140,7 +3148,8 @@ body.gloves .pm-dark,body.gloves .pm-group .menu-row{min-height:70px}
 @layer theme{
 .modal.quick-work-sheet{background:var(--bg)}
 .modal.quick-work-sheet>.modal-header{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);padding:0;border:0}
-.modal.quick-work-sheet>.modal-body{padding:0}
+.modal.quick-work-sheet{display:flex;flex-direction:column}
+.modal.quick-work-sheet>.modal-body{padding:0;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
 .qw{display:flex;flex-direction:column;min-height:0}
 .qw-head{display:grid;gap:12px;padding:8px 20px 12px}
 .qw-bar{display:flex;align-items:center;justify-content:space-between;gap:10px}
@@ -3154,7 +3163,7 @@ body.gloves .pm-dark,body.gloves .pm-group .menu-row{min-height:70px}
 .qw-title{margin:2px 0 0;font:400 34px/1.05 var(--font-serif);color:var(--text-primary)}
 .qw-summary{margin:0;font-size:var(--fs-label);font-weight:600;color:var(--muted-text)}
 .qw-body{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:4px 20px 16px}
-.qw-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.qw-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .qw-tile{display:flex;align-items:center;gap:12px;min-width:0;min-height:68px;padding:14px;border:2px solid var(--border-subtle);border-radius:16px;background:var(--surface);color:var(--text-primary);font:inherit;text-align:left;cursor:pointer}
 .qw-tile b{min-width:0;font-size:var(--fs-body);line-height:1.15;overflow-wrap:anywhere;hyphens:auto}
 .qw-tile.is-on{background:var(--brand-soft);border-color:var(--brand)}
@@ -3226,6 +3235,8 @@ html[data-role="viewer"] [data-action="new-work"]{display:none!important}
 .qw-next:disabled{background:var(--text-secondary);border-color:var(--text-secondary);color:var(--on-brand);opacity:1}
 .qw :focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 body.gloves .qw-tile,body.gloves .qw-parcel{min-height:76px}
+/* Gants (texte agrandi) : deux colonnes sur téléphone, sinon « Désherbage » et « Traitement » débordent de leur tuile. */
+@media (max-width:720px){body.gloves .qw-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 body.gloves .qw-step{width:68px;height:68px}
 body.gloves .qw-next{min-height:68px}
 /* Lot 4 : compte des cochées, GPS, aucune parcelle, date, heure, ordinateur et sombre (PF-16, PF-17, PF-20, PF-22) */
@@ -3273,6 +3284,137 @@ html:not(.home-phone-compact) .home-late-slot,html:not(.home-phone-compact) .hom
 .home-row-main .wk-badge{width:32px;height:32px;border-radius:10px;font-size:var(--fs-caption)}
 .home-row-more{flex:none;width:48px;border:0;background:none;color:var(--text-secondary);font:700 16px var(--font-sans);letter-spacing:.05em;cursor:pointer}
 .home-empty{margin:0;padding:12px 0;color:var(--text-secondary)}
+/* Accueil refonte (A) : profil doublon retiré, « Ce matin » sans carte sombre, titre de la liste du jour masqué, chevrons du repli uniques. */
+html[data-style="terroir"] .today-profile-chip{display:none}
+html[data-style="terroir"] .today-grid .weather-card{background:none;color:inherit;border:0;padding:0;margin-top:12px;box-shadow:none}
+html[data-style="terroir"] .today-grid .weather-card>.panel-heading{display:none}
+html[data-style="terroir"] .ws-a .ws-scale-now{display:none}
+.today-grid [data-home-card="today"] .panel-heading h2{display:none}
+html[data-style="terroir"] .home-more-summary>.home-chevron{display:none}
+/* Accueil, style A « Terroir épuré + » : bloc « Ce matin » (home-weather-strip.js, renderWeatherStripA). */
+html[data-style="terroir"] .ws-a{padding:10px 0;display:grid;gap:6px;color:var(--text-primary)}
+html[data-style="terroir"] .ws-a-head{display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;flex-wrap:wrap;font:500 13px/18px var(--font-sans);color:var(--text-secondary)}
+html[data-style="terroir"] .ws-kicker{font-weight:600;letter-spacing:.06em}
+html[data-style="terroir"] .ws-a .ws-sentence{margin:0;font-family:var(--font-serif);font-weight:400;font-size:22px;line-height:27px;color:var(--text-primary)}
+html[data-style="terroir"] .ws-a .ws-note{margin:0;font:400 13px/18px var(--font-sans);color:var(--text-secondary)}
+html[data-style="terroir"] .ws-a .ws-slot{display:grid;gap:6px;padding-top:4px}
+html[data-style="terroir"] .ws-a .ws-slot-head{display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;flex-wrap:wrap;font:600 13px/18px var(--font-sans)}
+html[data-style="terroir"] .ws-a .ws-slot-label{color:var(--text-primary)}
+html[data-style="terroir"] .ws-a .ws-slot-value{color:var(--brand);font-weight:600}
+html[data-style="terroir"] .ws-a .ws-track{position:relative;height:10px;margin:6px 0 0;border-radius:5px;background:var(--track, var(--surface-tertiary))}
+html[data-style="terroir"] .ws-a .ws-window{position:absolute;top:0;bottom:0;border-radius:5px;background:var(--brand)}
+html[data-style="terroir"] .ws-a .ws-now{position:absolute;top:-6px;width:2px;height:22px;margin-left:-1px;border-radius:1px;background:var(--text-primary)}
+html[data-style="terroir"] .ws-a .ws-dot{position:absolute;top:-1px;width:12px;height:12px;margin-left:-6px;box-sizing:border-box;border-radius:50%;border:2px solid var(--text-primary);background:var(--surface)}
+html[data-style="terroir"] .ws-a .ws-scale{position:relative;height:18px;font:600 13px/18px var(--font-sans);color:var(--text-primary)}
+html[data-style="terroir"] .ws-a .ws-scale-start{position:absolute;left:0}
+html[data-style="terroir"] .ws-a .ws-scale-end{position:absolute;right:0}
+html[data-style="terroir"] .ws-a .ws-scale-now{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+html[data-style="terroir"] .ws-a.ws-empty{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+html[data-style="terroir"] .ws-a.ws-empty .ws-sentence{font-size:15px;line-height:20px;font-family:var(--font-sans);color:var(--text-secondary);margin:0;flex:1 1 220px}
+html[data-style="terroir"] .ws-a .ws-refresh{min-height:var(--a11y-hit, 48px);padding:0 16px}
+/* Accueil A sur téléphone (refonte 10.41, sans salutation) : « Ce matin » compact, « À faire aujourd’hui » juste dessous ;
+   « Actualisé » et « Planning › » restent présents, sur une seule ligne et sans filet. */
+@media (max-width:1023px){
+  html[data-style="terroir"] .today-welcome{display:none}
+  html[data-style="terroir"] .today-grid .weather-card{margin-top:0}
+  html[data-style="terroir"] .ws-a{padding:4px 0 0;gap:2px}
+  html[data-style="terroir"] .ws-a .ws-sentence{font-size:20px;line-height:24px}
+  html[data-style="terroir"] .ws-a .ws-slot{padding-top:0;gap:4px}
+  html[data-style="terroir"] .today-grid .weather-card p:not(.ws-sentence){margin:0;padding:0;border:0;font:400 13px/18px var(--font-sans)}
+  html[data-style="terroir"] .ws-a .ws-open{min-height:36px;padding:0;font:600 14px/20px var(--font-sans)}
+  html[data-style="terroir"] .today-grid [data-home-card="today"] .panel-heading{margin:0;min-height:0;justify-content:flex-end}
+  /* Maquette A : « À faire aujourd'hui » sans carte (filet haut seul), le texte ne touche plus le bord. */
+  html[data-style="terroir"] .today-grid [data-home-card="today"] #today-work-list{background:none;border:0;box-shadow:none;padding:0;border-radius:0}
+}
+/* Accueil « Aujourd’hui » · frise du style A « Terroir épuré + » (rep-figma-A §5, écran a 33:881).
+   Règles complètes, sans @layer : à placer dans la couche theme de design-v3.css (après .home-row de la ligne 3262).
+   Scopées html[data-style="terroir"] : n’agissent pas en B. Aucune couleur en dur, seulement var(--…). */
+
+/* Bloc « À faire aujourd’hui » : padding 10 0 6 0, sans carte, filet haut 1 px (rep-figma-A §4). */
+html[data-style="terroir"] .agenda{padding:10px 0 6px;border-top:1px solid var(--border-subtle)}
+html[data-style="terroir"] .agenda-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px;min-height:20px;padding-bottom:4px}
+html[data-style="terroir"] .agenda-kicker{margin:0;font:600 13px/20px var(--font-sans);letter-spacing:.06em;color:var(--text-secondary)}
+html[data-style="terroir"] .agenda-sum{margin:0;font:500 13px/20px var(--font-sans);color:var(--text-secondary);text-align:right}
+html[data-style="terroir"] .agenda-sum.is-late{color:var(--danger)}
+
+/* Étapes : grille heure 60 px | rail 16 px | texte (case 48 + titre) | « ··· ». Pas de filet entre étapes. */
+html[data-style="terroir"] .agenda-list{display:grid;gap:0}
+html[data-style="terroir"] .agenda .home-row{display:grid;grid-template-columns:60px 16px minmax(0,1fr) auto;align-items:center;gap:0;padding:5px 0;border-top:0}
+html[data-style="terroir"] .agenda .home-row:first-child{border-top:0}
+html[data-style="terroir"] .agenda-time{align-self:center;font:600 15px/20px var(--font-sans);font-variant-numeric:tabular-nums;color:var(--text-secondary);white-space:nowrap}
+html[data-style="terroir"] .agenda-time.is-late{color:var(--danger)}
+html[data-style="terroir"] .agenda .agenda-rail{position:relative;align-self:stretch;width:16px}
+html[data-style="terroir"] .agenda .agenda-rail::before{content:"";position:absolute;left:7px;top:0;bottom:0;width:2px;background:var(--border-subtle)}
+html[data-style="terroir"] .agenda .agenda-step:first-child .agenda-rail::before{top:50%}
+html[data-style="terroir"] .agenda .agenda-step:last-child .agenda-rail::before{bottom:50%}
+html[data-style="terroir"] .agenda .agenda-dot{position:absolute;left:2px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:var(--text-secondary);box-shadow:0 0 0 3px var(--bg)}
+html[data-style="terroir"] .agenda .agenda-step.is-late .agenda-dot{background:var(--danger)}
+html[data-style="terroir"] .agenda .agenda-step.is-timed .agenda-dot{background:var(--brand)}
+html[data-style="terroir"] .agenda .agenda-step.is-done .agenda-dot{background:var(--text-tertiary)}
+
+/* Cible tactile 48 px ; la case est un carré de 48 avec un cercle de 26 (rep-figma-A §5). */
+html[data-style="terroir"] .agenda .home-row-main{min-width:0;min-height:48px;flex:none;display:flex;align-items:center;gap:8px;padding:0 4px 0 0;border:0;background:none}
+html[data-style="terroir"] .agenda .home-check{position:relative;flex:none;width:48px;height:48px;border:0;background:none;color:var(--on-brand)}
+html[data-style="terroir"] .agenda .home-check::before{content:"";position:absolute;left:11px;top:11px;width:26px;height:26px;box-sizing:border-box;border:2px solid var(--text-secondary);border-radius:50%;background:var(--surface)}
+html[data-style="terroir"] .agenda .home-check > svg{position:relative;z-index:1}
+html[data-style="terroir"] .agenda .home-row.is-done .home-check::before{background:var(--brand);border-color:var(--brand)}
+html[data-style="terroir"] .agenda .home-row-text{gap:0}
+html[data-style="terroir"] .agenda .home-row-text b{font:600 15px/20px var(--font-sans);color:var(--text-primary)}
+html[data-style="terroir"] .agenda .home-row-text small{font:400 15px/20px var(--font-sans);color:var(--text-secondary)}
+html[data-style="terroir"] .agenda .home-row.is-done .home-row-text b{color:var(--text-secondary);text-decoration:line-through}
+html[data-style="terroir"] .agenda .home-row-more{width:48px;min-height:48px;font:700 16px var(--font-sans);color:var(--text-tertiary)}
+
+/* Repère « Maintenant » : même grille que les étapes ; trait brand de 2 px et point brand. */
+html[data-style="terroir"] .agenda .agenda-now{display:grid;grid-template-columns:60px 16px minmax(0,1fr);align-items:center;padding:5px 0}
+html[data-style="terroir"] .agenda .agenda-now .agenda-time{font:600 13px/20px var(--font-sans);color:var(--brand)}
+html[data-style="terroir"] .agenda .agenda-now .agenda-rail{position:relative;align-self:stretch;width:16px}
+html[data-style="terroir"] .agenda .agenda-now .agenda-rail::before{content:"";position:absolute;left:7px;top:0;bottom:0;width:2px;background:var(--border-subtle)}
+html[data-style="terroir"] .agenda .agenda-now .agenda-dot{background:var(--brand)}
+html[data-style="terroir"] .agenda .agenda-now-label{display:flex;align-items:center;gap:8px;font:600 13px/20px var(--font-sans);color:var(--brand)}
+html[data-style="terroir"] .agenda .agenda-now-label::after{content:"";flex:1;height:2px;background:var(--brand)}
+
+/* Mouvement : aucune transition sur la liste ; respect de la préférence de réduction. */
+@media (prefers-reduced-motion:reduce){html[data-style="terroir"] .agenda *{transition:none!important}}
+/* Accueil, partie basse, style A « Terroir épuré + » (sans @layer : à placer dans la couche theme de design-v3.css).
+   Filets et sections, pas de carte ; « Tout le reste » replié. Aucune couleur en dur : jetons seulement. */
+html[data-style="terroir"] #home-tiles{display:none}
+html[data-style="terroir"] .home-watch{display:grid;gap:6px;padding:10px 0;border-top:1px solid var(--line)}
+html[data-style="terroir"] .home-watch-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-height:20px}
+html[data-style="terroir"] .home-watch-title{margin:0;font:600 13px/20px var(--font-sans);letter-spacing:.06em;color:var(--text-secondary)}
+html[data-style="terroir"] .home-watch-count{font:500 13px/20px var(--font-sans);color:var(--text-secondary)}
+html[data-style="terroir"] .home-watch-body{display:flex;align-items:center;gap:12px}
+html[data-style="terroir"] .home-minimap{position:relative;flex:0 0 96px;width:96px;height:104px;max-width:100%;border-radius:12px;border:1px solid var(--line);background:var(--surface-secondary);overflow:hidden;display:grid;grid-template-columns:1fr 1fr;gap:2px}
+html[data-style="terroir"] .home-minimap-tile{display:block;min-width:0;min-height:0}
+html[data-style="terroir"] .home-minimap-tile.is-brick{background:var(--danger-soft)}
+html[data-style="terroir"] .home-minimap-tile.is-amber{background:var(--warning-soft)}
+html[data-style="terroir"] .home-minimap-tile.is-brand{background:var(--brand-soft)}
+html[data-style="terroir"] .home-minimap-tile.is-slate{background:var(--info-soft)}
+html[data-style="terroir"] .home-minimap-tile.is-prairie{background:var(--success)}
+html[data-style="terroir"] .home-minimap-tile.is-track{background:var(--surface-tertiary)}
+html[data-style="terroir"] .home-minimap-route{position:absolute;left:0;right:0;top:50%;height:3px;transform:translateY(-50%);background:var(--surface)}
+html[data-style="terroir"] .home-watch-lines{flex:1;min-width:0;display:grid}
+html[data-style="terroir"] .home-watch-line{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:4px 0;border:0;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer}
+html[data-style="terroir"] .home-watch-dot{flex:0 0 40px;width:40px;height:40px;border-radius:12px;background:var(--surface-tertiary)}
+html[data-style="terroir"] .home-watch-dot.is-brick{background:var(--danger-soft)}
+html[data-style="terroir"] .home-watch-dot.is-amber{background:var(--warning-soft)}
+html[data-style="terroir"] .home-watch-dot.is-brand{background:var(--brand-soft)}
+html[data-style="terroir"] .home-watch-dot.is-slate{background:var(--info-soft)}
+html[data-style="terroir"] .home-watch-text{display:grid;min-width:0;flex:1}
+html[data-style="terroir"] .home-watch-text b{font:500 15px/20px var(--font-sans);color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-style="terroir"] .home-watch-text small{font:400 15px/20px var(--font-sans);color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html[data-style="terroir"] .home-more{display:block;padding:6px 0 4px;border-top:1px solid var(--line)}
+html[data-style="terroir"] .home-more-summary{display:flex;align-items:center;gap:8px;min-height:28px;cursor:pointer;list-style:none}
+html[data-style="terroir"] .home-more-summary::-webkit-details-marker{display:none}
+html[data-style="terroir"] .home-more-title{font:600 15px/20px var(--font-sans);color:var(--text-primary)}
+html[data-style="terroir"] .home-more-count{font:400 15px/20px var(--font-sans);color:var(--text-secondary)}
+html[data-style="terroir"] .home-more-summary .home-chevron{margin-left:auto;transition:transform var(--motion-fast,160ms) var(--motion-ease,ease)}
+html[data-style="terroir"] .home-more[open] > .home-more-summary .home-chevron{transform:rotate(90deg)}
+html[data-style="terroir"] .home-more-chips{display:flex;flex-wrap:wrap;gap:6px;padding-top:6px}
+html[data-style="terroir"] .home-more-chip{min-height:28px;padding:6px 10px;border-radius:16px;border:1px solid var(--line);background:var(--surface);font:500 15px/16px var(--font-sans);color:var(--text-secondary);cursor:pointer}
+html[data-style="terroir"] .home-more-chip b{font-weight:700;color:var(--text-primary)}
+html[data-style="terroir"] .home-more-body{display:grid;gap:8px;padding-top:8px}
+html[data-style="terroir"] .home-more-body > .panel{margin:0}
+@media (prefers-reduced-motion:reduce){html[data-style="terroir"] .home-more-summary .home-chevron{transition:none}}
 .home-animals{display:flex;align-items:center;gap:14px;width:100%;min-height:76px;padding:16px;border:1px solid var(--border-subtle);border-radius:20px;background:var(--surface);color:var(--text-primary);font:inherit;text-align:left;cursor:pointer}
 .home-animals-n{min-width:44px;font:400 40px/1 var(--font-serif);color:var(--brand)}
 .home-animals-text{flex:1;display:grid;gap:2px}
@@ -3305,6 +3447,11 @@ html body #view-today .weather-card.panel{background:var(--hero);color:var(--her
   /* « Bien démarrer » reste en tête, sous l’en-tête (getting-started-ui.js l’insère après .today-welcome) */
   .today-page>#getting-started{order:0}
   .today-page>.home-personalize{order:3}
+  /* refonte accueil : « Maintenant » (B) en tête, météo puis « Ensuite » ; repli, « À surveiller » et tuiles après la grille */
+  .today-page>#next-action{order:1}
+  .today-page>.today-grid{order:2}
+  .today-page>:is(#home-watch,#home-tiles,#home-more){order:3}
+  .today-page>.home-personalize{order:4}
 }
 body.gloves .home-row-main{min-height:78px}
 body.gloves .home-row-more{width:56px}
@@ -3816,4 +3963,158 @@ html body select:not([multiple]):not([size])::-ms-expand{display:none}
   .view-heading h1,.page-title,#work-title,.herd-page .view-heading h1,.detail-hero h1,.category-hero h1{font-size:34px;line-height:1.05}
   .view-heading{margin-bottom:12px}
 }
+/* Refonte (style A « Terroir épuré + ») : libellé « Saisir » du + réservé à Plein champ ; dictée et assistant dans la feuille de saisie ;
+   micro et assistant flottants masqués sur téléphone (≤ 720 px) sauf réglage « Afficher le micro et l’assistant flottants sur téléphone ». */
+html[data-style="terroir"] .nav-plus-label{display:none}
+html[data-style="terroir"] .app-nav{background:var(--surface);border-top:1px solid var(--border-subtle);padding:6px 6px max(16px,env(safe-area-inset-bottom,0px))}
+html[data-style="terroir"] .nav-plus{width:64px;height:64px;border-radius:50%;margin-top:-16px}
+html[data-style="terroir"] #notification-button{display:none}
+html[data-style="terroir"] .profile-chip{position:relative}
+html[data-style="terroir"] .profile-chip[data-count]:not([data-count="0"])::after{content:attr(data-count);position:absolute;top:-4px;right:-4px;min-width:18px;height:18px;padding:0 4px;box-sizing:border-box;border-radius:9px;background:var(--danger);color:var(--surface);font:700 11px/16px var(--font-sans);text-align:center}
+@media(max-width:720px){html[data-assistant-phone="off"] .assistant-dock{display:none}}
+.qw-tools{display:flex;gap:8px;margin:12px 0 4px}
+.qw-tool{flex:1;min-height:56px;display:flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--border-subtle);border-radius:16px;background:var(--surface);color:var(--text-primary);font:600 16px/1 var(--font-sans);cursor:pointer}
+.qw-tool .ui-icon{width:22px;height:22px;flex:none}
+}
+@layer theme{html[data-style="terroir"] .next-action .cockpit-actions .button{min-height:48px}}
+@layer theme{.qw-fold{margin:10px 0;border:1px solid var(--border-subtle);border-radius:16px;background:var(--surface)}
+.qw-fold>summary{min-height:48px;display:flex;align-items:center;gap:8px;padding:0 16px;font:600 15px/1.2 var(--font-sans);color:var(--text-primary);cursor:pointer}
+.qw-fold>summary small{font-weight:400;color:var(--text-secondary)}
+.qw-fold[open]>summary{border-bottom:1px solid var(--border-subtle)}
+.qw-fold>:not(summary){margin-inline:16px}
+.qw-foot{display:flex;gap:8px;align-items:stretch}
+.qw-foot .qw-next{flex:1}
+.qw-icon-btn{flex:none;width:56px;min-height:56px;display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--border-subtle);border-radius:16px;background:var(--surface);color:var(--text-primary);cursor:pointer}
+.qw-icon-btn .ui-icon{width:22px;height:22px}
+.qw-icon-label{display:none}
+@media (prefers-reduced-motion:no-preference){.qw-tile:active{transform:scale(.97)}}}
+
+@layer theme{
+/* En-tête téléphone, style A « Terroir épuré + » (html[data-style="terroir"]). Sans @layer : à placer dans la couche theme. */
+html[data-style="terroir"] .app-header{height:auto;min-height:calc(56px + var(--safe-top));padding:calc(var(--safe-top) + 4px) max(16px,var(--safe-right)) 6px max(24px,var(--safe-left));display:flex;align-items:flex-end;gap:4px;background:var(--bg);border-bottom:0}
+html[data-style="terroir"] .app-header .header-actions{display:contents}
+/* Fiche parcelle sur téléphone : une seule barre (« < Parcelles », recherche, profil, favori, ···). L’en-tête global est masqué ; recherche et profil sont repris dans la barre de la fiche (.detail-global). */
+@media(max-width:1023px){html[data-style="terroir"][data-view="parcel"] .app-header{display:none}}
+html[data-style="terroir"] .app-header .brand{flex:1 1 0;min-width:0;min-height:50px;display:flex;align-items:center;gap:4px;padding:0;border:0;background:none;color:var(--ink);text-align:left;order:0}
+html[data-style="terroir"] .app-header .brand-mark,html[data-style="terroir"] .app-header .local-badge,html[data-style="terroir"] .app-header .connection-button,html[data-style="terroir"] .app-header #notification-button{display:none}
+html[data-style="terroir"] .app-header .brand-copy{display:flex;flex-direction:column;min-width:0;gap:0}
+html[data-style="terroir"] .app-header .brand-copy strong{font-family:var(--font-serif);font-weight:400;font-size:26px;line-height:30px;color:var(--ink);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-style="terroir"] .app-header .header-title-home{display:block}
+html[data-style="terroir"] .app-header #header-meteo-b,html[data-style="terroir"] .app-header .header-sub-b{display:none}
+html[data-style="terroir"] .app-header .header-sub-a{display:block;font:400 15px/20px var(--font-sans);color:var(--text-secondary);white-space:normal;overflow-wrap:normal;min-width:0}
+html[data-app="tp"] .app-header .brand-apps{display:none}
+html[data-style="terroir"] .app-header .brand-apps{position:static;flex:none;width:18px;height:18px;margin-left:2px;color:var(--ink);background:none;box-shadow:none;order:0}
+html[data-style="terroir"] .app-header .brand-apps svg{width:18px;height:18px}
+html[data-style="terroir"] .app-header .header-search{order:1;flex:none;width:48px;height:48px;min-width:48px;border-radius:24px;display:inline-grid;place-items:center;padding:0;border:0;background:transparent;color:var(--ink)}
+html[data-style="terroir"] .app-header .header-search .ui-icon{width:22px;height:22px}
+html[data-style="terroir"] .app-header .profile-chip{order:2;position:relative;flex:none;width:48px;height:48px;min-width:48px;border-radius:50%;background:var(--brand-soft);color:var(--brand);font:600 15px/1 var(--font-sans)}
+html[data-style="terroir"] .app-header .header-sync-dot{position:absolute;right:0;bottom:0;width:12px;height:12px;border-radius:50%;background:var(--brand);box-shadow:0 0 0 2.5px var(--bg)}
+html[data-style="terroir"] .app-header .header-sync-dot[data-tone="pending"]{background:var(--warning)}
+html[data-style="terroir"] .app-header .header-sync-dot[data-tone="offline"]{background:var(--text-tertiary)}
+html[data-style="terroir"] .app-header .header-sync-dot[data-tone="local"]{background:var(--info)}
+html[data-style="terroir"] .app-header .profile-chip[data-count]:not([data-count="0"])::after{content:attr(data-count);position:absolute;top:-2px;right:-6px;min-width:20px;height:20px;padding:0 5px;border-radius:10px;background:var(--c-brick);color:var(--on-brand);font:700 12px/20px var(--font-sans);text-align:center}
+html[data-style="terroir"] .app-header .profile-chip .header-sync-dot{display:block}
+/* Vue : titre de l'appli ailleurs que sur l'accueil (data-view="today"), nom de l'exploitation et sous-titre sur l'accueil seulement */
+html[data-style="terroir"] .app-header .header-title-home,html[data-style="terroir"] .app-header .header-sub-a{display:none}
+html[data-style="terroir"][data-view="today"] .app-header .header-title-app{display:none}
+/* Travaux publics : le titre de l'écran suffit, la barre globale ne répète pas le nom de l'appli */
+html[data-app="tp"] .app-header .header-title-app{display:none}
+html[data-style="terroir"][data-view="today"] .app-header .header-title-home,html[data-style="terroir"][data-view="today"] .app-header .header-sub-a{display:block}
+html[data-style="terroir"][data-view="today"] .app-header .profile-chip{display:inline-grid}
+html[data-style="terroir"] .nav-plus-label{display:none}
+}
+@layer theme{
+/* Fiche parcelle, style A « Terroir épuré + » (n° 58). */
+/* Communes aux deux styles : replis natifs, onglet « Plus », carte d’action, grille des replis. */
+.parcel-fold>summary{min-height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;cursor:pointer}
+.parcel-fold>summary::-webkit-details-marker{display:none}
+.parcel-fold>summary:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
+.parcel-fold>summary::after{content:"";width:8px;height:8px;flex:0 0 auto;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-inline-start:4px;transition:transform var(--motion-fast) var(--motion-ease)}
+.parcel-fold[open]>summary::after{transform:rotate(-135deg)}
+.parcel-fold-title{display:flex;flex-direction:column;min-width:0;font-weight:600;color:var(--ink)}
+.parcel-fold-title small{font-size:14px;font-weight:400;color:var(--muted-text)}
+.parcel-fold-body{padding:8px 0 4px;min-width:0}
+.detail-fold-head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-top:10px;margin-top:8px;border-top:1px solid var(--line);font-size:13px;font-weight:600;color:var(--muted-text)}
+.detail-fold-list{display:flex;flex-direction:column;gap:12px;padding-top:6px}
+.detail-tabs [data-overflow]{display:none}
+.detail-tabs.is-more-open{flex-wrap:wrap}
+.detail-tabs.is-more-open [data-overflow]{display:inline-flex}
+.detail-next-actions{display:flex;flex-wrap:wrap;gap:12px}
+.detail-next-actions .button{min-height:var(--hit-primary);flex:1 1 0}
+#view-parcel #parcel-detail-actions{position:static;display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding:0;background:none;border:0;box-shadow:none}
+@media (prefers-reduced-motion:reduce){.parcel-fold,.parcel-fold>summary::after,.detail-tabs button{transition:none!important}}
+
+/* Style A uniquement (html[data-style="terroir"]) */
+html[data-style="terroir"] .detail-hero h1{font-family:var(--font-serif);font-size:34px;line-height:38px;font-weight:400;color:var(--ink)}
+html[data-style="terroir"] .detail-subtitle{font-size:15px;line-height:20px;color:var(--text-secondary)}
+html[data-style="terroir"] .detail-key{display:flex;flex-direction:column;gap:2px;margin:0 0 10px;padding:12px 14px;border-radius:14px;background:var(--warning-soft);color:var(--ink)}
+html[data-style="terroir"] .detail-key[data-tone="warning"] strong{font-size:15px;font-weight:600;color:var(--warning)}
+html[data-style="terroir"] .detail-key span{font-size:15px;line-height:20px;color:var(--ink)}
+/* Fiche A : surtitre « commune · campagne » au-dessus du titre serif ; absent tant que la fiche n’a pas de texte. */
+html[data-style="terroir"] .detail-eyebrow{font-size:13px;line-height:18px;font-weight:600;color:var(--text-secondary);margin:20px 0 0}
+html[data-style="terroir"] .detail-eyebrow:empty{display:none}
+html[data-style="terroir"] .detail-eyebrow:not(:empty)+h1{margin-top:4px}
+/* Grand écran A : les boutons micro et IA passent en haut à droite, à gauche de la recherche et du profil, pour ne pas couvrir la bande météo de l’accueil. Sur ordinateur, ils restent visibles. */
+@media(min-width:1024px){html[data-style="terroir"] .assistant-dock,html[data-style="champ"] .assistant-dock{top:10px;bottom:auto;right:112px}}
+html[data-style="terroir"] .detail-tabs{border-bottom:1px solid var(--line-2);gap:0}
+html[data-style="terroir"] .detail-tabs button{height:48px;min-height:48px;padding:0 4px;flex:1 1 auto;min-width:0;border-radius:0;background:none;color:var(--muted-text);font-size:14px;font-weight:500;position:relative}
+html[data-style="terroir"] .detail-tabs button.is-active{background:none;color:var(--ink);font-weight:600}
+html[data-style="terroir"] .detail-tabs button.is-active::after{content:"";position:absolute;left:50%;bottom:-1px;width:56px;height:3px;border-radius:2px;transform:translateX(-50%);background:var(--brand)}
+html[data-style="terroir"] .detail-next{display:flex;flex-direction:column;gap:6px;padding:12px 0}
+html[data-style="terroir"] .detail-next .eyebrow{font-size:13px;font-weight:600;color:var(--muted-text);margin:0}
+html[data-style="terroir"] .detail-next h2{margin:0;font-family:var(--font-serif);font-size:26px;line-height:30px;font-weight:400;color:var(--ink)}
+html[data-style="terroir"] .detail-next-actions{padding-top:6px}
+html[data-style="terroir"] .detail-next-actions .button{min-height:56px;border-radius:16px;font-size:16px;font-weight:600}
+html[data-style="terroir"] .detail-fold-head{font-size:13px}
+html[data-style="terroir"] .parcel-fold{border-top:1px solid var(--line)}
+html[data-style="terroir"] .parcel-fold>summary{min-height:52px;font-size:15px;color:var(--ink)}
+html[data-style="terroir"] .parcel-fold>summary>b{display:inline-flex;align-items:center;justify-content:center;min-width:24px;height:24px;padding:0 6px;border-radius:12px;background:var(--brand-soft);color:var(--ink);font-size:13px}
+html[data-style="terroir"] .parcel-fold-title small{font-size:14px}
+}
+@layer theme{
+/* Accueil refonte (A) : « Ce matin » sur fond clair ; les couleurs de carte météo (hero) ne s’appliquent pas à ce bloc. */
+html[data-style="terroir"] body #view-today .weather-card.panel{background:none;border:0;padding:0;box-shadow:none}
+html[data-style="terroir"] body #view-today .weather-card :is(.ws-a,.ws-a *){color:var(--text-primary)}
+/* Accueil refonte : la liste du jour passe avant « Démarrer ma journée » (A) ; boutons « Maintenant » en deux colonnes (B). */
+html[data-style="terroir"] .today-grid [data-home-card="today"]{display:flex;flex-direction:column}
+html[data-style="terroir"] .today-grid [data-home-card="today"]>.panel-heading{order:0}
+html[data-style="terroir"] .today-grid [data-home-card="today"] #today-work-list{order:1}
+html[data-style="terroir"] .today-grid [data-home-card="today"] #day-route-entry{order:2}
+html[data-style="terroir"] body #view-today .weather-card .form-note{color:var(--text-secondary);border-top-color:var(--line)}
+}
+/* Réglages (accueil et page Affichage), style A « Terroir épuré + ». Couche theme. */
+@layer theme{
+html[data-style="terroir"] .settings-hub {display: grid; gap: 0; padding-block: 8px 24px;}
+html[data-style="terroir"] .settings-hub-section {padding: 10px 0 6px; border-top: 1px solid var(--line);}
+html[data-style="terroir"] .settings-hub-section:first-child {border-top: 0;}
+html[data-style="terroir"] .settings-hub-title {margin: 0 0 4px; font: 600 13px/18px var(--font-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--text-secondary);}
+html[data-style="terroir"] .settings-hub-row {display: flex; align-items: center; gap: 12px; width: 100%; min-height: var(--a11y-hit); padding: 8px 0; border: 0; background: transparent; color: var(--ink); text-align: left; font: inherit; cursor: pointer;}
+html[data-style="terroir"] .settings-hub-row:focus-visible {outline: 2px solid var(--brand); outline-offset: 2px; border-radius: 8px;}
+html[data-style="terroir"] .settings-hub-text {flex: 1; min-width: 0; display: grid; gap: 2px;}
+html[data-style="terroir"] .settings-hub-text strong {font: 500 16px/20px var(--font-sans);}
+html[data-style="terroir"] .settings-hub-text small {font: 400 14px/18px var(--font-sans); color: var(--text-secondary);}
+html[data-style="terroir"] .settings-hub-value {font: 500 14px/18px var(--font-sans); color: var(--brand); text-align: right; max-width: 45%;}
+html[data-style="terroir"] .settings-hub-chev {flex: none; color: var(--text-secondary);}
+html[data-style="terroir"] .settings-hub-folded {border-top: 1px solid var(--line); padding-top: 6px;}
+html[data-style="terroir"] .settings-hub-folded > summary {list-style: none; display: flex; justify-content: space-between; align-items: center; min-height: var(--a11y-hit); cursor: pointer; font: 600 15px/20px var(--font-sans); color: var(--ink);}
+html[data-style="terroir"] .settings-hub-folded > summary::-webkit-details-marker {display: none;}
+html[data-style="terroir"] .settings-hub-folded > summary::after {content: ""; width: 8px; height: 8px; border-right: 2px solid var(--text-secondary); border-bottom: 2px solid var(--text-secondary); transform: rotate(45deg); margin: 0 6px 4px 0;}
+html[data-style="terroir"] .settings-hub-folded[open] > summary::after {transform: rotate(-135deg); margin: 4px 6px 0 0;}
+html[data-style="terroir"] .settings-hub-folded-list {display: grid; padding-bottom: 6px;}
+
+/* Page Affichage (fenêtre Paramètres) : style d'abord, en deux cartes à choix unique. */
+html[data-style="terroir"] .reglages-affichage .style-choice {border: 0; margin: 0 0 12px; padding: 0;}
+html[data-style="terroir"] .reglages-affichage .style-choice legend {font: 600 13px/18px var(--font-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--text-secondary); padding: 0 0 8px;}
+html[data-style="terroir"] .style-choice-grid {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;}
+html[data-style="terroir"] .style-card {position: relative; display: grid; gap: 4px; min-height: 72px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); cursor: pointer;}
+html[data-style="terroir"] .style-card input {position: absolute; opacity: 0; pointer-events: none;}
+html[data-style="terroir"] .style-card:has(input:checked) {border: 2px solid var(--brand); padding: 11px;}
+html[data-style="terroir"] .style-card:has(input:focus-visible) {outline: 2px solid var(--brand); outline-offset: 2px;}
+html[data-style="terroir"] .style-card-title {font: 400 20px/24px var(--font-serif); color: var(--ink);}
+html[data-style="terroir"] .style-card-sub {font: 400 14px/18px var(--font-sans); color: var(--text-secondary);}
+html[data-style="terroir"] .reglages-affichage .form-note {font: 400 14px/20px var(--font-sans); color: var(--text-secondary);}
+html[data-style="terroir"] .comfort-line {display: grid; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line);}
+html[data-style="terroir"] .comfort-head {margin: 0; font: 600 13px/18px var(--font-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--text-secondary);}
+html[data-style="terroir"] .comfort-row {display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0; min-height: var(--a11y-hit);}
+html[data-style="terroir"] .comfort-row strong {font: 500 16px/20px var(--font-sans); color: var(--ink);}
 }

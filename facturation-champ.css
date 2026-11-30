@@ -1,0 +1,36 @@
+/* Refonte, appli facturation, style B (Plein champ, toujours sombre) : règles scopées html[data-style="champ"], couche overrides. Jetons seulement. */
+@layer overrides{
+html[data-style="champ"] .bh{font-family:var(--font-display);color:var(--text-primary)}
+html[data-style="champ"] .bh-eyebrow{font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;color:var(--text-secondary)}
+html[data-style="champ"] .bh-suivi-head .bh-lead{font-size:16px;font-weight:500}
+html[data-style="champ"] .bh-suivi-head .bh-lead strong{font-weight:700;color:var(--text-primary)}
+html[data-style="champ"] .bh-create{min-height:56px;padding:0 22px;border-radius:999px;background:var(--brand);color:var(--on-brand);border:0;font:700 16px/1 var(--font-display)}
+html[data-style="champ"] .bh-kpi{min-height:100px;border-radius:18px;background:var(--surface);border:1px solid var(--line)}
+html[data-style="champ"] .bh-kpi-value{font-family:var(--font-display);font-weight:700;font-size:22px}
+html[data-style="champ"] .bh-kpi-label{font-size:13px;color:var(--text-secondary)}
+html[data-style="champ"] .bh-kpi.is-bad .bh-kpi-value{color:var(--danger)}
+html[data-style="champ"] .bh-todo-card{border-radius:18px;background:var(--surface);border:1px solid var(--line)}
+html[data-style="champ"] .bh-todo-row{min-height:64px}
+html[data-style="champ"] .bh-todo-row strong{font-weight:700;font-size:15px}
+html[data-style="champ"] .bh-todo-row small{font-size:13px}
+html[data-style="champ"] .bh-chev{font-size:22px}
+html[data-style="champ"] .bh-rubrics-title{font-family:var(--font-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+html[data-style="champ"] .bh-rubric{border:1px solid var(--line);border-radius:18px;background:var(--surface)}
+html[data-style="champ"] .bh-rubric>summary{min-height:56px;font-weight:600}
+html[data-style="champ"] .bh-rubric-body{padding:14px}
+html[data-style="champ"] .bh-tab{min-height:56px;font-family:var(--font-display);font-weight:600}
+html[data-style="champ"] .bh-tab.is-on{font-weight:700}
+html[data-style="champ"] .bh-rubrics-foot .button{min-height:56px}
+html[data-style="champ"] .bd-sec{background:var(--surface);border:1px solid var(--line);border-radius:18px}
+html[data-style="champ"] .bd-sec legend,html[data-style="champ"] .bd-h{font-family:var(--font-display);font-weight:700}
+html[data-style="champ"] .bd-field input:not([type=checkbox]):not([type=radio]),html[data-style="champ"] .bd-field select,html[data-style="champ"] .bd-field textarea{min-height:56px}
+html[data-style="champ"] .bd-editor .button,html[data-style="champ"] .bd-editor .small-button{min-height:56px}
+html[data-style="champ"] .bd-footer-main .button,html[data-style="champ"] .bd-footer-row .button{min-height:56px}
+html[data-style="champ"] .bd-options>summary{min-height:56px;font-family:var(--font-display);font-weight:700}
+}
+@layer overrides{
+html[data-style="champ"] .bh-appnav-item,html[data-style="champ"] .bh-appnav-plus{min-height:56px;font-family:var(--font-display);font-size:13px}
+html[data-style="champ"] .bh-appnav-plus svg{width:52px;height:52px;padding:12px}
+html[data-style="champ"] .bh-appnav-item.is-on{font-weight:700}
+html[data-style="champ"] .bh-quick-slot .button{min-height:56px}
+}

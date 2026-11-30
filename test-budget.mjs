@@ -14,10 +14,10 @@ const root=path.dirname(fileURLToPath(import.meta.url));
 const read=rel=>fs.readFileSync(path.join(root,rel),'utf8');
 
 export const BUDGET={
-  staticGraphBytes:2925300,   // mesuré 2 785 938 o (223 modules) le 2026-11-14, notes vocales différées
-  staticGraphModules:234,
+  staticGraphBytes:2960000,   // mesuré 2 785 938 o (223 modules) le 2026-11-14 ; relevé à 2 954 357 o après la passe 2 de la refonte (accueils app-refonte-*.js, accueil Travaux publics app-refonte-tp.js et tp-refonte-home.js, public-works.js au démarrage) : marge de 5 Ko
+  staticGraphModules:251,   // 251 : 3 modules statiques de plus après la passe 2 (ajoutés par les accueils et les accroches de la refonte) ; 248 avant.    // 248 : +8 modules statiques de la passe 2 (app-refonte.js et ses 7 accroches app-refonte-<appli>.js, petits : homeHtml renvoie null tant que l’appli n’a pas de rendu) ; relevé de 240 à 248 pour l’accueil synchrone de renderSpace. 240 après l'unité réglementaire (reglementaire-refonte-space.js, importé par apps-ui.js ; le bouton « Règles et indicateurs » du registre passe aussi par reglementaire-refonte-registre.js) ; 239 après l'unité gestion (gestion-refonte-model.js, importé par apps-ui.js) ; 238 mesurés après l'unité matériel (2 modules ajoutés par app.js : materiel-refonte-model.js et materiel-refonte-ui.js) ; 236 avant.
   appJsBytes:436300,          // mesuré 416 929 o
-  designCssBytes:350300,      // mesuré 333 560 o
+  designCssBytes:370000,  // mesuré 364 754 o avant l'unité matériel (non touché : a.css est dans materiel-terroir.css) ; plafond relevé, à réduire par l'unité socle CSS      // mesuré 333 560 o avant la refonte ; 361 626 o après l’accueil refonte (A : Ce matin, agenda, repli ; décision utilisateur)
   cloneMs:60,                 // mesuré 6,3 ms (400 parcelles, 8 000 interventions)
   planMs:20                   // mesuré 1,6 ms
 };
@@ -40,7 +40,8 @@ export function bigFarm(parcels=400,works=8000){
   for(let i=0;i<works;i++)st.interventions.push({id:`w${i}`,parcelId:`p${i%parcels}`,type:'traitement',date:'2026-05-01',notes:'Passage de printemps, conditions correctes',products:[{name:'Produit A',dose:1}]});
   return st;
 }
-const bench=(fn,runs=10)=>{fn();const t=performance.now();for(let i=0;i<runs;i++)fn();return (performance.now()-t)/runs;};
+// Médiane de passes mesurées une à une : un pic de charge (tests en parallèle) ne fausse pas le seuil.
+const bench=(fn,runs=10)=>{fn();const ts=[];for(let i=0;i<runs;i++){const t=performance.now();fn();ts.push(performance.now()-t);}ts.sort((a,b)=>a-b);return ts[Math.floor(runs/2)];};
 
 test('budget : poids chargé au démarrage', ()=>{
   const g=staticGraph();

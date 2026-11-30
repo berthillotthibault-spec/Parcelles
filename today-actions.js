@@ -77,7 +77,10 @@ export const todayActions = {
   async 'getting-started-hide'() { await ctx.gettingStartedUI?.hide(); },
   async 'toggle-theme'() {
     ctx.closeModal();
-    const previous=ctx.state().preferences.theme||'system',next=toggledTheme(previous,ctx.themeUI?.systemDark());
+    const style=ctx.state().preferences.visualStyle==='champ'?'champ':'terroir';
+    // Plein champ est toujours sombre : rien à basculer (le réglage « Style visuel » reste la référence).
+    if(style==='champ'){ctx.toast('Plein champ est toujours sombre. Changez le style visuel dans Réglages.','info');return;}
+    const previous=ctx.state().preferences.theme||'system',next=toggledTheme(previous,ctx.themeUI?.systemDark(),style);
     await ctx.store.setPreferences({theme:next});
     ctx.applyTheme();
     ctx.toast(next==='dark'?'Thème sombre.':'Thème clair.','success',

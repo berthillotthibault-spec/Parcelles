@@ -2,6 +2,7 @@
 // (n° 147, sorties d'app.js sans changement de comportement). Enregistrées par app.js dans actions.js.
 import {ctx} from './app-context.js';
 import {isPending} from './home-priorities.js';
+import {addDays} from './wide-layout.js'; // étape 2 : report d’une tâche à demain (postpone-task)
 import {isGrazingType} from './quick-work.js';
 import {isTreatment} from './phyto.js';
 import {armCelebration} from './celebration-ui.js';
@@ -90,6 +91,15 @@ export const workActions = {
   },
   'work-actions'({id}) { ctx.openWorkActions(id); },
   async 'postpone-work'({id}) { ctx.closeModal(); await ctx.workSwipe().postpone(id); },
+  // Tâche reportée d’un jour : échéance (dueDate) = demain, sans toucher au reste de la tâche.
+  async 'postpone-task'({id}) {
+    const t = task(id);
+    if (!t || !isPending(t, 'task')) return;
+    const dueDate = addDays(ctx.todayIso(), 1);
+    await ctx.store.upsert('tasks', {...t, dueDate}, {label: `Tâche reportée : ${t.title}`});
+    if (ctx.$('#modal-root').classList.contains('has-modal')) ctx.openTasks(); else ctx.renderToday(ctx.state());
+    ctx.toast('Tâche reportée à demain.', 'success', {label: 'Annuler', run: restore('tasks', t)});
+  },
   'open-team-work'() { ctx.closeModal(); ctx.teamWorkUI?.open(); },
   // Terminer et rouvrir : la date d'échéance reste dans plannedDate (finish-work).
   async 'finish-work'({id, control}) {

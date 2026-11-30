@@ -19,6 +19,9 @@ const SAVE_DELAY = 700;
 const ALL_UNITS = [...UNITS, ...MORE_UNITS];
 const WIDE = '(min-width: 1180px)';
 const PREVIEW_PREF = 'parcelles:billing-docs:preview';
+const PREVIEW_W = 820, PREVIEW_H = 1160;
+// Au redimensionnement, l’aperçu ouvert se remet à l’échelle de sa colonne.
+globalThis.addEventListener?.('resize', () => { const frame = globalThis.document?.querySelector?.('.bd-preview-frame'); if (frame) { const box = frame.parentElement; if (box) { const k = Math.min(1, Math.max(0.3, (box.clientWidth || PREVIEW_W) / PREVIEW_W)); frame.style.transform = `scale(${k})`; box.style.height = `${Math.round(PREVIEW_H * k)}px`; } } });
 const prefPreview = () => { try { return globalThis.localStorage?.getItem(PREVIEW_PREF) !== 'off'; } catch { return true; } };
 const setPrefPreview = on => { try { globalThis.localStorage?.setItem(PREVIEW_PREF, on ? 'on' : 'off'); } catch { /* préférence non gardée */ } };
 const wide = () => { try { return globalThis.matchMedia?.(WIDE).matches || false; } catch { return false; } };
@@ -95,8 +98,8 @@ export function createDocsEditor(ui) {
       </form>
       ${preview ? html`<aside class="bd-preview" aria-label="Aperçu du document"><iframe class="bd-preview-frame" title="${`Aperçu : ${DOC_LABELS[t]} en brouillon`}" sandbox="allow-same-origin"></iframe></aside>` : ''}
     </div>`;
-    const footer = html`<button type="button" class="button secondary" data-bdoc="editor-back">Retour</button>${ed.id ? html`<button type="button" class="button danger" data-bdoc="draft-delete">Supprimer</button>` : ''}<button type="button" class="button secondary" data-bdoc="preview" aria-pressed="${wide() ? String(showPreview) : 'false'}">Aperçu</button><button type="button" class="button primary" data-bdoc="emit">${actionLabel('emit', {docType: t})}…</button>`;
-    ui.modal(title, desc, String(body), String(footer), `large bd-modal${preview ? ' bd-wide' : ''}`);
+    const footer = html`<div class="bd-footer-main"><button type="button" class="button primary" data-bdoc="emit">${actionLabel('emit', {docType: t})}…</button></div><div class="bd-footer-row"><button type="button" class="button secondary" data-bdoc="editor-back">Retour</button><button type="button" class="button secondary" data-bdoc="preview" aria-pressed="${wide() ? String(showPreview) : 'false'}">Aperçu</button>${ed.id ? html`<button type="button" class="button danger" data-bdoc="draft-delete">Supprimer</button>` : ''}</div>`;
+    ui.modal(title, desc, String(body), String(footer), `page bd-modal${preview ? ' bd-wide' : ''}`, {back: 'Facturation'});
     bind();
     offerResume();
     if (preview) refreshPreview(0);
@@ -267,11 +270,12 @@ export function createDocsEditor(ui) {
   const totalsHtml = doc => ui.actions.totalsHtml(doc);
   function notesHtml() {
     const t = ed.docType;
-    return html`<section class="bd-sec" aria-labelledby="bd-notes-h"><h3 class="bd-h3" id="bd-notes-h">Mentions et notes</h3>
+    const replie = !!(ed.note || ed.terms || ed.operationNature || ed.goodForAgreement);
+    return html`<details class="bd-sec bd-options" id="bd-notes"${raw(replie ? ' open' : '')}><summary class="bd-h3">Options de facture</summary>
       <div class="bd-field"><span class="bd-label">Nature de l’opération</span>${ui.chipGroup('operationNature', [['', 'Selon les paramètres'], ...OPERATION_NATURES], ed.operationNature, 'Nature de l’opération')}</div>
       <label>Note imprimée<textarea name="note" rows="2" maxlength="1000">${ed.note}</textarea></label>
       ${isQuoteType(t) ? html`<label>Conditions particulières<textarea name="terms" rows="3" maxlength="4000" placeholder="Délais, modalités d’intervention, conditions de paiement…">${ed.terms}</textarea></label>` : ''}
-      ${t === 'devis' ? html`<label class="bd-check"><input type="checkbox" name="goodForAgreement"${raw(ed.goodForAgreement ? ' checked' : '')}><span>Zone de signature « Bon pour accord » sur le devis</span></label>` : ''}</section>`;
+      ${t === 'devis' ? html`<label class="bd-check"><input type="checkbox" name="goodForAgreement"${raw(ed.goodForAgreement ? ' checked' : '')}><span>Zone de signature « Bon pour accord » sur le devis</span></label>` : ''}</details>`;
   }
   function complianceHtml(w) {
     const c = complianceItems(ui.state(), w.doc), state = c.errors ? 'error' : c.warnings ? 'warn' : 'ok';
@@ -416,8 +420,15 @@ export function createDocsEditor(ui) {
     clearTimeout(previewTimer);
     previewTimer = setTimeout(() => {
       const frame = $('.bd-preview-frame'); if (!frame || !ed) return;
-      try { frame.srcdoc = noToolbar(invoiceHtmlWithQr(ui.state(), work().doc, {assetBase: assetBase()})); } catch (error) { console.warn('[Parcelles] aperçu indisponible', error); }
+      try { frame.srcdoc = noToolbar(invoiceHtmlWithQr(ui.state(), work().doc, {assetBase: assetBase()})); fitPreview(frame); } catch (error) { console.warn('[Parcelles] aperçu indisponible', error); }
     }, delay);
+  }
+  // Feuille A4 (820 x 1160 px) mise à l’échelle pour tenir dans la colonne d’aperçu, sans débordement.
+  function fitPreview(frame) {
+    const box = frame.parentElement; if (!box) return;
+    const k = Math.min(1, Math.max(0.3, (box.clientWidth || PREVIEW_W) / PREVIEW_W));
+    frame.style.width = `${PREVIEW_W}px`; frame.style.height = `${PREVIEW_H}px`; frame.style.transform = `scale(${k})`;
+    box.style.height = `${Math.round(PREVIEW_H * k)}px`;
   }
   function setState(message, tone = 'ok') { const el = $('#bd-save-state'); if (el) { el.textContent = message; el.dataset.tone = tone; } }
 

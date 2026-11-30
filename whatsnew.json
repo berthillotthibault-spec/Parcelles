@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "10.41.0",
+      "date": "2026-11-29",
+      "title": "Deux styles visuels",
+      "items": [
+        "Réglages › Affichage › Style visuel : « Terroir épuré + » (par défaut) ou « Plein champ » (sombre, plus grand).",
+        "Accueil, saisie, fiche parcelle et carte refaits dans les deux styles ; certains écrans s’ouvrent en page entière.",
+        "Facturation : trois modèles de facture (Épuré, Terroir, Contraste), pour l’aperçu et le PDF.",
+        "Téléphone : micro et assistant quittent l’écran, accessibles depuis la saisie rapide et le menu profil."
+      ]
+    },
+    {
       "version": "10.40.3",
       "date": "2026-11-24",
       "title": "Couleurs plus nettes",

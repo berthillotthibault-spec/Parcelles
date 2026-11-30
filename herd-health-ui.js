@@ -31,7 +31,7 @@ export function createHerdHealthUI({store,modal,closeModal,toast,today}){
       <div class="herd-years" role="group" aria-label="Année">${years.map(y=>`<button type="button" class="choice-chip ${y===year?'is-on':''}" aria-pressed="${y===year}" data-herd-year="${e(y)}">${e(y)}</button>`).join('')}</div>
       <div class="stack-list">${rows.map(rowHtml).join('')||'<div class="empty-state">Aucun soin enregistré cette année.</div>'}</div>
       <p class="form-note">Les enregistrements sont conservés sans limite de durée : aucune purge automatique. Gardez les ordonnances ${RETENTION_YEARS} ans.</p>`,
-      `<button type="button" class="button secondary" data-action="close-modal">Fermer</button><button type="button" class="button secondary" id="herd-pdf">Registre PDF ${e(year)}</button>${canWrite()?`<button type="button" class="button secondary" id="herd-prophylaxis">Prophylaxie / visite</button><button type="button" class="button primary" id="herd-new">Nouveau soin</button>`:''}`,'large');
+      `<button type="button" class="button secondary" data-action="close-modal">Fermer</button><button type="button" class="button secondary" id="herd-pdf">Registre PDF ${e(year)}</button>${canWrite()?`<button type="button" class="button secondary" id="herd-prophylaxis">Prophylaxie / visite</button><button type="button" class="button primary" id="herd-new">Nouveau soin</button>`:''}`,'page herd-page',{back:'Troupeau'});
     document.querySelectorAll('[data-herd-year]').forEach(b=>b.onclick=()=>{year=b.dataset.herdYear;open();});
     document.querySelectorAll('[data-herd-edit]').forEach(b=>b.onclick=()=>{const t=store.get('vetTreatments',b.dataset.herdEdit);if(t)(t.kind||'treatment')==='treatment'?openForm(t):openEventForm(t);});
     $('#herd-new')?.addEventListener('click',()=>openForm());
@@ -69,7 +69,7 @@ export function createHerdHealthUI({store,modal,closeModal,toast,today}){
       <label>Coût (€ HT, facultatif)<input name="cost" type="number" min="0" step="any" inputmode="decimal" value="${e(x.cost??'')}"></label>
       <p class="form-error span-2" id="herd-error" role="alert" hidden></p></form>
       <p class="form-note">Ajoutez d’abord la photo de l’ordonnance dans Documents pour la relier ici. Les délais d’attente figurent sur l’ordonnance : ils ne sont pas calculés par l’application.</p>`,
-      `<button type="button" class="button secondary" id="herd-back">Retour</button>${t&&canWrite()?'<button type="button" class="button danger" id="herd-delete">Supprimer</button>':''}<button type="button" class="button primary" id="herd-save">Enregistrer</button>`,'large');
+      `<button type="button" class="button secondary" id="herd-back">Retour</button>${t&&canWrite()?'<button type="button" class="button danger" id="herd-delete">Supprimer</button>':''}<button type="button" class="button primary" id="herd-save">Enregistrer</button>`,'page herd-page',{back:'Troupeau'});
     bind(t,'#herd-form',values=>normalizeTreatment({...values,kind:'treatment'},{state:data()}));
   }
 

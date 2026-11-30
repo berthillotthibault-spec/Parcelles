@@ -1,7 +1,9 @@
 // n° 161 : applis dans l'appli (apps.js, logique pure).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync, readdirSync} from 'node:fs';
+// Sources des applis de la refonte : les actions de l'accueil et des onglets y sont déclarées (table `actions`).
+const refonteSource = () => readdirSync(new URL('.', import.meta.url)).filter(f => /^app-refonte-[a-z]+\.js$/.test(f)).map(f => readFileSync(new URL(`./${f}`, import.meta.url), 'utf8')).join('\n');
 import {appAlerts, billingSummary, tpSummary} from './apps.js';
 import {APPS, APP_IDS, DEFAULT_APP, appById, appForAction, appForView, appRoute, appTools, normalizeAppId, parseAppRoute, returnChip, startScreen, switchTarget, visibleApps} from './apps.js';
 import {TOOL_MODULES} from './activity-modules.js';
@@ -19,13 +21,13 @@ test('chaque outil appartient à une seule appli et chaque action existe dans le
     assert.ok(!seen.has(action), `${action} est dans ${seen.get(action)} et ${app.id}`);
     seen.set(action, app.id);
   }
-  const source = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('./app.js', import.meta.url), 'utf8') + refonteSource();
   for (const action of seen.keys()) assert.match(source, new RegExp(`'${action}'`), `${action} absent de MORE_CATEGORIES`);
 });
 
 test('chaque barre d’appli a au plus 4 onglets et des actions connues', () => {
   const sources = ['farm-actions.js', 'field-actions.js', 'modules-actions.js', 'data-actions.js', 'work-actions.js', 'today-actions.js', 'parcel-actions.js', 'map-actions.js', 'assistant-actions.js']
-    .map(f => readFileSync(new URL(`./${f}`, import.meta.url), 'utf8')).join('\n') + readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+    .map(f => readFileSync(new URL(`./${f}`, import.meta.url), 'utf8')).join('\n') + readFileSync(new URL('./app.js', import.meta.url), 'utf8') + refonteSource();
   for (const app of APPS) {
     assert.ok(app.tabs.length <= 4, app.id);
     for (const tab of [...app.tabs, app.plus].filter(Boolean)) {

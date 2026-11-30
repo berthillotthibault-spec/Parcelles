@@ -16,3 +16,7 @@ tests-visual/.resultats/
 tests-visual/.rapport/
 # Journaux de l’émulateur Firebase (tools/test-rules.mjs)
 *-debug.log
+# Index local de l'outil graphify (jamais publié)
+graphify-out/
+# Configuration locale de l'outil Serena (jamais publiée)
+.serena/

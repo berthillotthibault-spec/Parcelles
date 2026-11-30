@@ -51,7 +51,7 @@ assert.match(sheets.at(-1),/^\.\/design-v3\.css/);
 // Le dépôt EST le site publié : seules des extensions de site sont admises à la racine.
 // Un export de parcellaire (.shp, .dbf, .zip…) ou un tableur ne doit jamais y réapparaître.
 const SERVED_EXT=new Set(['.html','.js','.mjs','.css','.json','.webmanifest','.md','.txt','.rules','.png','.svg','.ico','.jpg','.jpeg','.webp','.woff','.woff2']);
-const ROOT_DIRS=new Set(['tools','fixtures','tests-visual','node_modules','audit','dist-github-root']);
+const ROOT_DIRS=new Set(['tools','fixtures','tests-visual','node_modules','audit','dist-github-root','graphify-out']); // graphify-out : index local de l'outil graphify, ignoré par git, jamais publié
 for(const entry of fs.readdirSync(root,{withFileTypes:true})){
   if(entry.name.startsWith('.'))continue;
   const isDir=entry.isDirectory()||(entry.isSymbolicLink()&&fs.statSync(path.join(root,entry.name)).isDirectory());
@@ -83,7 +83,7 @@ const DATA_EXT=/\.(shp|shx|dbf|prj|cpg|qmd|sbn|sbx|zip|geojson|kml|kmz|gpx|csv|x
 const FIXTURES=new Set(['fixtures/parcelles-fictives.shp','fixtures/parcelles-fictives.shx','fixtures/parcelles-fictives.dbf','fixtures/parcelles-fictives.prj','fixtures/parcelles-fictives.zip']);
 const walk=dir=>fs.readdirSync(path.join(root,dir),{withFileTypes:true}).flatMap(e=>{
   const rel=dir?`${dir}/${e.name}`:e.name;
-  if(e.isDirectory()||(e.isSymbolicLink()&&fs.statSync(path.join(root,rel)).isDirectory()))return['node_modules','audit','dist-github-root'].includes(rel)||e.name.startsWith('.')?[]:walk(rel); // dossiers cachés (.git, .claude…) : jamais publiés
+  if(e.isDirectory()||(e.isSymbolicLink()&&fs.statSync(path.join(root,rel)).isDirectory()))return['node_modules','audit','dist-github-root','graphify-out'].includes(rel)||e.name.startsWith('.')?[]:walk(rel); // dossiers cachés (.git, .claude…) : jamais publiés
   return[rel];
 });
 const dataFiles=walk('').filter(rel=>DATA_EXT.test(rel));

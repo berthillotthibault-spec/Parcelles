@@ -30,6 +30,11 @@ export const farmActions = {
   'edit-rotation'({id}) { const r=ctx.store.get('rotations',id); if(r){ctx.closeModal();ctx.openRotationForm(r.parcelId,r);} },
   'open-equipment'() { ctx.openEquipment(); },
   'open-equipment-detail'({id}) { ctx.openEquipmentDetail(id); },
+  // Refonte Matériel : accueil, filtres de la liste Engins, signalement de panne (fonctions d'app.js exposées dans initContext).
+  'open-materiel-hub'() { ctx.openMaterielHub(); },
+  'equipment-filter'({control}) { ctx.equipmentFilter(control); },
+  'report-breakdown'() { ctx.reportBreakdown(); },
+  'report-breakdown-for'({id}) { ctx.reportBreakdownFor(id); },
   'new-equipment'() { ctx.closeModal(); ctx.openEquipmentForm(); },
   'edit-equipment'({id}) { ctx.closeModal(); ctx.openEquipmentForm(ctx.store.get('materiels',id)); },
   'new-maintenance'({id, control}) { ctx.closeModal(); ctx.openMaintenanceForm(id,null,{returnTo:control.dataset.return==='list'?'list':'detail'}); },

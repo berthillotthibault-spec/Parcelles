@@ -91,7 +91,7 @@ test('facture PDF : numéro, plusieurs pages, logo, filigrane du brouillon, nom 
   assert.equal(inv.seller.logo,undefined,'le logo n’est pas recopié dans chaque facture émise');assert.equal(inv.seller.accent,'#7d2f3a');
   const {s,pages}=checkPdf(invoicePdf(store.state,inv,{logo:{bytes:jpeg()}}));
   assert.ok(pages>=2,`${pages} pages`);assert.ok(s.includes('(N\\260 F2026-0001)'),'numéro de facture');assert.ok(!/\(BROUILLON\)/.test(s));
-  for(const t of ['(FACTURE)','(Total TTC)','(GAEC du Bois)','(IBAN)','(FR76 3000 6000 0112 3456 7890 189)'])assert.ok(s.includes(t),t);
+  for(const t of ['(Facture)','(Total TTC)','(GAEC du Bois)','(IBAN)','(FR76 3000 6000 0112 3456 7890 189)'])assert.ok(s.includes(t),t);
   assert.ok(s.includes(`page ${pages}/${pages})`),'pagination');assert.match(s,/0\.49 0\.184 0\.227 rg/,'couleur d’accent');
   assert.equal(invoiceFileName(inv),'Facture F2026-0001 - GAEC du Bois.pdf');
   assert.equal(invoiceFileName({docType:'avoir',number:'F2026-0002',clientName:'A/B'}),'Avoir F2026-0002 - A B.pdf');

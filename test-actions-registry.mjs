@@ -17,6 +17,7 @@ const MODULES = [...app.matchAll(/import \{(\w+)\} from '\.\/([\w-]+-actions\.js
   .filter(m => app.includes(`registerActions(${m[1]})`)).map(([, table, file]) => ({table, file}));
 
 // Listes d'actions qu'app.js traite encore lui-même : elles viennent d'un module différé, connues une fois chargé.
+import {REFONTE_APP_IDS} from './app-refonte.js';
 const APP_LISTS = {'contour-edit-ui.js': 'CONTOUR_EDIT_ACTIONS', 'walk-measure-ui.js': 'WALK_ACTIONS', 'parcel-split-ui.js': 'SPLIT_ACTIONS'};
 
 // Liste blanche documentée : data-action littéral traité par l'écouteur propre d'un module -ui (action: fichier qui le traite).
@@ -68,6 +69,8 @@ test('chaque data-action littéral des fichiers servis a un gestionnaire (regist
     assert.ok(app.includes(`${name}.includes(action)`), `${name} : plus traitée par app.js`);
     for (const action of (await import(`./${file}`))[name]) appLists.add(action);
   }
+  // Tables « actions » des applis de la refonte (app-refonte-*.js) : traitées par le délégué via refonteApi().action.
+  for (const id of REFONTE_APP_IDS) for (const action of Object.keys((await import(`./app-refonte-${id}.js`)).actions)) appLists.add(action);
   const rendered = new Map();
   for (const file of servedFiles()) {
     for (const m of read(file).matchAll(/data-action=\\?["']([a-z0-9-]+)\\?["']/g)) {

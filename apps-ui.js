@@ -4,10 +4,12 @@
 // seulement (html[data-app]) quand une autre appli est ouverte.
 import {html, raw} from './safe-html.js';
 import {icon} from './ui.js';
+import {regulatoryToolsHtml} from './reglementaire-refonte-space.js';
 import {formatEuro} from './utils.js';
 import {APPS, DEFAULT_APP, LAST_APP_KEY, ALERT_RULES, appAlerts, appById, appTools, billingSummary, tpSummary, normalizeAppId, returnChip, startScreen, switchTarget, visibleApps} from './apps.js';
+import {gestionHomeModel} from './gestion-refonte-model.js';
 
-export function createAppsUI({doc = document, catalog, isVisible, livestock, switchView, currentView, modal, closeModal, readLocal, writeLocal, routeHash, goRoute, alerts = () => [], billingTodo = async () => null, tpProjects = () => []}) {
+export function createAppsUI({doc = document, refonte = null, catalog, isVisible, livestock, switchView, currentView, modal, closeModal, readLocal, writeLocal, routeHash, goRoute, alerts = () => [], billingTodo = async () => null, tpProjects = () => [], gestionLowPoint = () => null, gestionStockWithoutPrice = () => 0}) {
   let current = DEFAULT_APP;
   /** Appli et adresse quittées lors d'une bascule automatique : {app, hash} ou null. */
   let back = null;
@@ -24,7 +26,7 @@ export function createAppsUI({doc = document, catalog, isVisible, livestock, swi
 
   function navHtml() {
     const a = app(), tabs = a.tabs;
-    const plus = a.plus ? html`<button class="nav-plus" data-action="${a.plus.action}" aria-label="${a.plus.label}">${raw(icon('plus', {size: 24}))}</button>` : '';
+    const plus = a.plus ? html`<button class="nav-plus" data-action="${a.plus.action}" aria-label="${a.plus.label}">${raw(icon('plus', {size: 24}))}<small class="nav-plus-label" aria-hidden="true">${a.plus.action === 'new-work' ? 'Saisir' : a.plus.label}</small></button>` : '';
     const half = Math.ceil(tabs.length / 2);
     return html`${tabs.slice(0, half).map(t => tabHtml(t))}${plus}${tabs.slice(half).map(t => tabHtml(t))}`;
   }
@@ -147,6 +149,9 @@ export function createAppsUI({doc = document, catalog, isVisible, livestock, swi
     const box = doc.getElementById('app-space');
     if (!box) return;
     const a = app();
+    // Refonte (passe 2) : un module app-refonte-<appli>.js peut remplacer le corps de l'accueil (la barre reste).
+    const custom = refonte?.homeHtml(a.id);
+    if (typeof custom === 'string') { box.innerHTML = custom; return; }
     const tools = appTools(a.id, catalog(), isVisible);
     const ids = visibleIds();
     const others = APPS.filter(x => x.id !== a.id && ids.includes(x.id));
@@ -157,7 +162,7 @@ export function createAppsUI({doc = document, catalog, isVisible, livestock, swi
       ${watchHtml(a)}
       ${a.plus ? html`<button class="button primary app-space-plus" data-action="${a.plus.action}">${raw(icon('plus', {size: 20}))}<span>${a.plus.label}</span></button>` : ''}
       <section class="app-space-section" aria-labelledby="app-space-tools"><h2 id="app-space-tools" class="section-title">Outils</h2>
-        ${tools.length ? html`<div class="menu-list">${tools.map(([title, desc, action, ico]) => html`<button class="menu-row" data-action="${action}"><span>${raw(icon(ico, {size: 19}))}</span><span><strong>${title}</strong><small>${desc}</small></span><b aria-hidden="true">›</b></button>`)}</div>`
+        ${a.id === 'reglementaire' && tools.length ? raw(regulatoryToolsHtml(tools, icon)) : a.id === 'gestion' && tools.length ? gestionToolsHtml(tools) : tools.length ? html`<div class="menu-list">${tools.map(([title, desc, action, ico]) => html`<button class="menu-row" data-action="${action}"><span>${raw(icon(ico, {size: 19}))}</span><span><strong>${title}</strong><small>${desc}</small></span><b aria-hidden="true">›</b></button>`)}</div>`
           : html`<p class="empty-state">Aucun outil de cette appli n’est disponible avec vos activités ou votre rôle.</p>`}
       </section>
       <section class="app-space-section" aria-labelledby="app-space-others"><h2 id="app-space-others" class="section-title">Autres applis</h2>
@@ -166,9 +171,27 @@ export function createAppsUI({doc = document, catalog, isVisible, livestock, swi
     if (a.id === 'facturation') fillBilling(a.id);
   }
 
+  /** Accueil Gestion : trois outils principaux, les autres repliés dans « N autres outils » (aucune action retirée). */
+  function gestionToolsHtml(tools) {
+    const row = ([title, desc, action, ico]) => html`<button class="menu-row" data-action="${action}"><span>${raw(icon(ico, {size: 19}))}</span><span><strong>${title}</strong><small>${desc}</small></span><b aria-hidden="true">›</b></button>`;
+    const order = gestionHomeModel({}).primary.map(p => p.action);
+    const main = order.map(action => tools.find(t => t[2] === action)).filter(Boolean);
+    const rest = tools.filter(t => !order.includes(t[2]));
+    return html`${main.length ? html`<div class="menu-list">${main.map(row)}</div>` : ''}
+      ${rest.length ? html`<details class="app-more-tools"><summary>${rest.length} autre${rest.length > 1 ? 's' : ''} outil${rest.length > 1 ? 's' : ''}</summary><div class="menu-list">${rest.map(row)}</div></details>` : ''}`;
+  }
+
   /** « À surveiller » : alertes de l'appli (notifications.js), ou le résumé de la facturation (rempli ensuite). */
   function watchHtml(a) {
     if (a.id === 'facturation') return html`<section class="app-space-section" aria-labelledby="app-space-watch-title"><h2 id="app-space-watch-title">À surveiller</h2><div id="app-space-watch" class="app-watch" aria-live="polite"><p class="app-watch-calm">Calcul en cours…</p></div></section>`;
+    if (a.id === 'gestion') {
+      const m = gestionHomeModel({lowPoint: gestionLowPoint(), stockWithoutPrice: gestionStockWithoutPrice(), tools: appTools(a.id, catalog(), isVisible).map(t => t[2]), otherAppsCount: APPS.filter(x => x.id !== a.id).length});
+      const rows = appAlerts(a.id, alerts()).slice(0, 5);
+      const total = m.alerts.length + rows.length;
+      return html`<section class="app-space-section" aria-labelledby="app-space-watch-title"><h2 id="app-space-watch-title">À surveiller</h2>
+        ${total ? html`<div class="menu-list app-watch">${m.alerts.map(x => html`<button class="menu-row app-watch-row is-${x.tone === 'danger' ? 'danger' : 'warning'}" data-action="${x.action}"><span class="app-watch-count">!</span><span><strong>${x.title}</strong><small>${x.sub}</small></span><b aria-hidden="true">›</b></button>`)}${rows.map(r => html`<button class="menu-row app-watch-row is-${r.level || 'info'}" data-action="notification-open" data-entity="${r.entity || ''}" data-id="${r.entityId || ''}"><span>${raw(icon(r.level === 'info' ? 'bell' : 'alert', {size: 19}))}</span><span><strong>${r.title}</strong><small>${r.message || ''}</small></span><b aria-hidden="true">›</b></button>`)}</div>`
+          : html`<p class="app-watch-calm">${raw(icon('check', {size: 18}))}<span>Rien à surveiller.</span></p>`}</section>`;
+    }
     if (a.id === 'tp') {
       const rows = tpSummary(tpProjects());
       return html`<section class="app-space-section" aria-labelledby="app-space-watch-title"><h2 id="app-space-watch-title">Chantiers</h2>

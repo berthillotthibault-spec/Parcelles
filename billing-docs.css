@@ -59,7 +59,7 @@
 .bd-editor-layout.has-preview,.bd-doc-layout.has-preview{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);align-items:start}
 .bd-doc-layout{display:grid;gap:16px;min-width:0}
 .bd-preview{position:sticky;top:0;height:max(420px,calc(100dvh - 240px));border:1px solid var(--border-subtle);border-radius:var(--r-card,18px);overflow:hidden;background:var(--c-white)}
-.bd-preview-frame{width:100%;height:100%;border:0;display:block;background:var(--c-white)}
+.bd-preview-frame{position:absolute;left:0;top:0;transform-origin:0 0;width:820px;height:1160px;border:0;display:block;background:var(--c-white)}
 .bd-save-state{margin:0;font-size:13px;color:var(--text-secondary)}
 .bd-save-state[data-tone="error"]{color:var(--danger);font-weight:600}
 .bd-save-state[data-tone="wait"]{color:var(--text-tertiary,var(--text-secondary))}

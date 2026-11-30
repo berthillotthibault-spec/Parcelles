@@ -40,6 +40,10 @@ test.beforeEach(async ({page, context, baseURL}) => {
 test.use({actionTimeout: 10000});
 const modale = page => page.locator('#modal-root .modal');
 const pied = page => page.locator('#modal-root .modal-footer');
+// Onglets : Suivi, À faire et Clients sont dans la barre du bas (aria-current), les autres en haut (aria-selected).
+const BARRE = ['suivi', 'afaire', 'clients'];
+const bouton = (page, k) => BARRE.includes(k) ? page.locator(`.bh-appnav-item[data-value="${k}"]`) : page.locator(`#bh-tab-${k}`);
+const estOuvert = (page, k) => BARRE.includes(k) ? expect(bouton(page, k)).toHaveAttribute('aria-current', 'page') : expect(bouton(page, k)).toHaveAttribute('aria-selected', 'true');
 const action = (page, nom) => page.locator('#modal-root .bd-actions').getByRole('button', {name: nom, exact: true});
 // n° 160 : onglet visible, sinon pastille de profil (modules) ou route (Planning hors de la barre du bas).
 const nav = async (page, vue) => {
@@ -60,7 +64,7 @@ async function emettre(page, bouton) {
   return numero.trim();
 }
 async function ouvrirFacturation(page) {
-  const croix = page.locator('#modal-root.has-modal .modal-close');
+  const croix = page.locator('#modal-root.has-modal .modal-close:visible, #modal-root.has-modal .modal-back:visible');
   if (await croix.count()) { await croix.first().click(); await expect(page.locator('#modal-root.has-modal')).toHaveCount(0); }
   await nav(page, 'more');
   await expect(page.locator('#modal-root .profile-menu')).toBeVisible();
@@ -68,7 +72,8 @@ async function ouvrirFacturation(page) {
   await expect(page.locator('#modal-root .bh')).toBeVisible();
 }
 async function fermerModale(page) {
-  const croix = page.locator('#modal-root.has-modal .modal-close');
+  // Le centre de facturation se ferme par « ‹ Accueil » (.modal-back) ; les autres fenêtres par la croix.
+  const croix = page.locator('#modal-root.has-modal .modal-close:visible, #modal-root.has-modal .modal-back:visible');
   if (await croix.count()) { await croix.first().click(); await expect(page.locator('#modal-root.has-modal')).toHaveCount(0); }
 }
 const etat = page => page.evaluate(async () => {
@@ -85,7 +90,7 @@ test('facturation : réglages, client, catalogue, devis libre, acompte, solde, p
 
   await test.step('réglages de l’entreprise', async () => {
     await ouvrirFacturation(page);
-    await page.locator('#bh-tab-reglages').click();
+    await bouton(page, 'reglages').click();
     const form = page.locator('[data-bh-form="settings"]');
     await form.locator('[name="legalName"]').fill('EARL des Tilleuls');
     await form.locator('[name="legalForm"]').fill('EARL');
@@ -117,8 +122,8 @@ test('facturation : réglages, client, catalogue, devis libre, acompte, solde, p
     await form.locator('.bh-swatch').nth(2).click();
     await form.locator('[name="footer"]').fill('Merci de votre confiance');
     const cadre = page.frameLocator('[data-bh-preview]');
-    await expect(cadre.locator('.inv-name')).toHaveText('EARL des Tilleuls');
-    await expect(cadre.locator('.dz-foot')).toContainText('Merci de votre confiance');
+    await expect(cadre.locator('.mdl-seller strong')).toHaveText('EARL des Tilleuls');
+    await expect(cadre.locator('.mdl-foot')).toContainText('Merci de votre confiance');
     await expect(cadre.locator('img').first()).toBeVisible();
     await form.locator('button[type="submit"]').click();
     await expect(page.locator('.bh-checklist li.is-warn')).toHaveCount(0);
@@ -128,7 +133,7 @@ test('facturation : réglages, client, catalogue, devis libre, acompte, solde, p
   });
 
   await test.step('client professionnel créé depuis l’onglet Clients', async () => {
-    await page.locator('#bh-tab-clients').click();
+    await bouton(page, 'clients').click();
     await page.locator('[data-bh="client-new"]').click();
     const fiche = page.locator('#bd-client-form');
     await fiche.locator('[name="name"]').fill('SARL Bresse Paysage');
@@ -145,7 +150,7 @@ test('facturation : réglages, client, catalogue, devis libre, acompte, solde, p
   });
 
   await test.step('catalogue : trois articles saisis, deux importés par CSV', async () => {
-    await page.locator('#bh-tab-catalogue').click();
+    await bouton(page, 'catalogue').click();
     const articles = [['PEL', 'Pelle 8 t avec chauffeur', 'h', '70', '20', 'Terrassement'], ['BROY', 'Broyage de haies', 'h', '55', '20', 'Entretien'], ['PLANT', 'Plants de haie champêtre', 'u', '3,5', '10', 'Plantation']];
     for (const [code, label, unit, prix, tva, cat] of articles) {
       await page.locator('[data-bh="cat-new"]').click();
@@ -168,9 +173,9 @@ test('facturation : réglages, client, catalogue, devis libre, acompte, solde, p
 
   let devis = '';
   await test.step('devis libre : catalogue, section, remise, deux taux de TVA, aperçu', async () => {
-    await page.locator('#bh-tab-clients').click();
+    await bouton(page, 'clients').click();
     await page.locator('[data-bh="client"]').filter({hasText: 'SARL Bresse Paysage'}).click();
-    await page.locator('#modal-root .bh [data-bh="new"][data-doc="devis"]').click();
+    await page.locator('#modal-root .bh [data-bh="new"][data-doc="devis"][data-client]').click();
     await expect(page.locator('#bd-editor')).toBeVisible();
     await expect(page.locator('.bd-client-card')).toContainText('SARL Bresse Paysage');
     await page.locator('#bd-editor [name="subject"]').fill('Création d’une haie et accès');
@@ -257,13 +262,14 @@ test('facturation : réglages, client, catalogue, devis libre, acompte, solde, p
 
   await test.step('tableau de bord cohérent avec les pièces', async () => {
     await ouvrirFacturation(page);
-    await page.locator('#bh-tab-suivi').click();
+    await bouton(page, 'suivi').click();
     // Acompte 259,35 HT + solde 605,15 HT = 864,50 HT du devis : chaque déduction reprend la base et la TVA exactes de l’acompte.
     await expect(page.locator('[data-kpi="invoiced"] .bh-kpi-value')).toHaveText('865 €');
+    await page.locator('details[data-rubric="chiffres"] > summary').click(); // « Tout le reste » : rubrique Chiffres repliée par défaut
     await page.locator('.bh-figures summary').first().click();
     await expect(page.locator('.bh-figures tfoot').first()).toContainText('864,50');
     await expect(page.locator('[data-kpi="collected"] .bh-kpi-value')).toHaveText('300 €');
-    await expect(page.locator('[data-kpi="receivable"] .bh-kpi-value')).toHaveText('704 €');
+    await expect(page.locator('.bh-suivi-head .bh-lead strong')).toHaveText('704 €');
     await expect(page.locator('[data-kpi="late"] .bh-kpi-value')).toHaveText('0 €');
     await expect(page.locator('[data-kpi="quotes"] .bh-kpi-value')).toHaveText('100 %');
   });
@@ -282,10 +288,10 @@ test('facturation : réglages, client, catalogue, devis libre, acompte, solde, p
     await expect(page.locator('#client-billing [data-bh="list"]').filter({hasText: 'En retard'})).toContainText('704 €');
     await fermerModale(page);
     await carte.locator('[data-action="open-invoices"]').click();
-    await expect(page.locator('#bh-tab-afaire')).toHaveAttribute('aria-selected', 'true');
-    await page.locator('#bh-tab-suivi').click();
+    await estOuvert(page, 'afaire');
+    await bouton(page, 'suivi').click();
     await expect(page.locator('[data-kpi="late"] .bh-kpi-value')).toHaveText('704 €');
-    await page.locator('#bh-tab-afaire').click();
+    await bouton(page, 'afaire').click();
     const groupe = page.locator('.bh-todo-item').filter({hasText: 'SARL Bresse Paysage'}).filter({has: page.locator('[data-bh="remind"]')});
     await expect(groupe).toContainText('2 factures');
     await groupe.locator('[data-bh="remind"]').click();
@@ -305,7 +311,7 @@ test('facturation : réglages, client, catalogue, devis libre, acompte, solde, p
 
   let avoir = '';
   await test.step('avoir partiel sur la facture de solde', async () => {
-    await page.locator('#bh-tab-clients').click();
+    await bouton(page, 'clients').click();
     await page.locator('[data-bh="client"]').filter({hasText: 'SARL Bresse Paysage'}).click();
     await page.locator('#modal-root .bh [data-bh="doc"]').filter({hasText: solde}).click();
     await expect(modale(page).locator('.bd-timeline')).toContainText('SMS');
@@ -328,7 +334,8 @@ test('facturation : réglages, client, catalogue, devis libre, acompte, solde, p
     const {validateFacturX} = await import('../billing-export.js');
     expect(validateFacturX(xml)).toEqual({ok: true, errors: []});
     await ouvrirFacturation(page);
-    await page.locator('#bh-tab-suivi').click();
+    await bouton(page, 'suivi').click();
+    await page.locator('details[data-rubric="exports"] > summary').click(); // « Tout le reste » : rubrique Exports repliée par défaut
     const [fec] = await Promise.all([page.waitForEvent('download'), page.locator('[data-bh="export-fec"]').click()]);
     const journal = fs.readFileSync(await fec.path(), 'utf8');
     expect(journal.split('\r\n')[0]).toMatch(/^JournalCode\|JournalLib\|/);
@@ -342,7 +349,7 @@ test('facturation : réglages, client, catalogue, devis libre, acompte, solde, p
   });
 
   await test.step('facture récurrente mensuelle générée en brouillon', async () => {
-    await page.locator('#bh-tab-recurrences').click();
+    await bouton(page, 'recurrences').click();
     await page.locator('[data-bh="rec-new"]').click();
     const f = page.locator('[data-bh-form="schedule"]');
     await f.locator('[name="clientId"]').selectOption({label: 'SARL Bresse Paysage'});
@@ -362,7 +369,7 @@ test('facturation : réglages, client, catalogue, devis libre, acompte, solde, p
   });
 
   await test.step('saisie rapide en langage naturel', async () => {
-    await page.locator('#bh-tab-suivi').click();
+    await bouton(page, 'suivi').click();
     await page.locator('[data-bh="list"][data-doc="all"]').first().click();
     await page.locator('#bd-quick-list [name="quick"]').fill('facture bresse paysage 3 h de broyage de haies et 2 m³ de paillage');
     await page.locator('[data-bdoc="quick-new"]').click();
@@ -376,7 +383,7 @@ test('facturation : réglages, client, catalogue, devis libre, acompte, solde, p
 
   await test.step('facturation des travaux réalisés non facturés de l’application', async () => {
     await ouvrirFacturation(page);
-    await page.locator('#bh-tab-afaire').click();
+    await bouton(page, 'afaire').click();
     const oubli = page.locator('.bh-todo-item').filter({hasText: 'Commune de Malafretaz'}).filter({has: page.locator('[data-bh="bill-client"]')});
     await expect(oubli).toContainText('1 prestation');
     await oubli.locator('[data-bh="bill-client"]').click();
@@ -385,7 +392,7 @@ test('facturation : réglages, client, catalogue, devis libre, acompte, solde, p
     await expect(page.locator('#bd-totals .is-grand')).toContainText('216,00');
     await emettre(page, 'Émettre définitivement');
     await ouvrirFacturation(page);
-    await page.locator('#bh-tab-afaire').click();
+    await bouton(page, 'afaire').click();
     await expect(page.locator('.bh-todo-item').filter({hasText: 'Commune de Malafretaz'}).filter({has: page.locator('[data-bh="bill-client"]')})).toHaveCount(0);
   });
   expect(erreurs).toEqual([]);
@@ -560,12 +567,13 @@ test.describe('rôles', () => {
     page.on('pageerror', e => erreurs.push(e.message));
     await ouvrirEnRole(page, 'accountant');
     await ouvrirFacturation(page);
-    await expect(pied(page).locator('[data-bh="new"][data-doc="devis"]')).toBeVisible();
-    await page.locator('#bh-tab-reglages').click();
+    await bouton(page, 'afaire').click();
+    await expect(page.locator('#modal-root [data-bh-quick] [data-bh="new"][data-doc="devis"]')).toBeVisible();
+    await bouton(page, 'reglages').click();
     await expect(page.locator('[data-bh-form="settings"] button[type="submit"]')).toBeVisible();
-    await page.locator('#bh-tab-clients').click();
+    await bouton(page, 'clients').click();
     await expect(page.locator('[data-bh="client-new"]')).toBeVisible();
-    await pied(page).locator('[data-bh="new"][data-doc="devis"]').click();
+    await page.locator('#modal-root [data-bh-quick] [data-bh="new"][data-doc="devis"]').click();
     await expect(page.locator('#bd-editor')).toBeVisible();
     await fermerModale(page);
     await nav(page, 'more');
@@ -592,8 +600,8 @@ test('hors connexion : devis préparé et émis, message préparé, retour en li
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
   await page.evaluate(() => document.querySelector('#modal-root .modal-close')?.click());
   await ouvrirFacturation(page);
-  await page.locator('#bh-tab-suivi').click();
-  await page.locator('[data-bh="list"][data-doc="all"]').first().click();
+  await bouton(page, 'suivi').click();
+  await page.locator('.bh-kpi[data-bh="list"]').first().click(); // une liste de pièces depuis le Suivi (« Toutes les pièces » est dans une rubrique repliée)
   await expect(page.locator('.bd-list-screen')).toBeVisible();
   await page.evaluate(async () => { await import('./messaging-ui.js'); await import('./billing-messages.js'); await import('./pdf-lite.js'); await import('./invoice-pdf.js'); });
   await fermerModale(page);
@@ -601,7 +609,8 @@ test('hors connexion : devis préparé et émis, message préparé, retour en li
   await context.setOffline(true);
   await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false);
   await ouvrirFacturation(page);
-  await pied(page).locator('[data-bh="new"][data-doc="devis"]').click();
+  await bouton(page, 'afaire').click();
+  await page.locator('#modal-root [data-bh-quick] [data-bh="new"][data-doc="devis"]').click();
   await page.locator('#bd-client-q').fill('Malafretaz');
   await page.locator('#bd-client-list [data-bdoc="client-pick"]').first().click();
   await expect(page.locator('.bd-client-card')).toContainText('Commune de Malafretaz');

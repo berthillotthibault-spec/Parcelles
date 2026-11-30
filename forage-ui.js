@@ -52,7 +52,7 @@ ${timelineHtml(b)}
 <h3>Calendrier de coupe de l’herbe</h3><div id="forage-calendar">${calendarHtml()}</div>
 <h3>Récoltes et inventaires</h3><div class="stack-list">${recent.length?recent.map(r=>`<div class="list-row"><div><strong>${r.entry==='inventory'?'Inventaire':e(forageType(r.type)?.label||'Fourrage')}${r.cut?` · ${r.cut}<sup>${ord(r.cut)}</sup> coupe`:''}</strong><small>${e(localDate(r.date))}${r.parcelId?` · ${e(names.get(r.parcelId)||'Parcelle')}`:''} · ${n1.format(r.tms)} t MS${r.mode==='bales'&&r.bales?` · ${n0.format(r.bales)} balles`:''}</small></div><button class="small-button" data-forage="edit" data-id="${e(r.id)}">Modifier</button></div>`).join(''):'<div class="empty-state">Aucune récolte de fourrage cette saison.</div>'}</div>
 <p class="form-note">Bilan indicatif : la consommation est estimée à partir des besoins saisis, pas des distributions réelles. Un inventaire (comptage des balles, mesure du silo) remet le stock à jour. Valeurs de référence au ${e(localDate(FORAGE_REFERENCES.date))} : ${e(FORAGE_REFERENCES.source)} ${referenceAgeBadge(FORAGE_REFERENCES,todayIso())}</p>`,
-    `<button class="button secondary" data-forage="settings">Besoins</button><button class="button secondary" data-forage="new-inventory">Inventaire</button><button class="button primary" data-forage="new-harvest">Récolte</button>`,'large');
+    `<button class="button secondary" data-forage="settings">Besoins</button><button class="button secondary" data-forage="new-inventory">Inventaire</button><button class="button primary" data-forage="new-harvest">Récolte</button>`,'page herd-page',{back:'Troupeau'});
   }
 
   function openRecord(entry,record=null,{parcelId='',cut=''}={}){
@@ -100,7 +100,7 @@ ${entry==='harvest'?field('msPct','Matière sèche (%)',t?`${t.msPct} % par déf
 <div class="span-2" id="forage-lots">${list.map(lotRow).join('')}</div>
 <p class="form-note span-2">Ingestion indicative en kg de matière sèche par animal et par jour : ${CATEGORIES.map(([k,l])=>`${e(l.toLowerCase())} ${n1.format(FORAGE_REFERENCES.needs[k])}`).join(', ')}. Adaptez à la ration réelle (part de concentrés, lactation).</p>
 <p class="form-error span-2" id="forage-settings-error" role="alert" hidden></p></form>`,
-    `<button class="button secondary" data-forage="back">Annuler</button><button class="button secondary" data-forage="from-grazing">Depuis le pâturage</button><button class="button secondary" data-forage="add-lot">Ajouter un lot</button><button class="button primary" data-forage="save-settings">Enregistrer</button>`,'large');
+    `<button class="button secondary" data-forage="back">Annuler</button><button class="button secondary" data-forage="from-grazing">Depuis le pâturage</button><button class="button secondary" data-forage="add-lot">Ajouter un lot</button><button class="button primary" data-forage="save-settings">Enregistrer</button>`,'page herd-page',{back:'Troupeau'});
   }
   function readLots(){return[...document.querySelectorAll('#forage-lots .forage-lot')].map(row=>{const g=n=>row.querySelector(`[name="${n}"]`)?.value??'';return{label:g('label').trim(),category:g('category'),heads:g('heads')===''?'':Number(g('heads')),kgMsDay:g('kgMsDay')===''?'':Number(String(g('kgMsDay')).replace(',','.'))};});}
   async function saveSettings(){

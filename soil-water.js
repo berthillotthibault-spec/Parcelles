@@ -206,3 +206,14 @@ function fmt(v) {
   return Number(v).toLocaleString('fr-FR', {maximumFractionDigits: 1});
 }
 export const formatMm = fmt;
+
+// État clé « portance » de la fiche parcelle (n° 58) : seulement quand la portance est à éviter.
+// Renvoie {tone, label, detail} ou null. `assessment` vient de assessParcel() ; aucune donnée n’est lue ailleurs.
+export function portanceKeyState(assessment) {
+  if (assessment?.portance?.level !== 'avoid') return null;
+  const rain7 = Number(assessment.balance?.rain7), percent = Number(assessment.balance?.percent);
+  const parts = [];
+  if (Number.isFinite(rain7)) parts.push(`Pluie 7 j ${String(round1(rain7)).replace('.', ',')} mm`);
+  if (Number.isFinite(percent)) parts.push(`RU ~${Math.round(percent)} %`);
+  return {tone: 'warning', label: 'Portance à éviter', detail: parts.join(' · ') || assessment.portance.reasons?.[0] || ''};
+}

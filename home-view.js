@@ -8,6 +8,7 @@ import {icon} from './ui.js';
 import {GLYPHS} from './quick-entry-ui.js'; // n° 162 : pictogrammes des types au lieu de deux lettres
 import {typeBadge} from './quick-work.js';
 import {filterGrazingSessions, grazingTotal} from './grazing.js';
+import {homeActions} from './home-model.js'; // étape 2 : Démarrer / Reporter / Marquer comme fait sur la carte « Prochaine action »
 
 const num = value => Number(value || 0).toLocaleString('fr-FR', {maximumFractionDigits: 1});
 const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
@@ -95,6 +96,20 @@ export function recentListHtml(works, parcelNames, {today, dateOf, label}) {
       <span class="home-row-text"><b>${w.type || 'Travail'}</b><small>${parcelNames.get(w.parcelId) || 'Parcelle supprimée'}</small></span>
       <span class="home-recent-when">${d === today ? 'Aujourd’hui' : d ? label(d) : '—'}</span></button>`;
   })}</div>`;
+}
+
+/**
+ * Boutons de la carte « Prochaine action » (A et B, même gabarit ; la taille vient de la feuille de style).
+ * Démarrer seulement pour un travail en attente, Reporter à demain, Marquer comme fait, puis Carte (si parcelle) ou Ouvrir.
+ * @param {any} item @param {string} kind 'work' | 'task' @param {{id: string} | null | undefined} parcel
+ */
+export function nextActionButtonsHtml(item, kind, parcel) {
+  const a = homeActions({kind, item});
+  if (!a.open) return html``; // élément déjà fait : rien à proposer ici
+  const btn = (cls, act, label) => html`<button type="button" class="${cls}" data-action="${act.action}" data-id="${item.id}">${label}</button>`;
+  return html`${a.start ? btn('button primary next-start', a.start, a.start.label) : ''}${a.postpone ? btn('button secondary next-postpone', a.postpone, a.postpone.label) : ''}${a.finish ? btn('button secondary next-done', a.finish, a.finish.label) : ''}${parcel
+    ? html`<button type="button" class="button secondary" data-action="parcel-on-map" data-id="${parcel.id}">Carte</button>`
+    : a.start?.action === a.open.action ? '' : btn('button secondary', a.open, 'Ouvrir')}`; // pas de second « Ouvrir » quand Démarrer ouvre déjà l’élément
 }
 
 /**

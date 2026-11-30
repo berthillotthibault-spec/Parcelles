@@ -175,5 +175,5 @@ export function createEquipmentQrUI(deps) {
     }));
   }
 
-  return {openRoute, openSheet, openPointSheet, openLabel, openPicker};
+  return {openRoute, openSheet, openPointSheet, openLabel, openPicker, openBreakdown};
 }

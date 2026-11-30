@@ -21,7 +21,26 @@ const tuile = async (page, type) => {
   if (!await direct.count()) await feuille(page).locator('.qw-other').click();
   await direct.click();
 };
-const pre = page => feuille(page).locator('.qw-parcel').filter({hasText: 'Pré Neuf'}).click();
+// Une parcelle suggérée (plan du jour ou dernière utilisée) passe directement à l'étape 3 : « Changer » rouvre la liste
+// (étape 2), où l'on ne garde que « Pré Neuf ».
+const pre = async page => {
+  const f = feuille(page);
+  // Le choix du type passe à l'étape suivante après un court délai (appui de tuile) : on attend ce changement.
+  await expect(f).not.toHaveAttribute('data-step', '1');
+  if (await f.locator('.qw-change').count()) {
+    await f.locator('.qw-change').click();
+    await expect(f).toHaveAttribute('data-step', '2');
+  }
+  const on = f.locator('.qw-parcel.is-on');
+  for (let fait = false; !fait;) {
+    fait = true;
+    for (let i = 0, n = await on.count(); i < n; i++) {
+      if (!(await on.nth(i).innerText()).includes('Pré Neuf')) { await on.nth(i).click(); fait = false; break; }
+    }
+  }
+  if (!await on.count()) await f.locator('.qw-parcel').filter({hasText: 'Pré Neuf'}).click();
+  await expect(f.locator('.qw-parcel.is-on')).toHaveCount(1);
+};
 const suivant = page => feuille(page).locator('.qw-next').click();
 
 test.use({actionTimeout: 10000});

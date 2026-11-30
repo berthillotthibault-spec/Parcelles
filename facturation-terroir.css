@@ -1,0 +1,30 @@
+/* Refonte, appli facturation, style A (Terroir épuré +) : Suivi en écran plein, couche theme, jetons seulement. */
+@layer theme{
+.bh-suivi-head .bh-lead strong{font-family:var(--font-serif);font-weight:400}
+.bh-suivi-head .bh-lead{color:var(--text-secondary)}
+.bh-create{min-height:48px;background:var(--brand);color:var(--on-brand);border-color:var(--brand);box-shadow:none}
+.bh-kpis{gap:8px}
+.bh-kpi{min-height:92px;border-radius:16px;border-color:var(--border-subtle);background:var(--surface)}
+.bh-kpi-label{font-size:12px}
+.bh-kpi-value{font-family:var(--font-serif);font-size:20px;font-weight:400}
+.bh-kpi.is-bad .bh-kpi-value{color:var(--danger)}
+.bh-todo-card{border-radius:18px;border:1px solid var(--border-subtle);background:var(--surface)}
+.bh-todo-row{min-height:56px}
+.bh-rubrics-title{font-family:var(--font-sans)}
+.bh-rubric{border:1px solid var(--border-subtle);border-radius:16px;background:var(--surface)}
+.bh-rubric>summary{min-height:52px;font-weight:650}
+.bh-rubric-body{padding:12px 14px}
+.bd-sec{border:1px solid var(--border-subtle);border-radius:18px;background:var(--surface)}
+.bd-sec legend,.bd-h{font-family:var(--font-serif);font-weight:400}
+.bd-field input:not([type=checkbox]):not([type=radio]),.bd-field select,.bd-field textarea{min-height:48px}
+.bd-editor .button,.bd-editor .small-button{min-height:48px}
+.bd-footer-main,.bd-footer-row{display:flex;gap:8px;width:100%}
+.bd-footer-main .button,.bd-footer-row .button{flex:1 1 0;min-height:48px}
+.bd-options{padding:12px 14px}
+.bd-options>summary{display:flex;align-items:center;min-height:48px;cursor:pointer;list-style:none}
+.bd-options>summary::-webkit-details-marker{display:none}
+}
+@layer theme{
+.bh-appnav-item,.bh-appnav-plus{min-height:48px}
+.bh-quick-slot .button{min-height:48px}
+}

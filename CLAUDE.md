@@ -43,6 +43,12 @@ npm test                      # node --check on every served .js, then all test-
 node --test test-motion.mjs   # one file
 node --test --test-name-pattern="<name>" test-home-priorities.mjs   # one test
 npm run serve                 # http-server on :8080 with no-store caching
+npm run lint                  # eslint, plafond --max-warnings 239 : ne pas ajouter d'avertissements
+npm run typecheck             # tsc --noEmit sur jsconfig.json (JS vérifié, pas de TypeScript)
+npm run release               # tools/release.mjs (aide à la publication)
+npm run offline-check         # vérifie la liste CORE du service worker
+npm run perf | npm run a11y   # budget de performance / axe-core
+npm run visual                # Playwright tests-visual/ ; visual:update pour régénérer les captures
 npm run audit                 # Playwright audit of the mockup (needs the server), screenshots in audit/apres/
 npm run parcours              # Playwright end-to-end billing + messages journey (tests-visual/parcours-complet.spec.mjs), PORT_VISUEL to change the port
 ```

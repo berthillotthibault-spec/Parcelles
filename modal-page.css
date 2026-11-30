@@ -1,0 +1,19 @@
+/* Mode page (modal(…, 'page')) : écran plein avec en-tête « ‹ retour » et titre, zones sûres, défilement interne.
+   Style A (Terroir épuré +) par défaut ; style B (Plein champ, toujours sombre) sous html[data-style="champ"].
+   Couche overrides : elle l'emporte sur design-v3.css. Jetons seulement (var(--…)). Chargée avant design-v3.css. */
+@layer overrides{
+.modal.page{inset:0;left:0!important;right:0!important;top:0!important;bottom:0!important;width:auto!important;max-width:none!important;height:100dvh;max-height:100dvh;transform:none;border-radius:0;border:0;box-shadow:none;display:flex;flex-direction:column;padding:0;overflow:hidden}
+.modal.page .modal-header{position:sticky;top:0;z-index:1;flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:calc(env(safe-area-inset-top,0px) + 8px) 16px 10px;background:var(--surface);border-bottom:1px solid var(--line)}
+.modal.page .modal-header>div{flex:1 1 0;min-width:0}
+.modal.page .modal-back{flex:0 0 100%;display:inline-flex;align-items:center;gap:6px;min-height:48px;padding:0 8px 0 0;border:0;background:none;color:var(--brand);font:inherit;font-weight:700;cursor:pointer}
+.modal.page .modal-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:16px}
+.modal.page .modal-footer{flex:none;display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 12px);border-top:1px solid var(--line);background:var(--surface)}
+html[data-style="champ"] .modal.page{background:var(--bg);color:var(--text-primary);font-family:var(--font-display)}
+html[data-style="champ"] .modal.page .modal-header,html[data-style="champ"] .modal.page .modal-footer{background:var(--bg);border-color:var(--line)}
+html[data-style="champ"] .modal.page .modal-back{min-height:56px;font:600 15px/20px var(--font-display);color:var(--brand)}
+html[data-style="champ"] .modal.page .modal-header h2{font-family:var(--font-display);font-weight:700}
+.modal.page::before{display:none!important}
+.modal.page .modal-back:focus:not(:focus-visible){outline:0;box-shadow:none}
+.modal.page .modal-body:focus{outline:0}
+.modal.page .modal-back:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px;border-radius:12px}
+}

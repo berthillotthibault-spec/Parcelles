@@ -3,3 +3,34 @@
 /* n° 20 : fin de journée chantier (pavé numérique maison, une ligne par engin, récapitulatif) */
 .tp-actions{display:flex;flex-wrap:wrap;gap:8px}.tp-day{min-width:0}.tp-day-rows{display:grid;gap:12px;margin:12px 0}.tp-day-row{margin:0;padding:12px;border:1px solid var(--border);border-radius:var(--r-card,14px);background:var(--surface);min-width:0}.tp-day-row legend{padding:0 6px;font-weight:600;overflow-wrap:anywhere}.tp-day-cells{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.tp-day-cell{display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:64px;padding:8px;border:1px solid var(--border);border-radius:var(--r-control,10px);background:var(--surface-secondary);color:var(--text-primary);text-align:left;font:inherit;cursor:pointer;min-width:0}.tp-day-cell span{font-size:.75rem;color:var(--text-secondary)}.tp-day-cell strong{font-size:1.1rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.tp-day-cell small{font-size:.7rem;color:var(--text-secondary);overflow-wrap:anywhere}.tp-day-cell.is-active{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand);background:var(--brand-soft)}.tp-day-cell:focus-visible,.tp-day-key:focus-visible,.tp-day-unit:focus-visible{outline:3px solid var(--brand);outline-offset:2px}.tp-day-row-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap}.tp-day-units{display:inline-flex;gap:6px}.tp-day-unit{min-width:48px;min-height:40px;padding:0 12px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text-primary);font:inherit;cursor:pointer}.tp-day-unit[aria-checked="true"]{background:var(--brand);border-color:var(--brand);color:var(--on-brand,var(--c-white))}.tp-day-remove{min-height:40px}.tp-day-add{margin-bottom:14px}.tp-day-pad{margin:10px 0 0;padding:10px;border-radius:var(--r-control,10px);background:var(--surface-secondary)}.tp-day-pad[hidden]{display:none}.tp-day-target{margin:0 0 8px;font-weight:600;font-size:.9rem;color:var(--text-secondary)}.tp-day-keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.tp-day-key{min-height:48px;border:1px solid var(--border);border-radius:var(--r-control,10px);background:var(--surface);color:var(--text-primary);font:inherit;font-size:1.35rem;font-variant-numeric:tabular-nums;cursor:pointer;touch-action:manipulation}.tp-day-key:active{background:var(--surface-tertiary)}.tp-day-key.secondary{font-size:1rem;background:var(--surface-tertiary)}.tp-day-key.wide{grid-column:span 2}.tp-day-key.primary{font-size:1rem;font-weight:600;background:var(--brand);border-color:var(--brand);color:var(--on-brand,var(--c-white))}.tp-day-recap{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:8px}.tp-day-recap li{display:grid;gap:2px;padding:10px 12px;border:1px solid var(--border);border-radius:var(--r-control,10px);background:var(--surface);overflow-wrap:anywhere}.tp-day-recap span{font-size:.9rem;color:var(--text-secondary);font-variant-numeric:tabular-nums}.tp-day-review .notice ul{margin:6px 0 0;padding-left:18px}.tp-day-share{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0 0;padding:12px;border-radius:var(--r-control,10px);background:var(--surface-secondary);color:var(--text-primary);font:inherit;font-size:.9rem}@media(max-width:520px){.tp-day-cells{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(prefers-reduced-motion:no-preference){.tp-day-cell,.tp-day-key,.tp-day-unit{transition:background-color .12s,border-color .12s,box-shadow .12s}}
 }
+/* Refonte (tp-refonte) : accueil chantiers et fin de journée, mise en page commune aux styles A et B. Couleurs et rayons par style : tp-refonte-a.css / tp-refonte-b.css (fragments). */
+@layer features{
+.tp-home{display:grid;gap:12px;min-width:0}
+.tp-keyfigures{margin:0}
+.tp-now{display:grid;gap:6px;padding:16px;border:1px solid var(--border);border-radius:var(--r-card,14px);background:var(--surface);min-width:0}
+.tp-now-kicker{display:flex;align-items:center;gap:8px;margin:0;font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-secondary)}
+.tp-now-kicker>span{width:8px;height:8px;border-radius:50%;background:currentColor;flex:none}
+.tp-now h3{margin:0;font-size:1.25rem;line-height:1.25;overflow-wrap:anywhere}
+.tp-now-sub{margin:0;color:var(--text-secondary);overflow-wrap:anywhere}
+.tp-now-action{width:100%;min-height:48px;margin-top:6px}
+.tp-group{margin:6px 0 0;font-size:.75rem;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--text-secondary)}
+.tp-home-list{display:grid;gap:8px}
+.tp-home-row{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;text-align:left;box-sizing:border-box}
+.tp-home-row>span:nth-child(2){flex:1;min-width:0;display:grid;gap:2px;overflow-wrap:anywhere}
+.tp-home-row small{color:var(--text-secondary)}
+.tp-home-row>b{flex:none}
+.tp-rest{display:grid;gap:8px}
+.tp-rest-info{margin:0;cursor:default}
+.tp-fold{min-width:0;margin-top:12px}
+.tp-fold>summary{display:flex;align-items:center;min-height:52px;padding:0 14px;box-sizing:border-box;cursor:pointer;list-style:none;border:1px solid var(--border);border-radius:var(--r-control,10px);background:var(--surface-secondary);font-weight:600}
+.tp-fold>summary::-webkit-details-marker{display:none}
+.tp-fold>summary::after{content:"›";margin-left:auto;font-size:1.2rem;transform:rotate(90deg)}
+.tp-fold[open]>summary::after{transform:rotate(-90deg)}
+.tp-fold[open]>summary{margin-bottom:12px}
+.tp-fold>summary:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.tp-day-more{margin:0 0 14px}
+.tp-day-more>summary{min-height:52px}
+.tp-day-more[open]>.field-label{margin-top:0}
+.tp-day-key.primary{grid-column:span 2}.tp-day-key.wide{grid-column:span 2}.tp-day-pad:not([hidden]){position:sticky;bottom:0;z-index:2}.tp-day-badge{display:inline-grid;place-items:center;min-width:24px;height:24px;margin-left:8px;padding:0 6px;border-radius:999px;background:var(--surface-secondary);color:var(--brand);font-size:.8rem;font-weight:700}.tp-day-badge:empty{display:none}.tp-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;min-width:0}.tp-head .lead{margin:4px 0 0}.tp-search{flex:none;min-width:48px;min-height:48px;padding:0;display:inline-grid;place-items:center}
+.tp-day-cell.is-todo small{font-weight:600}.tp-day-row{scroll-margin-bottom:var(--tp-pad-h,0px)}
+}

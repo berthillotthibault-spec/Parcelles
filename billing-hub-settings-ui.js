@@ -3,7 +3,7 @@
 // doublons et trous), conditions de paiement, relances, modèles de messages, modèle visuel (aperçu en direct
 // dans un cadre isolé) et carte d'accueil. Chaque section s'enregistre seule (saveSettings partiel : l'identité
 // peut rester incomplète, l'émission reste alors bloquée) et s'annule depuis le toast.
-import {ACCENTS, FONTS, OPERATION_NATURES, PAYMENT_TERMS, VAT_REGIMES, DEFAULT_PENALTY, invoiceSettings, saveSettings, vatRatesOf} from './invoices.js';
+import {ACCENTS, DENSITIES, FONTS, LOGO_POSITIONS, MODELS, OPERATION_NATURES, PAYMENT_TERMS, VAT_REGIMES, DEFAULT_PENALTY, invoiceSettings, saveSettings, sellerSnapshot, vatRatesOf} from './invoices.js';
 import {epcQrSvg, invoiceHtmlWithQr} from './billing-export.js';
 import {LEGAL_FORMS, MESSAGE_KEYS, MESSAGE_VARIABLES, NUMBERING_DOC_TYPES, SETTINGS_SECTIONS, TEMPLATE_COLUMNS, bicCheck, defaultMessage, ibanCheck, messagePreview, numberingPreview, numberingReport, sampleDocument, sectionValues, settingsChecklist, settingsSection, siretCheck, UNBILLED_CHOICES, unbilledDaysPref} from './billing-hub.js';
 
@@ -30,7 +30,12 @@ export function createHubSettingsUI(ctx) {
   const check = (name, label, on) => html`<label class="bh-check"><input type="checkbox" name="${name}"${on ? raw(' checked') : ''}> ${label}</label>`;
   const hint = (id, c) => html`<small class="bh-hint is-${c.state}" id="${id}" aria-live="polite">${c.message}</small>`;
   const formObject = form => { const out = {}; for (const el of form.elements) { if (!el.name || el.type === 'file') continue; if (el.type === 'checkbox') out[el.name] = el.checked; else out[el.name] = el.value; } return out; };
-  const draftOf = form => sectionValues(section, formObject(form), settings());
+  // Section « modèle » : modèle, densité, logo et textes lus dans le formulaire (sectionValues ne les connaît pas).
+  const draftOf = form => {
+    const f = formObject(form), v = sectionValues(section, f, settings());
+    if (settingsSection(section) === 'modele') { const t = v.template; v.template = {...t, model: f.model || t.model, density: f.density || t.density, logoPos: f.logoPos || t.logoPos, intro: f.intro ?? t.intro, thanks: f.thanks ?? t.thanks}; }
+    return v;
+  };
 
   function render(box, wanted = '') {
     if (wanted) section = settingsSection(wanted);
@@ -45,6 +50,8 @@ export function createHubSettingsUI(ctx) {
     form.addEventListener('submit', event => { event.preventDefault(); save(form); });
     form.addEventListener('input', () => { form.querySelector('.form-error')?.classList.add('hidden'); schedule(form); });
     form.addEventListener('change', () => schedule(form));
+    form.elements.accentCustom?.addEventListener('input', () => syncAccent(form));
+    form.elements.accentCustom?.addEventListener('change', () => syncAccent(form));
     form.addEventListener('click', event => { if (event.target.closest('.choice-chip')) schedule(form); });
     form.querySelector('[data-bh-logo]')?.addEventListener('change', event => { const file = event.target.files?.[0]; event.target.value = ''; if (file) readLogo(form, file); });
     live(form);
@@ -106,12 +113,17 @@ export function createHubSettingsUI(ctx) {
           <label class="is-wide">Texte<textarea name="${`${k}Body`}" rows="5" placeholder="${d.body}" data-bh-msg="${k}">${m.body || ''}</textarea></label></div></fieldset>`; })}
         ${variablesHtml()}${previewBox()}<button type="button" class="button secondary" data-bh="set-messaging">Modèles de la messagerie (SMS, planning…)</button></fieldset>`;
       case 'modele': return html`<div class="bh-template"><div class="bh-template-form"><fieldset class="bh-fieldset"><legend>Modèle visuel des documents</legend>
+          ${chips('model', MODELS, s.template.model, 'Modèle (factures, devis, avoirs)')}<p class="bh-note">Fond blanc pour l’impression. Les factures déjà émises gardent leur mise en page.</p>
           <div class="bh-logo"><input type="hidden" name="logo" value="${s.logo}"><div class="bh-logo-preview" data-bh-logo-preview>${s.logo ? html`<img src="${s.logo}" alt="Logo actuel">` : html`<span>Aucun logo</span>`}</div>
             <div class="bh-actions"><button type="button" class="button secondary" data-bh="set-logo">Importer un logo</button>${s.logo ? html`<button type="button" class="text-button" data-bh="set-logo-remove">Retirer le logo</button>` : ''}<input type="file" class="sr-only" accept="image/*" data-bh-logo tabindex="-1" aria-hidden="true"></div></div>
           <div class="field-label"><span id="bh-accent-label">Couleur d’accent</span><input type="hidden" name="accent" value="${s.accent}"><div class="chip-choices bh-swatches" data-chip-target="accent" aria-labelledby="bh-accent-label">${ACCENTS.map(([hex, label]) => html`<button type="button" class="choice-chip bh-swatch${hex === s.accent ? ' is-on' : ''}" data-value="${hex}" aria-label="${label}"><i style="${`background:${hex}`}" aria-hidden="true"></i><span>${label}</span></button>`)}</div></div>
           <label class="bh-inline">Autre couleur<input type="color" name="accentCustom" value="${s.accent}" aria-describedby="bh-accent-label"></label>
+          ${chips('logoPos', LOGO_POSITIONS, s.template.logoPos, 'Position du logo')}
           ${chips('font', FONTS, s.template.font, 'Police')}
+          ${chips('density', DENSITIES, s.template.density, 'Densité')}
           <fieldset class="bh-fieldset is-nested"><legend>Colonnes affichées</legend>${TEMPLATE_COLUMNS.map(([k, l]) => check(`col_${k}`, l, s.template.columns[k] !== false))}</fieldset>
+          <label>Texte d’introduction<textarea name="intro" rows="2" maxlength="1000">${s.template.intro}</textarea></label>
+          <label>Formule de remerciement<input name="thanks" value="${s.template.thanks}" maxlength="200" placeholder="Merci de votre confiance."></label>
           ${check('showQr', 'QR code de virement SEPA', s.template.showQr)}
           <label>Mentions libres<textarea name="freeMentions" rows="2" maxlength="2000">${s.template.freeMentions}</textarea></label>
           <label>Pied de page<input name="footer" value="${s.template.footer}" maxlength="500" placeholder="Raison sociale · SIRET · TVA"></label>
@@ -131,6 +143,14 @@ export function createHubSettingsUI(ctx) {
 
   // Aperçus mis à jour pendant la saisie (dernier message touché, numéros, IBAN, QR, modèle).
   let messageKey = '';
+  // Couleur libre : recopiée dans le champ d’accent à chaque saisie (et non seulement pendant le focus), sinon un
+  // enregistrement fait avant le délai de l’aperçu gardait l’ancienne couleur.
+  function syncAccent(form) {
+    const custom = form.elements.accentCustom;
+    if (!custom || !form.elements.accent) return;
+    form.elements.accent.value = custom.value;
+    form.querySelectorAll('.bh-swatch').forEach(c => { const on = c.dataset.value === custom.value; c.classList.toggle('is-on', on); c.setAttribute('aria-pressed', String(on)); });
+  }
   function schedule(form) { clearTimeout(timer); timer = setTimeout(() => live(form), 180); }
   function live(form) {
     if (!form?.isConnected) return;
@@ -166,7 +186,7 @@ export function createHubSettingsUI(ctx) {
         if (custom && doc.activeElement === custom) { form.elements.accent.value = custom.value; form.querySelectorAll('.bh-swatch').forEach(c => { const on = c.dataset.value === custom.value; c.classList.toggle('is-on', on); c.setAttribute('aria-pressed', String(on)); }); }
         previewType = form.elements.previewType?.value || previewType;
         const frame = form.querySelector('[data-bh-preview]');
-        if (frame) { const {doc: d, state: st} = sampleDocument(data(), {docType: previewType, draft: draftOf(form)}); frame.srcdoc = invoiceHtmlWithQr(st, d, {assetBase: assetBase()}).replace('</head>', `<style>${PREVIEW_CSS}</style></head>`); fit(frame); }
+        if (frame) { const {doc: d, state: st} = sampleDocument(data(), {docType: previewType, draft: draftOf(form)}); d.seller = sellerSnapshot(invoiceSettings(st)); frame.srcdoc = invoiceHtmlWithQr(st, d, {assetBase: assetBase()}).replace('</head>', `<style>${PREVIEW_CSS}</style></head>`); fit(frame); }
       }
     } catch (error) { console.warn('[Parcelles] aperçu des réglages', error); }
   }
@@ -183,7 +203,7 @@ export function createHubSettingsUI(ctx) {
       toast('Réglages de facturation enregistrés.', 'success', {label: 'Annuler', run: async () => { await store.setExploitation({invoicing: before}, {farmKind: 'invoice'}); toast('Réglages rétablis.'); if (doc.getElementById('bh-panel')) refresh(); }});
       refresh();
     } catch (error) {
-      const names = {'Raison sociale': 'legalName', Adresse: 'address', SIRET: 'siret', 'N° de TVA': 'vatNumber', IBAN: 'iban', BIC: 'bic', 'Préfixe': 'factureFormat', Logo: null, Relances: 'r1Days', 'Numérotation': 'factureFormat'};
+      const names = {Couleur: 'accentCustom', 'Raison sociale': 'legalName', Adresse: 'address', SIRET: 'siret', 'N° de TVA': 'vatNumber', IBAN: 'iban', BIC: 'bic', 'Préfixe': 'factureFormat', Logo: null, Relances: 'r1Days', 'Numérotation': 'factureFormat'};
       const field = Object.entries(names).find(([k]) => error.message.includes(k))?.[1];
       fail(error.message, field ? form.elements[field] : null);
     }

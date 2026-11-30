@@ -3,7 +3,9 @@
 // solde de départ et échéancier, dans les préférences locales (preferences.treasury). Masqué au rôle viewer.
 import {escapeHtml as e} from './utils.js';
 import {validateForm} from './form-chips-ui.js';
+import {icon} from './ui.js';
 import {canSeeTreasury} from './permissions.js';
+import {treasuryHeroModel,treasuryTileModel} from './gestion-refonte-model.js';
 import {treasuryForecast,treasuryChart,treasurySettings,validateItem,validateOpening,monthKey,dayKey,monthLabel,addMonths,PERIODICITIES,DISCLAIMER} from './treasury.js';
 
 const n0=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0});
@@ -11,7 +13,16 @@ const eur=v=>v===null||v===undefined||!Number.isFinite(v)?'—':`${v<0?'−':''}
 const SOURCES={contrat:'Contrat',vente:'Vente',facture:'Facture',pac:'Aides PAC',travail:'Travail prévu',entretien:'Entretien',echeancier:'Échéancier',
   fermage:'Foncier (fermage)',structure:'Marge nette (structure)',appro:'Stock (achat d’appro)',gnr:'Carburant (GNR)',sinistre:'Sinistre',fournisseur:'Facture fournisseur (échéance)'};
 const SHIFTS=[-3,-2,-1,1,2,3,4,6];
+// Barre d'onglets de l'appli Gestion (même ordre que apps.js) : elle remplace le pied de page de l'écran plein.
+const GESTION_TABS=[{label:'Accueil',icon:'home',attr:'data-view="space"'},{label:'Trésorerie',icon:'wallet',attr:'data-action="open-treasury"',on:true},{label:'Marges',icon:'production',attr:'data-action="open-crop-margins"'},{label:'Stocks',icon:'package',attr:'data-action="open-stock"'}];
+const tabBarHtml=()=>`<nav class="app-nav tr-app-tabs" data-count="${GESTION_TABS.length}" aria-label="Onglets de Gestion">${GESTION_TABS.map(t=>`<button type="button" class="nav-item${t.on?' is-active':''}" ${t.attr}${t.on?' aria-current="page"':''}><span class="nav-bar" aria-hidden="true"></span>${icon(t.icon,{size:22})}<small>${t.label}</small></button>`).join('')}</nav>`;
 const frDay=d=>d?`${d.slice(8,10)}/${d.slice(5,7)}/${d.slice(0,4)}`:'';
+
+/** Héros « Point bas » (grand chiffre) puis trois chiffres repères : refonte Gestion, données inchangées. */
+function heroHtml(f){
+  const h=treasuryHeroModel(f),tiles=treasuryTileModel(f);
+  return`<section class="gr-hero${h.negative?' is-negative':''}" aria-label="Point bas de trésorerie"><p class="gr-kicker">${e(h.kicker)}</p><strong class="gr-big">${e(eur(h.amount))}</strong></section><div class="gr-tiles">${tiles.map(t=>`<div class="gr-tile"><strong>${e(eur(t.amount))}</strong><small>${e(t.label)}</small></div>`).join('')}</div>`;
+}
 
 /** Texte du point bas, avec le prochain encaissement attendu (n° 86). */
 export function lowPointText(low){
@@ -85,7 +96,7 @@ export function createTreasuryUI({store,modal,toast,bindChipChoices=()=>{},role=
     if(!canSeeTreasury(role())){toast('La trésorerie n’est pas accessible en lecture seule.','info');return;}
     const state=data(),settings=treasurySettings(state),f=treasuryForecast(state,{start:monthKey(),today:dayKey()}),low=f.low;
     modal('Trésorerie','Prévisionnel sur 12 mois · estimation, non contractuelle',`
-<div class="preview-summary">${[['Solde de départ',eur(f.opening??0)],['Encaissements prévus',eur(f.totals.income)],['Décaissements prévus',eur(-f.totals.expense)],[low?`Point bas (${String(low.label).replace(/ /g,'\u00a0')})`:'Point bas',low?eur(low.balance):'—']].map(([l,v])=>`<div class="preview-stat"><strong>${e(v)}</strong><small>${e(l)}</small></div>`).join('')}</div>
+${heroHtml(f)}
 ${low?`<p class="notice ${low.negative?'danger':'info'}" role="${low.negative?'alert':'note'}">${e(lowPointText(low))}</p>`:''}
 ${missingHtml(f)}
 ${payHabitsText(f).length?`<p class="notice info" role="note">Factures à encaisser placées à la date probable de paiement : ${payHabitsText(f).map(e).join(' ')}</p>`:''}
@@ -93,8 +104,9 @@ ${payHabitsText(f).length?`<p class="notice info" role="note">Factures à encais
 ${tableHtml(f)}
 ${scenarioHtml(f)}
 ${scheduleHtml(f,settings)}
+<div class="gr-cta"><button type="button" class="button primary" data-tr="open-schedule">Ajouter une échéance</button><button type="button" class="button secondary" data-action="open-statistics">Pilotage</button></div>
 <p class="form-note">${e(DISCLAIMER)}</p>`,
-    `<button type="button" class="button secondary" data-action="open-statistics">Pilotage</button><button type="button" class="button primary" data-action="close-modal">Fermer</button>`,'large');
+    tabBarHtml(),'page',{back:'Gestion'});
     const form=document.querySelector('#tr-item-form');if(form)bindChipChoices(form);
   }
 
@@ -121,6 +133,7 @@ ${scheduleHtml(f,settings)}
       const items=treasurySettings(data()).items;if(items.length>=50)return fail('#tr-item-error','Échéancier plein (50 lignes au plus).');
       await save({items:[...items,{id:`ech_${Date.now().toString(36)}`,...res.value}]});toast('Échéance ajoutée.','success');return rerender('#tr-item-form [name="label"]');
     }
+    if(kind==='open-schedule'){const d=document.querySelector('.tr-schedule');if(d)d.open=true;document.querySelector('#tr-item-form [name="label"]')?.focus();return;}
     if(kind==='remove'){
       const items=treasurySettings(data()).items,removed=items.find(i=>i.id===c.dataset.id);if(!removed)return;
       await save({items:items.filter(i=>i.id!==removed.id)});rerender('#tr-item-form [name="label"]');

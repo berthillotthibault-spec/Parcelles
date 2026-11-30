@@ -1,0 +1,47 @@
+@layer theme{
+/* Gestion · style A « Terroir épuré + » (couche theme). Jetons seulement. Cibles : 48 px minimum. */
+html[data-style="terroir"] .gr-home{display:grid;gap:12px;padding-block:4px 16px}
+html[data-style="terroir"] .gr-hero{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:16px;margin:0}
+html[data-style="terroir"] .gr-hero.is-negative{border-color:var(--danger);background:var(--danger-soft)}
+html[data-style="terroir"] .gr-kicker{margin:0;font-size:12px;line-height:16px;color:var(--text-secondary);font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+html[data-style="terroir"] .gr-big{display:block;margin-top:4px;font-family:var(--font-serif);font-weight:400;font-size:44px;line-height:48px;color:var(--text-primary);overflow-wrap:anywhere}
+html[data-style="terroir"] .gr-hero.is-negative .gr-big{color:var(--danger)}
+html[data-style="terroir"] .gr-sub{margin:6px 0 12px;font-size:14px;line-height:20px;color:var(--text-secondary)}
+html[data-style="terroir"] .gr-cta-btn{width:100%;min-height:48px;border-radius:var(--r-control)}
+html[data-style="terroir"] .gr-block{margin:0}
+html[data-style="terroir"] .gr-h{margin:4px 0 8px;font-size:13px;line-height:18px;color:var(--text-secondary);font-weight:600}
+html[data-style="terroir"] .gr-section-link{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:48px;padding:0 4px;border:0;background:transparent;color:var(--text-secondary);font:inherit;font-weight:600;font-size:13px;text-align:left;cursor:pointer}
+html[data-style="terroir"] .gr-list{display:grid;gap:8px}
+html[data-style="terroir"] .gr-alert,html[data-style="terroir"] .gr-tool,html[data-style="terroir"] .gr-more summary{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--text-primary);font:inherit;text-align:left;cursor:pointer;list-style:none}
+html[data-style="terroir"] .gr-alert.is-danger{border-color:var(--danger);background:var(--danger-soft)}
+html[data-style="terroir"] .gr-alert.is-warning{border-color:var(--warning-line,var(--warning));background:var(--warning-soft)}
+html[data-style="terroir"] .gr-alert-mark,html[data-style="terroir"] .gr-tool-ico{display:inline-flex;flex:0 0 auto;align-items:center;justify-content:center;width:32px;height:32px;border-radius:10px;background:var(--surface-secondary);color:var(--brand)}
+html[data-style="terroir"] .gr-alert-text,html[data-style="terroir"] .gr-tool-text,html[data-style="terroir"] .gr-more summary>span:nth-child(2){display:grid;flex:1 1 auto;gap:2px;min-width:0}
+html[data-style="terroir"] .gr-alert small,html[data-style="terroir"] .gr-tool small,html[data-style="terroir"] .gr-more summary small{font-size:12px;line-height:16px;color:var(--text-secondary);overflow-wrap:anywhere}
+html[data-style="terroir"] .gr-chev{color:var(--text-tertiary);font-size:18px}
+html[data-style="terroir"] .gr-calm{display:flex;align-items:center;gap:8px;margin:0;color:var(--text-secondary);font-size:14px}
+html[data-style="terroir"] .gr-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0}
+html[data-style="terroir"] .gr-tile{display:flex;flex-direction:column;gap:2px;min-width:0;padding:10px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+html[data-style="terroir"] .gr-tile strong{font-size:15px;line-height:20px;overflow-wrap:anywhere}
+html[data-style="terroir"] .gr-tile small{font-size:12px;line-height:16px;color:var(--text-secondary)}
+html[data-style="terroir"] .gr-more{margin:0}
+html[data-style="terroir"] .gr-more summary::-webkit-details-marker{display:none}
+html[data-style="terroir"] .gr-more summary::after{content:none;display:none}
+html[data-style="terroir"] .gr-more[open] summary{margin-bottom:8px}
+html[data-style="terroir"] .gr-more .gr-list{margin-left:0}
+html[data-style="terroir"] .gr-other-apps{margin-top:8px}
+html[data-style="terroir"] .gr-cta{margin:12px 0}
+html[data-style="terroir"] .gr-cta .button{width:100%;min-height:48px;border-radius:var(--r-control)}
+@media (max-width:360px){html[data-style="terroir"] .gr-tiles{grid-template-columns:1fr}}
+}
+
+@layer theme{
+/* Gestion · correctifs des écrans secondaires (passe 5) : onglets sur la couleur du style, cibles 48 px dans l'appli. */
+html[data-style="terroir"][data-app="gestion"] .app-nav{--app-color:var(--brand)}
+html[data-style="terroir"][data-app="gestion"] .modal button:not(.why-button),html[data-style="terroir"][data-app="gestion"] .modal a.button{min-height:48px}
+html[data-style="terroir"][data-app="gestion"] .modal select,html[data-style="terroir"][data-app="gestion"] .modal input:not([type="checkbox"]):not([type="radio"]){min-height:48px}
+html[data-style="terroir"][data-app="gestion"] .modal .why-button{position:relative}
+html[data-style="terroir"][data-app="gestion"] .modal .why-button::after{content:"";position:absolute;inset:-12px;border-radius:50%}
+html[data-style="terroir"][data-app="gestion"] .app-return{min-height:48px}
+html[data-style="terroir"][data-app="gestion"] .modal .tr-app-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:1 1 100%;padding:0;border:0;background:transparent;box-shadow:none}
+}

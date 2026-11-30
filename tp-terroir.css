@@ -1,0 +1,16 @@
+@layer theme{
+/* Style A « Terroir épuré + » : Travaux publics (accueil et fin de journée). Couche theme de design-v3.css, sans :root. */
+html[data-style="terroir"] .tp-now{background:none;border:0;padding:0}
+html[data-style="terroir"] .tp-now-kicker,html[data-style="terroir"] .tp-now h3,html[data-style="terroir"] .tp-now-sub{display:none}
+html[data-style="terroir"] .tp-now-action{min-height:48px}
+html[data-style="terroir"] .tp-home-row{min-height:60px;border-radius:var(--r-control)}
+html[data-style="terroir"] .tp-home-row.is-watch>span:first-child{color:var(--warning)}
+html[data-style="terroir"] .tp-group-watch{color:var(--warning)}
+html[data-style="terroir"] .tp-fold>summary{min-height:52px;border-radius:var(--r-control)}
+html[data-style="terroir"] .tp-day-key{min-height:56px}
+html[data-style="terroir"] .tp-day-cell{border-radius:var(--r-control)}
+html[data-style="terroir"] .tp-day-cell.is-active{border-color:var(--brand);box-shadow:0 0 0 1px var(--brand)}
+html[data-style="terroir"] .tp-day-cell.is-todo small{color:var(--warning)}
+html[data-style="terroir"] .tp-day-unit,html[data-style="terroir"] .tp-day-remove{min-height:48px}
+html[data-style="terroir"] .tp-day-badge{display:none}
+}

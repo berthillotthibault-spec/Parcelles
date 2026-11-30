@@ -3,7 +3,8 @@ import {parcelSituation,localDay} from './home-priorities.js';
 import {parcelGrazingHtml} from './grazing-ui.js';
 import {campaignFor, escapeHtml, formatNumber, geometryCentroid, geometryAreaHa, haversineMeters, normalize, pointInGeometry} from './utils.js';
 import {labelPoint,labelLevel,labelLines,resolveLabelCollisions,parcelDayFlags,animateHighlights,labelFlagClasses,nextWorkText} from './map-labels.js';
-import {legendGroups,legendLine,legendStyle,groupBounds} from './map-legend.js';
+import {legendGroups,legendLine,legendStyle,groupBounds,sortEtatLegend} from './map-legend.js';
+import {syncLocateSlot,renderGrazingPill,grazingPillCount,currentStyle} from './map-refonte-controls.js';
 import {fetchRpgFeatures, rpgFeatureId, rpgCultureLabel} from './rpg.js';
 import {ringError} from './geometry-ops.js';
 import {bcae7ColorInfo} from './pac.js'; // v5b n° 58
@@ -15,7 +16,7 @@ import {ownerColorInfo} from './land.js'; // v7b n° 93
 import {soilColorInfo} from './soil-analysis.js'; // v8b n° 68
 import {INFRA_KIND,infraType} from './hedges.js'; // v8b n° 70
 import {NDVI_MODES,NDVI_CLASSES,NDVI_NO_DATA,ndviColorInfo,legendRank,ageRange,curtainPercent} from './ndvi-map.js'; // v9 n° 43
-import {planParcelLayers,parcelStyle,styleKey,geometryBox,labelHasRoom} from './map-render.js'; // v11 n° 52
+import {planParcelLayers,parcelStyle,styleKey,geometryBox,labelHasRoom,etatCarte,mapLayersActiveCount} from './map-render.js'; // v11 n° 52
 
 const DEFAULT_CENTER=[46.31,4.95];
 const CULTURE_PALETTE=['#287a4a','#4b8f6a','#7a9d44','#b08a32','#7f6bb2','#3f83a8','#bd6f4a','#699b8a','#9a6d3f','#557a9c','#8c7a3f','#a36d8e'];
@@ -42,7 +43,7 @@ function ndviHatchPattern(){if(ndviHatch)return ndviHatch;try{const c=document.c
 export class ParcelMap{
   constructor({onSelect=null,onToast=null,onPointPlaced=null}={}){
     this.multiple=false;this.selectedIds=new Set();this.situations=new Map();this.onSelect=onSelect;this.onToast=onToast;this.onPointPlaced=onPointPlaced;
-    this.map=null;this.layers={};this.baseLayer=null;this.baseLayerName=null;this.lastState={parcelles:[],points:[]};this.selectedId=null;this.watchId=null;this.gpsMarker=null;this.colorMode='culture';this.rpgVisible=false;this.rpgData=null;this.pointPlacementHandler=null;this.polygonDraw=null;this.measure=null;this.followGps=false;this.unavailable=false;
+    this.map=null;this.layers={};this.baseLayer=null;this.baseLayerName=null;this.lastState={parcelles:[],points:[]};this.selectedId=null;this.watchId=null;this.gpsMarker=null;this.colorMode='culture';this.portance=new Map();this.rpgVisible=false;this.rpgData=null;this.pointPlacementHandler=null;this.polygonDraw=null;this.measure=null;this.followGps=false;this.unavailable=false;
     this.suspendedPopups=new Map();this.pointMarkers=new Map();this.pointPlacementCancel=null;this.rpgFeatures=new Map();this.rpgLoadController=null;this.rpgLoadSequence=0;
   }
 
@@ -202,6 +203,10 @@ export class ParcelMap{
 
   setColorMode(mode){const next=['culture','status','work','animals','last','client','cost','margin','ift','bcae7','owner','soilph','ndvi','ndvitrend'].includes(mode)?mode:'culture';if(this.colorMode===next)return;this.colorMode=next;this.legendFocus=null;this.render(this.lastState);}
   // v9 n° 43 : résumés NDVI par parcelle (cache satellite), fournis par satellite-ui.js.
+  // Portance par parcelle (portanceByParcel) : sert au mode « État » (À éviter). Sans donnée, la règle est sautée.
+  setPortance(map){this.portance=map instanceof Map?map:new Map();if(this.colorMode==='status'&&this.map)this.render(this.lastState);}
+  // Badge du bouton Couches (index.html #map-layers-badge) : nombre de réglages hors défaut.
+  syncLayerBadge(prefs={}){const el=globalThis.document?.getElementById('map-layers-badge');if(!el)return;const n=mapLayersActiveCount({colorMode:this.colorMode,baseLayer:prefs.mapLayer,cadastreOn:prefs.mapCadastre,rpgVisible:this.rpgVisible});el.hidden=n===0;el.textContent=String(n);el.setAttribute('aria-label',n?`Couches de la carte, ${n} couche${n>1?'s':''} active${n>1?'s':''}`:'Couches de la carte');}
   setNdviData(data,{render=true}={}){this.ndvi=data instanceof Map?data:new Map();if(render&&this.map&&NDVI_MODES.includes(this.colorMode))this.render(this.lastState);}
   colorInfo(parcel){
     if(NDVI_MODES.includes(this.colorMode))return ndviColorInfo(this.ndvi?.get(parcel.id),this.colorMode); // v9 n° 43
@@ -210,8 +215,8 @@ export class ParcelMap{
     if(this.colorMode==='soilph')return soilColorInfo(this.lastState,parcel); // v8b n° 68
     if(['cost','margin'].includes(this.colorMode)){const row=this.economics?.get(parcel.id),value=row?.[this.colorMode==='cost'?'costHa':'marginHa'],c=economicColor(value,this.colorMode);return {color:c.color,label:c.classLabel,detail:c.label,order:c.classIndex,value:Number.isFinite(value)?value:null};} // n° 90 : légende par classe chiffrée, valeur dans la bulle
     if(this.colorMode==='ift'){const r=this.ift?.get(parcel.id);return iftColor(!r?null:r.treatments&&r.missing===r.treatments?null:r.total);}
-    const context=this.situations.get(parcel.id),status=context?.status;
-    if(this.colorMode==='status')return {label:status?.label||'Rien d’urgent signalé',color:status?.color||'#2f8054'};
+    const context=this.situations.get(parcel.id);
+    if(this.colorMode==='status')return etatCarte({flags:this.dayFlags?.get(parcel.id),portance:this.portance?.get(parcel.id),situation:context});
     if(this.colorMode==='animals')return {label:context?.grazing.length?'Animaux présents':'Sans animaux',color:context?.grazing.length?'#3178c6':'#778579'};
     const label=this.colorMode==='client'?(this.lastState.clients||[]).find(c=>!c.deletedAt&&c.id===parcel.clientId)?.name||'Sans client':
       this.colorMode==='work'?context?.next?.item.type||context?.next?.item.title||'Aucun travail prévu':
@@ -427,7 +432,7 @@ export class ParcelMap{
   setLegend(){
     const legend=document.querySelector('#map-legend');if(!legend)return;
     const parcels=(this.lastState.parcelles||[]).filter(p=>!p.deletedAt&&p.geometry);
-    const economic=['cost','margin'].includes(this.colorMode),ndviMode=NDVI_MODES.includes(this.colorMode),values=legendGroups(parcels,p=>this.colorInfo(p));if(economic)economicLegend(values,parcels,p=>this.colorInfo(p));if(ndviMode)values.sort((a,b)=>legendRank(this.colorMode,a.label)-legendRank(this.colorMode,b.label));this.legendValues=values;if(this.legendFocus!=null&&!values.some(v=>v.label===this.legendFocus))this.legendFocus=null;this.bindLegend(legend);
+    const economic=['cost','margin'].includes(this.colorMode),ndviMode=NDVI_MODES.includes(this.colorMode),values=this.colorMode==='status'?sortEtatLegend(legendGroups(parcels,p=>this.colorInfo(p)),currentStyle(document)):legendGroups(parcels,p=>this.colorInfo(p));if(economic)economicLegend(values,parcels,p=>this.colorInfo(p));if(ndviMode)values.sort((a,b)=>legendRank(this.colorMode,a.label)-legendRank(this.colorMode,b.label));this.legendValues=values;if(this.legendFocus!=null&&!values.some(v=>v.label===this.legendFocus))this.legendFocus=null;syncLocateSlot(document,currentStyle(document));renderGrazingPill(document,{count:grazingPillCount(this.lastState?.grazingSessions),style:currentStyle(document)});this.bindLegend(legend);
     legend.innerHTML=`<button class="legend-toggle" type="button" data-action="toggle-legend">Légende · ${{culture:'Culture',status:'État',work:'Travaux',animals:'Animaux',last:'Dernière intervention',client:'Client',cost:'Coût/ha',margin:'Marge/ha',ift:'IFT',bcae7:'BCAE 7',owner:'Propriétaires',soilph:'pH du sol',ndvi:'Vigueur (NDVI)',ndvitrend:'Tendance 15 j'}[this.colorMode]}${(c=>c?` · ${escapeHtml(c)}`:'')(this.colorMode==='bcae7'?campaignFor(localDay()):['cost','margin'].includes(this.colorMode)?this.economics?.values().next().value?.campaign:'')}</button><div class="legend-content">${this.legendFocus!=null?'<button type="button" class="legend-reset" data-legend-reset="1">Tout afficher</button>':''}${values.map((info,index)=>`<button type="button" class="legend-item legend-filter${this.legendFocus===info.label?' is-focused':''}${this.legendFocus!=null&&this.legendFocus!==info.label?' is-dimmed':''}" data-legend-index="${index}" aria-pressed="${this.legendFocus===info.label}" title="Appui : isoler sur la carte · appui long : voir la liste"><span class="legend-dot${ndviMode&&info.label===NDVI_NO_DATA.label?' is-hatched':''}" style="background:${info.color}"></span><span class="legend-text">${escapeHtml(legendLine(info)+(info.extra||''))}</span></button>`).join('')}${economic?`<button type="button" class="legend-item legend-intra" data-my="profit-zones"${this.selectedId?` data-id="${escapeHtml(this.selectedId)}"`:''} title="Croise la carte de rendement et les charges €/ha de la campagne">Intra-parcellaire · zones non rentables</button>`:''}${ndviMode?this.ndviLegendHtml(parcels):''}${this.rpgVisible?'<div class="legend-item"><span class="legend-swatch rpg"></span> RPG/PAC</div>':''}<div class="legend-item"><span class="legend-dot gps"></span> Position</div></div>`;
   }
 

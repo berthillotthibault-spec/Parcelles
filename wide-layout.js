@@ -72,3 +72,8 @@ export function miniMapShapes(parcels,focusIds=[],{width=300,height=200,pad=8}={
   shapes.sort((a,b)=>Number(a.focus)-Number(b.focus));
   return {width,height,shapes,focusCount:shapes.filter(s=>s.focus).length};
 }
+
+// Bas de l’accueil replié sous « Tout le reste » (une colonne). Au-delà de 1100 px ces blocs retrouvent leur colonne
+// et le repli reste masqué : rien n’est replié sur grand écran.
+export const FOLD_CARD_IDS=['tasks','calvings','alerts','recent'];
+export const foldActive=width=>columnMode(width)==='single';

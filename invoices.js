@@ -12,6 +12,7 @@
 // Devis (cycle de vie), catalogue, récurrences : billing.js ; tableaux de bord et aide à la saisie :
 // billing-insights.js ; Factur-X, FEC et QR de virement : billing-export.js ; messages : billing-messages.js.
 import {csvFormulaSafe,normalize,uid} from './utils.js';
+import {modelHtml} from './invoice-models.js';
 import {active} from './farm-memory.js';
 import {saveFarmRecord} from './farm-records.js';
 import {printCss,printDocument} from './dossier.js';
@@ -62,7 +63,21 @@ export const LOGO_MAX_BYTES=150*1024;
 const LOGO_RE=/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/]+={0,2}$/;
 export const logoBytes=url=>{const b64=String(url||'').split(',')[1]||'';return Math.floor(b64.length*3/4)-(b64.endsWith('==')?2:b64.endsWith('=')?1:0);};
 export const validLogo=url=>!!url&&LOGO_RE.test(url)&&logoBytes(url)<=LOGO_MAX_BYTES;
-const accentOf=v=>/^#[0-9a-f]{6}$/i.test(String(v||'').trim())?String(v).trim().toLowerCase():DEFAULT_ACCENT;
+// Modèles visuels (invoice-models.js) ; « classique » = mise en page des factures émises avant ces modèles.
+export const MODELS=[['epure','Épuré'],['terroir','Terroir'],['contraste','Contraste']];
+export const DENSITIES=[['aeree','Aérée'],['normale','Normale'],['compacte','Compacte']];
+export const LOGO_POSITIONS=[['aucun','Aucun'],['gauche','À gauche'],['droite','À droite']];
+export const DEFAULT_THANKS='Merci de votre confiance.';
+const LEGACY_MODEL='classique';
+export const ACCENT_MIN_CONTRAST=4.5;
+// Rapport de contraste WCAG d’une couleur hexadécimale sur fond blanc (1 à 21).
+export function contrastOnWhite(hex){
+  const m=String(hex||'').trim().match(/^#([0-9a-f]{6})$/i);if(!m)return 0;
+  const c=[0,2,4].map(i=>parseInt(m[1].slice(i,i+2),16)/255).map(v=>v<=0.03928?v/12.92:((v+0.055)/1.055)**2.4);
+  return 1.05/(0.2126*c[0]+0.7152*c[1]+0.0722*c[2]+0.05);
+}
+export const accentAllowed=v=>/^#[0-9a-f]{6}$/i.test(String(v||'').trim())&&contrastOnWhite(v)>=ACCENT_MIN_CONTRAST;
+const accentOf=v=>accentAllowed(v)?String(v).trim().toLowerCase():DEFAULT_ACCENT;
 export const STATUS_LABELS={brouillon:'Brouillon',emise:'Émise',partielle:'Partiellement payée',payee:'Payée',retard:'En retard',annulee:'Annulée par avoir',avoir:'Avoir',envoye:'Envoyé',accepte:'Accepté',refuse:'Refusé',expire:'Expiré',converti:'Converti'};
 
 export const addDays=(day,n)=>{const d=new Date(`${day}T12:00:00`);d.setDate(d.getDate()+Number(n||0));return isoDay(d);};
@@ -125,7 +140,8 @@ function remindersOf(raw){
 }
 function templateOf(raw={}){
   const c=raw.columns||{};
-  return{font:FONTS.some(([f])=>f===raw.font)?raw.font:'sans',columns:{date:c.date!==false,unit:c.unit!==false,vat:c.vat!==false,discount:c.discount!==false},footer:text(raw.footer).slice(0,500),terms:text(raw.terms).slice(0,6000),freeMentions:text(raw.freeMentions).slice(0,2000),showQr:!!raw.showQr};
+  return{font:FONTS.some(([f])=>f===raw.font)?raw.font:'sans',columns:{date:c.date!==false,unit:c.unit!==false,vat:c.vat!==false,discount:c.discount!==false},footer:text(raw.footer).slice(0,500),terms:text(raw.terms).slice(0,6000),freeMentions:text(raw.freeMentions).slice(0,2000),showQr:!!raw.showQr,
+    model:[...MODELS.map(([k])=>k),LEGACY_MODEL].includes(raw.model)?raw.model:'terroir',density:DENSITIES.some(([k])=>k===raw.density)?raw.density:'normale',logoPos:LOGO_POSITIONS.some(([k])=>k===raw.logoPos)?raw.logoPos:'gauche',intro:text(raw.intro).slice(0,1000),thanks:raw.thanks===undefined?DEFAULT_THANKS:text(raw.thanks).slice(0,200)};
 }
 const messagesOf=raw=>Object.fromEntries(Object.entries(raw&&typeof raw==='object'?raw:{}).filter(([k,v])=>/^[a-z0-9]{1,20}$/i.test(k)&&v&&typeof v==='object').map(([k,v])=>[k,{subject:text(v.subject).slice(0,200),body:text(v.body).slice(0,4000)}]));
 export function invoiceSettings(state){
@@ -242,6 +258,7 @@ export function validateSettings(v,{partial=false}={}){
   if(out.iban&&!ibanValid(out.iban))return{error:'IBAN invalide : la clé de contrôle ne correspond pas (vérifiez chaque caractère).',field:'IBAN'};
   if(out.bic&&!/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/.test(out.bic))return{error:'BIC invalide : 8 ou 11 caractères.',field:'BIC'};
   if(!/^[A-Za-z0-9-]{1,6}$/.test(out.prefix))return{error:'Préfixe invalide : 1 à 6 lettres ou chiffres.',field:'Préfixe'};
+  if(raw.accent&&!accentAllowed(raw.accent))return{error:'Couleur d’accent refusée : contraste insuffisant sur fond blanc (4,5 : 1 minimum pour l’impression).',field:'Couleur'};
   if(out.logo&&!validLogo(out.logo))return{error:`Logo invalide ou trop lourd (${Math.round(LOGO_MAX_BYTES/1024)} Ko au plus) : importez-le de nouveau.`,field:'Logo'};
   for(const [t,cfg] of Object.entries(out.numbering)){
     if(!/^[A-Za-z0-9-]{1,6}$/.test(cfg.prefix))return{error:`Préfixe invalide (${DOC_LABELS[t]}) : 1 à 6 lettres ou chiffres.`,field:'Numérotation'};
@@ -304,13 +321,15 @@ export const clientIsPro=doc=>doc.clientKind==='pro'||(doc.clientKind!=='particu
 // Document émis par l’ancien code (sans legalMentions) : son instantané ne connaît ni modèle, ni escompte,
 // ni régime, ni nature d’opération, ni capital, ni RCS ; on ne les complète pas avec les paramètres actuels
 // (le duplicata doit reproduire l’original).
+// Instantané sans modèle (émis avant les modèles visuels) : mise en page classique, réglages neutres.
+const FROZEN_TEMPLATE={model:LEGACY_MODEL,density:'normale',logoPos:'gauche',intro:'',thanks:''};
 const LEGACY_SELLER={capital:'',rcs:'',escompte:'',vatRegime:'normal',operationNature:'services'};
 export const legacyIssued=doc=>!!doc?.status&&doc.status!=='brouillon'&&!Array.isArray(doc.legalMentions);
 export function issuedSeller(state,doc){
   const now=invoiceSettings(state);if(!doc?.status||doc.status==='brouillon')return now;
   const snap=doc.seller||{},base={logo:now.logo,accent:snap.accent||now.accent};
-  if(!legacyIssued(doc))return{...now,...snap,...base,template:{...now.template,...(snap.template||{})}};
-  return{...now,...LEGACY_SELLER,...snap,...base,template:{...templateOf({}),...(snap.template||{})}};
+  if(!legacyIssued(doc))return{...now,...snap,...base,template:{...now.template,...FROZEN_TEMPLATE,...(snap.template||{})}};
+  return{...now,...LEGACY_SELLER,...snap,...base,template:{...templateOf({}),...FROZEN_TEMPLATE,...(snap.template||{})}};
 }
 const sellerOf=issuedSeller;
 const natureSentence=(nature,debits)=>`Opération : ${nature==='biens'?'livraisons de biens':nature==='mixte'?'livraisons de biens et prestations de services':'prestations de services'}.${debits?' Option pour le paiement de la taxe d’après les débits.':''}`;
@@ -408,12 +427,13 @@ function current(store,id,kinds=KINDS){const inv=store.get('integrationImports',
 export const getDocument=current;
 const guardVersion=(inv,version)=>{if(version!==undefined&&version!==null&&inv.version!==undefined&&inv.version!==version)throw Error('La facture a changé entre-temps : rouvrez-la.');};
 const SELLER_FIELDS=['legalName','legalForm','capital','rcs','address','siret','vatNumber','iban','bic','paymentDays','vatRate','prefix','penalty','mention','vatOnDebits','email','phone','accent','vatRegime','operationNature','escompte'];
-export const sellerSnapshot=s=>({...Object.fromEntries(SELLER_FIELDS.map(k=>[k,s[k]])),template:{font:s.template.font,columns:s.template.columns,footer:s.template.footer,terms:s.template.terms,freeMentions:s.template.freeMentions}});
+export const sellerSnapshot=s=>({...Object.fromEntries(SELLER_FIELDS.map(k=>[k,s[k]])),template:{font:s.template.font,columns:s.template.columns,footer:s.template.footer,terms:s.template.terms,freeMentions:s.template.freeMentions,model:s.template.model,density:s.template.density,logoPos:s.template.logoPos,intro:s.template.intro,thanks:s.template.thanks}});
 
 export async function saveSettings(store,values,{partial=false}={}){
   if(store.writeGuard&&!store.writeGuard({entity:'exploitation',action:'update',farmKind:'invoice'}))throw Error('Votre rôle ne permet pas de modifier les paramètres de facturation.');
   // Les champs absents (ancien formulaire) gardent leur valeur enregistrée.
-  const checked=validateSettings({...(store.state?.exploitation?.invoicing||{}),...values},{partial});if(checked.error)throw Error(checked.error);
+  const stored={...(store.state?.exploitation?.invoicing||{})};if(!accentAllowed(stored.accent))stored.accent=DEFAULT_ACCENT;// couleur ancienne non conforme : repli sur la couleur par défaut
+  const checked=validateSettings({...stored,...values},{partial});if(checked.error)throw Error(checked.error);
   return store.setExploitation({invoicing:checked.value},{farmKind:'invoice'});
 }
 
@@ -638,7 +658,7 @@ export function invoiceView(state,inv){
   const stamp=draft?{text:'Brouillon · sans valeur',tone:'draft'}:paid?{text:`Payée le ${dateFr(inv.paidAt)}`,tone:'paid'}:status==='annulee'?{text:'Annulée par avoir',tone:'draft'}:status==='accepte'||status==='converti'?{text:`Accepté le ${dateFr(inv.acceptance?.date)}`,tone:'paid'}:status==='refuse'?{text:'Refusé',tone:'draft'}:null;
   const footer=seller.template?.footer||[seller.legalName,seller.legalForm,`SIRET ${seller.siret||'—'}`,seller.vatNumber?`TVA ${seller.vatNumber}`:''].filter(Boolean).join(' · ');
   const agreement=t==='devis'&&inv.goodForAgreement!==false&&!inv.acceptance?['Date, nom et signature du client, précédés de la mention « Bon pour accord » :']:[];
-  return{draft,avoir,quote,docType:t,kind,number,title:`${kind} ${number} · ${inv.clientName||''}`,seller,accent:accentOf(seller.accent),logo:seller.logo||'',font:seller.template?.font||'sans',sellerName:seller.legalName||'Raison sociale à compléter',sellerLines,meta,stamp,clientLabel:avoir||quote?'Client':'Facturé à',clientName:inv.clientName||'Client',clientLines,rows,totals,grand,after,missing:tot.missing,terms,legal,note:text(inv.note),conditions:text(inv.terms||seller.template?.terms),agreement,footer,status:status&&status!=='avoir'?STATUS_LABELS[status]:'',totalsRaw:tot};
+  return{draft,avoir,quote,docType:t,kind,number,title:`${kind} ${number} · ${inv.clientName||''}`,seller,accent:accentOf(seller.accent),model:seller.template?.model||LEGACY_MODEL,density:seller.template?.density||'normale',logoPos:seller.template?.logoPos||'gauche',intro:text(seller.template?.intro),thanks:seller.template?.thanks||'',vatCol:cols.vat!==false,logo:seller.logo||'',font:seller.template?.font||'sans',sellerName:seller.legalName||'Raison sociale à compléter',sellerLines,meta,stamp,clientLabel:avoir||quote?'Client':'Facturé à',clientName:inv.clientName||'Client',clientLines,rows,totals,grand,after,missing:tot.missing,terms,legal,note:text(inv.note),conditions:text(inv.terms||seller.template?.terms),agreement,footer,status:status&&status!=='avoir'?STATUS_LABELS[status]:'',totalsRaw:tot};
 }
 export function invoiceFileName(inv){
   const kind=DOC_LABELS[docTypeOf(inv)].replace('’',"'"),n=inv.number||'brouillon',client=text(inv.clientName);
@@ -647,7 +667,9 @@ export function invoiceFileName(inv){
 const FONT_CSS={sans:'',serif:".inv-doc{font-family:'Instrument Serif',Georgia,serif}",mono:'.inv-doc{font-family:ui-monospace,Menlo,Consolas,monospace}'};
 // qrSvg : QR code de virement SEPA déjà dessiné (billing-export.js), placé dans l’encadré de règlement.
 export function invoiceHtml(state,inv,{assetBase='',qrSvg=''}={}){
-  const v=invoiceView(state,inv),showVat=v.seller.template?.columns?.vat!==false;
+  const v=invoiceView(state,inv);
+  if(v.model!==LEGACY_MODEL)return modelHtml({...v,qrSvg,font:v.font},{assetBase,qrSvg});
+  const showVat=v.seller.template?.columns?.vat!==false;
   const css=printCss({assetBase,footer:`${v.seller.legalName} · ${v.kind} ${v.number}`,cover:false})+`
 .inv-doc{--acc:${v.accent};border-top:6px solid var(--acc);position:relative}
 .inv-top{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:20px;align-items:start;padding-bottom:14px;border-bottom:1px solid var(--rule)}

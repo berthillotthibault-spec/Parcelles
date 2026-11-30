@@ -25,17 +25,23 @@ export function createWideLayoutUI({doc=globalThis.document,win=globalThis.windo
     originalGrid=todaySnapshot.find(el=>el.classList.contains('today-grid'))||null;
   }
   function cards(){return Array.from(doc.querySelectorAll('#view-today [data-home-card]'));}
+  function foldBlocks(){return ['home-watch','home-tiles','home-more'].map(id=>doc.getElementById(id)).filter(Boolean);}
   function restoreToday(page,order){
     const wrap=page.querySelector(':scope > .wide-cols');
     if(!wrap)return;
     for(const el of todaySnapshot)if(el.isConnected)page.append(el);
-    if(originalGrid)for(const id of orderCards(cards().map(c=>c.dataset.homeCard),order)){const c=doc.querySelector(`#view-today [data-home-card="${id}"]`);if(c)originalGrid.append(c);}
+    // Cartes du repli « Tout le reste » (homeFold) : rendues dans le repli, pas dans la grille.
+    const moreBody=doc.querySelector('#home-more .home-more-body');
+    if(originalGrid)for(const id of orderCards(cards().map(c=>c.dataset.homeCard),order)){const c=doc.querySelector(`#view-today [data-home-card="${id}"]`);if(c)(c.dataset.homeFold==='more'&&moreBody?moreBody:originalGrid).append(c);}
     // Comme renderToday : bandeau En retard après la météo, carte animaux après « Aujourd’hui » (sinon ils restent en tête de grille).
     if(originalGrid){const w=originalGrid.querySelector(':scope > [data-home-card="weather"]'),t=originalGrid.querySelector(':scope > [data-home-card="today"]'),late=doc.getElementById('home-late'),herd=doc.getElementById('home-animals');if(late&&w)w.after(late);if(herd&&t)t.after(herd);}
     // Éléments ajoutés par d’autres modules pendant l’affichage en colonnes (ex. signaux satellite) : remis avant le bilan.
     const review=doc.getElementById('day-review');
     for(const el of Array.from(wrap.querySelectorAll(':scope > div > *')))if(!el.classList.contains('wide-minimap')){if(review&&page.contains(review))review.before(el);else page.append(el);}
     wrap.remove();
+    // Blocs « À surveiller », tuiles et repli : remis juste après la grille, masqués en grand écran, réaffichés ici.
+    let anchor=originalGrid;
+    for(const el of foldBlocks()){if(anchor&&page.contains(anchor)&&anchor.nextElementSibling!==el)anchor.after(el);anchor=el;if(el.dataset.wideHidden){el.hidden=false;delete el.dataset.wideHidden;}}
     for(const [id,anchor] of RESTORE_AFTER){const el=doc.getElementById(id),ref=doc.getElementById(anchor);if(el&&ref&&page.contains(ref))ref.after(el);}
     page.classList.remove('is-wide','is-wide-three');
   }
@@ -52,6 +58,8 @@ export function createWideLayoutUI({doc=globalThis.document,win=globalThis.windo
       if(welcome)welcome.after(wrap);else page.prepend(wrap);
     }
     page.classList.add('is-wide');page.classList.toggle('is-wide-three',m==='three');
+    // Grand écran : pas de repli ni de tuiles, les cartes occupent les colonnes.
+    for(const el of foldBlocks()){if(!el.hidden){el.hidden=true;el.dataset.wideHidden='1';}}
     const main=wrap.querySelector('.wide-main'),side=wrap.querySelector('.wide-side'),extra=wrap.querySelector('.wide-extra');
     for(const id of TODAY_MAIN_IDS){const el=doc.getElementById(id);if(el)main.append(el);}
     if(originalGrid)main.append(originalGrid);

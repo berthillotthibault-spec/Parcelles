@@ -27,10 +27,14 @@ test.beforeEach(async ({page, context, baseURL}) => {
 });
 
 // Ouvre le centre sur un onglet par l'action historique « open-invoices » (bouton fantôme, comme un vrai clic).
+// Onglets : Suivi, À faire et Clients sont dans la barre du bas (aria-current), les autres en haut (aria-selected).
+const BARRE = ['suivi', 'afaire', 'clients'];
+const bouton = (page, k) => BARRE.includes(k) ? page.locator(`.bh-appnav-item[data-value="${k}"]`) : page.locator(`#bh-tab-${k}`);
+const estOuvert = (page, k) => BARRE.includes(k) ? expect(bouton(page, k)).toHaveAttribute('aria-current', 'page') : expect(bouton(page, k)).toHaveAttribute('aria-selected', 'true');
 async function ouvrir(page, onglet = 'suivi') {
   await page.evaluate(tab => { const b = document.createElement('button'); b.type = 'button'; b.dataset.action = 'open-invoices'; b.dataset.tab = tab; b.hidden = true; document.body.append(b); b.click(); b.remove(); }, onglet);
   await expect(page.locator('#modal-root.has-modal .bh')).toBeVisible();
-  await expect(page.locator(`#bh-tab-${onglet}`)).toHaveAttribute('aria-selected', 'true');
+  await estOuvert(page, onglet);
 }
 async function stable(page) {
   await page.evaluate(() => document.fonts.ready);
@@ -62,7 +66,7 @@ test.describe('captures', () => {
     await ouvrir(page, 'reglages');
     await page.locator('.bh-subnav-item[data-value="modele"]').click();
     const cadre = page.frameLocator('[data-bh-preview]');
-    await expect(cadre.locator('.inv-doc')).toContainText('EARL du Sougey');
+    await expect(cadre.locator('.mdl-seller')).toContainText('EARL du Sougey');
     await stable(page);
     await capture(page, 'facturation-modele');
   });
@@ -80,7 +84,7 @@ test.describe('parcours', () => {
     await expect(page.locator('#modal-root .bh')).toBeVisible();
 
     // 1. Réglages complets : identité, TVA, banque, numérotation, conditions, relances.
-    await page.locator('#bh-tab-reglages').click();
+    await bouton(page, 'reglages').click();
     const form = page.locator('[data-bh-form="settings"]');
     await form.locator('[name="legalName"]').fill('EARL du Sougey et fils');
     await form.locator('[name="siret"]').fill('12345');
@@ -125,19 +129,19 @@ test.describe('parcours', () => {
     // 2. Aperçu en direct du modèle visuel.
     await page.locator('.bh-subnav-item[data-value="modele"]').click();
     const cadre = page.frameLocator('[data-bh-preview]');
-    await expect(cadre.locator('.inv-name')).toHaveText('EARL du Sougey et fils');
+    await expect(cadre.locator('.mdl-seller strong')).toHaveText('EARL du Sougey et fils');
     await form.locator('.bh-swatch[data-value="#7d2f3a"]').click();
     await form.locator('[name="footer"]').fill('Merci de votre confiance');
-    await expect(cadre.locator('.dz-foot')).toContainText('Merci de votre confiance');
+    await expect(cadre.locator('.mdl-foot')).toContainText('Merci de votre confiance');
     await form.locator('[name="col_vat"]').uncheck();
-    await expect(cadre.locator('.inv-table thead th')).toHaveCount(4);
+    await expect(cadre.locator('table thead th')).toHaveCount(4);
     await expect(cadre.locator('.inv-qr svg')).toBeVisible();
     await form.locator('button[type="submit"]').click();
     const reglages = await page.evaluate(() => JSON.parse(JSON.stringify(window.parcellesStore?.state?.exploitation?.invoicing || null)));
     if (reglages) { expect(reglages.accent).toBe('#7d2f3a'); expect(reglages.template.columns.vat).toBe(false); }
 
     // 3. Catalogue : création puis import CSV (aperçu, puis écriture).
-    await page.locator('#bh-tab-catalogue').click();
+    await bouton(page, 'catalogue').click();
     await page.locator('[data-bh="cat-new"]').click();
     const article = page.locator('[data-bh-form="catalog-item"]');
     await article.locator('[name="label"]').fill('Broyage de branches');
@@ -158,11 +162,12 @@ test.describe('parcours', () => {
     await expect(page.locator('.bh-catalog .bh-row')).toHaveCount(1);
 
     // 4. Tableau de bord semé : chiffres attendus.
-    await page.locator('#bh-tab-suivi').click();
+    await bouton(page, 'suivi').click();
     await expect(page.locator('[data-kpi="invoiced"] .bh-kpi-value')).toHaveText('2 550 €');
     await expect(page.locator('[data-kpi="collected"] .bh-kpi-value')).toHaveText('980 €');
-    await expect(page.locator('[data-kpi="receivable"] .bh-kpi-value')).toHaveText('2 080 €');
+    await expect(page.locator('.bh-suivi-head .bh-lead strong')).toHaveText('2 080 €');
     await expect(page.locator('[data-kpi="late"] .bh-kpi-value')).toHaveText('1 080 €');
+    await page.locator('details[data-rubric="chiffres"] > summary').click(); // « Tout le reste » : rubrique Chiffres repliée par défaut
     await page.locator('.bh-figures summary').first().click();
     await expect(page.locator('.bh-table tbody tr').filter({hasText: 'mars 2026'})).toContainText('700,00');
     await page.locator('.bh-filters select[name="clientId"]').selectOption('c1');
@@ -171,7 +176,7 @@ test.describe('parcours', () => {
     await expect(page.locator('[data-kpi="invoiced"] .bh-kpi-value')).toHaveText('0 €');
 
     // 5. Relance groupée : un message pour les deux factures du GAEC, lien généré sans être ouvert.
-    await page.locator('#bh-tab-afaire').click();
+    await bouton(page, 'afaire').click();
     const groupe = page.locator('.bh-todo-item').filter({hasText: 'GAEC du Bois'}).filter({has: page.locator('[data-bh="remind"]')});
     await expect(groupe).toContainText('2 factures');
     await expect(groupe).toContainText('Relance 2 groupée');
@@ -193,7 +198,7 @@ test.describe('parcours', () => {
     await expect(page.locator('.bh-todo-item').filter({hasText: 'GAEC du Bois'}).filter({has: page.locator('[data-bh="remind"]')})).toHaveCount(0);
 
     // 6. Récurrence due : brouillon préparé, jamais émis.
-    await page.locator('#bh-tab-recurrences').click();
+    await bouton(page, 'recurrences').click();
     const modele = page.locator('.bh-todo-item').filter({hasText: 'Pension des génisses'});
     await expect(modele).toContainText('1 période à facturer');
     await modele.locator('[data-bh="rec-generate"]').click();
@@ -219,18 +224,18 @@ test.describe('correctifs', () => {
 
   test('onglets au clavier : flèches, focus et sélection suivent le même onglet', async ({page}) => {
     await ouvrir(page, 'suivi');
-    await page.locator('#bh-tab-suivi').focus();
+    await bouton(page, 'suivi').focus();
     await page.keyboard.press('ArrowRight');
-    await expect(page.locator('#bh-tab-afaire')).toBeFocused();
-    await expect(page.locator('#bh-tab-afaire')).toHaveAttribute('aria-selected', 'true');
+    await expect(bouton(page, 'afaire')).toBeFocused();
+    await estOuvert(page, 'afaire');
     await page.keyboard.press('ArrowRight');
-    await expect(page.locator('#bh-tab-clients')).toBeFocused();
+    await expect(bouton(page, 'clients')).toBeFocused();
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('ArrowLeft');
-    await expect(page.locator('#bh-tab-reglages')).toBeFocused();
-    await expect(page.locator('#bh-tab-reglages')).toHaveAttribute('aria-selected', 'true');
-    await expect(page.locator('#bh-tab-suivi')).toHaveAttribute('aria-selected', 'false');
+    await expect(bouton(page, 'reglages')).toBeFocused();
+    await estOuvert(page, 'reglages');
+    await expect(bouton(page, 'suivi')).not.toHaveClass(/is-on/);
   });
 
   test('relance : Échap dans le composeur ramène sur « À faire » avec « Noter comme envoyée »', async ({page}) => {
@@ -240,7 +245,7 @@ test.describe('correctifs', () => {
     await expect(page.locator('#modal-root [data-msg="prepare"]')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator('#modal-root.has-modal .bh')).toBeVisible();
-    await expect(page.locator('#bh-tab-afaire')).toHaveAttribute('aria-selected', 'true');
+    await estOuvert(page, 'afaire');
     expect((await toasts(page)).some(t => t.includes('Message préparé mais non confirmé') && t.includes('Noter comme envoyée'))).toBe(true);
   });
 
@@ -251,7 +256,7 @@ test.describe('correctifs', () => {
       for (let i = 0; i < 2; i++) await inv.createDraft(s, {clientId: 'c3', docType: 'facture', lines: [{label: 'Curage', quantity: 2, unit: 'h', unitPrice: 50, vatRate: 20}], today: '2026-05-11'});
     });
     await ouvrir(page, 'afaire');
-    const badge = page.locator('#bh-tab-afaire .bh-count');
+    const badge = page.locator('.bh-appnav-item[data-value="afaire"] .bh-count');
     const avant = Number(await badge.textContent());
     await page.locator('[data-bh="dup-ignore"]').first().click();
     await expect(badge).toHaveText(String(avant - 1));
@@ -315,8 +320,8 @@ test.describe('correctifs', () => {
     await page.locator('.bh-subnav-item[data-value="tva"]').click();
     await expect(form.locator('[name="legalName"]')).toHaveValue('NOUVEAU NOM NON ENREGISTRE');
     page.once('dialog', d => d.dismiss());
-    await page.locator('#bh-tab-catalogue').click();
-    await expect(page.locator('#bh-tab-reglages')).toHaveAttribute('aria-selected', 'true');
+    await bouton(page, 'catalogue').click();
+    await estOuvert(page, 'reglages');
     page.once('dialog', d => d.accept());
     await page.locator('.bh-subnav-item[data-value="tva"]').click();
     await expect(form).toHaveAttribute('data-section', 'tva');
@@ -324,7 +329,7 @@ test.describe('correctifs', () => {
     let questions = 0; page.on('dialog', d => { questions += 1; d.dismiss(); });
     await page.locator('.bh-subnav-item[data-value="identite"]').click();
     await expect(form.locator('[name="legalName"]')).toHaveValue('EARL du Sougey');
-    await page.locator('#bh-tab-catalogue').click();
+    await bouton(page, 'catalogue').click();
     await page.locator('[data-bh="cat-new"]').click();
     await page.locator('[data-bh-form="catalog-item"] [name="label"]').fill('Brouillon');
     await page.locator('.bh-back').click();
@@ -340,7 +345,7 @@ test.describe('correctifs', () => {
     await page.locator('[data-bh-form="settings"] button[type="submit"]').click();
     await expect.poll(async () => (await toasts(page)).some(t => t.includes('Réglages de facturation enregistrés'))).toBe(true);
     expect(await actif(page)).not.toBe('BODY');
-    await page.locator('#bh-tab-clients').click();
+    await bouton(page, 'clients').click();
     await page.locator('[data-bh="client"][data-id="c2"]').click();
     await page.locator('.bh-back').click();
     await expect(page.locator('[data-bh="client"][data-id="c2"]')).toBeFocused();

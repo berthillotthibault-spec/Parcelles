@@ -255,5 +255,6 @@ export function createSoilWaterUI({store, state, modal, closeModal, toast, bindC
   });
   globalThis.addEventListener?.('online', () => {lastErrorAt = 0; if (isStale(cache)) ensure();});
 
-  return {parcelHtml, renderHome, ensure, openFarm, get cache() {return cache;}};
+  function assessment(parcel) {return cache ? assessParcel(parcel, cache, stations()) : null;}
+  return {parcelHtml, renderHome, ensure, openFarm, assessment, get cache() {return cache;}};
 }

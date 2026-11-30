@@ -1,7 +1,16 @@
-# Mettre à jour Parcelles 10.39.0
+# Mettre à jour Parcelles 10.41.0
 
-Build attendu : `2026.11.23-v10.40.1`. Format de données inchangé (v18) : aucune
+Build attendu : `2026.11.29-v10.41.0`. Format de données inchangé : aucune
 migration, aucune réimportation.
+
+Après mise en ligne, choisir le style dans **Réglages › Affichage › Style visuel** :
+« Terroir épuré + » (par défaut) ou « Plein champ ». Le choix est mémorisé sur
+l’appareil et n’affecte pas les données.
+
+Fichiers à téléverser ensemble : tout le contenu du dossier
+`Parcelles-a-uploader-2026.11.29-v10.41.0` (fichiers modifiés et nouveaux
+depuis la 10.40.3 : scripts, feuilles de style, polices `.woff2`, `sw.js`,
+`index.html`, `utils.js`, `whatsnew.json`, `CHANGELOG.md` et ce fichier).
 
 ## Publier la nouvelle version
 
@@ -12,16 +21,12 @@ racine, sans dossier `js/`, `css/` ni `icons/`.
    **Profil → Mes données**.
 2. Téléverser sur la branche `main` du dépôt GitHub **tous les fichiers modifiés,
    ensemble** (une version partielle mélangerait l’ancien et le nouveau code).
-   Pour la 10.39.0 : `index.html`, `sw.js`, `utils.js`, `app.js`, `motion.js`,
-   `motion.css`, `tokens.css`, `shell.css`, `components.css`, `screens.css`,
-   `design-v3.css`, `personalization.css`, `sheet-swipe.js`, `count-up.js`,
-   `count-up-ui.js`, `celebration-ui.js`, `next-action-ui.js`,
-   `manifest.webmanifest`, `whatsnew.json`, `CHANGELOG.md` et ce fichier.
+   Pour la 10.41.0 : tout le contenu du dossier `Parcelles-a-uploader-2026.11.29-v10.41.0`.
    Les fichiers `test-*.mjs` sont des outils de développement, sans effet sur le site.
 3. Attendre la fin du déploiement GitHub Pages (une à deux minutes).
 4. Ouvrir Parcelles depuis son icône, avec Internet. Accepter **Mettre à jour**
    si proposé, puis fermer complètement l’application et la rouvrir.
-5. Vérifier le build `2026.11.23-v10.40.1` dans **Profil › Mes données ›
+5. Vérifier le build `2026.11.29-v10.41.0` dans **Profil › Mes données ›
    Diagnostic** et l’absence de ressources manquantes.
 
 Ne pas supprimer les données du site ni réinstaller l’icône : les données de
@@ -66,3 +71,28 @@ Pour tester sans l’ancien cache, utiliser une fenêtre privée ou
 La validation a été faite dans Chromium à 390 × 844 px (téléphone simulé), en
 thème clair et Cabine de nuit. Elle n’a pas été refaite sur un iPhone physique
 ni en réseau lent réel.
+
+## Choisir son affichage (10.41.0)
+
+### Choisir le style visuel
+
+**Réglages › Affichage › Style visuel** :
+
+- « Terroir épuré + » (par défaut) : fond crème, clair ou sombre selon le thème choisi.
+- « Plein champ » : toujours sombre, textes et boutons plus grands, pour le travail en extérieur. En Plein champ, les choix « Auto » et « Clair » du thème sont grisés, car ce style reste sombre.
+
+Le choix est mémorisé sur l’appareil. Il ne modifie ni vos parcelles, ni vos factures, ni vos données.
+
+### Choisir le modèle de facture
+
+**Facturation › Réglages › Modèle visuel des documents** : Épuré, Terroir ou Contraste. L’aperçu se met à jour à l’écran et le PDF exporté suit le modèle choisi. Les factures déjà émises gardent leur mise en page d’origine.
+
+### Si l’affichage ne se met pas à jour
+
+Si des écrans semblent encore anciens ou mélangés après la mise à jour :
+
+1. Fermer complètement Parcelles, puis la rouvrir avec Internet.
+2. Si ce n’est pas suffisant : **Profil › Mes données › Diagnostic**, puis **Nettoyer le cache**, puis relancer l’application.
+3. En dernier recours, ouvrir Parcelles dans une fenêtre privée pour vérifier le rendu.
+
+Ne pas supprimer les données du site ni réinstaller l’application : le nettoyage du cache ne touche pas à vos données.

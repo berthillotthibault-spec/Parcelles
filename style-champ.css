@@ -1,0 +1,410 @@
+/* Plein champ (style B, refonte) : coquille en sombre permanent (barre basse, en-tête, feuille de saisie),
+   Space Grotesk pour les libellés forts et IBM Plex Mono pour les badges. Chargée après tokens.css et avant design-v3.css.
+   Couche overrides : elle l'emporte sur design-v3.css à spécificité égale. Jetons seulement (var(--…)), aucune couleur en dur.
+   Toutes les règles sont préfixées par html[data-style="champ"] : le style A n'en reçoit aucune. */
+@layer overrides{
+html[data-style="champ"] .app-header{background:var(--bg);border-bottom:1px solid var(--line)}
+html[data-style="champ"] .brand-copy strong{font-family:var(--font-display);font-weight:700}
+html[data-style="champ"] .profile-chip,html[data-style="champ"] .icon-button{background:var(--tile);border-color:var(--border-strong)}
+html[data-style="champ"] .app-nav{background:var(--nav-bg);border-top:1px solid var(--line);box-shadow:none}
+html[data-style="champ"] .nav-item{color:var(--text-secondary)}
+html[data-style="champ"] .nav-item small{font:600 14px/18px var(--font-display)}
+html[data-style="champ"] .nav-item.is-active,html[data-style="champ"] .nav-item.is-active small{color:var(--brand)}
+html[data-style="champ"] .nav-item.is-active .ui-icon{background:var(--tile);color:var(--brand)}
+html[data-style="champ"] .nav-plus{grid-template-columns:1fr;justify-items:center;gap:4px;width:64px;height:auto;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--brand)}
+html[data-style="champ"] .nav-plus .ui-icon{width:56px;height:56px;padding:0;box-sizing:border-box;border-radius:50%;background:var(--brand);color:var(--on-brand);stroke-width:2.4}
+html[data-style="champ"] .nav-plus-label{display:block;font:600 14px/18px var(--font-display);color:var(--brand)}
+html[data-style="champ"] .qw-tool{border:2px solid var(--border-strong);border-radius:28px;background:var(--tile);color:var(--text-primary);font-family:var(--font-display);font-weight:700}
+html[data-style="champ"] .next-action .cockpit-actions{display:flex;flex-wrap:wrap;gap:10px}
+html[data-style="champ"] .qw-fold{border:1.5px solid var(--border-strong);border-radius:20px;background:var(--tile)}
+html[data-style="champ"] .qw-icon-btn{border:2px solid var(--border-strong);border-radius:28px;background:var(--tile);color:var(--text-primary)}
+html[data-style="champ"] .qw-title{font:700 26px/30px var(--font-display)}
+/* Refonte (saisie B) : grille de deux colonnes qui ne coupe aucun libellé (remplace le défilement horizontal, qui coupait « Semis blé » et « Récolte maïs »). Pastille au-dessus du nom, comme en A sur téléphone. */
+html[data-style="champ"] .qw-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;overflow:visible}
+html[data-style="champ"] .qw-tile{min-width:0;flex-direction:column;align-items:flex-start;justify-content:center;gap:10px;padding:14px 16px;border:2px solid var(--border-strong);border-radius:24px;background:var(--tile)}
+html[data-style="champ"] .qw-tile .wk-badge{width:36px;height:36px;border-radius:12px}
+html[data-style="champ"] .qw-tile b{font:700 17px/1.2 var(--font-display)}
+html[data-style="champ"] .qw-tile.is-on{border-color:var(--brand);background:var(--brand-soft)}
+html[data-style="champ"] .qw-foot{flex-wrap:wrap}
+html[data-style="champ"] .qw-foot .qw-next{flex:1 1 100%}
+html[data-style="champ"] .qw-icon-btn{flex:1 1 0;width:auto;min-height:56px;gap:8px;padding:0 16px;font:700 16px/1 var(--font-display)}
+html[data-style="champ"] .qw-icon-label{display:inline}
+@media (max-width:720px){html[data-style="champ"] .modal.quick-work-sheet{border-radius:44px 44px 0 0}}
+html[data-style="champ"] .next-action .cockpit-actions .button{min-height:56px;flex:1 1 140px;font:700 18px/22px var(--font-display)}
+html[data-style="champ"] .next-action-card{border:1.5px solid var(--brand);border-radius:24px;background:var(--surface)}
+/* Maquette B (rep-figma-B.md, écran a) : Démarrer en vert pousse, Reporter en fond #22342A à bordure 2 px, rayon 18, Instrument Sans. */
+html[data-style="champ"] .next-action .cockpit-actions .button.primary{background:var(--brand);border-color:var(--brand);color:var(--on-brand);border-radius:18px;font-family:var(--font-sans);font-weight:700}
+html[data-style="champ"] .next-action .cockpit-actions .button.secondary{background:var(--tile);border:2px solid var(--border-strong);color:var(--text-primary);border-radius:18px;font-family:var(--font-sans);font-weight:600}
+}
+
+/* couche overrides : en-tête B (fragment entete/b.css) */
+@layer overrides{
+/* En-tête téléphone, style B « Plein champ » (html[data-style="champ"], sombre seulement). Sans @layer : à placer dans la couche overrides (style-champ.css). */
+html[data-style="champ"] .app-header{height:auto;min-height:calc(48px + var(--safe-top));padding:calc(var(--safe-top) + 4px) max(16px,var(--safe-right)) 10px max(16px,var(--safe-left));display:flex;align-items:center;gap:12px;background:var(--bg);border-bottom:0}
+html[data-style="champ"] .app-header .header-actions{display:contents}
+@media(max-width:1023px){html[data-style="champ"][data-view="parcel"] .app-header{display:none}}
+/* Ordinateur : l’en-tête commence après le rail latéral (sinon le texte de campagne passe dessous). */
+@media(min-width:1024px){html[data-style="champ"] .app-header{padding-left:calc(var(--sidebar-w) + 20px)}}
+/* En-tête : la date (« lun. 30 nov. ») ne se coupe plus au milieu ; le texte reste sur une ligne. */
+html[data-style="champ"] #header-sub-b-text{white-space:normal;overflow-wrap:normal;min-width:0}
+/* Lignes de liste : le sous-titre (police mono) passe à la ligne au lieu d’être coupé sous un bouton. */
+html[data-style="champ"] .menu-row>span:nth-child(2){min-width:0}
+html[data-style="champ"] .menu-row small{overflow-wrap:anywhere;line-height:1.35}
+/* Saisie « Quel travail ? » : la dernière rangée s’estompe en bas au lieu d’être coupée à moitié (indice de défilement). */
+html[data-style="champ"] .modal-body:has(.qw-tiles){-webkit-mask-image:linear-gradient(#000 calc(100% - 36px),transparent);mask-image:linear-gradient(#000 calc(100% - 36px),transparent);padding-bottom:48px}
+html[data-style="champ"] .app-header .brand{flex:1 1 0;min-width:0;display:flex;align-items:center;gap:0;padding:0;border:0;background:none;color:var(--text-primary);text-align:left;order:0}
+html[data-style="champ"] .app-header .brand-mark,html[data-style="champ"] .app-header .brand-apps,html[data-style="champ"] .app-header .local-badge,html[data-style="champ"] .app-header .connection-button{display:none}
+html[data-style="champ"] .app-header .brand-copy{display:flex;flex-direction:column;min-width:0;gap:2px}
+html[data-style="champ"] .app-header .brand-copy strong{font-family:var(--font-sans);font-weight:600;font-size:16px;line-height:20px;color:var(--text-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-style="champ"] .app-header .header-title-app{font-family:var(--font-display);font-weight:700;font-size:20px;line-height:24px}
+html[data-style="champ"] .app-header .header-title-home{display:block}
+html[data-style="champ"] .app-header .header-title-home span{font:inherit}
+html[data-style="champ"] .app-header .header-sub-b{display:block;white-space:normal;font:500 15px/20px var(--font-sans);color:var(--text-secondary)}
+html[data-style="champ"] .app-header .header-sub-b .header-sync-dot{margin-right:6px;vertical-align:middle}
+html[data-style="champ"] .app-header #header-meteo-b{font:inherit;color:inherit}
+html[data-style="champ"] .app-header .header-sub-a{display:none}
+html[data-style="champ"] .app-header .header-sync-dot{display:inline-block;flex:none;width:8px;height:8px;border-radius:50%;background:var(--brand)}
+html[data-style="champ"] .app-header .header-sync-dot[data-tone="pending"]{background:var(--warning)}
+html[data-style="champ"] .app-header .header-sync-dot[data-tone="offline"]{background:var(--text-tertiary)}
+html[data-style="champ"] .app-header .header-sync-dot[data-tone="local"]{background:var(--info)}
+html[data-style="champ"] .app-header .profile-chip{order:-1;flex:none;width:48px;height:48px;min-width:48px;border-radius:50%;background:var(--surface-secondary);color:var(--text-primary);font:700 16px/1 var(--font-display)}
+html[data-style="champ"] .app-header .profile-chip .header-sync-dot{display:none}
+html[data-style="champ"] .app-header .header-search{order:1;flex:none;width:48px;height:48px;min-width:48px;border-radius:50%;display:inline-grid;place-items:center;padding:0;border:0;background:transparent;color:var(--text-primary)}
+html[data-style="champ"] .app-header .header-search .ui-icon{width:22px;height:22px}
+html[data-style="champ"] .app-header #notification-button{order:2;position:relative;flex:none;width:48px;height:48px;min-width:48px;border-radius:50%;display:inline-grid;place-items:center;padding:0;border:0;background:transparent;color:var(--text-primary)}
+html[data-style="champ"] .app-header #notification-button .ui-icon{width:22px;height:22px}
+html[data-style="champ"] .app-header #notification-button[data-count]:not([data-count="0"])::after{background:var(--warning)}
+/* Vue : même logique que style A */
+html[data-style="champ"] .app-header .header-title-home{display:none}
+html[data-style="champ"][data-view="today"] .app-header .header-title-app{display:none}
+html[data-style="champ"][data-app="tp"] .app-header .header-title-app{display:none}
+html[data-style="champ"][data-view="today"] .app-header .header-title-home{display:block}
+html[data-style="champ"] .app-header .header-sub-b{display:none}
+html[data-style="champ"][data-view="today"] .app-header .header-sub-b{display:flex}
+html[data-style="champ"][data-view="today"] .app-header .profile-chip{display:inline-grid}
+html[data-style="champ"] .nav-plus-label{display:block}
+}
+@layer overrides{
+/* Fiche parcelle, style B « Plein champ » (n° 58). */
+html[data-style="champ"] .detail-hero h1{font-family:var(--font-display);font-size:32px;line-height:36px;font-weight:700;color:var(--ink)}
+html[data-style="champ"] .detail-hero .eyebrow{font-family:var(--font-mono);font-size:13px;letter-spacing:.3em;text-transform:uppercase;color:var(--muted-text);margin:0}
+html[data-style="champ"] .detail-subtitle{font-size:18px;line-height:24px;font-weight:600;color:var(--ink)}
+html[data-style="champ"] .detail-eyebrow{font-family:var(--font-mono);font-size:13px;line-height:18px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted-text);margin:20px 0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+html[data-style="champ"] .detail-eyebrow:empty{display:none}
+html[data-style="champ"] .detail-band{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0;padding:14px 16px;border-radius:20px;background:var(--surface)}
+html[data-style="champ"] .detail-band .metric-card{min-width:0;padding:10px 8px}
+html[data-style="champ"] .detail-band small{font-family:var(--font-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted-text)}
+html[data-style="champ"] .detail-band strong{font-family:var(--font-display);font-size:19px;line-height:24px;font-weight:700;color:var(--ink)}
+html[data-style="champ"] .detail-tabs{display:flex;gap:4px;margin:0 20px 12px;padding:4px;border:0;border-radius:28px;background:var(--surface)}
+html[data-style="champ"] .detail-tabs button{height:48px;min-height:48px;padding:0 4px;flex:1 1 auto;min-width:0;border:0;border-radius:24px;background:none;color:var(--muted-text);font-size:14px;font-weight:600}
+html[data-style="champ"] .detail-tabs button.is-active{background:var(--brand);color:var(--on-brand)}
+html[data-style="champ"] .detail-next{display:flex;flex-direction:column;gap:12px;margin:0 0 12px;padding:18px;border:1.5px solid var(--brand);border-radius:24px;background:var(--surface)}
+html[data-style="champ"] .detail-next-kicker{margin:0;font-family:var(--font-mono);font-size:13px;letter-spacing:.1em;color:var(--brand)}
+html[data-style="champ"] .detail-next h2{margin:0;font-family:var(--font-display);font-size:28px;line-height:32px;font-weight:700;color:var(--ink)}
+html[data-style="champ"] .detail-next-actions{padding-top:4px}
+html[data-style="champ"] .detail-next-actions .button{min-height:56px;border-radius:28px;font-size:17px;font-weight:600}
+html[data-style="champ"] .detail-key{display:inline-flex;align-items:center;gap:8px;align-self:flex-start;flex-wrap:wrap;margin:0;padding:6px 12px;border-radius:12px;background:var(--warning-soft);color:var(--warning)}
+html[data-style="champ"] .detail-key strong{font-size:15px;font-weight:600}
+html[data-style="champ"] .detail-key span{font-size:15px;color:var(--ink)}
+html[data-style="champ"] .detail-fold-head{margin:16px 0 0;padding:0 0 8px;border:0;font-family:var(--font-mono);font-size:13px;letter-spacing:.2em;text-transform:uppercase}
+html[data-style="champ"] .detail-fold-list{gap:0;overflow:hidden;border-radius:20px;background:var(--surface)}
+html[data-style="champ"] .parcel-fold{border-top:1px solid var(--line)}
+html[data-style="champ"] .parcel-fold:first-child{border-top:0}
+html[data-style="champ"] .parcel-fold>summary{min-height:56px;padding:0 16px;font-size:16px;font-weight:600;color:var(--ink)}
+html[data-style="champ"] .parcel-fold-title{flex-direction:row;align-items:baseline;gap:8px;min-width:0}
+html[data-style="champ"] .parcel-fold-title small{font-size:15px;font-weight:400;color:var(--muted-text)}
+html[data-style="champ"] .parcel-fold-value{font-size:15px;font-weight:400;color:var(--text-secondary);white-space:nowrap}
+html[data-style="champ"] .parcel-fold-body{padding:8px 16px 12px}
+html[data-style="champ"] .parcel-fold>summary::after{width:8px;height:8px;margin-inline-start:8px}
+}
+@layer overrides{
+/* Carte, style B « Plein champ » (rep-figma-B §5, toujours sombre). Règles scopées html[data-style="champ"], couche overrides (style-champ.css). Aucune couleur en dur. */
+html[data-style="champ"] .map-topbar{top:calc(12px + env(safe-area-inset-top,0px));left:12px;right:12px;display:flex;align-items:center;gap:8px;padding:8px;border-radius:28px;background:color-mix(in srgb,var(--surface) 96%,transparent);border:1px solid var(--border-subtle);box-shadow:var(--shadow-float)}
+html[data-style="champ"] .map-search{flex:1 1 auto;min-width:0;height:56px;min-height:56px;display:flex;align-items:center;gap:10px;padding:0 16px;border-radius:28px;background:transparent;border:0}
+html[data-style="champ"] .map-search input{flex:1;min-width:0;border:0;background:transparent;font:400 16px/1.2 var(--font-sans);color:var(--text-primary)}
+html[data-style="champ"] .map-search input::placeholder{color:var(--text-secondary)}
+html[data-style="champ"] .map-topbar .map-circle-button{position:relative;flex:none;width:56px;height:56px;min-width:56px;min-height:56px;border-radius:28px;background:transparent;border:0;box-shadow:none}
+html[data-style="champ"] .map-layers-badge{position:absolute;top:-4px;right:-4px;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--brand);color:var(--surface);font:700 12px/20px var(--font-mono,var(--font-sans));text-align:center}
+html[data-style="champ"] .map-layers-badge[hidden]{display:none}
+html[data-style="champ"] .map-controls .map-circle-button:not(.map-tools-launcher){width:56px;height:56px;min-width:56px;min-height:56px;border-radius:28px;background:var(--surface);border:1px solid var(--border-subtle);box-shadow:var(--shadow-float)}
+/* Légende sur une seule ligne sous la barre flottante. */
+/* !important : map.css et design-v3.css (hors couche) fixent bottom et max-width ; une règle hors couche gagne sans !important. */
+html[data-style="champ"] .map-legend{top:calc(80px + env(safe-area-inset-top,0px));left:12px;right:12px;bottom:auto!important;width:auto}
+html[data-style="champ"] .map-legend .legend-toggle{display:none}
+html[data-style="champ"] .map-legend .legend-content{display:flex;align-items:center;gap:12px;max-width:none!important;margin:0;padding:8px 12px;border-radius:18px;background:color-mix(in srgb,var(--surface) 94%,transparent);box-shadow:var(--shadow-float);overflow-x:auto;scrollbar-width:none}
+html[data-style="champ"] .map-legend .legend-item{flex:none;min-height:48px;gap:6px;font:500 14px/1.2 var(--font-sans);color:var(--text-primary);white-space:nowrap}
+html[data-style="champ"] .map-legend .legend-dot,html[data-style="champ"] .map-legend .legend-swatch{width:12px;height:12px;border-radius:3px;flex:none}
+html[data-style="champ"] .map-legend .legend-reset{flex:none;min-height:48px;padding:0 12px;border-radius:18px;border:1px solid var(--border-subtle);background:var(--surface);font:600 14px/1 var(--font-sans)}
+/* Fiche basse : carte sombre, silhouette 52, nom Space Grotesk 24, actions 56. */
+html[data-style="champ"] .map-bottom-sheet{border-radius:26px;padding:16px 18px 18px;background:var(--surface);border:1px solid var(--border-subtle)}
+html[data-style="champ"] .map-sheet-head{gap:12px;align-items:center}
+html[data-style="champ"] .map-sheet-swatch{width:52px;height:52px;min-width:52px;border-radius:16px;flex:none}
+html[data-style="champ"] .map-sheet-head h2{margin:0;font:700 24px/28px var(--font-display);color:var(--text-primary)}
+html[data-style="champ"] .map-sheet-head>div:first-child p{margin:2px 0 0;font:400 16px/22px var(--font-sans);color:var(--text-secondary)}
+html[data-style="champ"] .map-sheet-state{display:flex;align-items:center;gap:10px;min-height:36px;margin:12px 0 0;font:500 15px/20px var(--font-sans);color:var(--text-primary)}
+html[data-style="champ"] .map-sheet-state strong{color:var(--brand)}
+html[data-style="champ"] .map-sheet-state-dot{width:12px;height:12px;border-radius:3px;flex:none}
+html[data-style="champ"] .map-sheet-close{width:48px;height:48px;border-radius:24px}
+html[data-style="champ"] .map-sheet-actions{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 48px;gap:10px;margin-top:14px}
+html[data-style="champ"] .map-sheet-actions .button{min-height:56px;border-radius:18px;font:600 15px/1 var(--font-sans);padding:0 8px}
+html[data-style="champ"] .map-sheet-actions .icon-only{min-width:48px;min-height:48px;padding:0}
+/* Étiquettes : pilules, texte Bold 15 (rep-figma-B). */
+html[data-style="champ"] .parcel-label{min-height:26px;padding:0 10px;border-radius:13px;font:700 15px/26px var(--font-sans)}
+html[data-style="champ"] .parcel-label:has(.pl-sub,.parcel-label-reentry){border-radius:13px}
+/* Cibles tactiles B : 56 px pour les boutons de la carte. */
+html[data-style="champ"] .map-circle-button{min-width:56px;min-height:56px}
+html[data-style="champ"] .legend-toggle,html[data-style="champ"] .legend-reset{min-height:48px}
+/* Doublon d'avatar : la salutation n'en garde pas, l'avatar d'en-tête (même menu) suffit (maquette B). */
+html[data-style="champ"] .today-profile-chip{display:none}
+
+/* Accueil, style B « Plein champ » (toujours sombre) : carte météo compacte (home-weather-strip.js, renderWeatherStripB). */
+html[data-style="champ"] .ws-b{display:grid;gap:14px;padding:16px 18px 18px;border-radius:24px;background:var(--surface);color:var(--text-primary)}
+html[data-style="champ"] .ws-b-top{display:flex;align-items:center;gap:14px;min-width:0}
+html[data-style="champ"] .ws-b-glyph{flex:0 0 auto;display:inline-flex;color:var(--info)}
+html[data-style="champ"] .ws-b-icon{display:block;width:30px;height:30px}
+html[data-style="champ"] .ws-b-temp{font-family:var(--font-display);font-weight:700;font-size:40px;line-height:1;color:var(--text-primary);letter-spacing:-.02em}
+html[data-style="champ"] .ws-b-meta{display:grid;gap:2px;min-width:0}
+html[data-style="champ"] .ws-b-meta>b{font:600 16px/22px var(--font-sans);color:var(--text-primary)}
+html[data-style="champ"] .ws-b-meta>span{font:400 15px/20px var(--font-sans);color:var(--text-secondary)}
+html[data-style="champ"] .ws-b .ws-note{margin:0;font:400 14px/20px var(--font-sans);color:var(--text-secondary)}
+html[data-style="champ"] .ws-b .ws-slot{display:grid;gap:8px}
+html[data-style="champ"] .ws-b .ws-track{position:relative;height:10px;border-radius:5px;background:var(--track, var(--surface-tertiary))}
+html[data-style="champ"] .ws-b .ws-window{position:absolute;top:0;bottom:0;border-radius:5px;background:var(--brand)}
+html[data-style="champ"] .ws-b .ws-now{position:absolute;top:-4px;width:3px;height:18px;margin-left:-1px;border-radius:2px;background:var(--text-primary)}
+html[data-style="champ"] .ws-b .ws-dot{display:none}
+html[data-style="champ"] .ws-b .ws-slot-head{display:flex;justify-content:space-between;align-items:baseline;gap:4px 12px;flex-wrap:wrap;font:400 14px/20px var(--font-sans)}
+html[data-style="champ"] .ws-b .ws-slot-value{font-weight:600;color:var(--brand)}
+html[data-style="champ"] .ws-b .ws-slot-note{color:var(--text-secondary)}
+html[data-style="champ"] .ws-b.ws-empty{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+html[data-style="champ"] .ws-b .ws-refresh{min-height:56px;padding:0 16px}
+/* Accueil « Aujourd’hui » · lignes du style B « Plein champ » (rep-figma-B §2, écran a 20:129, étapes 6 et 7).
+   Règles complètes, sans @layer : à placer dans style-champ.css (couche overrides). Scopées html[data-style="champ"].
+   Polices : Space Grotesk (--font-display) pour les heures, IBM Plex Mono (--font-mono) pour les titres de bloc.
+   Aucune couleur en dur ; les teintes à 16 % passent par color-mix sur des jetons. */
+
+/* En-tête de bloc : « ENSUITE AUJOURD’HUI » à gauche, « N EN RETARD » à droite (IBM Plex Mono Medium 14, ls 4). */
+html[data-style="champ"] .agenda{padding:0}
+html[data-style="champ"] .agenda-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 6px}
+html[data-style="champ"] .agenda-kicker{margin:0;font:500 14px/20px var(--font-mono);letter-spacing:4px;text-transform:uppercase;color:var(--text-secondary)}
+html[data-style="champ"] .agenda-sum{margin:0;font:500 14px/20px var(--font-mono);letter-spacing:4px;text-transform:uppercase;color:var(--text-secondary);text-align:right}
+html[data-style="champ"] .agenda-sum.is-late{color:var(--danger)}
+
+/* Lignes de 80 px sur surface, rayon 20, espacement 8. Le retard porte un filet brique de 1,5 px. */
+html[data-style="champ"] .agenda-list{display:grid;gap:8px}
+html[data-style="champ"] .agenda .home-row{display:flex;align-items:center;gap:14px;min-height:80px;padding:0 12px 0 16px;border:0;border-radius:20px;background:var(--surface)}
+html[data-style="champ"] .agenda .home-row.is-late{box-shadow:inset 0 0 0 1.5px var(--danger)}
+html[data-style="champ"] .agenda .home-row.is-done .agenda-tile{background:color-mix(in srgb,var(--brand) 16%,transparent)}
+html[data-style="champ"] .agenda .home-row-main{flex:1;display:flex;align-items:center;gap:14px;min-width:0;min-height:80px;padding:0;border:0;background:none;color:var(--text-primary);font:inherit;text-align:left}
+
+/* Tuile icône 56 px, rayon 14, fond surface-2 (brique à 16 % pour le retard). */
+html[data-style="champ"] .agenda .agenda-tile{flex:none;display:grid;place-items:center;width:56px;height:56px;border-radius:14px;background:var(--surface-secondary)}
+html[data-style="champ"] .agenda .agenda-tile .wk-badge[data-family]{width:56px;height:56px;border-radius:14px;background:transparent;color:var(--brand)}
+html[data-style="champ"] .agenda .agenda-tile svg{width:28px;height:28px}
+html[data-style="champ"] .agenda .home-row.is-late .agenda-tile{background:color-mix(in srgb,var(--danger) 16%,transparent)}
+html[data-style="champ"] .agenda .home-row.is-late .agenda-tile .wk-badge[data-family]{color:var(--danger)}
+
+/* Titre SemiBold 18 (Instrument Sans), détail Regular 15 en gris doux. */
+html[data-style="champ"] .agenda .home-row-text{display:grid;gap:2px;min-width:0;flex:1}
+html[data-style="champ"] .agenda .home-row-text b{font:600 18px/22px var(--font-sans);color:var(--text-primary)}
+html[data-style="champ"] .agenda .home-row-text small{font:400 15px/20px var(--font-sans);color:var(--text-secondary)}
+html[data-style="champ"] .agenda .home-row.is-done .home-row-text b{color:var(--text-secondary);text-decoration:line-through}
+
+/* Heure à droite, Space Grotesk Bold 20 ; brique pour le retard (date du retard). */
+html[data-style="champ"] .agenda .agenda-hour{flex:none;font:700 20px/24px var(--font-display);color:var(--text-primary);white-space:nowrap;text-align:right}
+html[data-style="champ"] .agenda .home-row.is-late .agenda-hour{color:var(--danger)}
+html[data-style="champ"] .agenda .home-row.is-done .agenda-hour{color:var(--text-secondary)}
+
+/* « ··· » : cible de 40 px de large, 56 de haut (les gants gardent leur réglage global). */
+html[data-style="champ"] .agenda .home-row-more{flex:none;width:40px;min-height:56px;border:0;background:none;color:var(--text-secondary);font:700 16px var(--font-sans);letter-spacing:.05em;cursor:pointer}
+/* Accueil, partie basse, style B « Plein champ » (toujours sombre). Sans @layer : à placer dans la couche overrides
+   de style-champ.css, préfixe html[data-style="champ"]. Tuiles de 56 px qui ouvrent le contenu replié. */
+html[data-style="champ"] .home-watch{display:none}
+html[data-style="champ"] #home-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;padding:0}
+html[data-style="champ"] .home-tile{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:6px;min-height:56px;padding:7px 12px;border:0;border-radius:18px;background:var(--tile);color:var(--text-primary);text-align:left;font:inherit;cursor:pointer}
+html[data-style="champ"] .home-tile b{font:700 22px/24px var(--font-display);color:var(--brand)}
+html[data-style="champ"] .home-tile[data-tone="paille"] b{color:var(--warning)}
+html[data-style="champ"] .home-tile span:not(.home-chevron){font:500 15px/18px var(--font-sans);color:var(--text-secondary)}
+html[data-style="champ"] .home-tile .home-chevron{font-size:16px;color:var(--text-secondary)}
+html[data-style="champ"] .home-more{padding:0;border:0}
+html[data-style="champ"] .home-more-summary,
+html[data-style="champ"] .home-more-chips{display:none}
+html[data-style="champ"] .home-more[open] > .home-more-body{padding-top:8px}
+html[data-style="champ"] .home-more-body{display:grid;gap:8px}
+html[data-style="champ"] .next-action .cockpit-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+html[data-style="champ"] .next-action .cockpit-actions .button{min-height:52px;padding:6px 10px;font-size:15px;line-height:1.15;white-space:normal}
+}
+
+@layer overrides{
+/* Troupeau, style B « Plein champ » (toujours sombre). Règles complètes, sans @layer, var(--...) seulement. */
+html[data-style="champ"] .herd-now{display:flex;flex-direction:column;gap:var(--s1);margin:0 0 var(--s3);padding:var(--s3);border-radius:var(--r-large);border:1px solid var(--brand);background:var(--surface);color:var(--text-primary)}
+html[data-style="champ"] .herd-now-kicker{margin:0;font-family:var(--font-mono);font-size:var(--fs-caption);letter-spacing:.08em;text-transform:uppercase;color:var(--brand)}
+html[data-style="champ"] .herd-now-title{font-family:var(--font-display);font-weight:700;font-size:var(--fs-h1);line-height:1.1}
+html[data-style="champ"] .herd-now-sub{color:var(--text-secondary)}
+html[data-style="champ"] .herd-now-button{min-height:56px;border:0;border-radius:var(--r-control);background:var(--brand);color:var(--on-brand);font:inherit;font-weight:700;cursor:pointer}
+html[data-style="champ"] .herd-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s2)}
+html[data-style="champ"] .herd-action{min-height:56px;display:flex;flex-direction:column;align-items:flex-start;gap:var(--s1);padding:var(--s2) var(--s3);border-radius:var(--r-control);border:1px solid var(--line);background:var(--surface);color:var(--text-primary);font:inherit;cursor:pointer}
+html[data-style="champ"] .herd-action b{font-family:var(--font-display);font-weight:700}
+html[data-style="champ"] .herd-action small{color:var(--text-secondary)}
+html[data-style="champ"] .herd-h{font-family:var(--font-mono);font-size:var(--fs-caption);letter-spacing:.08em;text-transform:uppercase;color:var(--text-secondary);font-weight:500}
+html[data-style="champ"] .herd-lot-button,html[data-style="champ"] .herd-sheet-actions .button{min-height:56px}
+html[data-style="champ"] .herd-fold>summary{min-height:56px;display:flex;align-items:center;cursor:pointer;color:var(--text-secondary);list-style:none}
+html[data-style="champ"] .herd-fold>summary::-webkit-details-marker{display:none}
+html[data-style="champ"] .herd-fold>summary::after{content:"›";margin-left:auto;transform:rotate(90deg)}
+html[data-style="champ"] .herd-fold[open]>summary::after{transform:rotate(-90deg)}
+html[data-style="champ"] .herd-sheet-actions{display:flex;flex-wrap:wrap;gap:var(--s2);margin:var(--s2) 0}
+html[data-style="champ"] .herd-sheet-actions .button{flex:1 1 auto}
+html[data-style="champ"] .herd-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s2);margin:var(--s2) 0}
+html[data-style="champ"] .herd-metric{padding:var(--s2);border-radius:var(--r-control);background:var(--surface-secondary);display:flex;flex-direction:column;gap:2px}
+html[data-style="champ"] .herd-metric b{font-family:var(--font-display);font-weight:700;font-size:var(--fs-h1);line-height:1}
+html[data-style="champ"] .herd-metric small{color:var(--text-secondary);font-family:var(--font-mono);font-size:var(--fs-caption)}
+html[data-style="champ"] .herd-tools .herd-event{min-height:56px}
+}
+
+@layer overrides{
+/* Refonte Matériel, style B « Plein champ » (html[data-style="champ"], toujours sombre). Couche overrides. */
+html[data-style="champ"] .mat-hub,
+html[data-style="champ"] .mat-engins{display:grid;gap:var(--s3);padding-block:var(--s2)}
+html[data-style="champ"] .mat-kicker{margin:0;font-family:var(--font-mono);font-size:var(--fs-caption);color:var(--accent-ink);text-transform:uppercase;letter-spacing:.06em}
+html[data-style="champ"] .mat-title{margin:0;font-family:var(--font-display);font-size:var(--fs-h1);color:var(--hero-ink);font-weight:700}
+html[data-style="champ"] .mat-sub{margin:0;font-size:var(--fs-meta);color:var(--muted-text)}
+html[data-style="champ"] .mat-now{display:grid;gap:var(--s2);padding:var(--s4);border-radius:var(--r-card);background:var(--hero);color:var(--hero-ink)}
+html[data-style="champ"] .mat-now.is-empty{gap:var(--s1)}
+html[data-style="champ"] .mat-now-title{margin:0;font-family:var(--font-display);font-size:var(--fs-title);color:var(--hero-ink);font-weight:700}
+html[data-style="champ"] .mat-now-big{margin:0;font-family:var(--font-display);font-size:var(--fs-h1);font-weight:700;color:var(--hero-ink);font-variant-numeric:tabular-nums}
+html[data-style="champ"] .mat-now-big span{font-size:var(--fs-body);font-weight:500}
+html[data-style="champ"] .mat-now-meta{margin:0;font-size:var(--fs-meta);color:var(--hero-ink);opacity:.8}
+html[data-style="champ"] .mat-now-actions,
+html[data-style="champ"] .mat-actions{display:grid;grid-template-columns:1fr 1fr;gap:var(--s2)}
+html[data-style="champ"] .mat-cta{min-height:56px;border-radius:var(--r-control);font-size:var(--fs-row)}
+html[data-style="champ"] .mat-conso{display:grid;gap:var(--s1);padding:var(--s4);border-radius:var(--r-card);background:var(--tile);color:var(--text-primary)}
+html[data-style="champ"] .mat-conso-big{margin:0;font-family:var(--font-display);font-size:var(--fs-h1);font-weight:700;color:var(--c-butter);font-variant-numeric:tabular-nums}
+html[data-style="champ"] .mat-conso-big span{font-size:var(--fs-body);font-weight:500}
+html[data-style="champ"] .mat-conso-meta{margin:0;font-size:var(--fs-meta);color:var(--muted-text)}
+html[data-style="champ"] .mat-tools{border-radius:var(--r-card);background:var(--tile);padding:var(--s2) var(--s3)}
+html[data-style="champ"] .mat-tools summary{min-height:56px;display:flex;align-items:center;font-family:var(--font-display);font-weight:700;color:var(--text-primary);cursor:pointer}
+html[data-style="champ"] .mat-tool-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--s1)}
+html[data-style="champ"] .mat-tool{min-height:56px;width:100%}
+html[data-style="champ"] .mat-tools-open .mat-kicker{margin-bottom:var(--s1)}
+html[data-style="champ"] .mat-chips{display:flex;flex-wrap:wrap;gap:var(--s2)}
+html[data-style="champ"] .mat-chip{min-height:48px;padding-inline:var(--s3);border-radius:var(--r-control);border:1px solid var(--border);background:var(--surface);color:var(--text-primary)}
+html[data-style="champ"] .mat-chip.is-active{background:var(--accent-ink);border-color:var(--accent-ink);color:var(--accent-ink-text)}
+html[data-style="champ"] .mat-row{min-height:80px;align-items:center}
+html[data-style="champ"] .mat-chevron{color:var(--muted-text);font-size:var(--fs-title)}
+html[data-style="champ"] .mat-qr-row{display:flex;justify-content:space-between;align-items:center;min-height:56px;width:100%;padding-inline:var(--s3);border-radius:var(--r-control);border:1px solid var(--border);background:var(--surface);color:var(--text-primary);font-size:var(--fs-row)}
+}
+@layer overrides{
+/* Gestion · Trésorerie · style B « Plein champ » (couche overrides). Sombre permanent, jetons seulement. */
+html[data-style="champ"] .gr-hero{background:var(--surface);border:2px solid var(--line);border-radius:24px;padding:16px;margin:0 0 12px}
+html[data-style="champ"] .gr-hero.is-negative{border-color:var(--danger)}
+html[data-style="champ"] .gr-kicker{margin:0;font-family:var(--font-mono);font-size:14px;line-height:18px;letter-spacing:.06em;text-transform:uppercase;color:var(--text-secondary)}
+html[data-style="champ"] .gr-big{display:block;margin-top:4px;font-family:var(--font-display);font-weight:700;font-size:56px;line-height:56px;color:var(--text-primary);overflow-wrap:anywhere}
+html[data-style="champ"] .gr-hero.is-negative .gr-big{color:var(--danger)}
+html[data-style="champ"] .gr-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 12px}
+html[data-style="champ"] .gr-tile{display:flex;flex-direction:column;gap:4px;min-width:0;padding:12px;border-radius:16px;background:var(--tile)}
+html[data-style="champ"] .gr-tile strong{font-family:var(--font-display);font-weight:700;font-size:18px;line-height:22px;overflow-wrap:anywhere}
+html[data-style="champ"] .gr-tile small{font-size:14px;line-height:18px;color:var(--text-secondary)}
+html[data-style="champ"] .gr-cta{margin:12px 0}
+html[data-style="champ"] .gr-cta .button{width:100%;min-height:56px;border-radius:var(--r-control)}
+@media (max-width:360px){html[data-style="champ"] .gr-tiles{grid-template-columns:1fr}}
+}
+
+/* Réglementaire, style B (refonte, unité reglementaire) : fin de style-champ.css, couche overrides. */
+@layer overrides{
+html[data-style="champ"] .modal.phyto-register-sheet{width:100%;max-width:100%;height:100%;max-height:100%;border-radius:0;display:flex;flex-direction:column;background:var(--bg)}
+html[data-style="champ"] .phyto-register-sheet .modal-body{flex:1;min-height:0;overflow-y:auto}
+html[data-style="champ"] .phyto-register-sheet .modal-footer{gap:8px;flex-wrap:wrap}
+html[data-style="champ"] .phyto-register-sheet .modal-footer .button{min-height:56px;border-radius:18px;border:2px solid var(--border-strong);font:700 16px/1 var(--font-display);flex:1 1 0;min-width:0}
+html[data-style="champ"] .phyto-register-sheet .modal-footer .button.primary{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
+html[data-style="champ"] .reg-campaigns{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+html[data-style="champ"] .reg-campaign-pill{min-height:40px;padding:0 16px;border-radius:999px;border:2px solid var(--border-strong);background:transparent;color:var(--text-primary);font:500 14px/1 var(--font-mono)}
+html[data-style="champ"] .reg-campaign-pill.is-on{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
+html[data-style="champ"] .reg-warning{margin:0;padding:10px 12px;border:2px solid var(--warning);border-radius:18px;background:transparent;color:var(--warning);font-size:13px;line-height:1.4}
+html[data-style="champ"] .phyto-register-sheet .modal-body{display:flex;flex-direction:column;overflow:hidden}
+html[data-style="champ"] .reg-register-view{display:flex;flex-direction:column;flex:1;min-height:0}
+html[data-style="champ"] .reg-register-list{flex:1;min-height:0;overflow-y:auto;margin-top:10px;gap:8px}
+html[data-style="champ"] .reg-register-list>li{min-width:0}
+html[data-style="champ"] .reg-register-row{min-height:56px;padding:12px 14px;border:2px solid var(--border-strong);border-radius:18px;background:var(--tile);color:var(--text-primary);align-items:flex-start}
+html[data-style="champ"] .reg-register-lines{display:grid;gap:4px;min-width:0}
+html[data-style="champ"] .reg-register-line1{font:500 12px/1.3 var(--font-mono);text-transform:uppercase;color:var(--brand)}
+html[data-style="champ"] .reg-register-line2{font:700 17px/1.25 var(--font-display);color:var(--text-primary)}
+html[data-style="champ"] .reg-register-line3{color:var(--text-secondary)}
+html[data-style="champ"] .reg-register-missing{color:var(--danger);font-weight:600}
+html[data-style="champ"] .reg-rules-row{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;margin-top:12px;padding:12px 14px;border:2px solid var(--border-strong);border-radius:18px;background:var(--tile);color:var(--text-primary);text-align:left}
+html[data-style="champ"] .reg-rules-icon{display:grid;place-items:center;min-width:44px;height:32px;padding:0 8px;border-radius:12px;background:var(--brand-soft);color:var(--brand);font:500 12px/1 var(--font-mono)}
+html[data-style="champ"] .reg-rules-text{display:grid;gap:2px;flex:1;min-width:0}
+html[data-style="champ"] .reg-rules-text strong{font:700 16px/1.2 var(--font-display)}
+html[data-style="champ"] .reg-rules-text small{color:var(--text-secondary)}
+html[data-style="champ"] .reg-rules-count{font:500 14px/1 var(--font-mono);color:var(--brand)}
+html[data-style="champ"] .reg-tool-groups{display:grid;gap:4px}
+html[data-style="champ"] .reg-tool-group{display:grid;gap:8px;margin-top:20px}
+html[data-style="champ"] .reg-tool-group-title{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:0;font:700 14px/1.2 var(--font-display);color:var(--text-secondary);text-transform:uppercase}
+html[data-style="champ"] .reg-tool-group-count{font:500 13px/1 var(--font-mono);color:var(--brand)}
+html[data-style="champ"] .reg-tool-group .menu-row{min-height:56px;border:2px solid var(--border-strong);border-radius:18px;background:var(--tile)}
+}
+
+@layer overrides{
+/* Style B « Plein champ » (toujours sombre) : Travaux publics (accueil et fin de journée). Couche overrides de style-champ.css, sans :root. */
+html[data-style="champ"] .tp-now{background:var(--tile);border:1.5px solid var(--brand);border-radius:24px;padding:18px}
+html[data-style="champ"] .tp-now-kicker{color:var(--brand)}
+html[data-style="champ"] .tp-now h3{font-size:1.4rem}
+html[data-style="champ"] .tp-now-action{min-height:56px;border-radius:18px}
+html[data-style="champ"] .tp-home-row{min-height:60px;background:var(--tile);border:0;border-radius:20px}
+html[data-style="champ"] .tp-home-row.is-watch>span:first-child{color:var(--warning)}
+html[data-style="champ"] .tp-group-watch{color:var(--warning)}
+html[data-style="champ"] .tp-fold>summary{min-height:56px;background:var(--tile);border:1.5px solid var(--border);border-radius:18px}
+html[data-style="champ"] .tp-day-row{border-radius:24px}
+html[data-style="champ"] .tp-day-key{min-height:56px;border-radius:16px}
+html[data-style="champ"] .tp-day-key.primary{font-size:1.2rem}
+html[data-style="champ"] .tp-day-cell{min-height:72px;border-radius:16px}
+html[data-style="champ"] .tp-day-cell.is-active{border:2px solid var(--brand);box-shadow:none}
+html[data-style="champ"] .tp-day-cell.is-todo small{color:var(--warning)}
+html[data-style="champ"] .tp-day-unit,html[data-style="champ"] .tp-day-remove{min-height:56px}
+}
+
+/* Réglages (accueil et page Affichage), style B « Plein champ ». Couche overrides. */
+@layer overrides{
+html[data-style="champ"] .style-choice-grid {display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;}
+html[data-style="champ"] .style-card {position: relative; display: grid; gap: 4px; cursor: pointer;}
+html[data-style="champ"] .style-card input {position: absolute; opacity: 0; pointer-events: none;}
+html[data-style="champ"] .style-card:has(input:focus-visible) {outline: 2px solid var(--brand); outline-offset: 2px;}
+html[data-style="champ"] .reglages-affichage .style-choice {border: 0; margin: 0 0 12px; padding: 0;}
+html[data-style="champ"] .settings-hub {display: grid; gap: 14px; padding-block: 12px 24px;}
+html[data-style="champ"] .settings-hub-section {display: grid; gap: 8px; padding: 0; border: 0;}
+html[data-style="champ"] .settings-hub-title {margin: 0; font: 500 12px/16px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-secondary);}
+html[data-style="champ"] .settings-hub-row {min-height: var(--hit-primary); padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface); gap: 14px;}
+html[data-style="champ"] .settings-hub-row:focus-visible {outline: 2px solid var(--brand); outline-offset: 2px;}
+html[data-style="champ"] .settings-hub-text strong {font: 700 17px/22px var(--font-sans);}
+html[data-style="champ"] .settings-hub-text small {font: 400 14px/18px var(--font-sans); color: var(--text-secondary);}
+html[data-style="champ"] .settings-hub-value {font: 500 13px/16px var(--font-mono); color: var(--brand);}
+html[data-style="champ"] .settings-hub-chev {color: var(--brand);}
+html[data-style="champ"] .settings-hub-folded {border: 1px solid var(--line); border-radius: var(--r-card); padding: 0 14px; background: var(--surface);}
+html[data-style="champ"] .settings-hub-folded > summary {min-height: var(--hit-primary); font: 700 17px/22px var(--font-sans); color: var(--ink);}
+html[data-style="champ"] .settings-hub-folded > summary::after {border-color: var(--brand);}
+html[data-style="champ"] .settings-hub-folded-list {display: grid; gap: 8px; padding-bottom: 12px;}
+
+/* Page Affichage : cartes de style en tuiles, sélection par filet vert. */
+html[data-style="champ"] .reglages-affichage .style-choice legend {font: 500 12px/16px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-secondary);}
+html[data-style="champ"] .style-card {min-height: var(--hit-primary); padding: 14px; border-radius: var(--r-card); background: var(--surface); border: 1px solid var(--line);}
+html[data-style="champ"] .style-card:has(input:checked) {border: 2px solid var(--brand); background: var(--brand-soft); padding: 13px;}
+html[data-style="champ"] .style-card-title {font: 700 18px/22px var(--font-sans); color: var(--ink);}
+html[data-style="champ"] .style-card-sub {font: 400 14px/18px var(--font-sans); color: var(--text-secondary);}
+html[data-style="champ"] .comfort-line {border-top: 0; padding-top: 0;}
+html[data-style="champ"] .comfort-head {font: 500 12px/16px var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-secondary);}
+html[data-style="champ"] .comfort-row {min-height: var(--hit-primary); padding: 8px 14px; border: 1px solid var(--line); border-radius: var(--r-card); background: var(--surface);}
+html[data-style="champ"] .comfort-row strong {font: 700 16px/20px var(--font-sans); color: var(--ink);}
+html[data-style="champ"] .comfort-row .settings-hub-value {font: 500 13px/16px var(--font-mono); color: var(--brand);}
+}
+
+/* Passe 4 (socle) : vignette « Maintenant » sans cadre, silhouette lisible ; libellé de la barre du bas sur une ligne ; feuille de saisie défilable. */
+@layer overrides{
+html[data-style="champ"] .next-action-card .next-thumb{border:0;background:none;width:56px;height:56px}
+html[data-style="champ"] .next-action-card .next-thumb path{fill:rgba(143,209,168,.5);stroke-width:1.6}
+html[data-style="champ"][data-app="facturation"] .nav-plus{width:112px}
+html[data-style="champ"][data-app="facturation"] .nav-plus-label{white-space:nowrap;font:600 12px/16px var(--font-display)}
+}
+/* Style B « Plein champ » : aucun texte en Instrument Serif. Les règles de design-v3.css et des feuilles de screens lisent var(--font-serif) :
+   on le redirige vers la police d'affichage Space Grotesk. Le littéral « Instrument Serif » de design-v3.css (résumé de l'accueil) est remplacé ici. */
+@layer overrides{
+html[data-style="champ"]{--font-serif:var(--font-display)}
+html[data-style="champ"] .today-summary .summary-card strong{font-family:var(--font-display)}
+}

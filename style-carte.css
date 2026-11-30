@@ -1,0 +1,87 @@
+/* Carte, style A « Terroir épuré + » (refonte, unité carte). Chargée juste avant design-v3.css. Couche theme. Aucune couleur en dur. */
+@layer theme{
+/* Carte, style A « Terroir épuré + » (rep-figma-A §8). Règles scopées html[data-style="terroir"], couche theme. */
+html[data-style="terroir"] .map-topbar{top:0!important;left:0!important;right:0!important;display:flex;align-items:center;gap:10px;padding:10px 16px 8px;background:var(--bg);border:0;border-radius:0;box-shadow:none}
+html[data-style="terroir"] .map-search{flex:1 1 auto;min-width:0;height:52px;min-height:52px;display:flex;align-items:center;gap:10px;padding:0 18px;border-radius:26px;background:var(--surface);border:1px solid var(--border-subtle);box-shadow:var(--shadow-float)}
+html[data-style="terroir"] .map-search input{flex:1;min-width:0;border:0;background:transparent;font:400 15px/1.2 var(--font-sans);color:var(--text-primary)}
+html[data-style="terroir"] .map-search input::placeholder{color:var(--text-secondary)}
+html[data-style="terroir"] .map-topbar .map-circle-button{position:relative;flex:none;width:52px;height:52px;min-width:52px;min-height:52px;border-radius:16px;background:var(--surface);border:1px solid var(--border-subtle);box-shadow:var(--shadow-float)}
+html[data-style="terroir"] .map-layers-badge{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--brand);color:var(--surface);font:700 12px/20px var(--font-sans);text-align:center}
+html[data-style="terroir"] .map-layers-badge[hidden]{display:none}
+/* Légende compacte sous la barre : une ligne défilante, pas de bouton à ouvrir. */
+/* !important : map.css et design-v3.css (hors couche) fixent bottom et max-width ; une règle hors couche gagne sans !important. */
+/* Barre fixe A : recherche (70 px) puis légende dans la même bande de fond (filet bas), comme la maquette. */
+html[data-style="terroir"] .map-legend{top:70px!important;left:0!important;right:0!important;bottom:auto!important;width:auto;padding:6px 16px 8px;background:var(--bg);border-bottom:1px solid var(--border-subtle)}
+html[data-style="terroir"] .map-legend .legend-toggle{display:none}
+html[data-style="terroir"] .map-legend .legend-content{display:flex;align-items:center;gap:14px;max-width:calc(100% - 186px)!important;margin:0;padding:0;background:transparent;border-radius:0;box-shadow:none;overflow-x:auto;scrollbar-width:none}
+html[data-style="terroir"] .map-legend .legend-item{flex:none;min-height:48px;gap:6px;font:500 13px/1.2 var(--font-sans);color:var(--text-primary);white-space:normal;max-width:100%;text-align:left}
+html[data-style="terroir"] .map-legend .legend-dot,html[data-style="terroir"] .map-legend .legend-swatch{width:12px;height:12px;border-radius:3px;flex:none}
+html[data-style="terroir"] .map-legend .legend-reset{flex:none;min-height:48px;padding:0 12px;border-radius:24px;border:1px solid var(--border-subtle);background:var(--surface);font:600 13px/1 var(--font-sans)}
+/* Commandes (sélection multiple, Ma position, Outils) : une rangée de 52 px à droite de la légende, sur la bande fixe. Rien ne flotte sur la carte ; légende défilante à gauche (max-width ci-dessus). Libellé « Outils » en lecture d'écran seulement (aria-label conservé). !important : design-v3.css (hors couche) fixe top, bottom et le fond du bouton Outils. */
+html[data-style="terroir"] .map-controls{top:76px!important;bottom:auto!important;left:auto!important;right:16px!important;z-index:11;display:flex!important;flex-direction:row;align-items:center;gap:8px}
+html[data-style="terroir"] .map-controls .map-circle-button{width:52px!important;height:52px!important;min-width:52px!important;min-height:52px!important;border-radius:16px;background:var(--surface)!important;color:var(--text-primary)!important;border:1px solid var(--border-subtle)!important;box-shadow:var(--shadow-float)!important}
+html[data-style="terroir"] .map-controls .map-tools-launcher{position:relative;width:52px!important;padding:0!important;justify-content:center;gap:0}
+html[data-style="terroir"] .map-controls .map-tools-launcher span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* Fiche basse : silhouette 56, nom serif 28, ligne d'état, actions 56. */
+html[data-style="terroir"] .map-sheet-head{gap:12px;align-items:center}
+html[data-style="terroir"] .map-sheet-swatch{width:56px;height:56px;min-width:56px;border-radius:14px;flex:none}
+html[data-style="terroir"] .map-sheet-head h2{margin:0;font:400 28px/32px var(--font-serif);color:var(--text-primary)}
+html[data-style="terroir"] .map-sheet-head>div:first-child p{margin:2px 0 0;font:400 15px/22px var(--font-sans);color:var(--text-secondary)}
+html[data-style="terroir"] .map-sheet-state{display:flex;align-items:center;gap:10px;min-height:36px;margin:12px 0 0;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--brand-soft) 100%,transparent);color:var(--text-primary);font:500 15px/20px var(--font-sans)}
+html[data-style="terroir"] .map-sheet-state strong{color:var(--brand)}
+html[data-style="terroir"] .map-sheet-state[data-etat="late"]{background:color-mix(in srgb,var(--c-brick) 12%,transparent)}
+html[data-style="terroir"] .map-sheet-state[data-etat="late"] strong{color:var(--c-brick)}
+html[data-style="terroir"] .map-sheet-state[data-etat="avoid"]{background:color-mix(in srgb,var(--c-amber) 12%,transparent)}
+html[data-style="terroir"] .map-sheet-state[data-etat="avoid"] strong{color:var(--c-amber)}
+html[data-style="terroir"] .map-sheet-state-dot{width:12px;height:12px;border-radius:3px;flex:none}
+html[data-style="terroir"] .map-sheet-close{width:48px;height:48px}
+html[data-style="terroir"] .map-sheet-actions{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 48px;gap:10px;margin-top:14px}
+html[data-style="terroir"] .map-sheet-actions .button{min-height:56px;border-radius:16px;font:600 15px/1 var(--font-sans);padding:0 8px}
+html[data-style="terroir"] .map-sheet-actions .icon-only{min-width:48px;min-height:48px;padding:0}
+/* Étiquettes en pilules (classes is-late, is-today, is-grazing, has-reentry conservées). */
+html[data-style="terroir"] .parcel-label{min-height:26px;padding:0 10px;border-radius:13px;font:600 13px/26px var(--font-sans)}
+html[data-style="terroir"] .parcel-label:has(.pl-sub,.parcel-label-reentry){border-radius:13px}
+/* Cibles tactiles (commun à A) : 48 px minimum. */
+.map-circle-button{min-width:48px;min-height:48px}
+.legend-toggle,.legend-reset{min-height:48px}
+@media (prefers-reduced-motion:reduce){.map-bottom-sheet{transition:none}}
+}
+/* Carte, style B « Plein champ » (rep-figma-B §5) : couche overrides, après style-champ.css (même couche, ordre source). Aucune couleur en dur. */
+@layer overrides{
+/* Voile haut dégradé, 170 px, opacité 0,45 (annotation Figma). Sous la barre, la légende et la pastille (z 460). */
+html[data-style="champ"] .map-stage::before{content:"";position:absolute;left:0;right:0;top:0;height:170px;background:linear-gradient(to bottom,color-mix(in srgb,var(--bg) 45%,transparent) 0%,transparent 100%);pointer-events:none;z-index:450}
+html[data-style="champ"] .map-topbar,html[data-style="champ"] .map-legend,html[data-style="champ"] .map-controls,html[data-style="champ"] .map-grazing-pill{z-index:460}
+/* Barre flottante unique : recherche, couches et « Ma position » (déplacé dans la barre par map-refonte-controls.js). */
+/* Barre B : recherche 56 px sans troncature (placeholder entier), boutons 56 px. */
+html[data-style="champ"] .map-topbar{gap:8px;padding:6px}
+html[data-style="champ"] .map-topbar{left:8px!important;right:8px!important}
+html[data-style="champ"] .map-search{padding:0 8px 0 10px;gap:6px}
+html[data-style="champ"] .map-search input{font-size:14px}
+html[data-style="champ"] .map-topbar .map-circle-button{width:56px;height:56px;min-width:56px;min-height:56px;border-radius:28px;background:transparent;border:0;box-shadow:none}
+html[data-style="champ"] .map-topbar .map-circle-button svg{color:var(--text-primary)}
+/* La légende descend sous la barre flottante (barre : 12 px + 8 + 56 + 8 px). */
+/* Légende en une ligne à gauche ; la pastille « animaux au pré » occupe la droite de la même ligne (pas de chevauchement). */
+html[data-style="champ"] .map-legend{top:calc(94px + env(safe-area-inset-top,0px));left:12px!important;right:auto!important;width:max-content!important;max-width:calc(100% - 140px)!important}
+html[data-style="champ"] .map-legend .legend-content{width:auto;max-width:100%!important}
+/* Pastille « animaux au pré » (fond bg, rayon 18, nombre Space Grotesk Bold 15), sous la légende à droite. */
+html[data-style="champ"] .map-grazing-pill{position:absolute;top:calc(108px + env(safe-area-inset-top,0px));right:12px;display:flex;align-items:center;gap:6px;height:36px;padding:0 12px;border-radius:18px;background:var(--bg);color:var(--text-primary);border:1px solid var(--border-subtle);box-shadow:var(--shadow-float);font:700 15px/1 var(--font-display,var(--font-sans))}
+html[data-style="champ"] .map-grazing-pill svg{color:var(--brand)}
+/* Cibles tactiles B : fermeture et bouton itinéraire de la fiche basse à 56 px (la règle commune donne 44-48 px). */
+html[data-style="champ"] .map-sheet-close{width:56px!important;height:56px!important;min-width:56px!important;min-height:56px!important;border-radius:28px}
+html[data-style="champ"] .map-sheet-actions .icon-only{width:56px!important;min-width:56px!important;min-height:56px!important}
+/* Animation réduite : pas de transition sur la fiche basse. */
+@media (prefers-reduced-motion:reduce){html[data-style="champ"] .map-bottom-sheet{transition:none}}
+/* Grand écran B (>= 1024 px) : barre flottante et légende limitées à 600 / 560 px au lieu de toute la largeur ; la pastille « animaux au pré » se range à gauche de la colonne de commandes (pas de recouvrement du crayon ni de « Outils »). */
+@media (min-width:1024px){
+html[data-style="champ"] .map-topbar{right:auto!important;width:600px}
+html[data-style="champ"] .map-legend{max-width:min(560px,calc(100% - 140px))!important}
+html[data-style="champ"] .map-legend .legend-content{overflow-x:auto;scrollbar-width:none}
+html[data-style="champ"] .map-grazing-pill{right:108px}
+}
+/* Petit écran B (< 1024 px) : la légende revient à la ligne (plus de défilement en largeur) et reste sous la barre, à gauche de la pastille. */
+@media (max-width:1023px){
+html[data-style="champ"] .map-legend{max-width:calc(100% - 128px)!important;max-height:132px;overflow-y:auto;scrollbar-width:none}
+html[data-style="champ"] .map-legend .legend-content{flex-wrap:wrap;row-gap:6px;overflow:visible}
+html[data-style="champ"] .map-legend .legend-item{white-space:normal}
+}
+}

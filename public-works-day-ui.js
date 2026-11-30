@@ -11,7 +11,10 @@ const fr=value=>new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}).format(
 const isoToday=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
 const dateLabel=value=>/^\d{4}-\d{2}-\d{2}$/.test(value||'')?value.split('-').reverse().join('/'):'';
 const FIELD_LABELS={meter:'Compteur',hours:'Heures',quantity:'Quantité',fuel:'Carburant'};
-const KEYS=['7','8','9','back','4','5','6','clear','1','2','3',',','0','next'];
+const KEYS=['7','8','9','back','4','5','6','clear','1','2','3','next',',','0'];
+// Style A : ligne 1 2 3 , puis 0 et Suivant larges (maquette « Terroir épuré + »).
+const KEYS_A=['7','8','9','back','4','5','6','clear','1','2','3',',','0','next'];
+const keysFor=()=>document.documentElement.dataset.style==='champ'?KEYS:KEYS_A;
 const KEY_LABELS={back:['⌫','Effacer le dernier chiffre'],clear:['Vider','Vider la case'],next:['Suivant','Case suivante'],',':[',','Virgule']};
 
 /** Réduit une photo lourde (bon papier) avant de la ranger ; repli : fichier d'origine. */
@@ -51,8 +54,8 @@ export function createPublicWorksDayUI({store,state,modal,closeModal,toast,onDon
     const others=()=>(state().materiels||[]).filter(m=>!m.deletedAt&&!draft.rows.some(r=>r.equipmentId===m.id));
     const addOptions=()=>`<option value="">Ajouter un engin…</option>${others().map(m=>`<option value="${esc(m.id)}">${esc(m.nom||'Engin')}</option>`).join('')}`;
     // Le pavé se place sous la ligne de l'engin en cours : il ne masque jamais la case remplie.
-    const pad=`<div class="tp-day-pad" id="tp-day-pad" role="group" aria-label="Pavé numérique" hidden><p class="tp-day-target" id="tp-day-target" aria-live="polite"></p><div class="tp-day-keys">${KEYS.map(k=>`<button type="button" class="tp-day-key${k==='next'?' primary':k==='clear'||k==='back'?' secondary':''}${k==='0'||k==='next'?' wide':''}" data-key="${k}"${KEY_LABELS[k]?` aria-label="${KEY_LABELS[k][1]}"`:''}>${KEY_LABELS[k]?.[0]??k}</button>`).join('')}</div></div>`;
-    modal('Fin de journée chantier',c.type||'Chantier TP',`<section class="tp-day" id="tp-day"><div class="form-grid"><label>Date *<input id="tp-day-date" type="date" required max="${isoToday()}" value="${esc(draft.date)}"></label><label>Opérateur<input id="tp-day-operator" maxlength="200" value="${esc(draft.operator)}"></label></div><p class="form-note">Touchez une case puis tapez la valeur. ${fields.includes('meter')?'Le compteur suffit : les heures sont déduites du dernier relevé.':'Votre rôle ne permet pas de relever les compteurs des engins : saisissez les heures.'}</p><div id="tp-day-rows" class="tp-day-rows"></div><label class="field-label tp-day-add">Engin supplémentaire<select id="tp-day-add">${addOptions()}</select></label>${pad}<label class="field-label">Travaux effectués<textarea id="tp-day-note" maxlength="4000" placeholder="Décapage, déblais, évacuation…">${esc(draft.note)}</textarea></label><label class="field-label">Photo du bon (facultatif)<input id="tp-day-photo" type="file" accept="image/*" capture="environment"></label><p class="form-note" id="tp-day-photo-name"${draft.photo?'':' hidden'}>${draft.photo?`Photo jointe : ${esc(draft.photo.name)}`:''}</p><p class="form-error" id="tp-day-error" role="alert" hidden></p></section>`,`<button class="button secondary" id="tp-day-cancel">Annuler</button><button class="button primary" id="tp-day-review">Vérifier</button>`,'large');
+    const pad=`<div class="tp-day-pad" id="tp-day-pad" role="group" aria-label="Pavé numérique" hidden><p class="tp-day-target" id="tp-day-target" aria-live="polite"></p><div class="tp-day-keys">${keysFor().map(k=>`<button type="button" class="tp-day-key${k==='next'?' primary':k==='clear'||k==='back'?' secondary':''}${k==='0'?' wide':''}" data-key="${k}"${KEY_LABELS[k]?` aria-label="${KEY_LABELS[k][1]}"`:''}>${KEY_LABELS[k]?.[0]??k}</button>`).join('')}</div></div>`;
+    modal('Fin de journée',`${c.type||'Chantier TP'} · ${dateLabel(draft.date)}`,`<section class="tp-day" id="tp-day"><div class="form-grid"><label>Date *<input id="tp-day-date" type="date" required max="${isoToday()}" value="${esc(draft.date)}"></label><label>Opérateur<input id="tp-day-operator" maxlength="200" value="${esc(draft.operator)}"></label></div><p class="form-note">Touchez une case puis tapez la valeur. ${fields.includes('meter')?'Le compteur suffit : les heures sont déduites du dernier relevé.':'Votre rôle ne permet pas de relever les compteurs des engins : saisissez les heures.'}</p><div id="tp-day-rows" class="tp-day-rows"></div><label class="field-label tp-day-add">Engin supplémentaire<select id="tp-day-add">${addOptions()}</select></label>${pad}<details class="tp-fold tp-day-more" id="tp-day-more"${draft.note||draft.photo?' open':''}><summary id="tp-day-more-label">Photo du bon et note · ${draft.photo?'photo jointe':'non jointes'}</summary><label class="field-label">Travaux effectués<textarea id="tp-day-note" maxlength="4000" placeholder="Décapage, déblais, évacuation…">${esc(draft.note)}</textarea></label><label class="field-label">Photo du bon (facultatif)<input id="tp-day-photo" type="file" accept="image/*" capture="environment"></label><p class="form-note" id="tp-day-photo-name"${draft.photo?'':' hidden'}>${draft.photo?`Photo jointe : ${esc(draft.photo.name)}`:''}</p></details><p class="form-error" id="tp-day-error" role="alert" hidden></p></section>`,`<button class="button secondary" id="tp-day-cancel">Annuler</button><button class="button primary" id="tp-day-review">Enregistrer la journée<span class="tp-day-badge" id="tp-day-badge" aria-hidden="true"></span></button>`,'page',{back:'Travaux publics'});
 
     const rowsRoot=$('#tp-day-rows'),padEl=$('#tp-day-pad');
     const cellText=(row,field)=>{
@@ -67,6 +70,8 @@ export function createPublicWorksDayUI({store,state,modal,closeModal,toast,onDon
         if(Number.isFinite(meter)&&meter!==null)return meter<prev?`Inférieur au relevé (${fr(prev)} h)`:`+${fr(Math.round((meter-prev)*100)/100)} h depuis ${fr(prev)} h`;
         return `Dernier relevé : ${fr(prev)} h`;
       }
+      // Carburant non saisi : case restée visible en ambre (« à saisir ») sans bloquer l'enregistrement.
+      if(field==='fuel'&&row.fuel==='')return 'à saisir';
       if(field==='hours'&&row.hours===''&&prev!==null&&Number.isFinite(meter)&&meter!==null&&meter>=prev)return `Déduit : ${fr(Math.round((meter-prev)*100)/100)} h`;
       return '';
     };
@@ -82,13 +87,18 @@ export function createPublicWorksDayUI({store,state,modal,closeModal,toast,onDon
         cell.querySelector('[data-hint]').textContent=hint;
         cell.setAttribute('aria-pressed',String(Boolean(active)));
         cell.classList.toggle('is-active',Boolean(active));
+        cell.classList.toggle('is-todo',field==='fuel'&&row.fuel==='');
         cell.setAttribute('aria-label',`${FIELD_LABELS[field]}, ${machineName(row.equipmentId)} : ${row[field]===''?'vide':cellText(row,field)}${hint?`. ${hint}`:''}`);
       });
       rowsRoot.querySelectorAll('.tp-day-unit').forEach(b=>b.setAttribute('aria-checked',String(draft.rows[b.dataset.row].unit===b.dataset.unit)));
-      const host=focus&&rowsRoot.querySelector(`.tp-day-row[data-row="${focus.row}"]`);
-      padEl.hidden=!host;
-      if(host&&padEl.parentNode!==host)host.append(padEl);
-      padEl.querySelector('#tp-day-target').textContent=host?`${machineName(draft.rows[focus.row].equipmentId)} · ${FIELD_LABELS[focus.field]}`:'';
+      // Pavé collant en bas de l'écran (maquette) : il ne bouge plus sous la ligne de l'engin.
+      padEl.hidden=!focus;
+      // Hauteur du pavé : la ligne active reste au-dessus (scroll-margin-bottom de .tp-day-row).
+      $('#tp-day')?.style.setProperty('--tp-pad-h',focus?`${padEl.offsetHeight}px`:'0px');
+      // Badge du bouton : nombre de cases encore vides (maquette : 3 cases à saisir).
+      const blanks=draft.rows.reduce((n,row)=>n+fields.filter(field=>row[field]==='').length,0);
+      const badge=$('#tp-day-badge');if(badge)badge.textContent=blanks?String(blanks):'';
+      padEl.querySelector('#tp-day-target').textContent=focus?`${machineName(draft.rows[focus.row].equipmentId)} · ${FIELD_LABELS[focus.field]}`:'';
     };
     const select=(row,field,{moveFocus=true}={})=>{
       focus={row,field};refresh();
@@ -102,7 +112,7 @@ export function createPublicWorksDayUI({store,state,modal,closeModal,toast,onDon
       // Compteur saisi et relevé connu : les heures sont déduites, on passe à la quantité.
       if(order[index]==='hours'&&draft.rows[row].hours===''&&parseDecimal(draft.rows[row].meter)!==null&&previousMeter(draft.rows[row].equipmentId)!==null)index++;
       if(index>=order.length){row++;index=0;}
-      if(row>=draft.rows.length){focus=null;refresh();$('#tp-day-note')?.focus();return;}
+      if(row>=draft.rows.length){focus=null;refresh();const more=$('#tp-day-more');if(more)more.open=true;$('#tp-day-note')?.focus();return;}
       select(row,order[index]);
     };
     const press=key=>{
@@ -140,6 +150,7 @@ export function createPublicWorksDayUI({store,state,modal,closeModal,toast,onDon
     $('#tp-day-photo').addEventListener('change',event=>{
       draft.photo=event.target.files?.[0]||null;
       const label=$('#tp-day-photo-name');label.hidden=!draft.photo;label.textContent=draft.photo?`Photo jointe : ${draft.photo.name}`:'';
+      $('#tp-day-more-label').textContent=draft.photo?'Photo du bon et note · photo jointe':'Photo du bon et note · non jointes';
     });
     $('#tp-day-cancel').addEventListener('click',()=>{draft=null;onDone?.(chantierId);});
     $('#tp-day-review').addEventListener('click',()=>{
@@ -151,6 +162,8 @@ export function createPublicWorksDayUI({store,state,modal,closeModal,toast,onDon
       review(chantierId,plan);
     });
     renderRows();
+    // À l'ouverture, la ligne de l'engin en cours est amenée au-dessus du pavé (Quantité et Carburant visibles).
+    if(focus)rowsRoot.querySelector(`.tp-day-row[data-row="${focus.row}"]`)?.scrollIntoView?.({block:'nearest'});
   }
 
   /** Récapitulatif obligatoire (données de facturation) avant l'écriture groupée. */

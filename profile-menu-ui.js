@@ -5,6 +5,7 @@
 import {html, raw} from './safe-html.js';
 import {icon} from './ui.js';
 import {buildProfileMenu, farmSummary} from './profile-menu.js';
+import {settingsHubModel, settingsHubHtml, styleLabel} from './reglages-refonte-model.js';
 import {herdLots, animalsInside} from './herd-home.js';
 import {grazingDate} from './grazing.js';
 import {profileInitials} from './nav-model.js';
@@ -35,7 +36,8 @@ export function createProfileMenuUI({state, modal, catalog, visible, footerHtml,
     const first = counts(state()).first;
     const groups = buildProfileMenu(catalog(), {visible, query});
     if (!groups.length) return html`<p class="pm-empty">Aucun outil ne correspond à « ${query} ».</p>`;
-    return groups.map(group => html`<section class="pm-group" aria-labelledby="pm-group-${group.id}"><h3 id="pm-group-${group.id}" class="pm-group-title">${group.title}</h3><div class="menu-list">${group.items.map(item => rowHtml(item, first))}</div></section>`);
+    const prefs = state().preferences || {};
+    return groups.map(group => group.id === 'settings' && !query ? html`<section class="pm-group pm-group-settings" aria-labelledby="pm-group-${group.id}"><h3 id="pm-group-${group.id}" class="pm-group-title">${group.title}</h3>${raw(settingsHubHtml(settingsHubModel(group.items, {values: {'open-settings': styleLabel(prefs.visualStyle)}})))}</section>` : html`<section class="pm-group" aria-labelledby="pm-group-${group.id}"><h3 id="pm-group-${group.id}" class="pm-group-title">${group.title}</h3><div class="menu-list">${group.items.map(item => rowHtml(item, first))}</div></section>`);
   }
 
   function switchHtml() {

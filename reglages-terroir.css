@@ -1,0 +1,37 @@
+/* Refonte, appli reglages, style A (Terroir épuré +). Couche overrides. Jetons seulement (var(--…)).
+   Lignes et actions 48 px (--a11y-hit). Chargée avant design-v3.css. */
+@layer overrides{
+.reglages-home{display:grid;gap:16px;padding-block:8px 24px}
+.reglages-head h1{margin:0}
+.reglages-head .lead{margin:4px 0 0;color:var(--text-secondary)}
+.reglages-farm{display:grid;gap:6px;padding:16px;border:1px solid var(--brand);border-radius:var(--r-card);background:var(--surface)}
+.reglages-eyebrow{margin:0;font:600 12px/16px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--brand)}
+.reglages-farm-title{margin:0;font:400 24px/28px var(--font-serif);color:var(--ink)}
+.reglages-farm-sub{margin:0;font:400 14px/20px var(--font-sans);color:var(--text-secondary)}
+.reglages-save{justify-self:start;min-height:var(--a11y-hit);margin-top:6px;padding:0 20px;border:0;border-radius:var(--r-card);background:var(--brand);color:var(--surface);font:600 15px/20px var(--font-sans);cursor:pointer}
+.reglages-save:focus-visible,.reglages-home button:focus-visible,.reglages-affichage button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.reglages-affichage{display:grid;gap:20px}
+.reglages-kicker{margin:0 0 8px;font:600 13px/18px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--text-secondary)}
+.reglages-affichage .style-choice-grid,.reglages-affichage .theme-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.reglages-affichage .style-card{display:grid;gap:4px;align-content:start;min-height:72px;padding:12px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.reglages-affichage .style-card[aria-pressed="true"]{border:2px solid var(--brand);padding:11px}
+html[data-style="terroir"] .reglages-affichage .style-card:has(input:checked){border:2px solid var(--brand);padding:11px;background:var(--brand-soft)}
+html[data-style="terroir"] .reglages-affichage .style-card:has(input:focus-visible){outline:2px solid var(--brand);outline-offset:2px}
+.reglages-affichage .style-card-title{font:400 20px/24px var(--font-serif);color:var(--ink)}
+.reglages-affichage .style-card-sub{font:400 14px/18px var(--font-sans);color:var(--text-secondary)}
+.reglages-affichage .form-note{margin:8px 0 0;font:400 14px/20px var(--font-sans);color:var(--text-secondary)}
+.reglages-affichage .theme-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.reglages-affichage .theme-choice{min-height:var(--a11y-hit);padding:0 12px;border:1px solid var(--line);border-radius:var(--r-card);background:var(--surface);color:var(--ink);font:500 15px/20px var(--font-sans);cursor:pointer}
+.reglages-affichage .theme-choice[aria-pressed="true"]{border:2px solid var(--brand);background:var(--brand-soft);color:var(--brand);padding:0 11px}
+.reglages-affichage .theme-choice:disabled{opacity:.45;cursor:not-allowed}
+.reglages-affichage .comfort-row{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;min-height:var(--a11y-hit);padding:8px 0;border:0;background:transparent;color:var(--ink);text-align:left;font:inherit;cursor:pointer}
+.reglages-affichage .comfort-text{display:grid;gap:2px}
+.reglages-affichage .comfort-text strong{font:500 16px/20px var(--font-sans)}
+.reglages-affichage .comfort-text small{font:400 14px/18px var(--font-sans);color:var(--text-secondary)}
+.reglages-affichage .comfort-switch{flex:none;position:relative;width:52px;height:30px;border-radius:999px;background:var(--surface-tertiary)}
+.reglages-affichage .comfort-switch::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--surface);transition:transform var(--motion-fast) var(--motion-ease)}
+.reglages-affichage .comfort-row[aria-checked="true"] .comfort-switch{background:var(--brand)}
+.reglages-affichage .comfort-row[aria-checked="true"] .comfort-switch::after{transform:translateX(22px)}
+/* Doublon : dans l'appli Réglages, « Paramètres » reste dans le pied de la barre latérale (global) ; l'onglet de la barre est masqué sur ordinateur. */
+html[data-app="reglages"] #sidebar-app-nav .nav-item[data-action="open-settings"]{display:none}
+}

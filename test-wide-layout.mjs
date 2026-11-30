@@ -85,3 +85,16 @@ test('miniMapShapes projette les contours et met en avant les parcelles du jour'
   assert.equal(miniMapShapes([{id: 'x'}], []), null);
   assert.equal(miniMapShapes(null), null);
 });
+
+// Repli « Tout le reste » : replié seulement sur une colonne, jamais au-delà de 1100 px.
+import {FOLD_CARD_IDS,foldActive} from './wide-layout.js';
+test('foldActive : repli seulement en une colonne', () => {
+  assert.equal(foldActive(390), true);
+  assert.equal(foldActive(1099), true);
+  assert.equal(foldActive(1100), false);
+  assert.equal(foldActive(1440), false);
+});
+test('FOLD_CARD_IDS : toutes les cartes secondaires passent dans le repli', () => {
+  assert.deepEqual([...FOLD_CARD_IDS].sort(), ['alerts', 'calvings', 'recent', 'tasks']);
+  for (const id of FOLD_CARD_IDS) assert.ok(['main', 'side', 'extra'].includes(slotForCard(id, 'two')));
+});

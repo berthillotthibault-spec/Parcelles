@@ -6,6 +6,11 @@ import {normalizeActiveModules} from './activity-modules.js';
 // logique (gloves.js) et l’interface (gloves-ui.js) ne sont chargés que si le mode gants est actif.
 export const GLOVES_MODES = Object.freeze(['off', 'on', 'field']);
 export const GLOVES_MODE_LABELS = Object.freeze({off: 'Désactivé', on: 'Toujours', field: 'Automatique en mode terrain'});
+// Style visuel (refonte) : 'terroir' = Terroir épuré + (défaut, clair), 'champ' = Plein champ (toujours sombre).
+export const VISUAL_STYLES = Object.freeze(['terroir', 'champ']);
+export function normalizeVisualStyle(value) {
+  return VISUAL_STYLES.includes(value) ? value : 'terroir';
+}
 export function normalizeGlovesMode(value) {
   if (value === true) return 'on';
   return GLOVES_MODES.includes(value) ? value : 'off';
@@ -89,6 +94,10 @@ export function normalizePersonalization(preferences={}){
     nativeHaptics:preferences.nativeHaptics!==false,
     // Plein champ : grands boutons, texte agrandi et contraste renforcé (champ facultatif, désactivé par défaut).
     pleinChamp:preferences.pleinChamp===true,
+    // Refonte : style visuel 'terroir' (défaut) ou 'champ' (Plein champ, sombre).
+    visualStyle:normalizeVisualStyle(preferences.visualStyle),
+    // Refonte : micro et assistant flottants sur téléphone (≤ 720 px) seulement si on le demande (sur ordinateur, toujours).
+    assistantDockPhone:preferences.assistantDockPhone===true,
     // n° 18 : bip court à l’enregistrement en mode terrain ou plein champ (désactivé par défaut).
     saveBeep:preferences.saveBeep===true,
     // n° 21 : mode gants ('off', 'on' ou 'field' = automatique en mode terrain).

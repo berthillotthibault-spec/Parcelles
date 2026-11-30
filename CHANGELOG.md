@@ -1,5 +1,17 @@
 # Changelog
 
+## 10.41.0 · deux styles visuels, écrans refaits (refonte, étape 2) — 2026-11-29
+
+- Nouveau réglage « Style visuel » (Réglages › Affichage) : « Terroir épuré + » (par défaut, clair ou sombre selon le thème) ou « Plein champ » (toujours sombre, textes et cibles plus grands). Le choix est mémorisé sur l’appareil et ne touche à aucune donnée.
+- Aujourd’hui, saisie rapide, fiche parcelle et carte sont refaits dans les deux styles. La salutation de l’accueil est retirée ; la tuile du haut s’appelle « Maintenant » en Plein champ. La saisie rapide garde son assistant en trois étapes.
+- Troupeau, Facturation, Matériel, Gestion, Réglementaire, Travaux publics et Réglages : accueils et écrans refaits dans les deux styles. La fiche animal, le suivi de facturation, la trésorerie, le registre phyto, la fin de journée et la page Affichage s’ouvrent en page entière, avec un bouton « Retour ».
+- Facturation : trois modèles visuels de facture (Épuré, Terroir, Contraste), choisis dans Facturation › Réglages › Modèle visuel des documents. Fond blanc pour l’impression, aucun bandeau plein. Les factures émises avant restent dans leur mise en page d’origine. L’aperçu à l’écran et le PDF exporté suivent le modèle choisi.
+- Polices : Space Grotesk et IBM Plex Mono sont embarquées pour Plein champ (licence OFL, fichier `space-plex-fonts-LICENSE.txt`).
+- Contraste du texte secondaire et tertiaire relevé en Terroir (cible ≥ 4,5:1). La couleur des parcelles sur la carte est plus pleine en Plein champ.
+- Téléphone : le micro et l’assistant IA quittent l’écran flottant. Ils restent dans la feuille de saisie (appui long sur « + » pour la dictée) et dans le menu profil ; sur ordinateur, ils restent à l’écran.
+- Rien ne disparaît : les éléments repliés (menus, notifications, préférences) restent accessibles depuis le menu profil ou la fiche concernée. Les données et le format de sauvegarde ne changent pas : aucune migration, aucune réimportation.
+- Non encore repris : les écrans Troupeau « Registre », « Import » et « Achats et ventes » gardent leur mise en page actuelle ; l’impression garde sa police habituelle.
+
 ## 10.40.3 · palette « Terroir épuré + » (refonte, étape 1) — 2026-11-24
 
 - Apparence seule, d’après la proposition retenue de la refonte Figma : seules les variables de `tokens.css` changent, aucun écran ni aucune action n’est modifié.

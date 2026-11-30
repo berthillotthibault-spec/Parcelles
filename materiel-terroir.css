@@ -1,0 +1,47 @@
+@layer theme{
+/* Refonte Matériel, style A « Terroir épuré + » (clair, défaut). Couche theme, jetons seulement (var(--…)). */
+.mat-hub,.mat-engins{display:grid;gap:var(--s3);padding-block:var(--s2)}
+.mat-head{display:grid;gap:var(--s1)}
+.mat-kicker{margin:0;font-size:var(--fs-caption);color:var(--brand);font-weight:600}
+.mat-title{margin:0;font-family:var(--font-serif);font-size:var(--fs-h1);color:var(--text-primary);font-weight:400;line-height:1.1}
+.mat-sub{margin:0;font-size:var(--fs-meta);color:var(--text-tertiary)}
+.mat-now{display:grid;gap:var(--s2);padding:var(--s3);border-radius:var(--r-card);background:var(--surface);border:1px solid var(--border-subtle)}
+.mat-now.is-empty{gap:var(--s1)}
+.mat-now-title{display:flex;gap:var(--s2);align-items:flex-start;margin:0;font-size:var(--fs-title);color:var(--text-primary);font-weight:600}
+.mat-now-title svg{flex:none;color:var(--danger);margin-top:2px}
+.mat-now-meta{margin:0;font-size:var(--fs-meta);color:var(--text-secondary)}
+.mat-now-actions{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.mat-cta{min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:var(--s1);padding-inline:var(--s3);border-radius:var(--r-control);font:inherit;font-weight:600;cursor:pointer}
+.mat-cta svg{flex:none}
+.mat-conso-line{display:flex;gap:var(--s2);align-items:flex-start;margin:0;padding-top:var(--s2);border-top:1px solid var(--border-subtle);font-size:var(--fs-meta);color:var(--text-secondary)}
+.mat-conso-line svg{flex:none;color:var(--warning);margin-top:2px}
+.mat-conso-line.is-alert{color:var(--text-primary)}
+.mat-section-title{margin:var(--s2) 0 0;font-size:var(--fs-title);font-weight:600;color:var(--text-primary)}
+.mat-tool-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--s1)}
+.mat-tool{display:flex;align-items:center;gap:var(--s2);width:100%;min-height:48px;padding:var(--s2) var(--s3);border-radius:var(--r-card);border:1px solid var(--border-subtle);background:var(--surface);color:var(--text-primary);font:inherit;text-align:left;cursor:pointer}
+.mat-tool>svg{flex:none;color:var(--brand)}
+.mat-tool-text{display:grid;flex:1;min-width:0;gap:2px}
+.mat-tool-text small{color:var(--text-secondary);font-size:var(--fs-meta)}
+.mat-chevron{margin-left:auto;color:var(--text-tertiary);font-size:var(--fs-title);line-height:1}
+.mat-actions{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.mat-actions .mat-cta{flex:1 1 160px}
+.mat-chips{display:flex;flex-wrap:wrap;gap:var(--s2)}
+.mat-chip{min-height:48px;padding-inline:var(--s3);border-radius:var(--r-control);border:1px solid var(--border);background:var(--surface);color:var(--text-primary);font:inherit;cursor:pointer}
+.mat-chip.is-active{background:var(--color-primary-soft);border-color:var(--brand);color:var(--brand)}
+.mat-list{display:grid;gap:var(--s1)}
+/* Spécificité (0,4,0) : bat « .modal-body .stack-list>.equipment-row{padding-inline:0} » (design-v3) en fenêtre. */
+.mat-engins .stack-list.mat-list>.mat-row{display:flex;align-items:center;gap:var(--s2);min-height:56px;padding:var(--s2) var(--s3);border-radius:var(--r-card);border:1px solid var(--border-subtle);background:var(--surface)}
+.mat-engins .mat-row .row-main{flex:1;min-width:0;display:grid;gap:2px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.mat-engins .mat-row .row-main small{color:var(--text-secondary);font-size:var(--fs-meta);white-space:normal;overflow:visible;text-overflow:clip}
+.mat-pill{flex:none;padding:2px var(--s2);border-radius:999px;font-size:var(--fs-caption);font-weight:600;background:var(--surface-secondary);color:var(--text-secondary)}
+.mat-pill-due{background:color-mix(in srgb,var(--warning) 16%,transparent);color:var(--warning)}
+.mat-pill-panne{background:color-mix(in srgb,var(--danger) 16%,transparent);color:var(--danger)}
+.mat-pill-ok.is-today{background:color-mix(in srgb,var(--success) 16%,transparent);color:var(--success)}
+.mat-qr-row{display:flex;justify-content:space-between;align-items:center;gap:var(--s2);width:100%;min-height:48px;padding:var(--s2) var(--s3);border-radius:var(--r-control);border:1px solid var(--border);background:var(--surface);color:var(--text-primary);font:inherit;cursor:pointer}
+.mat-qr-row>span:first-child{display:inline-flex;align-items:center;gap:var(--s2)}
+.mat-qr-row svg{color:var(--brand)}
+/* Feuilles Matériel (fiche, Carburant, Coûts, panne, entretien) : boutons de pied à 48 px ; croix et « ? » gardent leur dessin, la zone de clic fait 48 px. */
+html[data-style="terroir"][data-app="materiel"] .modal-footer .button{min-height:48px}
+html[data-style="terroir"][data-app="materiel"] .modal-header .modal-help,html[data-style="terroir"][data-app="materiel"] .modal-close{position:relative}
+html[data-style="terroir"][data-app="materiel"] .modal-header .modal-help::after,html[data-style="terroir"][data-app="materiel"] .modal-close::after{content:"";position:absolute;top:50%;left:50%;width:48px;height:48px;transform:translate(-50%,-50%)}
+}

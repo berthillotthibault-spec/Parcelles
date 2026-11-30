@@ -1,0 +1,39 @@
+@layer theme{
+/* Troupeau, style A « Terroir épuré + » (clair). Règles complètes, sans @layer, var(--...) seulement. */
+.herd-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s2)}
+.herd-action{min-height:48px;display:flex;flex-direction:column;align-items:flex-start;gap:var(--s1);padding:var(--s2) var(--s3);border-radius:var(--r-card);border:1px solid var(--line);background:var(--surface);color:var(--text-primary);font:inherit;cursor:pointer}
+.herd-action b{font-family:var(--font-serif);font-weight:400;font-size:var(--fs-title)}
+.herd-action small{color:var(--text-secondary)}
+.herd-lot-button,.herd-sheet-actions .button{min-height:48px}
+.herd-h{font-family:var(--font-serif);font-weight:400}
+.herd-fold{margin-top:var(--s2)}
+.herd-fold>summary{min-height:48px;display:flex;align-items:center;cursor:pointer;color:var(--text-secondary);list-style:none}
+.herd-fold>summary::-webkit-details-marker{display:none}
+.herd-fold>summary::after{content:"";flex:none;width:8px;height:8px;margin-left:auto;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg)}
+.herd-fold[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
+.herd-sheet-actions{display:flex;flex-wrap:wrap;gap:var(--s2);margin:var(--s2) 0}
+.herd-sheet-actions .button{flex:1 1 auto}
+.herd-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--s2);margin:var(--s2) 0}
+.herd-metric{padding:var(--s2);border-radius:var(--r-card);background:var(--surface-secondary);display:flex;flex-direction:column;gap:2px}
+.herd-metric b{font-family:var(--font-serif);font-weight:400;font-size:var(--fs-title)}
+.herd-metric small{color:var(--text-secondary)}
+.herd-tools .herd-event{min-height:48px}
+.herd-now{display:none}
+}
+@layer overrides{
+/* Accueil troupeau, style A : lots en lignes compactes (nom et détail à gauche, bouton à droite), comme la maquette. */
+.herd-lot.herd-lot-row{display:flex;align-items:center;gap:var(--s2);padding:var(--s2) var(--s3)}
+.herd-lot-main{flex:1 1 auto;display:grid;gap:var(--s1);min-width:0}
+.herd-lot-row .herd-lot-button{flex:0 0 auto;width:auto;min-height:48px;padding:0 var(--s3)}
+/* Accueil troupeau, maquette : lien « Registre complet » en haut à droite, petites mentions dans les titres de section. */
+.herd-top{display:flex;justify-content:flex-end;margin:0 0 var(--s1)}
+.herd-register{min-height:48px;color:var(--brand)}
+.herd-h-note{font-family:var(--font-sans);font-size:var(--fs-meta);color:var(--text-secondary)}
+.herd-tools>summary{min-height:48px}
+/* Écrans Troupeau en page entière (classe herd-page) : boutons du pied de page à 48 px, comme les autres cibles du style A. */
+.modal.herd-page .modal-footer .button{min-height:48px;height:48px}
+/* Formulaires Troupeau : champs, choix et boutons à 48 px au moins (fenêtres herd-form / herd-modal, pages herd-page). */
+.herd-form :is(input:not([type=hidden]),select,textarea),.herd-form .choice-chip,.modal.herd-page :is(input:not([type=hidden]),select,textarea,button,[role=tab],summary){min-height:48px}
+.modal.herd-modal .modal-footer .button{min-height:48px;height:48px}
+.modal.herd-modal .modal-close{min-width:48px;min-height:48px}
+}

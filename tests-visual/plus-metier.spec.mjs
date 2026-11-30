@@ -17,9 +17,33 @@ const tuile = async (page, type) => {
   const direct = feuille(page).locator(`.qw-tile[data-type="${type}"]`);
   if (!await direct.count()) await feuille(page).locator('.qw-other').click();
   await direct.click();
+  // Le choix du type passe à l'étape suivante après un court délai (appui de tuile) : on attend ce changement.
+  await expect(feuille(page)).not.toHaveAttribute('data-step', '1');
 };
-const champ = page => feuille(page).locator('.qw-parcel').filter({hasText: 'Champ Test'}).click();
+// Une parcelle suggérée (plan du jour ou dernière utilisée) passe directement à l'étape 3 : « Changer » rouvre la liste
+// (étape 2), où l'on ne garde que « Champ Test ». Même choix de parcelle qu'avant, sans supposer l'ancien enchaînement.
+const champ = async page => {
+  const f = feuille(page);
+  if (await f.locator('.qw-change').count()) {
+    await f.locator('.qw-change').click();
+    await expect(f).toHaveAttribute('data-step', '2');
+  }
+  const on = f.locator('.qw-parcel.is-on');
+  for (let fait = false; !fait;) {
+    fait = true;
+    for (let i = 0, n = await on.count(); i < n; i++) {
+      if (!(await on.nth(i).innerText()).includes('Champ Test')) { await on.nth(i).click(); fait = false; break; }
+    }
+  }
+  if (!await on.count()) await f.locator('.qw-parcel').filter({hasText: 'Champ Test'}).click();
+  await expect(f.locator('.qw-parcel.is-on')).toHaveCount(1);
+};
 const suivant = page => feuille(page).locator('.qw-next').click();
+// « Produit, dose, notes » est replié (refonte) : on l'ouvre comme le ferait l'utilisateur avant de saisir un produit ou une dose.
+const ouvrirDetails = async page => {
+  const fold = feuille(page).locator('#qw-fold');
+  if (await fold.count() && !(await fold.evaluate(e => e.open))) await fold.locator('summary').click();
+};
 
 test.use({actionTimeout: 10000});
 test.beforeEach(async ({page, context, baseURL}) => {
@@ -60,6 +84,7 @@ test('semis : culture semée, rotation et culture de la parcelle mises à jour',
   await champ(page); await suivant(page);
   await expect(feuille(page).locator('#qx-culture')).toHaveValue('Blé tendre');
   await feuille(page).locator('#qx-culture').fill('Maïs grain');
+  await ouvrirDetails(page);
   await feuille(page).locator('#qw-product').fill('LG 31.272');
   await feuille(page).locator('[data-qw="unit"][data-unit="grains/m²"]').click();
   await feuille(page).locator('#qw-dose').fill('9');

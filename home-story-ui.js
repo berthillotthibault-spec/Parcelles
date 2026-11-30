@@ -1,8 +1,8 @@
-// Rendu de l’accueil « qui raconte la journée » : salutation, phrase d’agenda, carte « Ce matin »,
+// Rendu de l’accueil « qui raconte la journée » : carte « Ce matin »,
 // lecture à voix haute, prénom et position de l’exploitation. Lecture seule, sauf deux écritures
 // explicites et confirmées par l’utilisateur : le prénom (préférences) et la position (exploitation).
 import {escapeHtml, localIso} from './utils.js';
-import {composeMorningBrief, dayStory, greetingTitle, typo} from './home-story.js';
+import {composeMorningBrief, typo} from './home-story.js';
 import {decisionFeed, decisionCountLabel, stakesLabel, GESTURE_DECISION_PREFIX} from './decision-feed.js';
 import {recordFeedback, undoFeedback, alreadyRecorded, unhideAll, restoreHidden, hiddenLabel, laterDays} from './decision-feedback.js';
 import {briefing} from './morning-brief.js';
@@ -17,7 +17,6 @@ import {weatherRaces} from './weather-race.js';
 import {SOIL_WATER_CACHE_KEY} from './soil-water.js';
 
 const NAME_PROMPT_KEY = 'parcelles:name-prompt-dismissed';
-const readFlag = key => {try {return globalThis.localStorage?.getItem(key) || '';} catch {return '';}};
 const writeFlag = (key, value) => {try {globalThis.localStorage?.setItem(key, value);} catch {}};
 const SPEAKER = '<svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>';
 const STOP = '<svg class="ui-icon" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>';
@@ -31,22 +30,8 @@ export function createHomeStoryUI({store, modal, closeModal, toast, refreshWeath
   const coordinate = value => value !== null && value !== undefined && String(value).trim() !== '' && Number.isFinite(Number(value));
   const hasLocation = data => Boolean(String(data.exploitation?.commune || '').trim() || (coordinate(data.exploitation?.latitude) && coordinate(data.exploitation?.longitude)));
 
-  function header(data, cockpit) {
-    const date = new Date(now()), title = document.querySelector('#today-title'), subtitle = document.querySelector('#today-subtitle');
-    const name = (data.preferences?.userName || data.preferences?.firstName || data.profile?.firstName || '').trim();
-    if (title) title.textContent = greetingTitle(name, date);
-    if (subtitle) subtitle.textContent = dayStory(cockpit, date);
-    let prompt = document.querySelector('#story-name-prompt');
-    const show = !name && !readFlag(NAME_PROMPT_KEY);
-    if (!show) {prompt?.remove(); return;}
-    if (!prompt && subtitle) {
-      prompt = document.createElement('p');
-      prompt.id = 'story-name-prompt';
-      prompt.className = 'story-name-prompt';
-      prompt.innerHTML = '<button type="button" class="text-button" data-story="name">Comment souhaitez-vous être salué&nbsp;?</button><button type="button" class="story-dismiss" data-story="name-later" aria-label="Ne plus proposer de saisir le prénom">×</button>';
-      subtitle.after(prompt);
-    }
-  }
+  // Salutation et phrase d’agenda supprimées à la demande de l’utilisateur (refonte 10.41) : l’en-tête garde la date.
+  // La question du prénom n’est plus proposée ; NAME_PROMPT_KEY et writeFlag restent pour le bouton « plus tard » (non affiché).
 
   function weatherMeta(age) {
     const offline = globalThis.navigator?.onLine === false ? 'Hors connexion · ' : '';
@@ -296,5 +281,5 @@ export function createHomeStoryUI({store, modal, closeModal, toast, refreshWeath
   globalThis.addEventListener?.('pagehide', () => {if (canSpeak()) globalThis.speechSynthesis.cancel();});
 
   // Décisions du dernier rendu de l'accueil, reprises dans le résumé envoyé à l'assistant distant.
-  return {header, renderBrief, weatherEmpty, decisions: () => [...shownDecisions.values()]};
+  return {renderBrief, weatherEmpty, decisions: () => [...shownDecisions.values()]};
 }

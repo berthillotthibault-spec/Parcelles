@@ -36,3 +36,17 @@ export function groupBounds(parcels,ids){
   for(const parcel of parcels||[])if(keep.has(parcel.id))visit(parcel.geometry?.coordinates);
   return Number.isFinite(s)?[[s,w],[n,e]]:null;
 }
+
+// Ordre des groupes du mode « État » (rep-figma-A §8 et rep-figma-B §5). Libellés = ETAT_PALETTE de map-render.js
+// (un test les compare). En A, « À jour » ferme la liste ; en B, « À jour » ouvre la liste et « Au pré » la ferme.
+export const ETAT_LEGEND_ORDER={
+  terroir:['Travail prévu','À éviter','En retard','Au pré','À jour'],
+  champ:['À jour','Travail prévu','À éviter','En retard','Au pré']
+};
+
+// Trie les groupes d'état selon le style visuel ; un libellé inconnu part en fin, ordre d'origine conservé (tri stable).
+export function sortEtatLegend(groups,style='terroir'){
+  const order=ETAT_LEGEND_ORDER[style]??ETAT_LEGEND_ORDER.terroir;
+  const rank=label=>{const index=order.indexOf(label);return index<0?order.length:index;};
+  return [...(groups||[])].sort((a,b)=>rank(a.label)-rank(b.label));
+}

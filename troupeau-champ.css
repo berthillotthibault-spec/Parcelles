@@ -1,0 +1,19 @@
+/* Refonte, appli troupeau, style B (Plein champ) : règles scopées html[data-style="champ"], couche overrides. Feuille prête, règles à venir (passe 2). */
+@layer overrides{
+}
+@layer overrides{
+/* Accueil troupeau, style B : lignes de lot compactes (même structure que le style A). */
+html[data-style="champ"] .herd-lot.herd-lot-row{display:flex;align-items:center;gap:var(--s2);padding:var(--s2) var(--s3);border-radius:var(--r-large);background:var(--surface)}
+html[data-style="champ"] .herd-lot-row .herd-lot-button{flex:0 0 auto;width:auto;min-height:56px;padding:0 var(--s3)}
+html[data-style="champ"] .herd-register{min-height:56px;color:var(--brand)}
+html[data-style="champ"] .herd-tools>summary,html[data-style="champ"] .herd-fold>summary{min-height:56px}
+html[data-style="champ"] .herd-h-note{color:var(--text-secondary)}
+html[data-style="champ"] .herd-fold>summary::after{content:"";flex:none;width:8px;height:8px;margin-left:auto;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:translateY(-2px) rotate(45deg)}
+html[data-style="champ"] .herd-fold[open]>summary::after{transform:translateY(2px) rotate(-135deg)}
+/* Écrans Troupeau en page entière (classe herd-page) : boutons du pied de page à 56 px en style champ. */
+html[data-style="champ"] .modal.herd-page .modal-footer .button{min-height:56px;height:56px}
+/* Formulaires Troupeau, style B : champs, choix et boutons à 56 px au moins. */
+html[data-style="champ"] .herd-form :is(input:not([type=hidden]),select,textarea),html[data-style="champ"] .herd-form .choice-chip,html[data-style="champ"] .modal.herd-page :is(input:not([type=hidden]),select,textarea,button,[role=tab],summary){min-height:56px}
+html[data-style="champ"] .modal.herd-modal .modal-footer .button{min-height:56px;height:56px}
+html[data-style="champ"] .modal.herd-modal .modal-close{min-width:56px;min-height:56px}
+}

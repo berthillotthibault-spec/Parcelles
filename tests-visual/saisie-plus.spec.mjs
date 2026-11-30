@@ -23,6 +23,19 @@ const tuile = async (page, type) => {
 };
 const pre = (page, nom) => feuille(page).locator('.qw-parcel').filter({hasText: nom}).click();
 const suivant = page => feuille(page).locator('.qw-next').click();
+// Refonte : une parcelle proposée (prévu du jour, dernière utilisée) saute l’étape « Sur quelles parcelles ? ».
+const versLesDetails = async (page, nom) => {
+  await expect(titre(page)).toHaveText(/Sur quelles parcelles \?|Les détails/);
+  if ((await titre(page).textContent())?.trim() !== 'Sur quelles parcelles ?') return;
+  await pre(page, nom);
+  await suivant(page);
+};
+// Saisie actuelle : sans contexte, l'étape 2 peut être sautée (parcelle proposée par le prévu du jour). « Changer » y revient.
+const versParcelles = async page => {
+  await expect(titre(page)).toHaveText(/Sur quelles parcelles \?|Les détails/);
+  if ((await titre(page).textContent())?.trim() === 'Les détails') await feuille(page).locator('[data-qw="change-parcels"]').click();
+  await expect(titre(page)).toHaveText('Sur quelles parcelles ?');
+};
 const toasts = page => page.locator('#toast-root, .toast-region');
 const pret = async page => {
   await page.reload({waitUntil: 'load'});
@@ -78,11 +91,9 @@ test('pâturage de bout en bout : un passage d’animaux, aucune intervention', 
 });
 
 test('reprise de brouillon : heure, produit et tâche écartée survivent ; « Brouillon gardé » à la fermeture', async ({page}) => {
-  await plus(page);
+  // Contexte connu (fiche Zénith) : l'étape 2 est sautée, la tâche « Traitement Zénith » est proposée à l'étape 3.
+  await action(page, 'new-work', {parcelId: 'pz'});
   await tuile(page, 'Traitement');
-  await expect(titre(page)).toHaveText('Sur quelles parcelles ?');
-  await pre(page, 'Zénith');
-  await suivant(page);
   await expect(titre(page)).toHaveText('Les détails');
   await feuille(page).locator('#qw-time').fill('07:15');
   await feuille(page).locator('#qw-product').fill('Produit Y');
@@ -103,8 +114,7 @@ test('reprise de brouillon : heure, produit et tâche écartée survivent ; « B
 test('retour matériel : recule d’une étape au lieu de fermer la feuille', async ({page}) => {
   await plus(page);
   await tuile(page, 'Semis');
-  await pre(page, 'Zénith');
-  await suivant(page);
+  await versLesDetails(page, 'Zénith');
   await expect(titre(page)).toHaveText('Les détails');
   await page.evaluate(() => { history.pushState({}, '', '#retour-essai'); history.back(); });
   await expect(titre(page)).toHaveText('Sur quelles parcelles ?');
@@ -137,12 +147,14 @@ test('contexte connu : l’étape 2 est sautée, « Changer » y revient ; date 
 test('étape 2 : l’ordre ne bouge pas à la coche, compte visible, « Tout cocher » sur le filtre', async ({page}) => {
   await plus(page);
   await tuile(page, 'Semis');
+  await versParcelles(page);
   const noms = () => feuille(page).locator('.qw-parcel b').allTextContents();
   await expect(feuille(page).locator('.qw-parcel b').first()).not.toBeEmpty();
   const ordre = await noms();
   await pre(page, ordre.at(-1));
   expect(await noms()).toEqual(ordre);
-  await expect(feuille(page).locator('#qw-count')).toContainText('1 parcelle');
+  const cochees = await feuille(page).locator('.qw-parcel[aria-checked="true"]').count();
+  await expect(feuille(page).locator('#qw-count')).toContainText(`${cochees} parcelle`);
   await feuille(page).locator('[data-qw="all"]').click();
   await expect(feuille(page).locator('.qw-parcel[aria-checked="false"]')).toHaveCount(0);
   await expect(feuille(page).locator('[data-qw="all"]')).toHaveText('Tout décocher');
@@ -186,11 +198,14 @@ test('opérateur terrain : met au pré sans « Annuler » (pas de suppression), 
 
   await plus(page);
   await tuile(page, 'Semis');
+  await versParcelles(page);
   await pre(page, 'Zénith');
+  // Le prévu du jour peut déjà cocher une autre parcelle : un travail par parcelle cochée.
+  const cochees = await feuille(page).locator('.qw-parcel[aria-checked="true"]').count();
   await suivant(page);
   await suivant(page);
   await expect(feuille(page)).toHaveCount(0);
-  expect((await lire(page)).works.length).toBe(avant.works.length + 1);
+  expect((await lire(page)).works.length).toBe(avant.works.length + cochees);
 });
 
 test('sans parcelle : état vide dès l’étape 1, avec import, création et carte PAC', async ({page}) => {

@@ -28,7 +28,7 @@ const EXCEPTIONS = {};
 // Gestionnaires enregistrés qu'aucun écran n'affiche plus (action: raison). Repris tels quels d'app.js par le n° 147,
 // qui ne change aucun comportement ; à supprimer avec leur gestionnaire lors d'un nettoyage dédié.
 const UNRENDERED = {
-  'open-regulatory-rules': 'branche d’app.js reprise par le n° 147 ; aucun bouton ne la porte',
+  'equipment-filter': 'remplacé par materiel-filter dans la page Engins (refonte matériel, passe 2) ; à supprimer avec son gestionnaire lors d’un nettoyage dédié',
   'show-point': 'branche d’app.js reprise par le n° 147 ; aucun bouton ne la porte',
   'resolve-sync-conflict': 'branche d’app.js reprise par le n° 147 ; sync-conflict-ui.js résout par ses propres boutons'
 };
@@ -74,6 +74,9 @@ function moduleHandled(sources) {
     /dataset\.action\s*===?\s*'([a-z0-9-]+)'/g, /case\s+'([a-z0-9-]+)'/g];
   const lists = /(?:ACTIONS|actions)\s*=\s*(?:Object\.freeze\()?(?:new Set\()?\[([^\]]*)\]/g;
   for (const [file, source] of sources) {
+    // Tables « actions » des applis de la refonte (app-refonte-*.js) : clés `'nom': (el, ctx) => …`.
+    const table = source.indexOf('export const actions');
+    if (/^app-refonte-[a-z]+\.js$/.test(file) && table >= 0) for (const m of source.slice(table).matchAll(/'([a-z0-9-]+)'\s*(?::\s*(?:async\s*)?)?\(/g)) handled.set(m[1], file);
     if (file === 'app.js' || ACTION_MODULES[file]) continue;
     for (const re of patterns) for (const m of source.matchAll(re)) handled.set(m[1], file);
     for (const m of source.matchAll(lists)) for (const x of m[1].matchAll(/'([a-z0-9-]+)'/g)) handled.set(x[1], file);

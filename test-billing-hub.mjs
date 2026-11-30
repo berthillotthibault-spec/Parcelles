@@ -218,7 +218,7 @@ test('aperçus : modèle visuel en direct (accent, colonnes, pied de page, QR) e
   assert.match(page, /--acc:#7d2f3a/);
   assert.match(page, /Merci de votre confiance/);
   assert.match(page, /CGV : paiement à 30 jours\./);
-  assert.match(page, /class="inv-qr"><svg/);
+  assert.match(page, /class="inv-qr[^"]*"><svg/);
   assert.doesNotMatch(page, /<th class="n">TVA<\/th>/, 'colonne TVA masquée');
   assert.match(page, /Instrument Serif/);
   assert.equal(store.state.integrationImports.some(r => r.id === 'apercu'), false, 'jamais enregistré');

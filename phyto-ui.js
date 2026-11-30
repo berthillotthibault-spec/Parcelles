@@ -1,5 +1,6 @@
 // n° 62 — Interface du registre phytosanitaire : fiche produit, contrôles avant validation
 // d'un traitement (dérogation motivée), délai de rentrée sur l'accueil et registre exportable.
+import {registerBodyHtml,registerSummary} from './reglementaire-refonte-registre.js';
 import {chipify,syncChips} from './form-chips-ui.js';
 import {escapeHtml as e,downloadBlob,formatNumber,localDate,toNullableNumber} from './utils.js';
 import {
@@ -175,12 +176,10 @@ function createPhytoUIInner({store,modal,closeModal,toast,openPrintableReport,ge
   // ---- Registre --------------------------------------------------------------------------------
   function openRegister(campaign=null){
     const data=store.state,campaigns=registerCampaigns(data),current=campaign&&campaigns.includes(campaign)?campaign:campaigns[0];
-    const rows=registerRows(data,current,{catalog:catalog()}),done=rows.filter(r=>r.complete).length;
-    modal('Registre phytosanitaire',`Campagne ${current} · ${rows.length} traitement${rows.length>1?'s':''} · ${done} complet${done>1?'s':''}`,
-      `<div class="phyto-register-view"><div class="chip-choices phyto-campaigns" role="group" aria-label="Campagne">${campaigns.map(c=>`<button type="button" class="choice-chip ${c===current?'is-on':''}" aria-pressed="${c===current}" data-phyto-campaign="${e(c)}">${e(c)}</button>`).join('')}</div>
-      <p class="phyto-disclaimer"><strong>Indicatif.</strong> ${e(PHYTO_DISCLAIMER)}</p>
-      <ul class="phyto-register-list">${rows.map(r=>`<li><button type="button" class="phyto-register-row" data-action="edit-work" data-id="${e(r.work.id)}"><span><strong>${e(localDate(r.work.date))}${r.cells.Début?` · ${e(r.cells.Début)}`:''} · ${e(r.parcel?.nom||'Parcelle inconnue')}</strong><small>${e(r.work.product||r.work.type||'Traitement')}${r.cells.Dose!==''?` · ${e(typeof r.cells.Dose==='number'?formatNumber(r.cells.Dose):r.cells.Dose)} ${e(r.cells.Unité)}`:''}${r.cells.Cible?` · ${e(r.cells.Cible)}`:''}${r.cells.Dérogation?' · dérogation motivée':''}</small>${r.complete?'':`<small class="phyto-missing">Manque : ${e(r.cells.Manquants)}</small>`}</span><span class="badge ${r.complete?'success':'warning'}">${r.complete?'complet':'incomplet'}</span></button></li>`).join('')||'<li class="empty-state">Aucun traitement terminé pour cette campagne.</li>'}</ul></div>`,
-      `<button class="button secondary" data-action="close-modal">Fermer</button><button class="button secondary" id="phyto-register-csv">CSV</button><button class="button primary" id="phyto-register-pdf">PDF imprimable</button>`,'large');
+    const rows=registerRows(data,current,{catalog:catalog()});
+    modal('Registre phytosanitaire',registerSummary(current,rows),
+      registerBodyHtml({campaigns,current,rows,disclaimer:PHYTO_DISCLAIMER}),
+      `<button class="button secondary" data-action="close-modal">Fermer</button><button class="button secondary" id="phyto-register-csv">CSV</button><button class="button primary" id="phyto-register-pdf">PDF imprimable</button>`,'page',{back:'Réglementaire'});
     document.querySelectorAll('[data-phyto-campaign]').forEach(b=>b.onclick=()=>openRegister(b.dataset.phytoCampaign));
     $('#phyto-register-csv').onclick=()=>{downloadBlob(`registre-phyto-${current.replace('/','-')}.csv`,new Blob([registerCsv(registerRows(store.state,current,{catalog:catalog()}))],{type:'text/csv;charset=utf-8'}));toast('Registre CSV téléchargé.');};
     $('#phyto-register-pdf').onclick=()=>{

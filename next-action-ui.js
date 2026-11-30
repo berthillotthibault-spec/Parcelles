@@ -8,12 +8,11 @@ import {countdownLabel, msToNextMinute, pickFollowing, followingLabel, weatherCh
 const THUMB = 44;
 const FLIP_MS = 5000;
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
-const initials = name => String(name || '').trim().split(/\s+/).filter(w => w.length > 2 || /^[A-ZÀ-Ý]/.test(w)).slice(0, 2).map(w => w[0]).join('').toUpperCase() || 'P';
 
 function thumbHtml(parcel) {
   if (!parcel) return '';
   const d = cachedSilhouette(parcel, THUMB);
-  if (!d) return `<span class="next-thumb is-empty" aria-hidden="true">${esc(initials(parcel.nom))}</span>`;
+  if (!d) return ''; // pas de contour : aucune vignette (ni carré vide, ni initiales)
   return `<span class="next-thumb" aria-hidden="true"><svg viewBox="0 0 ${THUMB} ${THUMB}" width="${THUMB}" height="${THUMB}" focusable="false"><path d="${d}" fill-rule="evenodd"/></svg></span>`;
 }
 
