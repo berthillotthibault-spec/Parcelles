@@ -310,7 +310,7 @@ export function herdRowsFromTable(table){
   let at=lines.slice(0,15).findIndex(r=>r.some(c=>c&&idField.aliases.some(re=>re.test(normalize(c)))));
   if(at<0)at=lines.findIndex(r=>r.filter(Boolean).length>=2);
   if(at<0)return{headers:[],rows:[]};
-  const seen=new Map(),headers=lines[at].map((h,i)=>{let name=h||`Colonne ${i+1}`;const n=(seen.get(name)||0)+1;seen.set(name,n);return n>1?`${name} (${n})`:name;});
+  const seen=new Map(),headers=lines[at].map((h,i)=>{const name=h||`Colonne ${i+1}`;const n=(seen.get(name)||0)+1;seen.set(name,n);return n>1?`${name} (${n})`:name;});
   const rows=lines.slice(at+1).filter(r=>r.some(Boolean)).map(r=>Object.fromEntries(headers.map((h,i)=>[h,r[i]??''])));
   return{headers,rows};
 }

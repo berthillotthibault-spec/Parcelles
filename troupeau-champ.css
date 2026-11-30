@@ -17,3 +17,8 @@ html[data-style="champ"] .herd-form :is(input:not([type=hidden]),select,textarea
 html[data-style="champ"] .modal.herd-modal .modal-footer .button{min-height:56px;height:56px}
 html[data-style="champ"] .modal.herd-modal .modal-close{min-width:56px;min-height:56px}
 }
+@layer overrides{
+/* Registre, import et Atelier bovin, style B : mêmes cibles que les autres écrans Troupeau, à 56 px. */
+html[data-style="champ"] .modal.herd-page :is(.filter-chip,.compact-select select,.search-field input,.check-row,.list-row.is-button){min-height:56px}
+html[data-style="champ"] .modal.herd-page .check-row input[type=checkbox]{min-height:0;width:24px;height:24px}
+}

@@ -58,8 +58,8 @@ export function createHerdUI({store,modal,closeModal,toast,bindChipChoices=()=>{
   function open(){
     const d=data(),sum=herdSummary(d,{today:today()}),coming=expectedCalvings(d,{today:today(),horizon:60,past:30}),candidates=grazingCandidates(d);
     const writable=can('animals','create',{origin:'manual'});
-    modal('Troupeau','Identification, reproduction et naissances à notifier.',`
-      <div class="preview-summary"><div class="preview-stat"><strong>${sum.present}</strong><small>présents (${sum.females}&nbsp;F · ${sum.males}&nbsp;M)</small></div><div class="preview-stat"><strong>${sum.calvings}</strong><small>vêlages à 60 jours</small></div><div class="preview-stat"><strong>${sum.bdni.length}</strong><small>naissance${sum.bdni.length>1?'s':''} à notifier</small></div></div>
+    modal('Registre complet','Identification, reproduction et naissances à notifier.',`
+      <div class="herd-metrics"><div class="herd-metric"><b>${sum.present}</b><small>présents (${sum.females}&nbsp;F · ${sum.males}&nbsp;M)</small></div><div class="herd-metric"><b>${sum.calvings}</b><small>vêlages à 60 jours</small></div><div class="herd-metric"><b>${sum.bdni.length}</b><small>naissance${sum.bdni.length>1?'s':''} à notifier</small></div></div>
       ${bdniHtml(sum.bdni)}
       ${watchHtml(d)}
       ${coming.length?`<h3>Vêlages à venir</h3><div class="stack-list">${coming.slice(0,6).map(c=>`<button type="button" class="list-row is-button" data-herd-animal="${e(c.animal.id)}"><div><strong>${e(c.label)}</strong><small>Prévu le ${e(fr(c.date))} (${e(EVENT_KINDS[c.event.kind])} du ${e(fr(c.event.date))} + 283 j)</small></div><span class="badge ${c.days<0?'danger':'info'}">${c.days<0?`${-c.days} j de retard`:c.days===0?'aujourd’hui':`J−${c.days}`}</span></button>`).join('')}</div>`:''}
@@ -69,7 +69,7 @@ export function createHerdUI({store,modal,closeModal,toast,bindChipChoices=()=>{
         <div class="filter-row" role="group" aria-label="Sexe">${[['','F et M'],['F','Femelles'],['M','Mâles']].map(([v,t])=>`<button type="button" class="filter-chip${filters.sex===v?' is-active':''}" aria-pressed="${filters.sex===v}" data-herd-sex="${v}">${t}</button>`).join('')}</div>
         <label class="compact-select">Lot<select id="herd-lot"><option value="">Tous</option>${lotOptions(filters.sessionId)}</select></label></div>
       <div class="stack-list" id="herd-list" aria-live="polite">${live('animals').length?listHtml():'<div class="empty-state">Aucun animal. Ajoutez un animal, importez l’inventaire de votre portail éleveur (CSV) ou reprenez les numéros de vos lots.</div>'}</div>`,
-      `<button type="button" class="button secondary" data-action="close-modal">Fermer</button>${writable?'<button type="button" class="button secondary" id="herd-import">Importer un CSV</button><button type="button" class="button primary" id="herd-new">Nouvel animal</button>':''}`,'large');
+      `<button type="button" class="button secondary" data-action="close-modal">Fermer</button>${writable?'<button type="button" class="button secondary" id="herd-import">Importer un CSV</button><button type="button" class="button primary" id="herd-new">Nouvel animal</button>':''}`,'page herd-page',{back:'Troupeau'});
     const refresh=()=>{const list=$('#herd-list');if(list)list.innerHTML=listHtml();};
     $('#herd-query')?.addEventListener('input',ev=>{filters.query=ev.target.value;refresh();});
     $('#herd-lot')?.addEventListener('change',ev=>{filters.sessionId=ev.target.value;refresh();});
@@ -291,7 +291,7 @@ export function createHerdUI({store,modal,closeModal,toast,bindChipChoices=()=>{
       <p class="form-note">Colonnes reconnues : numéro national, nom, sexe, race, date de naissance, numéro de la mère, dates d’entrée et de sortie, motif de sortie (l’ordre et les intitulés peuvent varier, une ligne de titre au-dessus des en-têtes est acceptée). Un animal déjà présent (même numéro) est mis à jour, jamais dupliqué. L’import peut être annulé depuis Mes données › Historique des imports.</p>
       <label class="check-row"><input type="checkbox" id="herd-full"> C’est mon inventaire complet : marquer comme sortis les animaux présents qui n’y figurent pas</label>
       <div id="herd-import-step"></div>`,
-      `<button type="button" class="button secondary" id="herd-cancel">Retour</button><button type="button" class="button primary" id="herd-save" disabled>Importer</button>`,'large');
+      `<button type="button" class="button secondary" id="herd-cancel">Retour</button><button type="button" class="button primary" id="herd-save" disabled>Importer</button>`,'page herd-page',{back:'Troupeau'});
     $('#herd-cancel').onclick=()=>open();
     let parsed=null,fileName='';
     $('#herd-csv').addEventListener('change',async ev=>{
@@ -305,9 +305,9 @@ export function createHerdUI({store,modal,closeModal,toast,bindChipChoices=()=>{
       const read=()=>Object.fromEntries([...step.querySelectorAll('[data-herd-col]')].map(s=>[s.dataset.herdCol,s.value]));
       const show=()=>{
         const p=herdImportPreview(data(),rows,read(),{today:today(),fullInventory:Boolean($('#herd-full')?.checked)}),button=$('#herd-save'),n=p.create+p.update+p.exit;
-        button.disabled=Boolean(p.error)||!n;button.textContent=n?`Importer ${n} animal${n>1?'aux':''}`:'Importer';
+        button.disabled=Boolean(p.error)||!n;button.textContent=n?`Importer ${n} ${n>1?'animaux':'animal'}`:'Importer';
         const label={create:'Nouveau',update:'Mis à jour',skip:'Ignoré',exit:'Marqué sorti'};
-        $('#herd-preview').innerHTML=p.error?`<p class="form-error" role="alert">${e(p.error)}</p>`:`<div class="preview-summary"><div class="preview-stat"><strong>${p.create}</strong><small>nouveaux</small></div><div class="preview-stat"><strong>${p.update}</strong><small>déjà présents (complétés)</small></div>${p.exit?`<div class="preview-stat"><strong>${p.exit}</strong><small>absents du fichier (sortis)</small></div>`:''}<div class="preview-stat"><strong>${p.skip}</strong><small>ignorés</small></div></div>
+        $('#herd-preview').innerHTML=p.error?`<p class="form-error" role="alert">${e(p.error)}</p>`:`<div class="herd-metrics"><div class="herd-metric"><b>${p.create}</b><small>nouveaux</small></div><div class="herd-metric"><b>${p.update}</b><small>déjà présents (complétés)</small></div>${p.exit?`<div class="herd-metric"><b>${p.exit}</b><small>absents du fichier (sortis)</small></div>`:''}<div class="herd-metric"><b>${p.skip}</b><small>ignorés</small></div></div>
           <div class="table-wrap"><table><thead><tr><th>Ligne</th><th>Numéro</th><th>Nom</th><th>Sexe</th><th>Naissance</th><th>Résultat</th></tr></thead><tbody>${p.rows.slice(0,50).map(r=>`<tr><td>${r.line??"—"}</td><td>${e(r.nationalId?formatNationalId(r.nationalId):'—')}</td><td>${e(r.value?.name||'')}</td><td>${e(SEXES[r.value?.sex]||'')}</td><td>${e(r.value?.birthDate?fr(r.value.birthDate):'')}</td><td>${e(label[r.action])}${r.reason?` · ${e(r.reason)}`:''}</td></tr>`).join('')}</tbody></table></div>${p.rows.length>50?`<p class="form-note">${p.rows.length-50} autres lignes non affichées.</p>`:''}`;
         return p;
       };

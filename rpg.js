@@ -296,7 +296,7 @@ export async function fetchRpgFeatures({geometry,year=2024,signal,onProgress,fet
     if(total!==null&&unique.size>total)throw partialError('Le service RPG a renvoyé plus de parcelles que son total annoncé.',unique.size,total);
     // Never follow a server-provided next link; rebuild the official HTTPS URL with STARTINDEX.
     const hasNext=Array.isArray(data.links)&&data.links.some(link=>link?.rel==='next');
-    let done=total!==null?unique.size===total:(!hasNext&&data.features.length<PAGE_SIZE);
+    const done=total!==null?unique.size===total:(!hasNext&&data.features.length<PAGE_SIZE);
     if(done&&hasNext)throw partialError('La pagination RPG annonce encore une page après le total attendu.',unique.size,total);
     if(!done&&data.features.length===0)throw partialError('Le service RPG a renvoyé une page vide avant la fin.',unique.size,total);
     if(data.features.length>0&&unique.size===previousSize)throw partialError('La pagination RPG ne progresse plus (page répétée).',unique.size,total);

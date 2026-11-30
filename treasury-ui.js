@@ -15,7 +15,7 @@ const SOURCES={contrat:'Contrat',vente:'Vente',facture:'Facture',pac:'Aides PAC'
 const SHIFTS=[-3,-2,-1,1,2,3,4,6];
 // Barre d'onglets de l'appli Gestion (même ordre que apps.js) : elle remplace le pied de page de l'écran plein.
 const GESTION_TABS=[{label:'Accueil',icon:'home',attr:'data-view="space"'},{label:'Trésorerie',icon:'wallet',attr:'data-action="open-treasury"',on:true},{label:'Marges',icon:'production',attr:'data-action="open-crop-margins"'},{label:'Stocks',icon:'package',attr:'data-action="open-stock"'}];
-const tabBarHtml=()=>`<nav class="app-nav tr-app-tabs" data-count="${GESTION_TABS.length}" aria-label="Onglets de Gestion">${GESTION_TABS.map(t=>`<button type="button" class="nav-item${t.on?' is-active':''}" ${t.attr}${t.on?' aria-current="page"':''}><span class="nav-bar" aria-hidden="true"></span>${icon(t.icon,{size:22})}<small>${t.label}</small></button>`).join('')}</nav>`;
+const tabBarHtml=()=>`<nav class="primary-nav app-nav tr-app-tabs" data-count="${GESTION_TABS.length}" aria-label="Onglets de Gestion">${GESTION_TABS.map(t=>`<button type="button" class="nav-item${t.on?' is-active':''}" ${t.attr}${t.on?' aria-current="page"':''}><span class="nav-bar" aria-hidden="true"></span>${icon(t.icon,{size:22})}<small>${t.label}</small></button>`).join('')}</nav>`;
 const frDay=d=>d?`${d.slice(8,10)}/${d.slice(5,7)}/${d.slice(0,4)}`:'';
 
 /** Héros « Point bas » (grand chiffre) puis trois chiffres repères : refonte Gestion, données inchangées. */

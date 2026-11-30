@@ -26,7 +26,7 @@ export function createMapLayersUI({state, store, active, modal, toast, getMap = 
   const body=`<div id="map-layer-form" class="ly-sheet">
     <p class="ly-label">Colorer par</p><div class="ly-chips">${colorModes.map(([k,l])=>chip('color',k,l,mode===k)).join('')}</div>
     <div id="ly-ndvi-wrap"${['ndvi','ndvitrend'].includes(mode)?'':' hidden'}>${satelliteUI.ndviControls()}</div>
-    <div class="ly-rpg"><div class="ly-rpg-head"><span class="ly-rpg-icon"></span><span class="ly-rpg-text"><strong>Parcelles PAC/RPG ${parcelMap.rpgYear||onboardingRpgYears()[0]}</strong><small>Registre parcellaire IGN autour du centre de la carte</small></span>${sw('rpg',!!parcelMap.rpgVisible,`Parcelles PAC/RPG ${parcelMap.rpgYear||onboardingRpgYears()[0]}`)}</div>
+    <div class="ly-rpg"><div class="ly-rpg-head"><span class="ly-rpg-icon"></span><span class="ly-rpg-text"><strong>Parcelles PAC/RPG ${parcelMap.rpgYear||onboardingRpgYears()[0]}</strong><small>Registre parcellaire IGN autour du centre de la carte</small></span>${sw('rpg',!!(parcelMap.rpgVisible||parcelMap.rpgLoading),`Parcelles PAC/RPG ${parcelMap.rpgYear||onboardingRpgYears()[0]}`)}</div>
       <div class="ly-rpg-radius"><span>Rayon</span><span class="ly-chips">${chip('radius','5','5 km',radius===5)}${chip('radius','10','10 km',radius===10)}</span></div>
       <p id="rpg-load-progress" class="ly-progress" role="status" aria-live="polite"></p></div>
     <p class="ly-label">Fond de carte</p><div class="ly-bases" role="radiogroup" aria-label="Fond de carte">${BASE_LAYERS.map(layer=>`<button type="button" class="ly-base${base===layer.id?' is-on':''}" data-ly="base" data-value="${layer.id}" role="radio" aria-checked="${base===layer.id}"><i class="ly-thumb is-${layer.id}"></i><strong>${escapeHtml(layer.label)}</strong><small>${escapeHtml(layer.hint)}</small></button>`).join('')}</div>
@@ -41,12 +41,17 @@ export function createMapLayersUI({state, store, active, modal, toast, getMap = 
   </div>`;
   modal('Couches','',body,'','small');regulatory().bindLayers($('#map-layer-form'));
   $('#modal-root')?.classList.add('is-layers');
-  const root=$('#map-layer-form'),progress=$('#rpg-load-progress');
+  const root=$('#map-layer-form');
   const setOn=(group,value)=>root.querySelectorAll(`[data-ly="${group}"]`).forEach(b=>b.classList.toggle('is-on',b.dataset.value===value));
+  // Libellé de progression : lu dans le DOM courant à chaque mise à jour (la feuille a pu être fermée puis rouverte).
+  const rpgLabel=d=>d?.loaded?`${formatNumber(d.loaded)}${d.total!=null?` / ${formatNumber(d.total)}`:''} parcelles chargées`:'Recherche des parcelles RPG…';
+  const showProgress=text=>{const el=$('#rpg-load-progress');if(el)el.textContent=text;};
+  // Un chargement déjà en cours (feuille refermée) s'affiche tel quel : aucune relance depuis zéro.
+  if(parcelMap.rpgLoading)showProgress(rpgLabel(parcelMap.rpgProgress));
   const loadRpg=async(r)=>{
     const center=parcelMap.map?.getCenter();
     if(!center||!Number.isFinite(center.lat)||!Number.isFinite(center.lng))throw new Error('Ouvrez la carte avant de charger les parcelles RPG.');
-    progress.textContent='Chargement des parcelles RPG…';
+    showProgress('Chargement des parcelles RPG…');
     // Même millésime que l'accueil : N-1 d'abord, puis repli sur l'année suivante si vide ou en erreur.
     const years=onboardingRpgYears();
     const count=await withProgress('Chargement des parcelles RPG…',async activity=>{
@@ -54,14 +59,15 @@ export function createMapLayersUI({state, store, active, modal, toast, getMap = 
         const last=year===years[years.length-1];
         try{
           const n=await parcelMap.loadRpgNearby({latitude:center.lat,longitude:center.lng,radiusKm:r,year,onProgress:detail=>{
-            if(root.isConnected){const label=detail.loaded?`${formatNumber(detail.loaded)}${detail.total!=null?` / ${formatNumber(detail.total)}`:''} parcelles chargées`:'Recherche des parcelles RPG…';progress.textContent=label;activity.update({label,completed:detail.loaded,total:detail.total});}
+            // Toujours mise à jour : sur la carte (indicateur global) même feuille fermée, et dans la feuille si elle est ouverte.
+            const label=rpgLabel(detail);showProgress(label);activity.update({label,completed:detail.loaded,total:detail.total});
           }});
           if(n||last)return n;
         }catch(error){if(error?.name==='AbortError'||last)throw error;}
       }
       return 0;
     });
-    if(root.isConnected){progress.textContent='';const title=root.querySelector('.ly-rpg-text strong');if(title)title.textContent=`Parcelles PAC/RPG ${parcelMap.rpgYear}`;}
+    showProgress('');const title=$('#map-layer-form .ly-rpg-text strong');if(title)title.textContent=`Parcelles PAC/RPG ${parcelMap.rpgYear}`;
     toast(`${formatNumber(count)} parcelle${count>1?'s':''} RPG ${parcelMap.rpgYear} chargée${count>1?'s':''}. Touchez un contour pour l’ajouter.`);
   };
   const opacity=root.querySelector('#cadastre-opacity');
@@ -73,11 +79,11 @@ export function createMapLayersUI({state, store, active, modal, toast, getMap = 
       if(g==='color'){setOn('color',v);const ndviWrap=root.querySelector('#ly-ndvi-wrap');if(ndviWrap)ndviWrap.hidden=!['ndvi','ndvitrend'].includes(v);parcelMap.setColorMode(v);renderMapSheet();await store.setPreferences({mapColorMode:v});}
       else if(g==='base'){setOn('base',v);root.querySelectorAll('[data-ly="base"]').forEach(x=>x.setAttribute('aria-checked',String(x.dataset.value===v)));parcelMap.setBaseLayer(v);await store.setPreferences({mapLayer:normalizeBaseLayer(v)});}
       else if(g==='cadastre'){const on=!b.classList.contains('is-on');b.classList.toggle('is-on',on);b.setAttribute('aria-checked',String(on));root.querySelector('#cadastre-opacity-field')?.classList.toggle('hidden',!on);parcelMap.setCadastreOverlay(on,state().preferences.mapCadastreOpacity);await store.setPreferences({mapCadastre:on});if(on)toast(navigator.onLine?'Cadastre affiché. Touchez la carte pour connaître une parcelle cadastrale.':'Cadastre activé : il s’affichera au retour du réseau.');}
-      else if(g==='radius'){setOn('radius',v);await store.setPreferences({rpgRadiusKm:Number(v)});if(parcelMap.rpgVisible)await loadRpg(Number(v));}
+      else if(g==='radius'){setOn('radius',v);await store.setPreferences({rpgRadiusKm:Number(v)});if(parcelMap.rpgVisible||parcelMap.rpgLoading)await loadRpg(Number(v));}
       else if(g==='labels'){const on=!b.classList.contains('is-on');b.classList.toggle('is-on',on);b.setAttribute('aria-checked',String(on));document.documentElement.classList.toggle('hide-parcel-labels',!on);parcelMap?.updateLabels?.();await store.setPreferences({mapHideLabels:!on});}
       else if(g==='photos'){const on=!b.classList.contains('is-on');b.classList.toggle('is-on',on);b.setAttribute('aria-checked',String(on));await photoGeo().setLayer(on);}
       else if(g==='rpg'){const on=!b.classList.contains('is-on');b.classList.toggle('is-on',on);b.setAttribute('aria-checked',String(on));if(on){const r=Number(root.querySelector('[data-ly="radius"].is-on')?.dataset.value||5);await loadRpg(r);}else parcelMap.setRpgVisible(false);}
-    }catch(error){if(error.name!=='AbortError'){if(root.isConnected)progress.textContent=error.message;toast(error.message,'error');if(g==='rpg'){b.classList.remove('is-on');b.setAttribute('aria-checked','false');}}}
+    }catch(error){if(error.name!=='AbortError'){showProgress(error.message);toast(error.message,'error');if(g==='rpg'){b.classList.remove('is-on');b.setAttribute('aria-checked','false');}}}
   });
   }
   return {open};

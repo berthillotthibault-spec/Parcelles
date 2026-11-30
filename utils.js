@@ -1,6 +1,6 @@
 // @ts-check
 export const APP_VERSION = 18;
-export const BUILD_ID = '2026.11.29-v10.41.0';
+export const BUILD_ID = '2026.11.30-v10.41.1';
 export const ENTITY_TYPES = [
   'parcelles','interventions','tasks','rotations','grazingSessions','materiels',
   'products','clients','documents','photos','points','templates','importSessions','syncConflicts','notifications','observations','stockItems','stockMovements','maintenanceRecords','routeSessions','fieldSessions','chantiers','members','assistantMessages','devices','automationRules','automationRuns','gpsTracks','integrationImports','weatherStations','platformJobs','platformEvents','vetTreatments','animals','animalEvents','parcelComments'
@@ -55,7 +55,7 @@ export function parseImportDate(value){
     return Number.isNaN(d.getTime()) ? null : isoDate(d);
   }
   const raw = String(value).trim();
-  let m = raw.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/);
+  let m = raw.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$/);
   if (m) {
     let year = Number(m[3]); if(year < 100) year += year >= 70 ? 1900 : 2000;
     const d = new Date(Date.UTC(year,Number(m[2])-1,Number(m[1])));

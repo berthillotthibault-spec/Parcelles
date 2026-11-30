@@ -1,4 +1,4 @@
-const BUILD='2026.11.29-v10.41.0';
+const BUILD='2026.11.30-v10.41.1';
 // Separate installations on the same host must not evict each other's files.
 const SCOPE=new URL(self.registration.scope).pathname;
 const PREFIX=`parcelles-${encodeURIComponent(SCOPE)}-`;
@@ -38,12 +38,17 @@ async function fetchWithTimeout(request,ms=4500){
  try{return await fetch(request,{signal:controller.signal,cache:'no-store'});}finally{clearTimeout(timer);}
 }
 
+// Le CDN de GitHub Pages garde ses copies une dizaine de minutes : sans ce paramètre, une installation juste
+// après une publication pouvait mettre en cache un ancien app.js à côté de fichiers neufs (versions mélangées).
+// Le paramètre change à chaque build, la copie du CDN est donc toujours neuve ; le cache garde le chemin sans paramètre.
+function buildUrl(path){const url=new URL(path,self.registration.scope);url.searchParams.set('build',BUILD);return url;}
+
 async function warmCore(){
  const cache=await caches.open(STATIC);
  const results=await Promise.all(CORE.map(async path=>{
    // Lire le corps aussitôt : en HTTP/1.1, des réponses non lues gardent les 6 connexions
    // et bloquent les autres requêtes jusqu'au délai. L'écriture reste tout ou rien.
-   try{const fetched=await fetchWithTimeout(new Request(new URL(path,self.registration.scope)),20000);if(!fetched.ok)throw new Error(`HTTP ${fetched.status}`);const body=await fetched.blob();return {path,response:new Response(body,{status:fetched.status,statusText:fetched.statusText,headers:fetched.headers})};}
+   try{const fetched=await fetchWithTimeout(new Request(buildUrl(path)),20000);if(!fetched.ok)throw new Error(`HTTP ${fetched.status}`);const body=await fetched.blob();return {path,response:new Response(body,{status:fetched.status,statusText:fetched.statusText,headers:fetched.headers})};}
    catch(error){return {path,error:error?.message||String(error)};}
  }));
  const failures=results.filter(x=>x.error);if(failures.length)throw new Error(`Cache incomplet : ${failures.map(x=>x.path).join(', ')}`);

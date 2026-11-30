@@ -3312,6 +3312,10 @@ html[data-style="terroir"] .ws-a .ws-scale-now{position:absolute;top:0;transform
 html[data-style="terroir"] .ws-a.ws-empty{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 html[data-style="terroir"] .ws-a.ws-empty .ws-sentence{font-size:15px;line-height:20px;font-family:var(--font-sans);color:var(--text-secondary);margin:0;flex:1 1 220px}
 html[data-style="terroir"] .ws-a .ws-refresh{min-height:var(--a11y-hit, 48px);padding:0 16px}
+/* 10.41.1 (meteo iPhone) : le bloc Portance de l’accueil reprend les jetons du style A (fond et texte).
+   Le fond blanc translucide et la couleur héritée n’étaient lisibles que sur la carte sombre d’origine. */
+html[data-style="terroir"] .soil-home{background:var(--surface-secondary);color:var(--text-primary)}
+html[data-style="terroir"] .soil-home:hover{background:var(--surface-tertiary)}
 /* Accueil A sur téléphone (refonte 10.41, sans salutation) : « Ce matin » compact, « À faire aujourd’hui » juste dessous ;
    « Actualisé » et « Planning › » restent présents, sur une seule ligne et sans filet. */
 @media (max-width:1023px){

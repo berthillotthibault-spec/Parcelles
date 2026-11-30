@@ -1,7 +1,7 @@
 // Sous-vue « Semaine » de Travaux (n° 107) : 7 colonnes avec bande météo et charge,
 // « Proposer » place les travaux non datés, glisser-déposer (souris ou doigt) ou boutons
 // ← → pour corriger, « Appliquer » écrit toutes les dates en une seule écriture annulable.
-import {weekStart, shiftWeek, buildWeek, proposeWeek, checkPlacement, moveDate, planChanges, isUndated, isOverdue, isCurrentWeek, isoDay, dayLoadAfter, weekRangeLabel, dayHoursOf, WORKDAY_HOURS_CHOICES, DAY_CAPACITY} from './week-planner.js';
+import {weekStart, shiftWeek, buildWeek, proposeWeek, checkPlacement, moveDate, planChanges, isUndated, isOverdue, isCurrentWeek, isoDay, dayLoadAfter, weekRangeLabel, dayHoursOf, WORKDAY_HOURS_CHOICES} from './week-planner.js';
 import {SOIL_WATER_CACHE_KEY} from './soil-water.js';
 import {escapeHtml as e, formatNumber} from './utils.js';
 

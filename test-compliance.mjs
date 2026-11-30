@@ -94,7 +94,7 @@ test('zone vulnérable : PPF, cahier azote et couverts', ()=>{
   ]});
   assert.equal(byId(complianceChecks(s,{today:TODAY}),'covers').status,'na','hors zone vulnérable : non concerné');
   s.exploitation.conformite={zoneVulnerable:true};
-  let checks=complianceChecks(s,{today:TODAY});
+  const checks=complianceChecks(s,{today:TODAY});
   const covers=byId(checks,'covers');
   assert.equal(covers.status,'warn');assert.deepEqual(covers.items.map(i=>i.id),['p1']);
   let n=byId(checks,'nitrogen');

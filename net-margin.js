@@ -25,7 +25,6 @@ export const NET_RULES=Object.freeze([
 ]);
 
 const KEYS=[...STRUCTURE_CHARGES,...STRUCTURE_AIDS].map(x=>x[0]);
-const kindOf=key=>STRUCTURE_AIDS.some(a=>a[0]===key)?'aid':'charge';
 export const itemLabel=key=>[...STRUCTURE_CHARGES,...STRUCTURE_AIDS].find(x=>x[0]===key)?.[1]||key;
 
 /** Fiche de structure d'une campagne : montants annuels en €, cible '' = prorata des hectares. */

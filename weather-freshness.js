@@ -78,7 +78,7 @@ export function writeParcelWeather(storage, key, data, now = Date.now(), {max = 
 const pad = n => String(n).padStart(2, '0');
 // « Prévisions du 12/11 08:05 » (heure locale).
 // now est gardé dans la signature pour un futur « il y a 2 h » ; il n'est pas utilisé.
-export function formatWeatherAge(loadedAt, now = Date.now()) { // eslint-disable-line no-unused-vars
+export function formatWeatherAge(loadedAt, now = Date.now()) {  
   const t = timeOf(loadedAt);
   if (!Number.isFinite(t)) return '';
   const d = new Date(t);

@@ -1,12 +1,11 @@
 import {validateForm} from './form-chips-ui.js';import {loadSpatialSource} from './spatial-analysis.js';
 import {shapefileZip,isoxmlZip} from './machine-export.js';
 import {actualWorkPatch} from './prescriptions.js';
-import {escapeHtml as e,uid,downloadBlob,pointInGeometry} from './utils.js';
-import {YieldRepository,analyzeYield,readYieldFiles,numeric,YIELD_FIELDS} from './yield.js';
+import {escapeHtml as e,downloadBlob} from './utils.js';
+import {numeric} from './yield.js';
 import {managementZones,multiSourceZones,zoneSummary} from './management-zones.js';
 import {prescription,prescriptionGeoJson,exportPrescription,compareActual,resultCorrelation} from './prescriptions.js';
 import {farmRecords,saveFarmRecord,decide} from './farm-records.js';
-import {createZip} from './zip-lite.js';
 import {active} from './farm-memory.js';
 import {BUFFER_GROUP,excludeWaterBuffer} from './regulatory.js';import {regulatoryWaterLines,regulatoryRulesNow} from './regulatory-ui.js'; // v8a n° 48
 let scope='',draft=null,zoneRecord=null,plan=null,undo=[],redo=[],applied=null,outcome=null;

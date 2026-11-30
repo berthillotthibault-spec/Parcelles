@@ -5,7 +5,7 @@
 // l'absence d'alerte ne vaut jamais autorisation.
 import {campaignFor,csvFormulaSafe,escapeHtml,formatNumber,geometryCentroid,localDate,normalize,toNullableNumber} from './utils.js';
 import {active,completed} from './farm-memory.js';
-import {printCss,printDocument} from './dossier.js';
+import {printCss,printDocument,printStyleChamp} from './dossier.js';
 import {operatorCertificateWarning} from './regulated-ops.js'; // v8a n° 72
 
 export const PHYTO_DISCLAIMER='Contrôles indicatifs établis d’après la fiche produit saisie : vérifiez l’étiquette du produit et la réglementation en vigueur. L’absence d’alerte ne vaut pas autorisation.';
@@ -399,7 +399,7 @@ export function registerHtml(state,campaign,{catalog=null,today=Date.now(),asset
   <p><strong>${rows.length}</strong> traitement${rows.length>1?'s':''} · <strong>${complete}</strong> complet${complete>1?'s':''} · <strong>${rows.length-complete}</strong> incomplet${rows.length-complete>1?'s':''}</p>
   <table class="phyto-register"><thead><tr>${cols.map(c=>`<th>${e(c)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${cols.map(c=>c==='Date'?`<td>${e(localDate(r.cells.Date))}</td>`:c==='Complet'?`<td>${r.complete?'complet':`incomplet<br><small>${e(r.cells.Manquants)}</small>`}</td>`:`<td>${e(String(r.cells[c]).replace(/(\d)\.(\d)/g,'$1,$2'))}</td>`).join('')}</tr>${r.cells.Dérogation?`<tr><td colspan="${cols.length}"><small>Dérogation motivée : ${e(r.cells.Dérogation)}</small></td></tr>`:''}`).join('')||`<tr><td colspan="${cols.length}">Aucun traitement terminé pour cette campagne.</td></tr>`}</tbody></table>
   <p class="muted"><small>${e(PHYTO_DISCLAIMER)} Vent, température et hygrométrie : valeurs de la fenêtre de traitement si elle est connue, sinon relevé au moment de la saisie (prévision météo, pas une mesure sur la parcelle).</small></p></div></main>`;
-  return printDocument({title:`Registre phytosanitaire ${campaign}`,css:printCss({assetBase,footer:`Registre phytosanitaire ${campaign}`,cover:false})+'@page{size:A4 landscape}.phyto-register{font-size:7.5pt;width:100%;border-collapse:collapse}.phyto-register th,.phyto-register td{border:1px solid #ccc;padding:3px 4px;vertical-align:top}',body});
+  return printDocument({title:`Registre phytosanitaire ${campaign}`,css:printCss({assetBase,footer:`Registre phytosanitaire ${campaign}`,cover:false,champ:printStyleChamp()})+'@page{size:A4 landscape}.phyto-register{font-size:7.5pt;width:100%;border-collapse:collapse}.phyto-register th,.phyto-register td{border:1px solid #ccc;padding:3px 4px;vertical-align:top}',body});
 }
 
 /** Entrée du tableau « Prêt pour un contrôle ? » (compliance.js). */

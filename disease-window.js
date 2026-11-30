@@ -8,7 +8,7 @@
 //    défaut, réglable). Les conditions favorables pendant cette période donnent « couvert jusqu'au … »
 //    au lieu d'une alerte ; l'alerte revient quand la protection se termine pendant la période à risque.
 import {normalize} from './utils.js';
-import {cropProfile, estimatePhenology, sowingFor, PHENO_PROFILES} from './phenology.js';
+import {estimatePhenology, sowingFor, PHENO_PROFILES} from './phenology.js';
 import {isTreatment, productFor} from './phyto.js';
 
 export const COVER_DEFAULT_DAYS = 14;

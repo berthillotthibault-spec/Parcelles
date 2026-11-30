@@ -1,7 +1,7 @@
 // Interface de la commercialisation (n° 82) : section du Pilotage, formulaire de contrat,
 // liaison des ventes des lots et objectif de marge. Boutons repérés par data-sales :
 // un seul écouteur délégué, installé une fois.
-import {escapeHtml as e,campaignFor,formatEuro} from './utils.js';
+import {escapeHtml as e,campaignFor} from './utils.js';
 import {active} from './farm-memory.js';
 import {CONTRACT_TYPES,commercialisation,contracts,contractProgress,contractTypeLabel,linkableSales,saveContract,deleteContract,linkSale,setMarginTarget} from './sales.js';
 import {costPriceByCulture} from './costs.js';

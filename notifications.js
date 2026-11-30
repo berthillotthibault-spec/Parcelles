@@ -33,7 +33,7 @@ export function computeNotifications(state,{uid='',now=Date.now(),today=localDay
   }
   for(const item of active('stockItems')){
     if(item.alertBelow===null||item.alertBelow===undefined)continue;
-    const quantity=Number(item.quantity), threshold=Number(item.alertBelow);
+    const quantity=Number(item.quantity);
     if(isLowStock(item))rows.push({id:`stock-${item.id}`,level:quantity<=0?'urgent':'warning',title:quantity<=0?'Stock épuisé':'Stock faible',message:`${item.name||'Produit'} · ${quantity} ${item.unit||''}`,entity:'stockItems',entityId:item.id});
   }
   for(const obs of active('observations')){

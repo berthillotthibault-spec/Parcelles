@@ -105,7 +105,7 @@ export function createHomeStoryUI({store, modal, closeModal, toast, refreshWeath
   // agro : prévisions agronomiques (agroWeather.get(), avec days[]) ; le cache météo d’accueil (daily.time) ne convient pas aux risques.
   // Cartes du dernier rendu, pour retrouver kind, gravité et délai au clic sur « Fait / Plus tard / Pas pertinent ».
   const shownDecisions = new Map();
-  function decisionsHtml(data, weather, agro) {
+  function decisionsHtml(data, weather, agro, {render = true} = {}) {
     const today = localIso(new Date(now()));
     let rows = [];
     const stats = {hidden: 0};
@@ -137,6 +137,8 @@ export function createHomeStoryUI({store, modal, closeModal, toast, refreshWeath
     } catch {rows = [];}
     shownDecisions.clear();
     for (const d of rows) shownDecisions.set(d.id, d);
+    // La section « À décider » n’est plus affichée sur l’accueil (renderBrief) : seul le calcul sert au résumé de l’assistant.
+    if (!render) return '';
     const hiddenHtml = stats.hidden ? `<p class="decision-hidden"><span>${escapeHtml(hiddenLabel(stats.hidden))}</span><button type="button" class="text-button" data-story="decision-unhide">Réafficher</button></p>` : '';
     if (!rows.length) return hiddenHtml ? `<section class="decision-feed" aria-label="À décider">${hiddenHtml}</section>` : '';
     const feedbackHtml = d => {
@@ -201,7 +203,8 @@ export function createHomeStoryUI({store, modal, closeModal, toast, refreshWeath
     lastSpeech = brief.speech;
     const meta = typo(weatherMeta(brief.weatherAge));
     const speaking = canSpeak() && globalThis.speechSynthesis.speaking;
-    root.innerHTML = `${decisionsHtml(data, weather, agro)}<div class="story-card"><div class="story-head"><div><h2>${escapeHtml(brief.title)}</h2>${meta ? `<small class="story-meta">${escapeHtml(meta)}</small>` : ''}</div>${canSpeak() ? `<button type="button" class="button secondary story-listen" data-story="listen" aria-pressed="${speaking}" aria-label="${speaking ? 'Arrêter la lecture du briefing' : 'Écouter le briefing'}">${speaking ? STOP : SPEAKER}<span>${speaking ? 'Arrêter' : 'Écouter'}</span></button>` : ''}</div><ul class="story-list">${brief.sentences.map(sentenceHtml).join('')}</ul>${brief.indicative ? '<p class="story-note">Créneaux indicatifs, calculés sur les seuils météo de l’application : à confirmer sur le terrain. Ce n’est pas une autorisation réglementaire de traitement.</p>' : ''}</div>`;
+    decisionsHtml(data, weather, agro, {render: false}); // calcule le fil pour l’assistant, sans l’afficher
+    root.innerHTML = `<div class="story-card"><div class="story-head"><div><h2>${escapeHtml(brief.title)}</h2>${meta ? `<small class="story-meta">${escapeHtml(meta)}</small>` : ''}</div>${canSpeak() ? `<button type="button" class="button secondary story-listen" data-story="listen" aria-pressed="${speaking}" aria-label="${speaking ? 'Arrêter la lecture du briefing' : 'Écouter le briefing'}">${speaking ? STOP : SPEAKER}<span>${speaking ? 'Arrêter' : 'Écouter'}</span></button>` : ''}</div><ul class="story-list">${brief.sentences.map(sentenceHtml).join('')}</ul>${brief.indicative ? '<p class="story-note">Créneaux indicatifs, calculés sur les seuils météo de l’application : à confirmer sur le terrain. Ce n’est pas une autorisation réglementaire de traitement.</p>' : ''}</div>`;
   }
 
   // Carte Météo sans prévision : une ligne compacte plutôt qu’un grand bloc vide.

@@ -50,3 +50,5 @@
 .map-popup-actions button.danger{background:var(--danger)}
 .parcel-popup button:focus-visible,.rpg-popup button:focus-visible,.map-popup-actions button:focus-visible{outline:3px solid var(--warning)}
 }
+/* Chargement RPG : la progression s’affiche dans la feuille Couches quand elle est ouverte ; sinon l’indicateur reste sur la carte. */
+@layer features{html:has(#modal-root.has-modal #map-layer-form) .activity-progress{display:none!important}}

@@ -18,7 +18,7 @@ export function createPublicWorksUI({store,state,modal,closeModal,toast,confirmD
   const name=(type,id)=>active(type).find(row=>row.id===id)?.[type==='clients'?'name':'nom']||'—';
   const options=(type,selected,empty)=>`<option value="">${esc(empty)}</option>${active(type).map(row=>`<option value="${esc(row.id)}" ${row.id===selected?'selected':''}>${esc(row[type==='clients'?'name':'nom'])}</option>`).join('')}${selected&&!active(type).some(row=>row.id===selected)?`<option value="${esc(selected)}" selected>Élément indisponible — à remplacer</option>`:''}`;
   const bind=(selector,callback)=>$(selector)?.addEventListener('click',callback);
-  let filters={status:'',clientId:'',equipmentId:'',query:''},dayUI=null;
+  const filters={status:'',clientId:'',equipmentId:'',query:''};let dayUI=null;
   // n° 20 : écran « Fin de journée » chargé seulement à la première ouverture.
   const day=async run=>{try{dayUI??=(await import('./public-works-day-ui.js')).createPublicWorksDayUI({store,state,modal,closeModal,toast,onDone:openDetail});await run(dayUI);}catch(error){toast(error?.message||'Écran indisponible hors connexion.','error');}};
   const writable=id=>!store.writeGuard||store.writeGuard({entity:'chantiers',action:'update',entityId:id});

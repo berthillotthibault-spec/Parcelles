@@ -44,7 +44,7 @@ export function createWhatsNewUI({store, modal, closeModal, toast, buildId, open
   }
   async function open() {
     const prefs = store.snapshot().preferences || {};
-    let entries = entriesSince(await catalog(), prefs.lastSeenBuild && prefs.lastSeenBuild !== buildId ? prefs.lastSeenBuild : '', buildId);
+    const entries = entriesSince(await catalog(), prefs.lastSeenBuild && prefs.lastSeenBuild !== buildId ? prefs.lastSeenBuild : '', buildId);
     if (!entries.length) { toast('Aucune nouveauté à afficher.'); return; }
     if (writable() && prefs.lastSeenBuild !== buildId) await store.setPreferences({lastSeenBuild: buildId});
     sheet(entries);

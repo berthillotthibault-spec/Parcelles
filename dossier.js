@@ -194,16 +194,26 @@ function historySvg(history,{width=560,height=220}={}){
 }
 
 // ---------- Gabarit d’impression A4 partagé ----------
-export function printCss({assetBase='',footer='',cover=true}={}){
-  const font=(fam,file)=>assetBase?`@font-face{font-family:'${fam}';font-weight:${fam==='Instrument Sans'?'400 700':'400'};font-display:swap;src:url('${assetBase}${file}') format('woff2')}`:'';
+// Style B « Plein champ » : aucun texte serif dans les impressions. Le style se lit sur <html data-style>
+// au moment de la génération ; hors navigateur, il vaut « terroir ». Les factures n'activent pas `champ` :
+// elles gardent leur modèle.
+export const printStyleChamp=()=>{try{return globalThis.document?.documentElement?.dataset?.style==='champ';}catch{return false;}};
+const PRINT_DISPLAY={terroir:"'Instrument Serif',Georgia,'Times New Roman',serif",champ:"'Space Grotesk','Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif"};
+const PRINT_KPI={terroir:"'Instrument Serif',Georgia,serif",champ:"'IBM Plex Mono',ui-monospace,Menlo,Consolas,monospace"};
+export function printCss({assetBase='',footer='',cover=true,champ=false}={}){
+  const font=(fam,file,weight)=>assetBase?`@font-face{font-family:'${fam}';font-weight:${weight};font-display:swap;src:url('${assetBase}${file}') format('woff2')}`:'';
+  const style=champ?'champ':'terroir';
+  const faces=champ
+    ?`${font('Instrument Sans','instrument-sans-latin.woff2','400 700')}${font('Space Grotesk','space-grotesk-latin-500.woff2','500')}${font('Space Grotesk','space-grotesk-latin-700.woff2','700')}${font('IBM Plex Mono','ibm-plex-mono-latin-500.woff2','500')}`
+    :`${font('Instrument Sans','instrument-sans-latin.woff2','400 700')}${font('Instrument Serif','instrument-serif-latin.woff2','400')}`;
   // Chaîne CSS : tout caractère hors lettres, chiffres et ponctuation inoffensive est échappé (\HH ),
   // pour qu’aucune donnée saisie (« </style> », guillemet, antislash) ne sorte de la feuille de style.
   const foot=cssString(String(footer).replace(/\s+/g,' '));
-  return`${font('Instrument Sans','instrument-sans-latin.woff2')}${font('Instrument Serif','instrument-serif-latin.woff2')}
-:root{--ink:#172019;--muted:#59625b;--rule:#d9d4c7;--soft:#f1ece0;--brand:#2f6b4a;--cream:#f6f1e6;--paper:#fffdf8}
+  return`${faces}
+:root{--ink:#172019;--muted:#59625b;--rule:#d9d4c7;--soft:#f1ece0;--brand:#2f6b4a;--cream:#f6f1e6;--paper:#fffdf8;--print-display:${PRINT_DISPLAY[style]};--print-kpi:${PRINT_KPI[style]}}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--cream);color:var(--ink);font:400 10.5pt/1.45 'Instrument Sans',system-ui,-apple-system,'Segoe UI',sans-serif;font-variant-numeric:tabular-nums}
-h1,h2,h3{font-family:'Instrument Serif',Georgia,'Times New Roman',serif;font-weight:400;color:var(--ink);margin:0 0 .4em;line-height:1.1}
+h1,h2,h3{font-family:var(--print-display);font-weight:400;color:var(--ink);margin:0 0 .4em;line-height:1.1}
 h1{font-size:30pt}h2{font-size:20pt;border-bottom:1px solid var(--rule);padding-bottom:6px;margin-bottom:14px}h3{font-size:13.5pt;margin-top:16px}
 p{margin:0 0 .6em}.muted{color:var(--muted)}small{font-size:8.5pt}
 .dz-toolbar{position:sticky;top:0;z-index:2;display:flex;gap:10px;justify-content:center;flex-wrap:wrap;padding:10px 16px;background:rgba(246,241,230,.94);border-bottom:1px solid var(--rule)}
@@ -219,7 +229,7 @@ td.n,th.n{text-align:right;white-space:nowrap}tfoot td{font-weight:600;border-to
 tr,figure,.dz-kpis,.dz-note,.dz-sign{break-inside:avoid}
 .dz-kpis{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:12px 0 16px}
 .dz-kpi{padding:10px 12px;border:1px solid var(--rule);border-radius:10px;background:#fff}
-.dz-kpi strong{display:block;font:400 17pt/1.1 'Instrument Serif',Georgia,serif}.dz-kpi span{color:var(--muted);font-size:8.5pt}
+.dz-kpi strong{display:block;font:400 17pt/1.1 var(--print-kpi)}.dz-kpi span{color:var(--muted);font-size:8.5pt}
 .dz-neg{color:#9b3b2e}
 figure{margin:6px 0 14px}figcaption{color:var(--muted);font-size:8.5pt;margin-top:4px}
 .dz-chart,.dz-map{display:block;width:100%;height:auto}.dz-map{max-height:78mm;background:#f4efe3;border-radius:8px}.dz-t{font:9px 'Instrument Sans',system-ui,sans-serif;fill:#172019}.dz-small{font-size:8px;fill:#59625b}.dz-num{font-variant-numeric:tabular-nums}
@@ -227,7 +237,7 @@ figure{margin:6px 0 14px}figcaption{color:var(--muted);font-size:8.5pt;margin-to
 .dz-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin:6px 0 0;padding:0;list-style:none;font-size:8.5pt}.dz-legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 .dz-cover .dz-body{display:flex;flex-direction:column;gap:14px}
 .dz-eyebrow{font-size:9pt;letter-spacing:.14em;text-transform:uppercase;color:var(--brand);font-weight:600}
-.dz-cover h1{font-size:40pt;margin-top:6mm}.dz-cover .dz-sub{font:400 17pt/1.2 'Instrument Serif',Georgia,serif;color:var(--muted)}
+.dz-cover h1{font-size:40pt;margin-top:6mm}.dz-cover .dz-sub{font:400 17pt/1.2 var(--print-display);color:var(--muted)}
 .dz-toc{counter-reset:toc;list-style:none;padding:0;margin:0;columns:2;column-gap:24px;font-size:10pt}.dz-toc li{counter-increment:toc;padding:3px 0;break-inside:avoid}.dz-toc li::before{content:counter(toc) ". ";color:var(--brand);font-weight:600}
 .dz-sign{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}.dz-sign div{border:1px solid var(--rule);border-radius:10px;padding:10px 12px;min-height:34mm}
 .dz-tag{display:inline-block;padding:1px 7px;border-radius:999px;background:var(--soft);font-size:8pt;color:var(--muted)}
@@ -243,7 +253,7 @@ export const cssString=v=>String(v).replace(/[^\p{L}\p{N} .,·'()-]/gu,c=>`\\${c
 export const PRINT_SCRIPT="document.getElementById('print').addEventListener('click',function(){print()})";
 export const PRINT_SCRIPT_HASH='sha256-/i5oqxcyR+h/bHgxLIWfFoAU+jl+x0U7UDT9iaBpebI=';
 export function printDocument({title,css,body}){
-  return`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src '${PRINT_SCRIPT_HASH}'; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${css}</style></head><body><div class="dz-toolbar"><button type="button" id="print">Imprimer / PDF</button></div>${body}<script>${PRINT_SCRIPT}<\/script></body></html>`;
+  return`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="script-src '${PRINT_SCRIPT_HASH}'; object-src 'none'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>${css}</style></head><body><div class="dz-toolbar"><button type="button" id="print">Imprimer / PDF</button></div>${body}<script>${PRINT_SCRIPT}</script></body></html>`;
 }
 
 // ---------- Sections ----------
@@ -330,5 +340,5 @@ ${map?`<figure>${map}<ul class="dz-legend">${legend}</ul><figcaption>Parcellaire
 <h3>Sommaire</h3><ol class="dz-toc">${m.sections.map(id=>`<li>${esc(sectionLabel(id))}</li>`).join('')}</ol>
 <p class="muted"><small>Généré le ${esc(longDate(m.generatedAt))} par Parcelles, hors connexion, à partir des données saisies. Montants indicatifs.</small></p></div>${foot(1)}</section>`;
   const pages=m.sections.map((id,i)=>`<section class="page" id="dz-${id}" aria-labelledby="dz-h-${id}"><div class="dz-body"><h2 id="dz-h-${id}">${i+1}. ${esc(sectionLabel(id))}</h2>${SECTION_RENDER[id](m)}</div>${foot(i+2)}</section>`).join('');
-  return printDocument({title:`Dossier de campagne ${m.campaign} · ${m.farm.name}`,css:printCss({assetBase,footer}),body:cover+pages});
+  return printDocument({title:`Dossier de campagne ${m.campaign} · ${m.farm.name}`,css:printCss({assetBase,footer,champ:printStyleChamp()}),body:cover+pages});
 }

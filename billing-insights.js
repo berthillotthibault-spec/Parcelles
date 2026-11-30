@@ -162,7 +162,6 @@ const UNIT_WORDS=[[/^(h|hr?s?|heures?)$/,'h'],[/^(ha|hectares?)$/,'ha'],[/^(t|to
 const unitOf=w=>{const n=normalize(w).replace(/ /g,'');if(w==='m³')return'm³';if(w==='m²')return'm²';const hit=UNIT_WORDS.find(([re])=>re.test(n));return hit?hit[1]:null;};
 const DOC_WORDS=[[/^devis$/,'devis'],[/^(facture|fact)$/,'facture'],[/^avoir$/,'avoir'],[/^acompte$/,'acompte'],[/^(proforma|pro-forma)$/,'proforma']];
 const numberOf=s=>{const n=Number(String(s).replace(/\s/g,'').replace(',','.'));return Number.isFinite(n)?n:null;};
-const PRICE_RE=/(?:^|\s)(?:à|a|@|pour|x|:)?\s*(\d{1,3}(?:[\s  ]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)\s*(?:€|euros?|eur)\s*(?:\/\s*([a-zA-Zéèêàâîôûç³²]+))?\s*(ht|ttc)?\s*$/i;
 const VAT_RE=/\b(?:tva\s*(?:à\s*)?(\d+(?:[.,]\d+)?)\s*%?|(\d+(?:[.,]\d+)?)\s*%\s*(?:de\s*)?tva\b)/i;
 // ---------- Taux de TVA proposé ----------
 // Règles détaillées dans vat-advisor.js (opérations de façon, services au taux normal, travaux forestiers,
@@ -270,7 +269,7 @@ function guessClientQuery(text){
  * quantité après la désignation (« fauchage 10 ha ») et taux de TVA proposé selon la nature de la ligne.
  */
 export function parseQuickEntry(input,state=null){
-  const warnings=[];let src=wordsToNumbers(String(input||'').replace(/[\r\n]+/g,' ; ').replace(/\s+/g,' ').trim());let rest=src,docType=null;
+  const warnings=[];const src=wordsToNumbers(String(input||'').replace(/[\r\n]+/g,' ; ').replace(/\s+/g,' ').trim());let rest=src,docType=null;
   const first=rest.split(' ')[0]||'';const dt=DOC_WORDS.find(([re])=>re.test(normalize(first)));if(dt){docType=dt[1];rest=rest.slice(first.length).trim();}
   if(/^pro forma\b/i.test(rest)){docType='proforma';rest=rest.slice(8).trim();}
   if(!docType){const any=rest.match(/\b(devis|facture|avoir|acompte|proforma)\b/i);if(any&&any.index<=40){const d=DOC_WORDS.find(([re])=>re.test(normalize(any[1])));if(d){docType=d[1];rest=(rest.slice(0,any.index)+rest.slice(any.index+any[0].length)).replace(/\s+/g,' ').trim();}}}

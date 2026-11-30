@@ -34,8 +34,6 @@ const REQUIRED_ASSETS = [
 ];
 
 function sameOriginUrl(path){return new URL(path, location.href).href;}
-function sessionGet(key,fallback=''){try{return sessionStorage.getItem(key)??fallback;}catch{return fallback;}}
-function sessionSet(key,value){try{sessionStorage.setItem(key,String(value));return true;}catch{return false;}}
 function sessionRemove(key){try{sessionStorage.removeItem(key);return true;}catch{return false;}}
 function timeoutSignal(ms){
   const controller=new AbortController();

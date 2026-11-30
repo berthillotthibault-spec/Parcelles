@@ -9,7 +9,7 @@ export const DEFAULT_RULES={minYield:.01,maxYield:25,maxSpeed:25,spikes:true};
 const key=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 export function parseYieldCsv(text){
   const input=String(text).replace(/^\uFEFF/,'');if(!input.trim())throw Error('CSV vide.');
-  const counts={';':0,',':0,'\t':0};let inQuote=false;for(let i=0;i<input.length;i++){const ch=input[i];if(ch==='\"'){if(inQuote&&input[i+1]==='\"')i++;else inQuote=!inQuote;}else if(!inQuote){if(ch==='\n'||ch==='\r')break;if(ch in counts)counts[ch]++;}}const separator=Object.keys(counts).sort((a,b)=>counts[b]-counts[a])[0];
+  const counts={';':0,',':0,'\t':0};let inQuote=false;for(let i=0;i<input.length;i++){const ch=input[i];if(ch==='"'){if(inQuote&&input[i+1]==='"')i++;else inQuote=!inQuote;}else if(!inQuote){if(ch==='\n'||ch==='\r')break;if(ch in counts)counts[ch]++;}}const separator=Object.keys(counts).sort((a,b)=>counts[b]-counts[a])[0];
   let field='',row=[],quoted=false,closed=false;const matrix=[];
   const endField=()=>{row.push(field);field='';closed=false;};
   const endRow=()=>{endField();if(row.some(v=>v.trim()))matrix.push(row);row=[];if(matrix.length>YIELD_LIMIT+1)throw Error(`Maximum ${YIELD_LIMIT} points par import.`);};

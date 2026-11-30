@@ -80,7 +80,7 @@ export function appendTrack(track=[],points=[],limits={}){
 }
 
 const heading=(a,b)=>Math.atan2(b[0]-a[0],b[1]-a[1]);
-const angleDiff=(a,b)=>{let d=Math.abs(a-b)%(2*Math.PI);return d>Math.PI?2*Math.PI-d:d;};
+const angleDiff=(a,b)=>{const d=Math.abs(a-b)%(2*Math.PI);return d>Math.PI?2*Math.PI-d:d;};
 
 // Découpe la trace en passages : virage marqué ou interruption longue.
 export function splitPasses(points=[],limits={}){

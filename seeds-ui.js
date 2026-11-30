@@ -10,7 +10,6 @@ const FIELDS=['seedVariety','seedDensity','seedDensityUnit','seedTgw','seedLot',
 const dayLabel=doy=>{if(doy===null)return'—';const d=new Date(Date.UTC(2025,0,doy));return d.toLocaleDateString('fr-FR',{day:'numeric',month:'short',timeZone:'UTC'});};
 
 export function createSeedsUI({store,modal,toast}){
-  const $=s=>document.querySelector(s);
   const data=()=>store.snapshot();
   let filter='';
 

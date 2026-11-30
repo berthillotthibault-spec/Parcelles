@@ -4,7 +4,7 @@
 // un vrai PDF vectoriel (pdf-lite) pour le partage sur téléphone, où l’impression d’iframe est inopérante.
 import {escapeHtml as e,formatNumber,geometryAreaHa,localDate,toNumber} from './utils.js';
 import {baseLayerDefinition} from './basemaps.js';
-import {printCss} from './dossier.js';
+import {printCss,printStyleChamp} from './dossier.js';
 import {PdfDoc,hexColor,mm,textWidth} from './pdf-lite.js';
 
 // Dimensions en millimètres : page A4 paysage, marges de 8 mm, carte à gauche, cartouche à droite.
@@ -152,7 +152,7 @@ function tableHtml(rows,compact){
   return`<table class="fp-table${compact?' is-compact':''}"><thead><tr><th class="n">N°</th><th>Parcelle</th><th>Culture</th>${compact?'':'<th>Commune</th>'}<th class="n">Surface</th></tr></thead><tbody>${rows.map(r=>`<tr><td class="n">${r.n}</td><td><i class="fp-sw" style="background:${e(r.color)}"></i>${e(r.name)}${r.shape?'':' <span class="fp-tag">hors carte</span>'}</td><td>${e(r.culture||'—')}</td>${compact?'':`<td>${e(r.commune||'—')}</td>`}<td class="n">${ha(r.ha)}</td></tr>`).join('')}</tbody></table>`;
 }
 export function farmPlanCss(assetBase=''){
-  return printCss({assetBase,footer:'',cover:false})+`
+  return printCss({assetBase,footer:'',cover:false,champ:printStyleChamp()})+`
 @page{size:A4 landscape;margin:8mm;@bottom-left{content:none}@bottom-right{content:none}}
 body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .page.fp-page{width:297mm;min-height:210mm;padding:8mm}
@@ -163,7 +163,7 @@ body{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .fp-sc{font:600 2.4px 'Instrument Sans',system-ui,sans-serif;fill:#111}.fp-n{font:700 3px 'Instrument Sans',system-ui,sans-serif;fill:#111}
 .fp-side{display:flex;flex-direction:column;gap:2.2mm;min-width:0;overflow:hidden;font-size:8.5pt}
 .fp-side h1{font-size:19pt;margin:0}.fp-side h2{font-size:12pt;margin:1mm 0 0;padding-bottom:1mm}
-.fp-sub{font:400 12pt/1.15 'Instrument Serif',Georgia,serif;color:var(--muted);margin:0}
+.fp-sub{font:400 12pt/1.15 var(--print-display);color:var(--muted);margin:0}
 .fp-meta{display:grid;grid-template-columns:auto 1fr;gap:.6mm 3mm;margin:0;font-size:8pt}.fp-meta dt{color:var(--muted)}.fp-meta dd{margin:0;font-weight:600}
 .fp-legend{list-style:none;margin:0;padding:0;display:grid;gap:1mm;font-size:8.5pt}.fp-legend li{display:grid;grid-template-columns:4mm minmax(0,1fr) auto;gap:2mm;align-items:center}.fp-legend b{font-weight:600;white-space:nowrap}
 .fp-legend i,.fp-sw{display:inline-block;width:3.6mm;height:3.6mm;border-radius:.8mm;border:.2mm solid rgba(0,0,0,.45)}.fp-sw{width:2.6mm;height:2.6mm;margin-right:1.5mm;vertical-align:-.3mm}
@@ -182,7 +182,7 @@ export function farmPlanHtml(m,{assetBase=''}={}){
   const notes=[after?'Tableau des parcelles en page suivante.':'',m.totals.offMap?`${plural(m.totals.offMap,'parcelle sans contour','parcelles sans contour')} : dans le tableau, pas sur la carte.`:'','Surfaces déclarées, ou calculées depuis le contour. Document indicatif, sans valeur de bornage.',m.attribution?`Fond ${m.attribution}.`:''].filter(Boolean);
   const side=`<aside class="fp-side"><p class="dz-eyebrow">Plan de l’exploitation</p><h1>${e(m.farmName)}</h1>${m.campaign?`<p class="fp-sub">Campagne ${e(m.campaign)}</p>`:''}<dl class="fp-meta">${meta.map(([k,v])=>`<dt>${e(k)}</dt><dd>${e(v)}</dd>`).join('')}</dl><h2>Légende</h2>${legend}${inline?`<h2>Parcelles</h2>${tableHtml(m.rows,true)}`:''}<p class="fp-note">${notes.map(e).join('<br>')}</p></aside>`;
   const body=`<main class="page fp-page"><div class="fp-sheet"><figure style="margin:0">${mapSvg(m)}</figure>${side}</div></main>${after?`<main class="page fp-page fp-table-page"><h2>Tableau des parcelles · ${e(m.farmName)}</h2>${tableHtml(m.rows,false)}<p class="muted"><small>${e(`Total : ${plural(m.totals.count,'parcelle','parcelles')} · ${ha(m.totals.ha)} · plan du ${dateOf(m.date)}`)}</small></p></main>`:''}`;
-  return`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(planTitle(m))}</title><style>${farmPlanCss(assetBase)}</style></head><body><div class="dz-toolbar"><button type="button" id="print">Imprimer / PDF</button></div>${body}<script>document.getElementById('print').addEventListener('click',function(){print()})<\/script></body></html>`;
+  return`<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${e(planTitle(m))}</title><style>${farmPlanCss(assetBase)}</style></head><body><div class="dz-toolbar"><button type="button" id="print">Imprimer / PDF</button></div>${body}<script>document.getElementById('print').addEventListener('click',function(){print()})</script></body></html>`;
 }
 
 // ---------- PDF vectoriel (partage sur téléphone) ----------

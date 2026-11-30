@@ -3,7 +3,7 @@
 import {escapeHtml as e,localDate} from './utils.js';
 import {validateForm} from './form-chips-ui.js';
 import {farmRecords,saveFarmRecord} from './farm-records.js';
-import {printCss,printDocument} from './dossier.js';
+import {printCss,printDocument,printStyleChamp} from './dossier.js';
 import {qrSvg} from './qr.js';
 import {appBaseUrl} from './qr-labels.js';
 import {toTonnes} from './sales.js';
@@ -59,7 +59,7 @@ ${s.darIssues?`<p><strong>${s.darIssues} traitement(s) appliqué(s) avant l’ex
 <h2>Semences</h2>${table(['Date','Produit','Variété','Dose'],s.seeds.map(x=>[e(localDate(x.work.date)),e(x.product),e(x.variety||'—'),dose(x)]))}
 <h2>Ventes et mouvements de stock</h2>${table(['Date','Acheteur','Quantité'],s.sales.map(x=>[e(localDate(x.date)),e(x.buyer||'—'),`${e(n2.format(x.quantity))} ${e(lot.unit||'t')}`]))}
 <p class="muted">Liens déduits de la parcelle et de la campagne ${e(s.campaign||'')} : ils ne prouvent pas l’appartenance de chaque intrant au lot. ${e(s.disclaimer)} DAR issu des fiches produit saisies (indicatif).</p>`;
-  const css=printCss({assetBase:base,footer:`Lot ${lot.code||''}`,cover:false})+'.kpis{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 16px}.kpi{padding:10px 14px;border:1px solid var(--rule);border-radius:10px;background:#fff;break-inside:avoid}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--rule);font-size:9pt}';
+  const css=printCss({assetBase:base,footer:`Lot ${lot.code||''}`,cover:false,champ:printStyleChamp()})+'.kpis{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0 16px}.kpi{padding:10px 14px;border:1px solid var(--rule);border-radius:10px;background:#fff;break-inside:avoid}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:4px 6px;border-bottom:1px solid var(--rule);font-size:9pt}';
   return printDocument({title:`Traçabilité lot ${lot.code||''}`,css,body:`<main class="page"><div class="dz-body">${body}</div></main>`});
 }
 

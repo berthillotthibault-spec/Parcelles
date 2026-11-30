@@ -100,7 +100,7 @@ class PdfPage{
   text(str,x,y,{font='helv',size=10,color='#000000',align='left',angle=0,spacing=0,alpha=1}={}){
     const bytes=winAnsi(str);if(!bytes.length)return 0;
     const f=FONT_KEYS.includes(font)?font:'helv';
-    let w=textWidth(str,f,size)+(spacing?spacing*Math.max(0,bytes.length-1):0);
+    const w=textWidth(str,f,size)+(spacing?spacing*Math.max(0,bytes.length-1):0);
     let tx=x;if(align==='right')tx=x-w;else if(align==='center')tx=x-w/2;
     const Y=this.height-y,fontRef=`/F${FONT_KEYS.indexOf(f)+1} ${fmt(size)} Tf`;
     let pos;

@@ -3,7 +3,7 @@
 import {escapeHtml as e,localDate} from './utils.js';
 import {validateForm} from './form-chips-ui.js';
 import {flowPdf,pdfFile,sharePdf} from './pdf-lite.js';
-import {LEASE_TYPES,leaseTypeLabel,normalizeLease,fermageIndex,validateIndex,parcelRent,rentNotices,leaseReminders,noticePdfBlocks,FERMAGE_INDEX_REFERENCE,REMINDER_MONTHS} from './land.js';
+import {LEASE_TYPES,normalizeLease,fermageIndex,validateIndex,parcelRent,rentNotices,leaseReminders,noticePdfBlocks,FERMAGE_INDEX_REFERENCE,REMINDER_MONTHS} from './land.js';
 
 const n2=new Intl.NumberFormat('fr-FR',{minimumFractionDigits:2,maximumFractionDigits:2});
 const eur=v=>v===null||v===undefined?'—':`${n2.format(v)} €`;

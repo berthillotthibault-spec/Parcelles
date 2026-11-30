@@ -1,13 +1,13 @@
-import {validateForm} from './form-chips-ui.js';import {escapeHtml as e,campaignFor,downloadBlob,geometryCentroid,pointInGeometry,uid} from './utils.js';
+import {validateForm} from './form-chips-ui.js';import {escapeHtml as e,campaignFor} from './utils.js';
 import {active,parcelMemory,campaignIds,replayFeatures,ActivityDetector} from './farm-memory.js';
 import {WEATHER_RULES,weatherWindows,parcelForecast} from './weather-decision.js';
-import {campaignProgress,weeklyLoad,proposePlan,proposeConstrainedPlan} from './farm-planner.js';
+import {campaignProgress,weeklyLoad,proposeConstrainedPlan} from './farm-planner.js';
 import {isPending,localDay} from './home-priorities.js';
 const fmt=v=>typeof v==='number'&&Number.isFinite(v)?v.toLocaleString('fr-FR',{maximumFractionDigits:2}):'Non renseigné';
 const button=(action,label,attributes='')=>`<button type="button" class="button secondary" data-farm="${action}" ${attributes}>${label}</button>`;
 const list=items=>items.map(s=>`<p>${e(s)}</p>`).join('');
 export function createFarmUI(host){
- const {store,map,modal,closeModal,openWork,openObservation,showMap,weather}=host;let parcelId=null,localWeather=null,watchId=null,followScope=null,requestId=0;const detector=new ActivityDetector();
+ const {store,map,modal,closeModal,openWork,showMap,weather}=host;let parcelId=null,localWeather=null,watchId=null,followScope=null,requestId=0;const detector=new ActivityDetector();
  const data=()=>store.snapshot(),parcel=()=>active(data(),'parcelles').find(p=>p.id===parcelId)||active(data(),'parcelles')[0];
  const show=(title,body,footer='')=>modal(title,'Pilotage supervisé · vous validez les actions.',`<div id="farm-panel">${body}<p id="farm-message" role="status"></p></div>`,`${footer}${button('home','Retour au pilotage')}<button class="button secondary" data-action="close-modal">Fermer</button>`,'large');
  const context=()=>{const scope=store.workspaceContext().key,user=host.sync.user?.uid;const guard=()=>{if(scope!==store.workspaceContext().key||user!==host.sync.user?.uid)throw Error('Compte ou exploitation changé : rouvrez cette action.');};const scoped=new Proxy(store,{get(target,key){const value=target[key];return typeof value==='function'?(...args)=>{guard();return value.apply(target,args);}:value;}});return{guard,host:{...host,store:scoped},show:(...args)=>{guard();return show(...args);},button,fmt,data:()=>{guard();return data();},parcel:()=>{guard();return parcel();},localWeather:()=>localWeather||weather(),setParcel:id=>parcelId=id};};

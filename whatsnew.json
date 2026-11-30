@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "10.41.1",
+      "date": "2026-11-30",
+      "title": "Corrections après la refonte",
+      "items": [
+        "Accueil allégé : l’encadré satellite « À vérifier » et la section « À décider » sont retirés.",
+        "Aperçu de facture : la feuille tient entière sur le téléphone, totaux compris.",
+        "Parcelles PAC/RPG : le chargement continue quand on ferme la feuille Couches.",
+        "Troupeau (registre, import, atelier bovin) refait ; barre du bas identique dans Gestion."
+      ]
+    },
+    {
       "version": "10.41.0",
       "date": "2026-11-29",
       "title": "Deux styles visuels",

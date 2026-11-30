@@ -1,5 +1,16 @@
 # Changelog
 
+## 10.41.1 · retours après la refonte — 2026-11-30
+
+- Mise à jour plus sûre : le téléphone ne peut plus garder un ancien fichier de l’application à côté des nouveaux juste après une publication (écrans mélangés, ancienne météo).
+- Accueil : l’encadré « Satellite · À vérifier » et la section « À décider » sont retirés. Les signaux satellite restent dans la fiche parcelle, le panneau Satellite de la carte et l’appli Satellite.
+- Accueil, style Terroir : le bloc « Portance » est de nouveau lisible.
+- Facture en brouillon : la feuille tient entière dans l’écran du téléphone ; le tableau et les totaux restent dans la feuille, à la même échelle que le reste.
+- Gestion : la barre du bas garde le même style sur la page Trésorerie que sur l’accueil de l’appli.
+- Carte › Couches › Parcelles PAC/RPG : fermer la feuille ne coupe plus le chargement, qui continue jusqu’au bout avec sa progression visible sur la carte ; la progression n’apparaît plus en double derrière la feuille.
+- Troupeau : « Registre complet », « Import » et « Atelier bovin » (achats et ventes) refaits dans les deux styles, en page entière.
+- Plein champ : le dossier et le plan de ferme imprimés n’utilisent plus de police serif. Les factures gardent la police de leur modèle.
+
 ## 10.41.0 · deux styles visuels, écrans refaits (refonte, étape 2) — 2026-11-29
 
 - Nouveau réglage « Style visuel » (Réglages › Affichage) : « Terroir épuré + » (par défaut, clair ou sombre selon le thème) ou « Plein champ » (toujours sombre, textes et cibles plus grands). Le choix est mémorisé sur l’appareil et ne touche à aucune donnée.

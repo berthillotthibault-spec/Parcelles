@@ -16,7 +16,7 @@ export function createSimulatorUI({modal,state,role=()=>'owner'}){
   const $=s=>document.querySelector(s);
   function open({campaign,culture=''}={}){
     const data=state(),cultures=[...new Set((data.parcelles||[]).filter(p=>!p.deletedAt&&!p.archived).map(p=>p.culture||'Non renseignée'))].sort((a,b)=>a.localeCompare(b,'fr'));
-    let base=simulationBase(data,{campaign,culture});const hyp={yieldPct:0,pricePct:0,fertPct:0,gnrPrice:base.gnrPrice};
+    const base=simulationBase(data,{campaign,culture});const hyp={yieldPct:0,pricePct:0,fertPct:0,gnrPrice:base.gnrPrice};
     const slider=(name,label,[lo,hi],step,unit,value)=>`<label class="sim-slider"><span>${e(label)} <output data-out="${name}">${e(unit==='€/L'?`${n2.format(value)} €/L`:`${signed(value)} %`)}</output></span><input type="range" name="${name}" min="${lo}" max="${hi}" step="${step}" value="${value}" aria-label="${e(label)}"></label>`;
     const rotation=compareRotationChoices(data,{campaign:base.campaign});
     // Trésorerie : prévisionnel calculé une fois, l'écart simulé y est ajouté à chaque mouvement de curseur.

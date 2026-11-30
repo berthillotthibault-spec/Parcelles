@@ -15,7 +15,7 @@ export function vatFromSiren(siren) {
 export function companySearchUrl(query, {perPage = 8} = {}) {
   let q = clean(query); if (q.length < 2) return null;
   const params = new URLSearchParams({per_page: String(perPage), page: '1'});
-  const compact = q.replace(/[\s.\-]/g, '').replace(/^FR\d{2}(?=\d{9}$)/i, '');
+  const compact = q.replace(/[\s.-]/g, '').replace(/^FR\d{2}(?=\d{9}$)/i, '');
   if (/^\d{9}$|^\d{14}$/.test(compact)) q = compact;
   else {
     const cp = q.match(/\b(\d{5})\b/);
@@ -42,7 +42,7 @@ export function legalFormOf(code, name = '') {
 /** Exploitant agricole probable d'après l'activité principale (NAF) ou la forme juridique (GAEC, EARL, SCEA). */
 export function farmerLikely({activity = '', legalForm = ''} = {}) { return agriculturalActivity(activity) || FARM_FORMS.has(String(legalForm || '').toUpperCase()); }
 
-const title = s => clean(s).toLowerCase().replace(/(^|[\s'’\-])([a-zàâçéèêëîïôûùüÿ])/g, (m, a, b) => a + b.toUpperCase());
+const title = s => clean(s).toLowerCase().replace(/(^|[\s'’-])([a-zàâçéèêëîïôûùüÿ])/g, (m, a, b) => a + b.toUpperCase());
 /** Réponse de l'API → propositions de fiche client (champs de clientBillingValues). */
 export function parseCompanyResults(payload) {
   return (Array.isArray(payload?.results) ? payload.results : []).map(r => {

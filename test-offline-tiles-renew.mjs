@@ -199,7 +199,7 @@ test('revue : horloge reculée, la garde de 24 h ne bloque pas indéfiniment',as
 test('revue : sw sert la tuile en cache même si waitUntil échoue',async()=>{
   const cache=fakeCache(),url='https://data.geopf.fr/wmts?REQUEST=GetTile&TILEMATRIX=14';
   await cache.put(url,tile(Date.now()-40*DAY));
-  let network=0;const {tileResponse}=loadSw({cache,fetchImpl:async()=>{network++;return new Response('neuve');}});
+  const {tileResponse}=loadSw({cache,fetchImpl:async()=>{return new Response('neuve');}});
   const response=await tileResponse({url},{waitUntil(){throw new Error('InvalidStateError');}});
   assert.equal(await response.text(),'old');
 });

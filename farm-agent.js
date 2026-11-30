@@ -1,4 +1,4 @@
-import {active,completed,parcelMemory} from './farm-memory.js';import {normalize,campaignFor} from './utils.js';import {isPending,agendaDate,localDay} from './home-priorities.js';
+import {active,completed,parcelMemory} from './farm-memory.js';import {normalize} from './utils.js';import {isPending,agendaDate,localDay} from './home-priorities.js';
 const open=(section,label,extra={})=>({type:'open_farm',label,payload:{section,...extra}});
 export function answerFarmQuestion(question,state,context={}){const q=normalize(question),works=active(state,'interventions'),parcels=active(state,'parcelles'),named=parcels.find(p=>normalize(p.nom)&&q.includes(normalize(p.nom)))||parcels.find(p=>p.id===context.currentParcelId);const reply=(intent,answer,actions=[])=>({recognized:true,intent,answer,actions});
  // « planifie une fauche sur <parcelle> demain » est une écriture : intelligence.js prépare le create_work.

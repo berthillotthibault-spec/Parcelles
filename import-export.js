@@ -1,4 +1,4 @@
-import {APP_VERSION, BUILD_ID, ENTITY_TYPES, campaignFor, checksum, clone, csvFormulaSafe, escapeHtml, geometryAreaHa, geometryBbox, normalize, pointInGeometry, parseImportDate, toNullableNumber, uid, validateGeometry, validateIntervention, validateParcel} from './utils.js';
+import {APP_VERSION, BUILD_ID, ENTITY_TYPES, campaignFor, checksum, clone, csvFormulaSafe, escapeHtml, geometryBbox, normalize, pointInGeometry, parseImportDate, toNullableNumber, uid, validateGeometry, validateIntervention, validateParcel} from './utils.js';
 import {migrateData, newerSchemaError, normalizeEntity, storedSchemaVersion} from './state.js';
 import {dbfEncoding, parseDbf, parseShpDbf} from './shapefile-fallback.js';
 import {html} from './safe-html.js';
@@ -349,7 +349,7 @@ export async function applyImport(preview,store,strategy='merge'){
   const dynamicParcels=next.parcelles;
   for(const row of parcelsRows){
     const errors=validateParcel(row);if(errors.length){skipped++;continue;}
-    let match=parcelMatch(row,dynamicParcels);
+    const match=parcelMatch(row,dynamicParcels);
     if(match&&strategy==='ignore'){skipped++;continue;}
     const sourceId=match&&strategy==='new'?`${row.sourceId||normalize(row.nom)}_${uid('import').slice(-6)}`:row.sourceId;
     let entity={nom:row.nom,sourceId,surfaceHa:row.surfaceHa,culture:row.culture,commune:row.commune,ilot:row.ilot,exploitant:row.exploitant,status:row.status||match?.status||'À jour',geometry:row.geometry,source:'import',importedAt:timestamp,ownershipType:match?.ownershipType||'own',clientId:match?.clientId||null,notes:match?.notes||'',favorite:match?.favorite||false};

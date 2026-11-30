@@ -15,7 +15,7 @@ import {fuelEntries} from './fuel.js';
 import {isTreatment} from './phyto.js';
 import {isSowingWork} from './seeds.js';
 import {marginModel} from './pilotage.js';
-import {printCss,printDocument} from './dossier.js';
+import {printCss,printDocument,printStyleChamp} from './dossier.js';
 
 // Version de la grille affichée sur l'écran et sur la fiche : à changer à chaque évolution des barèmes.
 export const GREEN_REFERENTIAL=Object.freeze({
@@ -263,5 +263,5 @@ export function greenSheetHtml(r,{farm={},assetBase=''}={}){
 ${tips.length?`<h2>Pistes de progrès</h2><ol>${tips.map(t=>`<li><strong>${e(t.theme)} · ${e(t.label)}</strong> (jusqu’à +${t.gain} point${t.gain>1?'s':''}) : ${e(t.hint)}</li>`).join('')}</ol>`:''}
 <h2>CO2 estimé</h2>${co2}
 <p class="dz-note">${e(ref.note)} ${e(r.inputs.reference.note)}</p></div><footer class="dz-foot"><span>${e(title)}</span><span>Référentiel ${e(ref.version)}</span></footer></section>`;
-  return printDocument({title,css:printCss({assetBase,footer:`Chiffres verts ${r.campaign} · auto-diagnostic, référentiel ${ref.version}`.replace(/[<>\r\n]/g,''),cover:false}),body});
+  return printDocument({title,css:printCss({assetBase,footer:`Chiffres verts ${r.campaign} · auto-diagnostic, référentiel ${ref.version}`.replace(/[<>\r\n]/g,''),cover:false,champ:printStyleChamp()}),body});
 }

@@ -5,7 +5,6 @@ import {readJpegExif,stripJpegMetadata,hasJpegMetadata,choosePhotoLocation,parce
 // Construit un JPEG minimal avec un bloc EXIF (IFD0 -> GPS + Exif), en petit ou grand boutisme.
 function jpegWithExif({le=true,lat=[46,20,24],latRef='N',lon=[5,7,48],lonRef='E',dir=123.4,date='2026:05:12 09:30:00',make='MarqueX'}={}){
   const bytes=[];const w16=v=>le?bytes.push(v&255,v>>8&255):bytes.push(v>>8&255,v&255);const w32=v=>le?bytes.push(v&255,v>>>8&255,v>>>16&255,v>>>24&255):bytes.push(v>>>24&255,v>>>16&255,v>>>8&255,v&255);
-  const extra=[];let extraOffset=0;const data=[];
   // Disposition : en-tête(8) | IFD0 (4 entrées) | IFD Exif (1) | IFD GPS (6) | données
   const ifd0At=8,ifd0Len=2+4*12+4,exifAt=ifd0At+ifd0Len,exifLen=2+12+4,gpsAt=exifAt+exifLen,gpsLen=2+6*12+4;let dataAt=gpsAt+gpsLen;
   const blobs=[];const put=arr=>{const at=dataAt;blobs.push(arr);dataAt+=arr.length;return at;};

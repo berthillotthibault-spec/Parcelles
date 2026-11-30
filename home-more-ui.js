@@ -13,7 +13,8 @@ export const watchTone = value => (TONES.includes(value) ? value : 'track');
 const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 
 // Cible d’ouverture par compteur : une carte repliée, ou « Ce matin » pour les décisions.
-const OPEN_TARGET = {decisions: 'morning-brief', calvings: 'calvings', notifications: 'alerts'};
+// « À décider » retiré de l'accueil : pas de puce ni de tuile vers une section absente.
+const OPEN_TARGET = {calvings: 'calvings', notifications: 'alerts'};
 const CHIP_LABEL = {decisions: 'À décider', calvings: 'Vêlages', notifications: 'Alertes'};
 
 /**
@@ -39,7 +40,6 @@ export const moreSummaryText = n => plural(Math.max(0, Number(n) || 0), 'rubriqu
 export function tileRows({decisions = 0, calvings = 0} = {}) {
   return [
     {label: 'Travail', value: '+1', tone: 'vert', action: 'new-work'},
-    {label: 'À décider', value: String(Number(decisions) || 0), tone: 'paille', open: 'morning-brief'},
     {label: 'Vêlages', value: String(Number(calvings) || 0), tone: 'vert', open: 'calvings'},
   ];
 }

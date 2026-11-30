@@ -6,9 +6,10 @@ import {moreCounts, moreSummaryText, tileRows, watchHtml, chipsHtml, tilesHtml, 
 test('moreCounts : compteurs facultatifs à zéro masqués, « Activité récente » toujours présente', () => {
   const none = moreCounts({decisions: 0, calvings: 0, alerts: 0});
   assert.deepEqual(none.chips.map(c => c.key), ['recent']);
+  // « À décider » n'est plus une puce de l'accueil, même avec des décisions calculées.
   const some = moreCounts({decisions: 7, calvings: 2, alerts: 3, cards: 4});
   assert.deepEqual(some.chips.map(c => [c.label, c.value, c.open]), [
-    ['À décider', 7, 'morning-brief'], ['Vêlages', 2, 'calvings'], ['Alertes', 3, 'alerts'], ['Activité récente', null, 'recent'],
+    ['Vêlages', 2, 'calvings'], ['Alertes', 3, 'alerts'], ['Activité récente', null, 'recent'],
   ]);
   assert.equal(some.rubriques, 4);
 });
@@ -19,14 +20,15 @@ test('moreSummaryText : singulier et pluriel', () => {
   assert.equal(moreSummaryText(-2), '0 rubrique');
 });
 
-test('tileRows : +1 Travail ouvre la saisie, décisions et vêlages ouvrent le repli', () => {
-  const [travail, decider, velages] = tileRows({decisions: 7, calvings: 2});
+test('tileRows : +1 Travail ouvre la saisie, vêlages ouvre le repli, plus de tuile « À décider »', () => {
+  const rows = tileRows({decisions: 7, calvings: 2});
+  const [travail, velages] = rows;
+  assert.equal(rows.length, 2);
+  assert.ok(!rows.some(r => r.label === 'À décider' || r.open === 'morning-brief'));
   assert.equal(travail.action, 'new-work');
   assert.equal(travail.value, '+1');
-  assert.equal(decider.value, '7');
-  assert.equal(decider.open, 'morning-brief');
   assert.equal(velages.open, 'calvings');
-  assert.equal(tileRows()[1].value, '0');
+  assert.equal(velages.value, '2');
 });
 
 test('watchHtml : au plus quatre tuiles et deux lignes, texte échappé', () => {
@@ -57,9 +59,9 @@ test('chipsHtml et tilesHtml : une puce ou tuile par entrée, action ou cible se
   assert.ok(chips.includes('data-home-open="calvings"') && chips.includes('<b>2</b>'));
   assert.ok(!chips.includes('<b></b>'));
   const tiles = String(tilesHtml(tileRows({decisions: 1, calvings: 0})));
-  assert.equal((tiles.match(/class="home-tile"/g) || []).length, 3);
+  assert.equal((tiles.match(/class="home-tile"/g) || []).length, 2);
   assert.ok(tiles.includes('data-action="new-work"'));
-  assert.ok(tiles.includes('data-home-open="morning-brief"'));
+  assert.ok(!tiles.includes('data-home-open="morning-brief"'));
 });
 
 test('FOLD_CARD_IDS : les quatre cartes secondaires existantes', () => {

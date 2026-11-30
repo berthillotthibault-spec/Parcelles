@@ -592,7 +592,7 @@ export class Store{
   // même date de mise à jour), et au plus le temps de la tâche en cours. Un rendu lisait jusqu'à 54 copies complètes.
   // Ne jamais modifier l'objet rendu : il est partagé. globalThis.__PARCELLES_FREEZE_VIEWS le gèle (tests, débogage).
   view(){
-    const meta=this.state?.metadata||{},cached=this._view;
+    const meta=/** @type {{revision?:number,updatedAt?:string}} */(this.state?.metadata||{}),cached=this._view;
     if(cached&&cached.state===this.state&&cached.revision===meta.revision&&cached.updatedAt===meta.updatedAt)return cached.value;
     const value=clone(this.state);
     if(globalThis.__PARCELLES_FREEZE_VIEWS)deepFreeze(value);

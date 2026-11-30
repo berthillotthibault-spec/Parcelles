@@ -93,7 +93,6 @@ export function parcelEconomics(state,parcel,{campaign=campaignFor()}={}){
 }
 
 export function buildPilotage(state,{campaign=campaignFor()}={}){
-  const parcels=active(state,'parcelles').filter(p=>(p.ownershipType||'own')==='own'&&!p.archived);
   // n° 85 — toutes les valeurs viennent de marginModel. margin vaut null quand aucun produit n’est connu.
   const model=marginModel(state,{campaign});
   const rows=model.rows.map(m=>({parcel:m.parcel,...m,grossProduct:m.product,workCosts:m.realized+m.engaged,manualCosts:m.forfait,marginHa:m.margin!==null&&m.area?m.margin/m.area:null,costHa:m.area?m.charges/m.area:null}));

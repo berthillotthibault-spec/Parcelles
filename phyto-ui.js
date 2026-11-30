@@ -2,10 +2,10 @@
 // d'un traitement (dérogation motivée), délai de rentrée sur l'accueil et registre exportable.
 import {registerBodyHtml,registerSummary} from './reglementaire-refonte-registre.js';
 import {chipify,syncChips} from './form-chips-ui.js';
-import {escapeHtml as e,downloadBlob,formatNumber,localDate,toNullableNumber} from './utils.js';
+import {escapeHtml as e,downloadBlob,formatNumber,toNullableNumber} from './utils.js';
 import {
   checkTreatment,isTreatment,phytoSheet,productFor,activeReentries,limitsSnapshot,registerRows,registerCsv,registerHtml,registerCampaigns,
-  DRE_CHOICES,PHYTO_MENTIONS,PHYTO_CATEGORIES,PHYTO_DISCLAIMER,LABEL_REMINDER,LEGAL_WIND_KMH,withdrawalLabel
+  DRE_CHOICES,PHYTO_MENTIONS,PHYTO_CATEGORIES,PHYTO_DISCLAIMER,LABEL_REMINDER,withdrawalLabel
 } from './phyto.js';
 import {workWindow,windowWarnings,windTowardWater,forecastAge,compass,LEGAL_WIND_TEXT} from './spray-window.js';
 

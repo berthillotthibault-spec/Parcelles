@@ -43,5 +43,4 @@ html[data-style="terroir"][data-app="gestion"] .modal select,html[data-style="te
 html[data-style="terroir"][data-app="gestion"] .modal .why-button{position:relative}
 html[data-style="terroir"][data-app="gestion"] .modal .why-button::after{content:"";position:absolute;inset:-12px;border-radius:50%}
 html[data-style="terroir"][data-app="gestion"] .app-return{min-height:48px}
-html[data-style="terroir"][data-app="gestion"] .modal .tr-app-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));flex:1 1 100%;padding:0;border:0;background:transparent;box-shadow:none}
 }

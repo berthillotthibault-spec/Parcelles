@@ -40,7 +40,6 @@ for (const [name, d, bouton] of cases) {
     await page.locator('#modal-root .modal-footer').getByRole('button', {name: bouton}).click(); await page.waitForTimeout(700);
     await page.locator('#modal-root [data-bdoc="client-pick"]').first().click(); await page.waitForTimeout(900);
   }
-  const shots = [];
   // défiler la modale par paliers et mesurer partout
   const res = new Set();
   for (let k = 0; k < 6; k++) {

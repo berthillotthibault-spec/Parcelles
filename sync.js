@@ -278,7 +278,7 @@ export class SyncService{
     const serverReady=Boolean(this.serverTimeAt(0)),transition=serverReady&&serverLast<=0;
     const legacyDocs=await this.collectScoped(data,q=>q.where('updatedAt','>',transition?0:Math.max(0,last-CURSOR_MARGIN_MS)).orderBy('updatedAt','asc').limit(PAGE_SIZE));
     const serverDocs=serverReady?await this.collectScoped(data,q=>q.where('serverUpdatedAt','>',this.serverTimeAt(Math.max(0,serverLast-CURSOR_MARGIN_MS))).orderBy('serverUpdatedAt','asc').limit(PAGE_SIZE)):[];
-    let pulled=0,conflicts=0,merged=0,cursor=last,serverCursor=serverLast;
+    let cursor=last,serverCursor=serverLast;
     for(const doc of legacyDocs)cursor=Math.max(cursor,Number(doc.data()?.updatedAt)||0);
     // Le curseur serveur ne s’appuie que sur la lecture ordonnée par serverUpdatedAt (aucun trou possible).
     for(const doc of serverDocs)serverCursor=Math.max(serverCursor,serverMillis(doc.data()?.serverUpdatedAt)||0);

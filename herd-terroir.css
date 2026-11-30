@@ -37,3 +37,11 @@
 .modal.herd-modal .modal-footer .button{min-height:48px;height:48px}
 .modal.herd-modal .modal-close{min-width:48px;min-height:48px}
 }
+@layer overrides{
+/* Registre, import et Atelier bovin (page herd-page) : recherche, filtres, lots et cases à 48 px au moins ; tableau défilant seul. */
+.modal.herd-page :is(.filter-chip,.compact-select select,.search-field input,.check-row,.list-row.is-button){min-height:48px}
+.modal.herd-page .filter-chip{display:inline-flex;align-items:center;justify-content:center}
+.modal.herd-page .check-row{display:flex;align-items:center;gap:var(--s2);margin:var(--s2) 0}
+.modal.herd-page .check-row input[type=checkbox]{min-height:0;width:24px;height:24px;flex:none}
+.modal.herd-page .table-wrap{overflow-x:auto}
+}

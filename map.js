@@ -3,7 +3,7 @@ import {parcelSituation,localDay} from './home-priorities.js';
 import {parcelGrazingHtml} from './grazing-ui.js';
 import {campaignFor, escapeHtml, formatNumber, geometryCentroid, geometryAreaHa, haversineMeters, normalize, pointInGeometry} from './utils.js';
 import {labelPoint,labelLevel,labelLines,resolveLabelCollisions,parcelDayFlags,animateHighlights,labelFlagClasses,nextWorkText} from './map-labels.js';
-import {legendGroups,legendLine,legendStyle,groupBounds,sortEtatLegend} from './map-legend.js';
+import {legendGroups,legendLine,groupBounds,sortEtatLegend} from './map-legend.js';
 import {syncLocateSlot,renderGrazingPill,grazingPillCount,currentStyle} from './map-refonte-controls.js';
 import {fetchRpgFeatures, rpgFeatureId, rpgCultureLabel} from './rpg.js';
 import {ringError} from './geometry-ops.js';
@@ -22,13 +22,11 @@ const DEFAULT_CENTER=[46.31,4.95];
 const CULTURE_PALETTE=['#287a4a','#4b8f6a','#7a9d44','#b08a32','#7f6bb2','#3f83a8','#bd6f4a','#699b8a','#9a6d3f','#557a9c','#8c7a3f','#a36d8e'];
 // Couleurs de culture de la maquette v3 (table CULT), avant la palette de repli.
 const DESIGN_CULTURE_COLORS=[['prairie temp','#9ccb83'],['prairie','#6fb37a'],['ble','#d9a441'],['colza','#e3d34a'],['mais','#e0873a'],['orge','#c7b06a'],['tournesol','#f0b429'],['jachere','#b3aa9b']];
-const STATUS_COLORS={'a faire':'#d89821','en cours':'#3178c6','termine':'#2f8a57','en retard':'#c33b36','a jour':'#4d8f67'};
 const RPG_STYLE={color:'#805000',weight:2.5,opacity:1,fillColor:'#f6ce59',fillOpacity:.34,dashArray:'6 3'};
 
 export function cultureColor(culture=''){
   const key=normalize(culture);const known=DESIGN_CULTURE_COLORS.find(([prefix])=>key.startsWith(prefix));if(known)return known[1];let hash=0;for(let i=0;i<key.length;i++)hash=(hash*31+key.charCodeAt(i))>>>0;return CULTURE_PALETTE[hash%CULTURE_PALETTE.length];
 }
-function statusColor(status=''){const key=normalize(status);return Object.entries(STATUS_COLORS).find(([k])=>key.includes(k))?.[1]||'#4d8f67';}
 // n° 90 : légende chiffrée des modes coût/marge — classes dans l'ordre des seuils, moyenne €/ha pondérée par la surface.
 function economicLegend(values,parcels,infoFor){const order=new Map(),sums=new Map();for(const p of parcels){const i=infoFor(p);order.set(i.label,i.order??99);const ha=Number(p.surfaceHa)>0?Number(p.surfaceHa):0;if(Number.isFinite(i.value)&&ha>0){const s=sums.get(i.label)||{v:0,ha:0};s.v+=i.value*ha;s.ha+=ha;sums.set(i.label,s);}}values.sort((a,b)=>(order.get(a.label)??99)-(order.get(b.label)??99));for(const g of values){const s=sums.get(g.label);if(s?.ha)g.extra=` · moy. ${new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0}).format(s.v/s.ha)} €/ha`;}}
 function bboxSquare(lat,lon,radiusKm){
@@ -44,7 +42,7 @@ export class ParcelMap{
   constructor({onSelect=null,onToast=null,onPointPlaced=null}={}){
     this.multiple=false;this.selectedIds=new Set();this.situations=new Map();this.onSelect=onSelect;this.onToast=onToast;this.onPointPlaced=onPointPlaced;
     this.map=null;this.layers={};this.baseLayer=null;this.baseLayerName=null;this.lastState={parcelles:[],points:[]};this.selectedId=null;this.watchId=null;this.gpsMarker=null;this.colorMode='culture';this.portance=new Map();this.rpgVisible=false;this.rpgData=null;this.pointPlacementHandler=null;this.polygonDraw=null;this.measure=null;this.followGps=false;this.unavailable=false;
-    this.suspendedPopups=new Map();this.pointMarkers=new Map();this.pointPlacementCancel=null;this.rpgFeatures=new Map();this.rpgLoadController=null;this.rpgLoadSequence=0;
+    this.suspendedPopups=new Map();this.pointMarkers=new Map();this.pointPlacementCancel=null;this.rpgFeatures=new Map();this.rpgLoadController=null;this.rpgLoadSequence=0;this.rpgProgress=null;
   }
 
   init(){
@@ -473,7 +471,7 @@ export class ParcelMap{
   setFollowGps(value){this.followGps=Boolean(value);return this.followGps;}
 
   cancelRpgLoad(){
-    this.rpgLoadSequence++;this.rpgLoadController?.abort();this.rpgLoadController=null;
+    this.rpgLoadSequence++;this.rpgLoadController?.abort();this.rpgLoadController=null;this.rpgProgress=null;
   }
 
   async loadRpgNearby({latitude,longitude,radiusKm=5,year=2024,signal,onProgress}={}){
@@ -483,7 +481,8 @@ export class ParcelMap{
     this.cancelRpgLoad();const sequence=this.rpgLoadSequence,controller=new AbortController();this.rpgLoadController=controller;
     const abort=()=>controller.abort();signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();
     try{
-      const data=await fetchRpgFeatures({geometry:bboxSquare(latitude,longitude,radiusKm),year,signal:controller.signal,onProgress:progress=>{if(sequence===this.rpgLoadSequence&&!controller.signal.aborted)onProgress?.(progress);}});
+      // Progression mémorisée sur la carte : la feuille Couches peut être fermée puis rouverte pendant le chargement.
+      const data=await fetchRpgFeatures({geometry:bboxSquare(latitude,longitude,radiusKm),year,signal:controller.signal,onProgress:progress=>{if(sequence===this.rpgLoadSequence&&!controller.signal.aborted){this.rpgProgress={...progress,year};onProgress?.(progress);}}});
       if(controller.signal.aborted||sequence!==this.rpgLoadSequence)throw new DOMException('Chargement RPG annulé.','AbortError');
       if(data?.type!=='FeatureCollection'||!Array.isArray(data.features))throw new Error('Réponse RPG inattendue.');
       const loadedYear=Number(data.rpg?.year||year),features=new Map(data.features.map(feature=>[rpgFeatureId(feature,{year:loadedYear}),feature]));
@@ -491,9 +490,12 @@ export class ParcelMap{
       const layer=this.createRpgLayer(data,loadedYear);this.replaceRpgLayer(layer);
       this.rpgData=data;this.rpgYear=loadedYear;this.rpgFeatures=features;this.rpgVisible=true;this.setLegend();return features.size;
     }finally{
-      signal?.removeEventListener('abort',abort);if(this.rpgLoadController===controller)this.rpgLoadController=null;
+      signal?.removeEventListener('abort',abort);if(this.rpgLoadController===controller){this.rpgLoadController=null;this.rpgProgress=null;}
     }
   }
+
+  // Chargement RPG en cours (même hors de la feuille Couches) : l'interrupteur et la progression le reflètent.
+  get rpgLoading(){return Boolean(this.rpgLoadController);}
 
   getRpgFeature(id){const feature=this.rpgFeatures.get(String(id));return feature?structuredClone(feature):null;}
   // v8a n° 47 : mise en évidence temporaire d'une zone signalée par la vérification du parcellaire.

@@ -232,6 +232,9 @@ test('Mode gants (n° 21)', async ({page}) => {
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
   await expect(page.locator('body.gloves')).toBeAttached();
   await aller(page, 'today');
+  // Capture de la fenêtre seule : la position de défilement variait de 35 px d'un passage à l'autre (bloc météo asynchrone).
+  await page.evaluate(() => scrollTo(0, 0));
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
   await capture(page, 'gants', {pleinePage: false});
   await aller(page, 'work');
   await capture(page, 'gants-travaux', {pleinePage: false});
