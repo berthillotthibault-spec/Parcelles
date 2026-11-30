@@ -13,9 +13,10 @@ export function quickStartPlan({fixedIds = [], gpsId = null, plannedIds = [], re
   return {parcelIds: [], source: 'none'};
 }
 
-// Après le choix du type : avec une parcelle (choisie, proposée ou imposée), on va directement au dernier écran.
-export function afterTypeStep({parcelIds = []} = {}) {
-  return parcelIds.length ? 3 : 2;
+// Après le choix du type : toujours l'étape 2 (parcelles). Une parcelle proposée ou imposée y est déjà cochée ;
+// l'utilisateur la garde, la décoche ou en ajoute, puis continue vers l'étape 3.
+export function afterTypeStep() {
+  return 2;
 }
 
 // « Produit, dose, notes » s'ouvre de force quand un traitement n'a pas de produit : sans lui, rien ne s'enregistre.

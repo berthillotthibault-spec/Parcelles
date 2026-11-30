@@ -17,5 +17,12 @@ html[data-style="champ"] .tp-day-badge{background:var(--on-brand);color:var(--br
 html[data-style="champ"] .tp-rest{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 html[data-style="champ"] .tp-rest .tp-home-row{min-height:56px;gap:8px;padding:12px}
 html[data-style="champ"] .tp-rest small{display:none}
-html[data-style="champ"] .tp-search{min-width:56px;min-height:56px}
+}
+@layer overrides{
+/* En-tête style B : le sélecteur d'appli (nom + flèche) reste visible sur toutes les applis, Travaux publics compris ; cible de 56 px.
+   Hors couche et plus spécifique que style-champ.css et design-v3.css (qui masquent la flèche, et le nom sur Travaux publics). */
+html[data-style="champ"] .app-header .brand{min-height:56px}
+html[data-style="champ"] .app-header .brand-apps{display:grid;position:static;flex:none;width:28px;height:28px;margin-left:6px;place-items:center;color:var(--text-primary);background:none;box-shadow:none}
+html[data-style="champ"] .app-header .brand-apps .ui-icon{width:20px;height:20px}
+html[data-style="champ"][data-app="tp"] .app-header .header-title-app{display:block}
 }

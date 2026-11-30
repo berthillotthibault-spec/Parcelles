@@ -19,7 +19,8 @@ test('parcelle proposée : une parcelle archivée ou supprimée n’est jamais p
 });
 
 test('après le choix du type : dernier écran dès qu’il y a une parcelle, liste sinon', () => {
-  assert.equal(afterTypeStep({parcelIds: ['p1']}), 3);
+  // L'étape 2 n'est jamais sautée : une parcelle proposée y est déjà cochée.
+  assert.equal(afterTypeStep({parcelIds: ['p1']}), 2);
   assert.equal(afterTypeStep({parcelIds: []}), 2);
   assert.equal(afterTypeStep({}), 2);
 });

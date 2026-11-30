@@ -127,7 +127,8 @@ html[data-style="champ"] .bh-settings .choice-chip{min-height:56px!important;hei
 .bh-checklist li{display:grid;padding:6px 12px;border-radius:12px;font-size:13px;font-weight:650;background:var(--brand-soft);color:var(--text-primary)}
 .bh-checklist li.is-warn{background:var(--warning-soft)}
 .bh-checklist small{font-weight:500;color:var(--text-secondary)}
-.bh-sticky{position:sticky;bottom:0;padding:10px 0 2px;background:var(--surface);border-top:1px solid var(--line)}
+/* Enregistrer des Réglages : dans le flux, en bas du formulaire (jamais collé par-dessus les champs). */
+.bh-sticky{position:static;margin-top:8px;padding:14px 0 4px;border-top:1px solid var(--line)}
 .bh-preview-number{margin:0;font-weight:700;font-variant-numeric:tabular-nums;color:var(--text-primary)}
 .bh-preview-number.is-bad{color:var(--danger)}
 .bh-qr{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--text-secondary)}
@@ -213,15 +214,7 @@ html[data-style="champ"] .bh-rubric>summary{min-height:56px}
 /* Barre du bas du centre (maquette) : Accueil, Suivi, + Nouvelle facture, À faire, Clients ; cibles 48 px (B : 56 px, champ). */
 .bh-quick-slot{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
 .bh-quick-slot:empty{display:none}
-.bh-appnav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-items:end;gap:2px;width:100%;min-width:0}
-.bh-appnav-item,.bh-appnav-plus{position:relative;display:grid;justify-items:center;align-content:end;gap:2px;min-height:48px;min-width:0;padding:6px 2px;border:0;border-radius:12px;background:none;color:var(--text-secondary);font:inherit;font-size:12px;font-weight:600;line-height:1.15;cursor:pointer}
-.bh-appnav-item span,.bh-appnav-plus span{overflow-wrap:anywhere;text-align:center}
-.bh-appnav-item:hover{color:var(--text-primary)}
-.bh-appnav-item.is-on{color:var(--brand);font-weight:700}
 .bh-appnav-item .bh-count{position:absolute;top:2px;left:calc(50% + 8px)}
-.bh-appnav-plus{color:var(--text-primary)}
-.bh-appnav-plus svg{box-sizing:border-box;width:44px;height:44px;padding:10px;border-radius:999px;background:var(--brand);color:var(--on-brand)}
-.bh-appnav-item:focus-visible,.bh-appnav-plus:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
 .bh-tab{min-height:48px}
 }
 @layer features{

@@ -25,6 +25,5 @@
 .bd-options>summary::-webkit-details-marker{display:none}
 }
 @layer theme{
-.bh-appnav-item,.bh-appnav-plus{min-height:48px}
 .bh-quick-slot .button{min-height:48px}
 }

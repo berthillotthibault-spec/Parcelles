@@ -23,14 +23,14 @@ const tuile = async (page, type) => {
 };
 const pre = (page, nom) => feuille(page).locator('.qw-parcel').filter({hasText: nom}).click();
 const suivant = page => feuille(page).locator('.qw-next').click();
-// Refonte : une parcelle proposée (prévu du jour, dernière utilisée) saute l’étape « Sur quelles parcelles ? ».
+// Refonte : l’étape « Sur quelles parcelles ? » ne saute plus ; une parcelle proposée (prévu du jour, dernière utilisée) y est cochée.
 const versLesDetails = async (page, nom) => {
   await expect(titre(page)).toHaveText(/Sur quelles parcelles \?|Les détails/);
   if ((await titre(page).textContent())?.trim() !== 'Sur quelles parcelles ?') return;
   await pre(page, nom);
   await suivant(page);
 };
-// Saisie actuelle : sans contexte, l'étape 2 peut être sautée (parcelle proposée par le prévu du jour). « Changer » y revient.
+// L'étape 2 est toujours affichée après le type ; « Changer » à l'étape 3 y revient.
 const versParcelles = async page => {
   await expect(titre(page)).toHaveText(/Sur quelles parcelles \?|Les détails/);
   if ((await titre(page).textContent())?.trim() === 'Les détails') await feuille(page).locator('[data-qw="change-parcels"]').click();
@@ -91,9 +91,12 @@ test('pâturage de bout en bout : un passage d’animaux, aucune intervention', 
 });
 
 test('reprise de brouillon : heure, produit et tâche écartée survivent ; « Brouillon gardé » à la fermeture', async ({page}) => {
-  // Contexte connu (fiche Zénith) : l'étape 2 est sautée, la tâche « Traitement Zénith » est proposée à l'étape 3.
+  // Contexte connu (fiche Zénith) : l'étape 2 affiche Zénith déjà cochée, la tâche « Traitement Zénith » est proposée à l'étape 3.
   await action(page, 'new-work', {parcelId: 'pz'});
   await tuile(page, 'Traitement');
+  await expect(titre(page)).toHaveText('Sur quelles parcelles ?');
+  await expect(feuille(page).locator('.qw-parcel[aria-checked="true"]')).toContainText('Zénith');
+  await suivant(page);
   await expect(titre(page)).toHaveText('Les détails');
   await feuille(page).locator('#qw-time').fill('07:15');
   await feuille(page).locator('#qw-product').fill('Produit Y');
@@ -121,11 +124,14 @@ test('retour matériel : recule d’une étape au lieu de fermer la feuille', as
   await expect(feuille(page)).toHaveCount(1);
 });
 
-test('contexte connu : l’étape 2 est sautée, « Changer » y revient ; date future : « Planifier », travail prévu', async ({page}) => {
+test('contexte connu : l’étape 2 affiche la parcelle cochée, « Changer » y revient ; date future : « Planifier », travail prévu', async ({page}) => {
   const avant = await lire(page);
   await action(page, 'new-work', {parcelId: 'pz'});
   await expect(feuille(page)).toBeVisible();
   await tuile(page, 'Semis');
+  await expect(titre(page)).toHaveText('Sur quelles parcelles ?');
+  await expect(feuille(page).locator('.qw-parcel[aria-checked="true"]')).toContainText('Zénith');
+  await suivant(page);
   await expect(titre(page)).toHaveText('Les détails');
   await expect(feuille(page).locator('.qw-summary')).toContainText('1 parcelle');
   await feuille(page).locator('[data-qw="change-parcels"]').click();

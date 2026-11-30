@@ -3163,9 +3163,9 @@ body.gloves .pm-dark,body.gloves .pm-group .menu-row{min-height:70px}
 .qw-title{margin:2px 0 0;font:400 34px/1.05 var(--font-serif);color:var(--text-primary)}
 .qw-summary{margin:0;font-size:var(--fs-label);font-weight:600;color:var(--muted-text)}
 .qw-body{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:4px 20px 16px}
-.qw-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
-.qw-tile{display:flex;align-items:center;gap:12px;min-width:0;min-height:68px;padding:14px;border:2px solid var(--border-subtle);border-radius:16px;background:var(--surface);color:var(--text-primary);font:inherit;text-align:left;cursor:pointer}
-.qw-tile b{min-width:0;font-size:var(--fs-body);line-height:1.15;overflow-wrap:anywhere;hyphens:auto}
+.qw-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}@media(min-width:520px){.qw-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.qw-tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:10px;min-width:0;min-height:68px;padding:14px;border:2px solid var(--border-subtle);border-radius:16px;background:var(--surface);color:var(--text-primary);font:inherit;text-align:left;cursor:pointer}
+.qw-tile b{min-width:0;font-size:var(--fs-body);line-height:1.15;overflow-wrap:normal;word-break:normal;hyphens:manual}@media(max-width:360px){.qw-tile b{font-size:15px}}
 .qw-tile.is-on{background:var(--brand-soft);border-color:var(--brand)}
 .wk-badge{display:grid;place-items:center;flex:none;width:36px;height:36px;border-radius:11px;background:var(--c-work-other);color:var(--c-white);font:700 13px var(--font-sans)}
 .wk-badge[data-family="seed"]{background:var(--c-work-seed)}.wk-badge[data-family="spray"]{background:var(--c-work-spray)}
@@ -3312,6 +3312,21 @@ html[data-style="terroir"] .ws-a .ws-scale-now{position:absolute;top:0;transform
 html[data-style="terroir"] .ws-a.ws-empty{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 html[data-style="terroir"] .ws-a.ws-empty .ws-sentence{font-size:15px;line-height:20px;font-family:var(--font-sans);color:var(--text-secondary);margin:0;flex:1 1 220px}
 html[data-style="terroir"] .ws-a .ws-refresh{min-height:var(--a11y-hit, 48px);padding:0 16px}
+/* Prévisions de l'accueil (style A « Terroir épuré + ») : tranches de 3 h et jours suivants, sur fond clair ou sombre. */
+html[data-style="terroir"] .ws-fc{display:grid;gap:6px;margin:6px 0 2px}
+html[data-style="terroir"] .ws-fc-title{font:600 12px/16px var(--font-sans);letter-spacing:.06em;text-transform:uppercase;color:var(--text-secondary)}
+html[data-style="terroir"] .ws-fc ol{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+html[data-style="terroir"] .ws-fc-hours{grid-template-columns:repeat(6,minmax(0,1fr))}
+html[data-style="terroir"] .ws-fc-days{grid-template-columns:repeat(5,minmax(0,1fr))}
+html[data-style="terroir"] .ws-fc-hour,html[data-style="terroir"] .ws-fc-day{display:grid;justify-items:center;align-content:start;gap:2px;min-width:0;padding:8px 2px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--text-primary);font:500 12px/16px var(--font-sans);text-align:center}
+html[data-style="terroir"] .ws-fc-hour.is-now{border-color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
+html[data-style="terroir"] .ws-fc-time{font-weight:600;white-space:nowrap}
+html[data-style="terroir"] .ws-fc-temp{font-weight:600;white-space:nowrap}
+html[data-style="terroir"] .ws-fc-temp b{font-weight:700}
+html[data-style="terroir"] .ws-fc-rain{color:var(--text-secondary);white-space:nowrap}
+html[data-style="terroir"] .ws-fc-icon{display:block;width:22px;height:22px;margin:2px 0;color:var(--text-secondary)}
+html[data-style="terroir"] .ws-fc-ico-sun{color:var(--warning)}
+html[data-style="terroir"] .ws-fc-ico-rain{color:var(--info)}
 /* 10.41.1 (meteo iPhone) : le bloc Portance de l’accueil reprend les jetons du style A (fond et texte).
    Le fond blanc translucide et la couleur héritée n’étaient lisibles que sur la carte sombre d’origine. */
 html[data-style="terroir"] .soil-home{background:var(--surface-secondary);color:var(--text-primary)}

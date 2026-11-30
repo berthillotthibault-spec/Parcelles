@@ -20,8 +20,8 @@ const tuile = async (page, type) => {
   // Le choix du type passe à l'étape suivante après un court délai (appui de tuile) : on attend ce changement.
   await expect(feuille(page)).not.toHaveAttribute('data-step', '1');
 };
-// Une parcelle suggérée (plan du jour ou dernière utilisée) passe directement à l'étape 3 : « Changer » rouvre la liste
-// (étape 2), où l'on ne garde que « Champ Test ». Même choix de parcelle qu'avant, sans supposer l'ancien enchaînement.
+// L'étape 2 s'affiche après le type : la parcelle suggérée y est cochée. Si on est déjà à l'étape 3, « Changer » rouvre la liste
+// (étape 2), où l'on ne garde que « Champ Test ».
 const champ = async page => {
   const f = feuille(page);
   if (await f.locator('.qw-change').count()) {

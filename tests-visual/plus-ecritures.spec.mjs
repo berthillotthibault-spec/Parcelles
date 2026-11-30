@@ -21,7 +21,7 @@ const tuile = async (page, type) => {
   if (!await direct.count()) await feuille(page).locator('.qw-other').click();
   await direct.click();
 };
-// Une parcelle suggérée (plan du jour ou dernière utilisée) passe directement à l'étape 3 : « Changer » rouvre la liste
+// L'étape 2 s'affiche après le type : la parcelle suggérée y est cochée. À l'étape 3, « Changer » rouvre la liste
 // (étape 2), où l'on ne garde que « Pré Neuf ».
 const pre = async page => {
   const f = feuille(page);

@@ -1,5 +1,13 @@
 # Changelog
 
+## 10.41.2 · saisie, météo et barres — 2026-11-30
+
+- Saisie « + » : les noms des travaux s’affichent en entier (pictogramme au-dessus du nom, deux colonnes sur téléphone).
+- Saisie « + » : l’étape 2 « Sur quelles parcelles ? » n’est plus jamais sautée ; la parcelle suggérée y est seulement cochée d’avance.
+- Accueil : les prévisions sont visibles dans le bloc « Ce matin » (prochaines heures et cinq jours : ciel, températures, pluie), sans ouvrir de fenêtre.
+- Facturation : la barre du bas est la même sur l’accueil de l’appli et sur ses pages (Suivi, À faire, Clients) ; dans les Réglages, le bouton « Enregistrer » ne recouvre plus les champs.
+- Travaux publics : l’en-tête montre le nom de l’appli et la flèche pour changer d’appli, comme les autres applis ; le titre n’est plus affiché deux fois.
+
 ## 10.41.1 · retours après la refonte — 2026-11-30
 
 - Mise à jour plus sûre : le téléphone ne peut plus garder un ancien fichier de l’application à côté des nouveaux juste après une publication (écrans mélangés, ancienne météo).

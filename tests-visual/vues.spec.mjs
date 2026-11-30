@@ -131,7 +131,10 @@ test('Formulaire Travail', async ({page}) => {
   await stabiliser(page);
   await capture(page, 'saisie-etape-1', {pleinePage: false});
   await saisie.locator('.qw-tile:not([data-type="Pâturage"])').first().click();
-  // Parcelle proposée (prévu du jour ou dernière utilisée) : l'étape 2 est sautée, la saisie passe à l'étape 3 avec elle cochée.
+  // Étape 2 (ne saute plus) : la parcelle proposée (prévu du jour ou dernière utilisée) y est déjà cochée.
+  await expect(saisie).toHaveAttribute('data-step', '2');
+  await expect(saisie.locator('.qw-parcel[aria-checked="true"]')).not.toHaveCount(0);
+  await saisie.locator('.qw-next').click();
   await expect(saisie).toHaveAttribute('data-step', '3');
   await expect(saisie.locator('#qw-summary-text')).not.toBeEmpty();
   await expect(saisie.locator('[data-qw="change-parcels"]')).toBeVisible();
@@ -291,12 +294,14 @@ test('Cibles de 48 px (n° 160)', async ({page}) => {
   expect(await petites('.qw-tile, .qw-close')).toEqual([]);
   // Pâturage (n° 160, lot 1) ouvre la saisie des animaux : on prend une tuile de travail.
   await page.locator('#modal-root .qw-tile:not([data-type="Pâturage"])').first().click();
-  // Parcelle proposée : l'étape 2 est sautée (on arrive à l'étape 3) ; « Changer » ramène à l'étape 2, à contrôler aussi.
-  await expect(page.locator('#modal-root .qw')).toHaveAttribute('data-step', '3');
-  await page.locator('#modal-root .qw-change').click();
+  // Étape 2 (« Sur quelles parcelles ? ») toujours affichée ; la parcelle proposée y est cochée.
   await expect(page.locator('#modal-root .qw')).toHaveAttribute('data-step', '2');
   expect(await petites('.qw-back, .qw-parcel, .qw-pill, .qw-map-link, .qw-next, .qw-count .text-button')).toEqual([]);
-  // Étape 3 : dates, heure et matériel aussi (PF-22).
+  // Étape 3 : dates, heure et matériel aussi (PF-22). « Changer les parcelles » y ramène à l'étape 2.
+  await page.locator('#modal-root .qw-next').click();
+  await expect(page.locator('#modal-root .qw')).toHaveAttribute('data-step', '3');
+  await page.locator('#modal-root [data-qw="change-parcels"]').click();
+  await expect(page.locator('#modal-root .qw')).toHaveAttribute('data-step', '2');
   await page.locator('#modal-root .qw-next').click();
   await expect(page.locator('#modal-root .qw')).toHaveAttribute('data-step', '3');
   expect(await petites('.qw-dates .qw-pill, #qw-time, .qw-machines .qw-pill, .qw-next, .qw-summary .qw-change')).toEqual([]);

@@ -29,8 +29,5 @@ html[data-style="champ"] .bd-footer-main .button,html[data-style="champ"] .bd-fo
 html[data-style="champ"] .bd-options>summary{min-height:56px;font-family:var(--font-display);font-weight:700}
 }
 @layer overrides{
-html[data-style="champ"] .bh-appnav-item,html[data-style="champ"] .bh-appnav-plus{min-height:56px;font-family:var(--font-display);font-size:13px}
-html[data-style="champ"] .bh-appnav-plus svg{width:52px;height:52px;padding:12px}
-html[data-style="champ"] .bh-appnav-item.is-on{font-weight:700}
 html[data-style="champ"] .bh-quick-slot .button{min-height:56px}
 }

@@ -14,3 +14,9 @@ html[data-style="terroir"] .tp-day-cell.is-todo small{color:var(--warning)}
 html[data-style="terroir"] .tp-day-unit,html[data-style="terroir"] .tp-day-remove{min-height:48px}
 html[data-style="terroir"] .tp-day-badge{display:none}
 }
+/* En-tête style A : sur Travaux publics, le nom de l'appli et la flèche de changement d'appli restent affichés comme dans les autres applis.
+   Hors couche et plus spécifique que design-v3.css (qui masque ces deux éléments pour data-app="tp"). */
+@layer overrides{
+html[data-style="terroir"][data-app="tp"] .app-header .header-title-app{display:block}
+html[data-style="terroir"][data-app="tp"] .app-header .brand-apps{display:grid}
+}
