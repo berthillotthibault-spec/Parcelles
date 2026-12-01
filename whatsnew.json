@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "10.42.0",
+      "date": "2026-12-01",
+      "title": "Barème CUMA, recherche de clients, nouvelle icône",
+      "items": [
+        "Barème du matériel rempli d’après votre région, avec la source de chaque montant.",
+        "Facturation : recherche de clients par nom, commune, SIREN, e-mail ou téléphone.",
+        "Nouvelle icône sur l’écran d’accueil.",
+        "Facturation et Trésorerie s’ouvrent en plein écran ; données de référence mises à jour toutes seules."
+      ]
+    },
+    {
       "version": "10.41.2",
       "date": "2026-11-30",
       "title": "Saisie et météo plus claires",

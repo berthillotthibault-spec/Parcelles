@@ -3,7 +3,6 @@
 // solde de départ et échéancier, dans les préférences locales (preferences.treasury). Masqué au rôle viewer.
 import {escapeHtml as e} from './utils.js';
 import {validateForm} from './form-chips-ui.js';
-import {icon} from './ui.js';
 import {canSeeTreasury} from './permissions.js';
 import {treasuryHeroModel,treasuryTileModel} from './gestion-refonte-model.js';
 import {treasuryForecast,treasuryChart,treasurySettings,validateItem,validateOpening,monthKey,dayKey,monthLabel,addMonths,PERIODICITIES,DISCLAIMER} from './treasury.js';
@@ -13,9 +12,6 @@ const eur=v=>v===null||v===undefined||!Number.isFinite(v)?'—':`${v<0?'−':''}
 const SOURCES={contrat:'Contrat',vente:'Vente',facture:'Facture',pac:'Aides PAC',travail:'Travail prévu',entretien:'Entretien',echeancier:'Échéancier',
   fermage:'Foncier (fermage)',structure:'Marge nette (structure)',appro:'Stock (achat d’appro)',gnr:'Carburant (GNR)',sinistre:'Sinistre',fournisseur:'Facture fournisseur (échéance)'};
 const SHIFTS=[-3,-2,-1,1,2,3,4,6];
-// Barre d'onglets de l'appli Gestion (même ordre que apps.js) : elle remplace le pied de page de l'écran plein.
-const GESTION_TABS=[{label:'Accueil',icon:'home',attr:'data-view="space"'},{label:'Trésorerie',icon:'wallet',attr:'data-action="open-treasury"',on:true},{label:'Marges',icon:'production',attr:'data-action="open-crop-margins"'},{label:'Stocks',icon:'package',attr:'data-action="open-stock"'}];
-const tabBarHtml=()=>`<nav class="primary-nav app-nav tr-app-tabs" data-count="${GESTION_TABS.length}" aria-label="Onglets de Gestion">${GESTION_TABS.map(t=>`<button type="button" class="nav-item${t.on?' is-active':''}" ${t.attr}${t.on?' aria-current="page"':''}><span class="nav-bar" aria-hidden="true"></span>${icon(t.icon,{size:22})}<small>${t.label}</small></button>`).join('')}</nav>`;
 const frDay=d=>d?`${d.slice(8,10)}/${d.slice(5,7)}/${d.slice(0,4)}`:'';
 
 /** Héros « Point bas » (grand chiffre) puis trois chiffres repères : refonte Gestion, données inchangées. */
@@ -106,7 +102,7 @@ ${scenarioHtml(f)}
 ${scheduleHtml(f,settings)}
 <div class="gr-cta"><button type="button" class="button primary" data-tr="open-schedule">Ajouter une échéance</button><button type="button" class="button secondary" data-action="open-statistics">Pilotage</button></div>
 <p class="form-note">${e(DISCLAIMER)}</p>`,
-    tabBarHtml(),'page',{back:'Gestion'});
+    '','page',{back:'Gestion'});
     const form=document.querySelector('#tr-item-form');if(form)bindChipChoices(form);
   }
 

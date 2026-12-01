@@ -19,7 +19,6 @@ import {createHubCatalogUI} from './billing-hub-catalog-ui.js';
 import {createHubSettingsUI} from './billing-hub-settings-ui.js';
 import {FEC_DISCLAIMER, billingFecText, billingLinesCsv} from './billing-export.js';
 import {download} from './utils.js';
-import {icon} from './ui.js';
 import {loadSheet} from './lazy-styles.js';
 
 // Feuille du centre, hors d'index.html : le module n'est livré (lazy.load) qu'une fois la feuille appliquée.
@@ -28,8 +27,8 @@ await loadSheet('billing-hub.css');
 const DISMISS_KEY = 'parcelles:billing-duplicates-ignored';
 // Barre du bas de l'appli (maquette) : Accueil, Suivi, + Nouvelle facture, À faire, Clients. Ces onglets ne sont
 // pas répétés en haut : le haut ne garde que Catalogue, Récurrences, Réglages (ferme : aucune fonction perdue).
-const APP_TABS = [['suivi', 'Suivi', 'wallet'], ['afaire', 'À faire', 'check'], ['clients', 'Clients', 'users']];
-const TOP_TABS = HUB_TABS.filter(([k]) => !APP_TABS.some(([a]) => a === k));
+// Toutes les sections en haut : la page recouvre la barre du bas de l'appli (décision du 30/11), sans barre propre.
+const TOP_TABS = HUB_TABS;
 const TONE = {payee: 'ok', accepte: 'ok', converti: 'ok', retard: 'bad', refuse: 'bad', expire: 'muted', annulee: 'muted', brouillon: 'warn'};
 // Dernière instance créée : l'écran des documents (chantier A) peut appeler open(tab) sur le module lui-même.
 let current = null;
@@ -93,16 +92,10 @@ export function createBillingHubUI(host = {}) {
   // ——— Coque : onglets accessibles (tablist, flèches) ———
   function tabsHtml() {
     const roving = rovingTop();
-    return html`<div class="bh-tabs" role="tablist" aria-label="Autres sections de la facturation">${TOP_TABS.map(([k, label]) => html`<button type="button" role="tab" class="bh-tab${k === tab ? ' is-on' : ''}" id="bh-tab-${k}" aria-selected="${k === tab}" aria-controls="bh-panel" tabindex="${k === roving ? 0 : -1}" data-bh="tab" data-value="${k}">${label}</button>`)}</div>`;
+    return html`<div class="bh-tabs" role="tablist" aria-label="Sections de la facturation">${TOP_TABS.map(([k, label]) => html`<button type="button" role="tab" class="bh-tab${k === tab ? ' is-on' : ''}" id="bh-tab-${k}" aria-selected="${k === tab}" aria-controls="bh-panel" tabindex="${k === roving ? 0 : -1}" data-bh="tab" data-value="${k}">${label}${k === 'afaire' ? html` <span class="bh-count" data-bh-count="afaire" hidden></span>` : ''}</button>`)}</div>`;
   }
   // Onglet du haut qui reçoit le focus de tabulation (le premier si l'onglet actif est dans la barre du bas).
   function rovingTop() { return TOP_TABS.some(([k]) => k === tab) ? tab : TOP_TABS[0][0]; }
-  // Barre du bas : Accueil ferme le centre, « + » crée une facture (écrivains), le compteur suit « À faire ».
-  function appNavHtml() {
-    const item = ([k, label, name]) => html`<button type="button" class="nav-item bh-appnav-item${k === tab ? ' is-on is-active' : ''}" data-bh="tab" data-value="${k}"${k === tab ? raw(' aria-current="page"') : ''}><span class="nav-bar" aria-hidden="true"></span>${raw(icon(name, {size: 22}))}<small>${label}</small>${k === 'afaire' ? html`<span class="bh-count" data-bh-count="afaire" hidden></span>` : ''}</button>`;
-    const [suivi, afaire, clients] = APP_TABS;
-    return String(html`<nav class="primary-nav app-nav bh-appnav" aria-label="Navigation de la facturation"><button type="button" class="nav-item bh-appnav-item" data-action="close-modal"><span class="nav-bar" aria-hidden="true"></span>${raw(icon('home', {size: 22}))}<small>Accueil</small></button>${item(suivi)}${canWrite('invoice') ? html`<button type="button" class="nav-plus bh-appnav-plus" data-bh="new" data-doc="facture" aria-label="Nouvelle facture">${raw(icon('plus', {size: 24}))}<small class="nav-plus-label" aria-hidden="true">Nouvelle facture</small></button>` : ''}${item(afaire)}${item(clients)}</nav>`);
-  }
   // Actions de création de l'ancien pied (devis, facture, toutes les pièces) : en tête des onglets autres que le Suivi.
   function quickHtml() { return tab === 'suivi' ? '' : footerHtml(); }
   function footerHtml() {
@@ -138,13 +131,10 @@ export function createBillingHubUI(host = {}) {
   function syncFooter() {
     const sheet = doc.querySelector('#modal-root .modal');
     if (!sheet) return;
-    const nav = appNavHtml(), foot = sheet.querySelector(':scope > .modal-footer');
-    const hadFocus = foot?.contains(doc.activeElement);
-    if (foot) foot.innerHTML = nav; else sheet.insertAdjacentHTML('beforeend', `<footer class="modal-footer">${nav}</footer>`);
-    if (hadFocus) sheet.querySelector(`.modal-footer [data-value="${tab}"]`)?.focus({preventScroll: true});
-    // « Retour » seulement hors barre du bas (catalogue, récurrences, réglages) : il mène à l'Accueil de l'appli.
-    const back = sheet.querySelector('.modal-back');
-    if (back) back.classList.toggle('bh-back-off', APP_TABS.some(([k]) => k === tab));
+    // Pas de pied : la page recouvre la barre du bas de l'appli ; les sections sont dans les onglets du haut.
+    sheet.querySelector(':scope > .modal-footer')?.remove();
+    // « ‹ Accueil » toujours visible : c'est le seul retour vers l'accueil de l'appli.
+    sheet.querySelector('.modal-back')?.classList.remove('bh-back-off');
     const quick = sheet.querySelector('[data-bh-quick]');
     if (quick) quick.innerHTML = String(quickHtml());
     labelPanel();
@@ -162,7 +152,7 @@ export function createBillingHubUI(host = {}) {
     paint();
     revealTab();
     // Le focus suit l'onglet choisi au clavier, qu'il soit en haut ou dans la barre du bas (rendue à nouveau par paint).
-    if (focus) (doc.querySelector(`.bh-tab[data-value="${tab}"]`) || doc.querySelector(`.bh-appnav-item[data-value="${tab}"]`))?.focus({preventScroll: true});
+    if (focus) (doc.querySelector(`.bh-tab[data-value="${tab}"]`) || null)?.focus({preventScroll: true});
   }
   function paint({section = ''} = {}) {
     const box = panel();
@@ -358,13 +348,29 @@ export function createBillingHubUI(host = {}) {
   // ——— Clients ———
   let clientQuery = '', lastClient = '';
   function renderClients(box) {
-    const list = clientsOverview(data(), {today: today(), query: clientQuery});
     const addClient = canMutate(role(), {entity: 'clients', action: 'create'}) && !store.tabReadOnly;
-    box.innerHTML = String(html`<div class="bh-client-tools"><form class="bh-search" role="search" data-bh-form="clients"><label>Rechercher un client<input type="search" name="q" value="${clientQuery}" autocomplete="off"></label></form>${addClient ? html`<button type="button" class="button secondary" data-bh="client-new">+ Nouveau client</button>` : ''}</div>
-      ${list.length ? html`<ul class="bh-rows bh-client-list">${list.map(c => html`<li><button type="button" class="bh-row" data-bh="client" data-id="${c.id}"><span><strong>${c.name}</strong><small>${plural(c.docs, 'pièce', 'pièces')}${c.unbilled ? ` · ${plural(c.unbilled, 'prestation à facturer', 'prestations à facturer')}` : ''}</small></span>${c.risk !== 'faible' ? pill(c.risk === 'eleve' ? 'retard' : 'brouillon', RISK_LABELS[c.risk]) : ''}<span class="bh-amounts"><strong>${c.due ? moneyShort(c.due) : 'À jour'}</strong>${c.late ? html`<small class="is-late">${moneyShort(c.late)} en retard</small>` : ''}</span></button></li>`)}</ul>` : html`<p class="bh-empty">${clientQuery ? 'Aucun client ne correspond.' : 'Aucun client pour le moment.'}</p>`}`);
-    const input = box.querySelector('input[name="q"]');
-    input.addEventListener('input', () => { clientQuery = input.value; const pos = input.selectionStart; renderClients(box); const again = box.querySelector('input[name="q"]'); again.focus(); again.setSelectionRange(pos, pos); });
+    box.innerHTML = String(html`<div class="bh-client-tools"><form class="bh-search bh-client-search" role="search" data-bh-form="clients"><label for="bh-client-q">Rechercher un client</label><div class="bh-search-row"><input id="bh-client-q" type="search" name="q" value="${clientQuery}" autocomplete="off" enterkeyhint="search" aria-controls="bh-client-results" aria-describedby="bh-client-count"><button type="button" class="bh-search-clear" data-bh-clear="clients"${raw(clientQuery ? '' : ' hidden')}>Effacer</button></div></form>${addClient ? html`<button type="button" class="button secondary" data-bh="client-new">+ Nouveau client</button>` : ''}</div>
+      <p class="bh-client-count" id="bh-client-count" aria-live="polite"></p><div id="bh-client-results" class="bh-client-results"></div>`);
+    const input = box.querySelector('input[name="q"]'), results = box.querySelector('#bh-client-results');
+    const clear = () => { clientQuery = ''; input.value = ''; syncClients(box); input.focus(); };
+    input.addEventListener('input', () => { clientQuery = input.value; syncClients(box); });
+    // Échap efface la recherche (sans fermer le panneau) quand elle contient du texte.
+    input.addEventListener('keydown', event => { if (event.key === 'Escape' && input.value) { event.preventDefault(); event.stopPropagation(); clear(); } });
+    box.querySelector('[data-bh-clear]').addEventListener('click', clear);
+    // La liste est redessinée seule (délégation) : le champ garde le focus et sa position.
+    results.addEventListener('click', event => { if (event.target.closest('[data-bh-clear]')) clear(); });
     box.querySelector('form').addEventListener('submit', event => event.preventDefault());
+    syncClients(box);
+  }
+  // Met à jour le compteur, le bouton Effacer et la liste selon clientQuery (sans toucher au champ).
+  function syncClients(box) {
+    const list = clientsOverview(data(), {today: today(), query: clientQuery});
+    const total = active(data(), 'clients').filter(c => !c.archived).length;
+    const searching = Boolean(clientQuery.trim());
+    box.querySelector('[data-bh-clear]').hidden = !clientQuery;
+    box.querySelector('#bh-client-count').textContent = searching ? `${plural(list.length, 'client', 'clients')} sur ${total}` : plural(list.length, 'client', 'clients');
+    box.querySelector('#bh-client-results').innerHTML = String(list.length ? html`<ul class="bh-rows bh-client-list">${list.map(c => html`<li><button type="button" class="bh-row" data-bh="client" data-id="${c.id}"><span><strong>${c.name}</strong><small>${plural(c.docs, 'pièce', 'pièces')}${c.unbilled ? ` · ${plural(c.unbilled, 'prestation à facturer', 'prestations à facturer')}` : ''}</small></span>${c.risk !== 'faible' ? pill(c.risk === 'eleve' ? 'retard' : 'brouillon', RISK_LABELS[c.risk]) : ''}<span class="bh-amounts"><strong>${c.due ? moneyShort(c.due) : 'À jour'}</strong>${c.late ? html`<small class="is-late">${moneyShort(c.late)} en retard</small>` : ''}</span></button></li>`)}</ul>`
+      : html`<div class="bh-empty">${searching ? html`<p>Aucun client ne correspond.</p><button type="button" class="button secondary" data-bh-clear="clients">Effacer la recherche</button>` : html`<p>Aucun client pour le moment.</p>`}</div>`);
   }
   function clientSheetHtml(clientId, {compact = false} = {}) {
     const b = clientBilling(data(), clientId, {today: today()}), w = canWrite('invoice');

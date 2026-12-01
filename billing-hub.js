@@ -139,9 +139,18 @@ export function clientBilling(state,clientId,{today=isoDay()}={}){
     schedules:schedules(state).filter(s=>s.clientId===clientId)};
 }
 export const RISK_LABELS={faible:'Risque faible',moyen:'Risque moyen',eleve:'Risque élevé'};
+// Recherche de client (onglet Clients) : nom, contact, e-mail, téléphone, SIREN/SIRET/TVA, adresses (donc commune).
+// Fonction pure : insensible aux accents et à la casse ; chaque mot doit apparaître, et les numéros
+// matchent avec ou sans espaces, points ou tirets (« 732 829 320 » = « 732829320 »).
+export function clientMatchesQuery(c,query=''){
+  const words=normalize(query).split(' ').filter(Boolean);
+  if(!words.length) return true;
+  const hay=normalize([c.name,c.contact,c.email,c.billingEmail,c.phone,c.siren,c.vatNumber,c.address,c.billingAddress,c.deliveryAddress].filter(v=>v!=null&&v!=='').join(' · '));
+  const flat=hay.replace(/ /g,'');
+  return words.every(w=>hay.includes(w)||flat.includes(w));
+}
 export function clientsOverview(state,{today=isoDay(),query=''}={}){
-  const q=normalize(query);
-  return active(state,'clients').filter(c=>!c.archived&&(!q||normalize(`${c.name} ${c.contact||''} ${c.email||''}`).includes(q))).map(c=>{
+  return active(state,'clients').filter(c=>!c.archived&&clientMatchesQuery(c,query)).map(c=>{
     const b=clientBilling(state,c.id,{today});return{id:c.id,name:c.name,due:b.due,late:b.late,lateCount:b.lateCount,risk:b.risk.level,docs:b.rows.length,invoiced12:b.invoiced12,unbilled:b.unbilled.count};
   }).sort((a,b)=>b.late-a.late||b.due-a.due||b.invoiced12-a.invoiced12||a.name.localeCompare(b.name,'fr'));
 }

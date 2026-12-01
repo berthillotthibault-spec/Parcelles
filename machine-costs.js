@@ -7,6 +7,7 @@ import {campaignFor,normalize} from './utils.js';
 import {active,completed} from './farm-memory.js';
 import {workArea,workCampaign} from './costs.js';
 import {machineFills,averagePrice,isLegacyFill} from './fuel.js';
+import {normalizeDept} from './cuma-rates.js';
 
 const num=v=>{if(v===null||v===undefined||String(v).trim()==='')return null;const n=Number(String(v).replace(/\s/g,'').replace(',','.'));return Number.isFinite(n)?n:null;};
 const pos=v=>{const n=num(v);return n!==null&&n>0?n:null;};
@@ -44,8 +45,8 @@ export function guessCategory(machine){
 /** Barème de l'exploitant (préférences). Valeur absente = null, jamais 0. */
 export function machineRates(state){
   const p=state?.preferences?.machineRates||{},values={};
-  for(const c of RATE_CATEGORIES){const v=p.values?.[c.key]||{};values[c.key]={value:pos(v.value),unit:v.unit==='ha'||v.unit==='h'?v.unit:c.unit};}
-  return{year:Number(p.year)||null,source:String(p.source||''),updatedAt:p.updatedAt||null,values,assign:{...(p.assign||{})},underuseHours:pos(p.underuseHours)??UNDERUSE_HOURS};
+  for(const c of RATE_CATEGORIES){const v=p.values?.[c.key]||{};values[c.key]={value:pos(v.value),unit:v.unit==='ha'||v.unit==='h'?v.unit:c.unit,origin:v.origin==='official'||v.origin==='user'?v.origin:null,sourceId:v.sourceId||null,millesime:v.millesime??null};}
+  return{year:Number(p.year)||null,source:String(p.source||''),updatedAt:p.updatedAt||null,values,assign:{...(p.assign||{})},underuseHours:pos(p.underuseHours)??UNDERUSE_HOURS,dept:normalizeDept(p.dept),official:p.official||null};
 }
 
 export function validateRates(v){
@@ -58,7 +59,8 @@ export function validateRates(v){
     values[c.key]={value:value!==null&&value>0?value:null,unit};
   }
   const under=num(v?.underuseHours);if(String(v?.underuseHours??'').trim()!==''&&(under===null||under<1||under>2000))return{error:'Seuil de sous-utilisation invalide (1 à 2 000 h).'};
-  return{value:{year,source:String(v?.source||'').trim(),values,underuseHours:under}};
+  const deptRaw=String(v?.dept??'').trim(),dept=deptRaw===''?null:normalizeDept(deptRaw);if(deptRaw!==''&&!dept)return{error:'Département invalide (ex. 55 ou 2A).'};
+  return{value:{year,source:String(v?.source||'').trim(),values,underuseHours:under,dept}};
 }
 
 const workHours=w=>pos(w?.resourceEffects?.hours)??pos(w?.duration??w?.durationHours);

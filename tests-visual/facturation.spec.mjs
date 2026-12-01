@@ -27,8 +27,9 @@ test.beforeEach(async ({page, context, baseURL}) => {
 });
 
 // Ouvre le centre sur un onglet par l'action historique « open-invoices » (bouton fantôme, comme un vrai clic).
-// Onglets : Suivi, À faire et Clients sont dans la barre du bas (aria-current), les autres en haut (aria-selected).
-const BARRE = ['suivi', 'afaire', 'clients'];
+// Onglets : toutes les sections sont en haut (aria-selected).
+// Depuis le 30/11, la page recouvre la barre du bas de l'appli : toutes les sections sont des onglets du haut.
+const BARRE = [];
 const bouton = (page, k) => BARRE.includes(k) ? page.locator(`.bh-appnav-item[data-value="${k}"]`) : page.locator(`#bh-tab-${k}`);
 const estOuvert = (page, k) => BARRE.includes(k) ? expect(bouton(page, k)).toHaveAttribute('aria-current', 'page') : expect(bouton(page, k)).toHaveAttribute('aria-selected', 'true');
 async function ouvrir(page, onglet = 'suivi') {
@@ -256,7 +257,7 @@ test.describe('correctifs', () => {
       for (let i = 0; i < 2; i++) await inv.createDraft(s, {clientId: 'c3', docType: 'facture', lines: [{label: 'Curage', quantity: 2, unit: 'h', unitPrice: 50, vatRate: 20}], today: '2026-05-11'});
     });
     await ouvrir(page, 'afaire');
-    const badge = page.locator('.bh-appnav-item[data-value="afaire"] .bh-count');
+    const badge = page.locator('#bh-tab-afaire .bh-count');
     const avant = Number(await badge.textContent());
     await page.locator('[data-bh="dup-ignore"]').first().click();
     await expect(badge).toHaveText(String(avant - 1));
@@ -349,5 +350,42 @@ test.describe('correctifs', () => {
     await page.locator('[data-bh="client"][data-id="c2"]').click();
     await page.locator('.bh-back').click();
     await expect(page.locator('[data-bh="client"][data-id="c2"]')).toBeFocused();
+  });
+});
+
+test.describe('clients : recherche', () => {
+  test('taper, filtrer, effacer (bouton et Échap), liste stable après une fiche', async ({page}) => {
+    await ouvrir(page, 'clients');
+    const champ = page.getByLabel('Rechercher un client');
+    const lignes = page.locator('.bh-client-list .bh-row');
+    const compteur = page.locator('#bh-client-count');
+    const total = await lignes.count();
+    expect(total).toBeGreaterThan(1);
+    await expect(compteur).toHaveText(`${total} clients`);
+
+    await champ.fill('gaec');
+    await expect(lignes).toHaveCount(1);
+    await expect(lignes.first()).toContainText('GAEC du Bois');
+    await expect(compteur).toHaveText(`1 client sur ${total}`);
+
+    await champ.fill('zz-introuvable');
+    await expect(page.locator('#bh-client-results')).toContainText('Aucun client ne correspond.');
+    await page.getByRole('button', {name: 'Effacer la recherche'}).click();
+    await expect(champ).toHaveValue('');
+    await expect(champ).toBeFocused();
+    await expect(lignes).toHaveCount(total);
+
+    await champ.fill('gaec');
+    await expect(lignes).toHaveCount(1);
+    await champ.press('Escape');
+    await expect(champ).toHaveValue('');
+    await expect(lignes).toHaveCount(total);
+
+    await champ.fill('gaec');
+    await page.locator('.bh-client-list .bh-row').first().click();
+    await page.locator('.bh-back').click();
+    await expect(champ).toHaveValue('gaec');
+    await expect(lignes).toHaveCount(1);
+    await expect(page.locator('.bh-client-list .bh-row').first()).toBeFocused();
   });
 });

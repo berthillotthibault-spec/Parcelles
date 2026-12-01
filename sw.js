@@ -1,4 +1,4 @@
-const BUILD='2026.11.30-v10.41.2';
+const BUILD='2026.12.01-v10.42.0';
 // Separate installations on the same host must not evict each other's files.
 const SCOPE=new URL(self.registration.scope).pathname;
 const PREFIX=`parcelles-${encodeURIComponent(SCOPE)}-`;
@@ -25,7 +25,7 @@ const CORE=[
  './leaflet.min.css','./leaflet.min.js','./marker-icon.png','./marker-icon-2x.png','./marker-shadow.png','./layers.png','./layers-2x.png','./xlsx.full.min.js','./shp.min.js',
  './instrument-sans-latin.woff2','./instrument-sans-latin-ext.woff2','./instrument-serif-latin.woff2','./instrument-serif-latin-ext.woff2','./space-grotesk-latin-500.woff2','./space-grotesk-latin-700.woff2','./space-grotesk-latin-ext-500.woff2','./space-grotesk-latin-ext-700.woff2','./ibm-plex-mono-latin-500.woff2','./ibm-plex-mono-latin-ext-500.woff2','./space-plex-fonts-LICENSE.txt','./style-champ.css','./style-carte.css','./plus-hold.js','./safe-html.js','./live-sync.js','./live-sync-ui.js','./activity.js','./activity-ui.js','./app-lock.js','./app-lock-ui.js','./trash.js','./trash-ui.js','./spotlight.js','./storage-care.js','./storage-care-ui.js','./skeletons.js','./privacy.js','./privacy-ui.js','./save-feedback.js','./save-feedback-ui.js'
  ,'./crop-margins.js','./crop-margins-ui.js','./grain-stock.js','./grain-stock-ui.js','./stock-lots.js','./stock-lots-ui.js','./herd-refonte-model.js','./materiel-refonte-model.js','./materiel-refonte-ui.js','./gestion-refonte-model.js','./reglementaire-refonte-registre.js','./reglementaire-refonte-space.js','./herd-economics.js','./herd-economics-ui.js','./backup-vault.js','./backup-vault-ui.js','./history-import.js','./history-import-ui.js','./assistant-actions.js','./assistant-remote-ui.js','./herd.js','./herd-ui.js','./parcel-comments.js','./parcel-comments-ui.js','./land.js','./land-ui.js','./claims.js','./claims-ui.js','./fuel.js','./fuel-ui.js' // v7b
- ,'./machine-costs.js','./machine-costs-ui.js','./net-margin.js','./net-margin-ui.js','./treasury.js','./treasury-ui.js','./accounting-export.js','./accounting-export-ui.js','./campaign-history.js','./campaign-history-ui.js' // v8c
+ ,'./machine-costs.js','./machine-costs-ui.js','./cuma-rates.js','./cuma-rates.json','./net-margin.js','./net-margin-ui.js','./treasury.js','./treasury-ui.js','./accounting-export.js','./accounting-export-ui.js','./campaign-history.js','./campaign-history-ui.js' // v8c
  ,'./forage.js','./forage-ui.js','./seeds.js','./seeds-ui.js','./soil-analysis.js','./soil-analysis-ui.js','./hedges.js','./hedges-ui.js' // v8b
  ,'./telepac.js','./telepac-ui.js','./parcel-check.js','./parcel-check-ui.js','./regulatory.js','./regulatory-ui.js','./regulated-ops.js','./regulated-ops-ui.js','./green-indicators.js','./green-indicators-ui.js' // v8a, v11 n° 71
  ,'./billing-docs-ui.js','./billing-docs-view.js','./company-lookup.js','./billing-docs-editor.js','./billing-docs-actions.js','./billing-docs.css' // v13 : documents de facturation (chantier A)

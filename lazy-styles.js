@@ -8,7 +8,7 @@
 // Les feuilles restent dans CORE (sw.js) et REQUIRED_ASSETS (runtime.js) pour le hors connexion.
 export const LAZY_SHEETS = Object.freeze({
   'billing-docs.css': '3',
-  'billing-hub.css': '8'
+  'billing-hub.css': '9'
 });
 export const LOAD_TIMEOUT = 2500;
 // Feuille chargée au démarrage avant laquelle les feuilles différées s'insèrent (la dernière d'index.html).

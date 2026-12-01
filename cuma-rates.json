@@ -1,0 +1,467 @@
+{
+  "schema": 1,
+  "generatedAt": "2026-12-01",
+  "note": "Barèmes d’entraide publiés par les organismes cités. Les montants (value) sont vides tant qu’ils n’ont pas été relevés dans le document source : ne jamais les compléter de mémoire.",
+  "sources": [
+    {
+      "id": "cuma-est-2024-2025",
+      "organisme": "Réseau CUMA (édition Est)",
+      "millesime": "2024-2025",
+      "url": "https://www.cuma.fr/app/uploads/sites/20/2024/11/bareme-entraide-2024-2025.pdf",
+      "regions": [
+        "27",
+        "32",
+        "44",
+        "84"
+      ],
+      "departements": [],
+      "conditions": "Édition Est : retenue pour les régions 27, 32, 44, 84. La région 24 est couverte par l'édition CVL 2025/2026. Carburant GNR 1,20 €/L HT, MO 18 €/h sauf mention (moissonneuse 24,20 €/h). Coûts prévisionnels.",
+      "values": {
+        "tracteur": {
+          "value": 20.6,
+          "unit": "h",
+          "page": 12,
+          "ligne": "Tracteur 4 RM 96 à 105 ch, catégorie 0 (boîte mécanique), 700 h/an, coût total €/h avec carburant hors MO (GNR 1,20 €/L HT)",
+          "avecMO": false,
+          "carburant": true
+        },
+        "moissonneuse": {
+          "value": 127,
+          "unit": "ha",
+          "page": 34,
+          "ligne": "MB 220 à 250 ch, 5 secoueurs milieu de gamme, coupe 5,5-6 m, 225 ha/an, coût total avec carburant AVEC MO (MO moissonneuse 24,20 €/h)",
+          "avecMO": true,
+          "carburant": true
+        },
+        "ensileuse": {
+          "value": 512,
+          "unit": "h",
+          "page": 44,
+          "ligne": "Ensileuse 360 000 €, 350 ha/an (médiane des 5 volumes), coût total €/h avec carburant AVEC MO",
+          "avecMO": true,
+          "carburant": true
+        },
+        "pulverisateur": {
+          "value": 12.3,
+          "unit": "ha",
+          "page": 28,
+          "ligne": "Pulvérisateur porté 1200 l DPM rampe 18-21 m, 600 ha/an, coût total €/ha avec carburant AVEC MO",
+          "avecMO": true,
+          "carburant": true
+        },
+        "semoir": {
+          "value": 33.7,
+          "unit": "ha",
+          "page": 21,
+          "ligne": "Semoir mécanique 4 m (cannelures ou ergots, gravitaire et à socs), 140 ha/an, coût chantier AVEC MO",
+          "avecMO": true,
+          "carburant": true
+        },
+        "dechaumeur": {
+          "value": 42.5,
+          "unit": "ha",
+          "page": 18,
+          "ligne": "Déchaumeur 4 m porté repliable (3 à 3,5 dents/m + disques + rouleaux), 250 ha/an, coût chantier AVEC MO",
+          "avecMO": true,
+          "carburant": true
+        },
+        "charrue": {
+          "value": 107.1,
+          "unit": "ha",
+          "page": 16,
+          "ligne": "Charrue réversible 4 corps 110 cv 4 RM, 80 ha/an, coût chantier AVEC MO",
+          "avecMO": true,
+          "carburant": true
+        },
+        "herse": {
+          "value": 57.8,
+          "unit": "ha",
+          "page": 9,
+          "ligne": "Herse rotative 4 m, tracteur 120 ch, 150 ha/an (valeur de l'exemple de calcul), coût chantier AVEC MO",
+          "avecMO": true,
+          "carburant": true
+        },
+        "epandeur": {
+          "value": null,
+          "unit": "h",
+          "page": 32,
+          "ligne": "Épandeur à fumier 12 t / 14 m3 (hypothèse 25 t/ha) : document en €/ha, non convertie en €/h",
+          "avecMO": null,
+          "carburant": null
+        },
+        "fauche": {
+          "value": 36.6,
+          "unit": "ha",
+          "page": 40,
+          "ligne": "Faucheuse rotative 3 m, 7 disques, 80 cv, 100 ha/an, coût total AVEC MO",
+          "avecMO": true,
+          "carburant": true
+        },
+        "presse": {
+          "value": null,
+          "unit": "h",
+          "page": 41,
+          "ligne": "Presses à balles : document en €/balle, non convertie en €/h",
+          "avecMO": null,
+          "carburant": null
+        },
+        "remorque": {
+          "value": 58.7,
+          "unit": "h",
+          "page": 48,
+          "ligne": "Benne 12 tonnes, 2 essieux, 175 h/an, coût total €/h AVEC MO",
+          "avecMO": true,
+          "carburant": true
+        },
+        "chargeur": {
+          "value": 54.5,
+          "unit": "h",
+          "page": 47,
+          "ligne": "Automoteur télescopique 120-130 ch, mât 7 m, 700 h/an, coût total €/h AVEC MO",
+          "avecMO": true,
+          "carburant": true
+        },
+        "autre": {
+          "value": null,
+          "unit": "h",
+          "page": null,
+          "ligne": "Pas de ligne de référence retenue",
+          "avecMO": null,
+          "carburant": null
+        }
+      }
+    },
+    {
+      "id": "chambre-meuse-coc-2026",
+      "organisme": "Chambre d'agriculture de la Meuse",
+      "millesime": "2026",
+      "url": "https://meuse.chambres-agriculture.fr/fileadmin/user_upload/275_chambre_dagriculture_de_meuse/Bareme_d_entraide/COC_2026.pdf",
+      "regions": [],
+      "departements": [
+        "55"
+      ],
+      "conditions": "Coûts des opérations culturales et barème d'entraide ; hors main-d'oeuvre/tractoriste selon la page (à vérifier). Page source : https://meuse.chambres-agriculture.fr/sinformer/reglementation/baremes-dentraide . Aussi CMAT_2026.pdf (coût des matériels).",
+      "values": {
+        "tracteur": {
+          "value": null,
+          "unit": "h"
+        },
+        "moissonneuse": {
+          "value": null,
+          "unit": "ha"
+        },
+        "ensileuse": {
+          "value": null,
+          "unit": "h"
+        },
+        "pulverisateur": {
+          "value": null,
+          "unit": "ha"
+        },
+        "semoir": {
+          "value": null,
+          "unit": "ha"
+        },
+        "dechaumeur": {
+          "value": null,
+          "unit": "ha"
+        },
+        "charrue": {
+          "value": null,
+          "unit": "ha"
+        },
+        "herse": {
+          "value": null,
+          "unit": "ha"
+        },
+        "epandeur": {
+          "value": null,
+          "unit": "h"
+        },
+        "fauche": {
+          "value": null,
+          "unit": "ha"
+        },
+        "presse": {
+          "value": null,
+          "unit": "h"
+        },
+        "remorque": {
+          "value": null,
+          "unit": "h"
+        },
+        "chargeur": {
+          "value": null,
+          "unit": "h"
+        },
+        "autre": {
+          "value": null,
+          "unit": "h"
+        }
+      }
+    },
+    {
+      "id": "fdcuma-ardennes-2025-2026",
+      "organisme": "Fédération des CUMA des Ardennes (FDCUMA 08)",
+      "millesime": "2025-2026",
+      "url": "https://ardennes.cuma.fr/app/uploads/sites/21/2026/02/bareme-dentraide-2026-compressed.pdf",
+      "regions": [],
+      "departements": [
+        "08"
+      ],
+      "conditions": "Barème d'entraide des CUMA ardennaises ; page source : https://ardennes.cuma.fr/bareme-entraide/",
+      "values": {
+        "tracteur": {
+          "value": null,
+          "unit": "h"
+        },
+        "moissonneuse": {
+          "value": null,
+          "unit": "ha"
+        },
+        "ensileuse": {
+          "value": null,
+          "unit": "h"
+        },
+        "pulverisateur": {
+          "value": null,
+          "unit": "ha"
+        },
+        "semoir": {
+          "value": null,
+          "unit": "ha"
+        },
+        "dechaumeur": {
+          "value": null,
+          "unit": "ha"
+        },
+        "charrue": {
+          "value": null,
+          "unit": "ha"
+        },
+        "herse": {
+          "value": null,
+          "unit": "ha"
+        },
+        "epandeur": {
+          "value": null,
+          "unit": "h"
+        },
+        "fauche": {
+          "value": null,
+          "unit": "ha"
+        },
+        "presse": {
+          "value": null,
+          "unit": "h"
+        },
+        "remorque": {
+          "value": null,
+          "unit": "h"
+        },
+        "chargeur": {
+          "value": null,
+          "unit": "h"
+        },
+        "autre": {
+          "value": null,
+          "unit": "h"
+        }
+      }
+    },
+    {
+      "id": "cvl-horizons-2025-2026",
+      "organisme": "Chambres d’agriculture Centre-Val de Loire (Horizons)",
+      "millesime": "2025/2026",
+      "url": "https://centre-valdeloire.chambres-agriculture.fr/fileadmin/user_upload/216_chambres_dagriculture_centre-val_de_loire/S_informer/Machinisme/Bareme_2026.pdf",
+      "regions": [
+        "24"
+      ],
+      "departements": [],
+      "conditions": "Coûts hors main-d'oeuvre ; carburant GNR 1,00 €/L HT (non comparable directement au 1,20 de l'édition Est). Les coûts d'outils (sans tracteur) ne sont pas retenus.",
+      "values": {
+        "tracteur": {
+          "value": 20.1,
+          "unit": "h",
+          "page": 5,
+          "ligne": "Tracteur 4 RM 100 ch, catégorie 0, 700 h/an, coût total €/h avec carburant hors MO (GNR 1,00 €/L HT)",
+          "avecMO": false,
+          "carburant": true
+        },
+        "moissonneuse": {
+          "value": 110,
+          "unit": "ha",
+          "page": 35,
+          "ligne": "MB 220 à 250 ch neuve, 5 secoueurs milieu de gamme, 225 ha/an, coût total €/ha avec carburant SANS MO",
+          "avecMO": false,
+          "carburant": true
+        },
+        "ensileuse": {
+          "value": null,
+          "unit": "h",
+          "page": null,
+          "ligne": "Absent de l'édition 2025/2026 (section non présente)",
+          "avecMO": null,
+          "carburant": null
+        },
+        "pulverisateur": {
+          "value": null,
+          "unit": "ha",
+          "page": null,
+          "ligne": "Outil seul (sans tracteur) : coût non comparable à un coût de chantier, non retenu",
+          "avecMO": null,
+          "carburant": null
+        },
+        "semoir": {
+          "value": null,
+          "unit": "ha",
+          "page": null,
+          "ligne": "Outil seul (sans tracteur) : coût non comparable à un coût de chantier, non retenu",
+          "avecMO": null,
+          "carburant": null
+        },
+        "dechaumeur": {
+          "value": null,
+          "unit": "ha",
+          "page": null,
+          "ligne": "Outil seul (sans tracteur) : coût non comparable à un coût de chantier, non retenu",
+          "avecMO": null,
+          "carburant": null
+        },
+        "charrue": {
+          "value": null,
+          "unit": "ha",
+          "page": null,
+          "ligne": "Outil seul (sans tracteur) : coût non comparable à un coût de chantier, non retenu",
+          "avecMO": null,
+          "carburant": null
+        },
+        "herse": {
+          "value": null,
+          "unit": "ha",
+          "page": null,
+          "ligne": "Outil seul (sans tracteur) : coût non comparable à un coût de chantier, non retenu",
+          "avecMO": null,
+          "carburant": null
+        },
+        "epandeur": {
+          "value": null,
+          "unit": "h",
+          "page": null,
+          "ligne": "Absent de l'édition 2025/2026 (section non présente)",
+          "avecMO": null,
+          "carburant": null
+        },
+        "fauche": {
+          "value": null,
+          "unit": "ha",
+          "page": null,
+          "ligne": "Absent de l'édition 2025/2026 (section non présente)",
+          "avecMO": null,
+          "carburant": null
+        },
+        "presse": {
+          "value": null,
+          "unit": "h",
+          "page": null,
+          "ligne": "Absent de l'édition 2025/2026 (section non présente)",
+          "avecMO": null,
+          "carburant": null
+        },
+        "remorque": {
+          "value": null,
+          "unit": "h",
+          "page": null,
+          "ligne": "Absent de l'édition 2025/2026 (section non présente)",
+          "avecMO": null,
+          "carburant": null
+        },
+        "chargeur": {
+          "value": null,
+          "unit": "h",
+          "page": null,
+          "ligne": "Absent de l'édition 2025/2026 (section non présente)",
+          "avecMO": null,
+          "carburant": null
+        },
+        "autre": {
+          "value": null,
+          "unit": "h",
+          "page": null,
+          "ligne": "Pas de ligne de référence retenue",
+          "avecMO": null,
+          "carburant": null
+        }
+      }
+    },
+    {
+      "id": "fdcuma-bfc-guide-couts-2025-2026",
+      "organisme": "Fédération régionale des CUMA Bourgogne-Franche-Comté (guide des coûts de revient, édition Est)",
+      "millesime": "2025-2026",
+      "url": "https://bfc.cuma.fr/app/uploads/sites/4/2026/01/guide-des-couts-de-revient-gpr-edition-est-2025-2026.pdf",
+      "regions": [
+        "27"
+      ],
+      "departements": [],
+      "conditions": "Guide de coûts de revient, pas un barème d'entraide strict ; à utiliser comme référence de coût, non vérifiée ici.",
+      "values": {
+        "tracteur": {
+          "value": null,
+          "unit": "h"
+        },
+        "moissonneuse": {
+          "value": null,
+          "unit": "ha"
+        },
+        "ensileuse": {
+          "value": null,
+          "unit": "h"
+        },
+        "pulverisateur": {
+          "value": null,
+          "unit": "ha"
+        },
+        "semoir": {
+          "value": null,
+          "unit": "ha"
+        },
+        "dechaumeur": {
+          "value": null,
+          "unit": "ha"
+        },
+        "charrue": {
+          "value": null,
+          "unit": "ha"
+        },
+        "herse": {
+          "value": null,
+          "unit": "ha"
+        },
+        "epandeur": {
+          "value": null,
+          "unit": "h"
+        },
+        "fauche": {
+          "value": null,
+          "unit": "ha"
+        },
+        "presse": {
+          "value": null,
+          "unit": "h"
+        },
+        "remorque": {
+          "value": null,
+          "unit": "h"
+        },
+        "chargeur": {
+          "value": null,
+          "unit": "h"
+        },
+        "autre": {
+          "value": null,
+          "unit": "h"
+        }
+      }
+    }
+  ]
+}

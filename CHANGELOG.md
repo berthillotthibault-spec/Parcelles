@@ -1,5 +1,14 @@
 # Changelog
 
+## 10.42.0 · barème CUMA, recherche de clients, nouvelle icône — 2026-12-01
+
+- Barème du matériel : rempli automatiquement d’après l’adresse de l’exploitation, à partir du barème d’entraide officiel de la région (édition Est 2024-2025 du réseau CUMA et des chambres d’agriculture pour l’Auvergne-Rhône-Alpes, la Bourgogne-Franche-Comté, le Grand Est et les Hauts-de-France ; édition 2025-2026 des chambres d’agriculture pour le Centre-Val de Loire ; dans les autres régions, la saisie reste manuelle). Chaque montant affiche sa source (page, matériel, volume, main-d’œuvre comprise ou non) ; aucun montant n’est inventé, les montants saisis ne sont jamais écrasés, et une nouvelle édition se charge toute seule.
+- Facturation › Clients : recherche par nom, commune, SIREN, e-mail ou téléphone, sans tenir compte des accents.
+- Nouvelle icône de l’application (écran d’accueil iPhone et Android) : parcelles vues du ciel, style Terroir.
+- Données de référence : chaque source se met à jour seule en arrière-plan (hors connexion et économiseur de données respectés) ; l’écran des références montre la date de dernière mise à jour et la prochaine vérification. Le cadastre et les fonds IGN s’affichent en direct.
+- Facturation : les pages Suivi, À faire et Clients recouvrent la barre du bas, comme les autres applis. Toutes les sections (Suivi, À faire avec son compteur, Clients, Catalogue, Récurrences, Réglages) sont dans les onglets du haut ; « ‹ Accueil » ramène à l’accueil de l’appli.
+- Gestion : la page Trésorerie recouvre aussi la barre du bas ; « ‹ Gestion » ramène à l’accueil de l’appli.
+
 ## 10.41.2 · saisie, météo et barres — 2026-11-30
 
 - Saisie « + » : les noms des travaux s’affichent en entier (pictogramme au-dessus du nom, deux colonnes sur téléphone).

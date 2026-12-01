@@ -27,6 +27,12 @@
 .bh-toolbar{display:grid;gap:10px}
 .bh-filters,.bh-search{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end}
 .bh-client-tools{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:end;margin-bottom:12px}.bh-client-tools .bh-search{flex:1 1 220px}
+.bh-client-search{flex:1 1 260px;display:grid;gap:6px}.bh-client-search>label{font-size:13px;font-weight:600;color:var(--text-secondary)}
+.bh-search-row{display:flex;gap:8px;align-items:center}.bh-search-row input{flex:1 1 auto;min-width:0}
+.bh-search-row input::-webkit-search-cancel-button{-webkit-appearance:none;appearance:none;display:none}
+.bh-search-clear{min-height:44px;padding:0 14px;border-radius:14px;border:1px solid var(--field-border);background:var(--surface);color:var(--text-primary);font:inherit;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}
+.bh-search-clear:focus-visible,.bh-client-results .button:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.bh-client-count{margin:0 0 10px;font-size:13px;color:var(--text-secondary)}.bh-client-results .bh-empty{display:grid;gap:12px;justify-items:start}
 .bh-filters label,.bh-search label{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--text-secondary);min-width:min(100%,140px);flex:1 1 140px}
 .bh-filters select,.bh-search input:not([type=checkbox]),.bh-search select,.bh-form-grid input,.bh-form-grid select,.bh-form-grid textarea,.bh-price-row input,.bh-price-row select,.bh-line input,.bh-line select,.bh-inline select,.bh-inline input,.bh-settings label>input:not([type=checkbox]):not([type=color]),.bh-settings label>select,.bh-settings label>textarea{min-height:44px;width:100%;border-radius:14px;border:1px solid var(--field-border);padding:10px 14px;font:inherit;font-size:15px;color:var(--text-primary);background:var(--surface)}
 .bh-form-grid textarea,.bh-settings label>textarea{min-height:84px;resize:vertical}
@@ -182,6 +188,8 @@ body.gloves :is(.bh-tab,.bh-row,.bh-subnav-item,.bh-figures summary){min-height:
 .bh-kpis .bh-kpi-value{font-size:18px}
 html[data-style="terroir"] .bh-row{min-height:48px}
 html[data-style="champ"] .bh-row{min-height:56px}
+html[data-style="terroir"] .bh-client-search .bh-search-row input,html[data-style="terroir"] .bh-search-clear{min-height:48px}
+html[data-style="champ"] .bh-client-search .bh-search-row input,html[data-style="champ"] .bh-search-clear{min-height:56px;border-radius:999px}
 html[data-style="champ"] .bh-rubric>summary{min-height:56px}
 }
 /* Suivi en écran plein (maquette Refonte · Facturation) : tête, trois indicateurs, « À faire » en lignes, « Tout le reste » replié. */

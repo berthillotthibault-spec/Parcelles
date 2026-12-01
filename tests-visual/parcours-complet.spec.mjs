@@ -40,8 +40,9 @@ test.beforeEach(async ({page, context, baseURL}) => {
 test.use({actionTimeout: 10000});
 const modale = page => page.locator('#modal-root .modal');
 const pied = page => page.locator('#modal-root .modal-footer');
-// Onglets : Suivi, À faire et Clients sont dans la barre du bas (aria-current), les autres en haut (aria-selected).
-const BARRE = ['suivi', 'afaire', 'clients'];
+// Onglets : toutes les sections sont en haut (aria-selected).
+// Depuis le 30/11, la page recouvre la barre du bas de l'appli : toutes les sections sont des onglets du haut.
+const BARRE = [];
 const bouton = (page, k) => BARRE.includes(k) ? page.locator(`.bh-appnav-item[data-value="${k}"]`) : page.locator(`#bh-tab-${k}`);
 const estOuvert = (page, k) => BARRE.includes(k) ? expect(bouton(page, k)).toHaveAttribute('aria-current', 'page') : expect(bouton(page, k)).toHaveAttribute('aria-selected', 'true');
 const action = (page, nom) => page.locator('#modal-root .bd-actions').getByRole('button', {name: nom, exact: true});
