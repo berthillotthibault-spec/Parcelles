@@ -84,4 +84,11 @@ html[data-style="champ"] .map-legend{max-width:calc(100% - 128px)!important;max-
 html[data-style="champ"] .map-legend .legend-content{flex-wrap:wrap;row-gap:6px;overflow:visible}
 html[data-style="champ"] .map-legend .legend-item{white-space:normal}
 }
+/* Vigueur (NDVI) : légende en liste verticale, note sous la liste (chantier NDVI). À ajouter en fin de style-carte.css. */
+html[data-style="terroir"] .map-legend .legend-content.is-ndvi{flex-direction:column;align-items:stretch;gap:6px;overflow-x:hidden;overflow-y:auto;max-height:60vh!important;width:min(300px,calc(100vw - 110px))!important;max-width:min(300px,calc(100vw - 110px))!important}
+html[data-style="champ"] .map-legend:has(.is-ndvi){max-height:min(60vh,520px)}
+html[data-style="champ"] .map-legend .legend-content.is-ndvi{flex-direction:column;align-items:stretch;overflow:visible;max-height:none!important;width:min(300px,100%)!important;max-width:100%!important}
+.map-legend .legend-content.is-ndvi .ndvi-legend-note-block{flex:0 0 100%;max-width:100%}
+.ndvi-legend-note-block .ndvi-legend-note{max-width:none;margin:4px 2px 0}
+html[data-style="champ"] .map-legend .legend-content.is-ndvi .legend-item{min-height:56px}
 }

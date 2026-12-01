@@ -66,7 +66,7 @@ test('rpgMillesimeNotice : avis si un millésime plus récent est publié, rien 
   assert.equal(behind.behind, true);
   assert.equal(behind.latest, 2025);
   assert.equal(behind.total, 2);
-  assert.match(behind.text, /millésime 2024 \(2 parcelles\)\. Le millésime 2025 est publié/);
+  assert.equal(behind.text, 'RPG 2025 disponible, vos parcelles viennent du RPG 2024 (2 parcelles).');
   const upToDate = rpgMillesimeNotice(parcels, 2024);
   assert.equal(upToDate.behind, false);
   assert.match(upToDate.text, /à jour/);
@@ -124,4 +124,35 @@ test('hors ligne : aucune requête, la valeur précédente reste affichée', asy
   assert.equal(result.skipped, 'hors-ligne');
   assert.equal(calls, 0);
   assert.equal(updater.value('zv'), null);
+});
+
+// --- Écran des références : avis RPG (confirmation avant réimport) et ligne « carte hors ligne » ---
+const {referenceSectionHtml} = await import('./diagnostic-ui.js');
+const {offlineMapRowHtml, rpgNoticeHtml} = await import('./reference-status-ui.js');
+const updaterAt = (year) => ({status: () => [], value: id => (id === 'rpg-latest' ? {year} : undefined)});
+const rpgParcels = [{source: 'rpg', sourceId: 'rpg:2024:parcel:A1'}, {source: 'rpg', sourceId: 'rpg:2024:parcel:A2'}];
+
+test('écran des références : RPG plus récent publié, avis et bouton de réimport (confirmation demandée)', () => {
+  const html = referenceSectionHtml(updaterAt(2025), null, {parcels: rpgParcels, now: Date.UTC(2026, 11, 1)});
+  assert.match(html, /RPG 2025 disponible, vos parcelles viennent du RPG 2024 \(2 parcelles\)\./);
+  assert.match(html, /data-action="rpg-reimport-ask"/);
+  assert.doesNotMatch(html, /data-action="rpg-reimport"(?!-)/, 'le réimport n’est jamais direct : il passe par la confirmation');
+});
+
+test('écran des références : pas d’avis si le millésime est à jour ou sans parcelles RPG', () => {
+  assert.doesNotMatch(referenceSectionHtml(updaterAt(2024), null, {parcels: rpgParcels}), /rpg-reimport-ask/);
+  assert.doesNotMatch(referenceSectionHtml(updaterAt(2025), null, {parcels: []}), /rpg-reimport-ask/);
+  assert.equal(rpgNoticeHtml(null), '');
+});
+
+test('écran des références : dates de la carte hors ligne (jamais téléchargée, récente, ancienne)', () => {
+  const day = 24 * 3600 * 1000, at = Date.UTC(2026, 9, 1, 12);
+  assert.match(offlineMapRowHtml(null, at), /Pas encore téléchargée/);
+  const fresh = offlineMapRowHtml({at, layer: 'ign-plan', cadastre: false, tiles: 10, total: 10, bytes: 2048, complete: true}, at + 2 * day);
+  assert.match(fresh, /Carte hors ligne \(fonds IGN\)/);
+  assert.match(fresh, /À jour le 01\/10 \(il y a 2 jours\)/);
+  assert.match(fresh, /par lots de 48 tuiles au plus, en ligne seulement/);
+  const old = offlineMapRowHtml({at, layer: 'ign-plan', cadastre: false, tiles: 10, total: 10, bytes: 2048, complete: true}, at + 40 * day);
+  assert.match(old, /il y a 40 jours/);
+  assert.match(old, /plus de 30 jours : à mettre à jour/);
 });

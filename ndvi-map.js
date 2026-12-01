@@ -116,21 +116,70 @@ export function refreshOrder(parcels,savedAtOf=()=>0){
   return [...(parcels||[])].filter(p=>p&&!p.deletedAt&&p.geometry&&['Polygon','MultiPolygon'].includes(p.geometry.type)).sort((a,b)=>(savedAtOf(a)||0)-(savedAtOf(b)||0)||String(a.nom||'').localeCompare(String(b.nom||''),'fr'));
 }
 
+// Attente avant une nouvelle tentative : 2 s, 4 s, 8 s… plafonnée à 30 s.
+export const retryDelay=(attempt,base=2000,cap=30000)=>Math.min(cap,base*2**attempt);
+// Reprise le même jour après un échec de mise à jour : 15 min, 30 min, 1 h, 2 h (4 essais au plus).
+// Renvoie l'heure de la prochaine tentative, ou null si elle tomberait un autre jour (ou si l'essai est épuisé).
+export const NDVI_RETRY_BASE=15*60000;
+export function nextRetryAt(failure,now=Date.now(),{base=NDVI_RETRY_BASE,cap=2*3600000,maxAttempts=4}={}){
+  if(!failure||!Number.isFinite(failure.at)||!(failure.attempts>=1)||failure.attempts>=maxAttempts)return null;
+  const at=Math.max(now,failure.at+Math.min(cap,base*2**(failure.attempts-1)));
+  return dayStart(at)===dayStart(failure.at)?at:null;
+}
+// Même jour civil (heure locale) pour deux horodatages.
+export const sameDay=(a,b)=>dayStart(a)===dayStart(b);
+// Retire les échecs d'un autre jour : ils ne sont plus repris. Les parcelles bloquées par « Hors connexion » restent.
+export function pruneRetryMemo(memo,now=Date.now()){
+  return Object.fromEntries(Object.entries(memo&&typeof memo==='object'?memo:{}).filter(([,f])=>f&&(f.offline||(Number.isFinite(f.at)&&sameDay(f.at,now)))));
+}
+// Plan de reprise pour une mémoire des échecs : `ids` = en échec aujourd'hui (reprise manuelle possible),
+// `due` = ceux dont la prochaine tentative tombe aujourd'hui, `offline` = bloquées hors connexion, `next` = heure de la prochaine tentative.
+export function retryPlan(memo,{now=Date.now()}={}){
+  const ids=[],due=[],offline=[];let next=null;
+  for(const [id,f] of Object.entries(memo&&typeof memo==='object'?memo:{})){
+    if(!f)continue;
+    if(f.offline){offline.push(id);continue;}
+    if(!Number.isFinite(f.at)||!sameDay(f.at,now))continue;
+    ids.push(id);
+    const at=nextRetryAt(f,now);
+    if(Number.isFinite(at)){due.push(id);next=next===null?at:Math.min(next,at);}
+  }
+  return{ids,due,offline,next};
+}
+// Met la parcelle affichée en tête de file, pour qu'elle se charge en premier.
+export function queueOrder(items,firstId,idOf=p=>p?.id){
+  const list=[...(items||[])],i=list.findIndex(p=>idOf(p)===firstId);
+  if(i>0){const [item]=list.splice(i,1);list.unshift(item);}
+  return list;
+}
+
 // File d'attente à concurrence limitée, annulable par un AbortSignal. `stopOn(error)`
-// arrête la file (compte non autorisé, configuration absente…).
-export async function runQueue(items,worker,{concurrency=NDVI_CONCURRENCY,signal=null,onProgress=()=>{},stopOn=()=>false}={}){
-  const list=[...(items||[])],results=new Array(list.length);let next=0,done=0,failed=0,stopped=null;
+// arrête la file (compte non autorisé, configuration absente…). `retries` relance une
+// erreur transitoire après une attente croissante (`delay(n)`), sauf si `stopOn` ou l'annulation.
+export async function runQueue(items,worker,{concurrency=NDVI_CONCURRENCY,signal=null,onProgress=()=>{},stopOn=()=>false,retries=0,delay=retryDelay,sleep=ms=>new Promise(r=>setTimeout(r,ms))}={}){
+  const list=[...(items||[])],results=new Array(list.length);let next=0,done=0,failed=0,stopped=null,retried=0;
   const lane=async()=>{
     while(next<list.length&&!signal?.aborted&&!stopped){
       const index=next++,item=list[index];
-      try{results[index]={ok:true,value:await worker(item,signal,index)};}
-      catch(error){results[index]={ok:false,error};if(error?.name!=='AbortError'){failed++;if(stopOn(error))stopped=error;}}
+      for(let attempt=0;;attempt++){
+        try{results[index]={ok:true,value:await worker(item,signal,index),attempts:attempt+1};break;}
+        catch(error){
+          const cancelled=error?.name==='AbortError'||Boolean(signal?.aborted),fatal=stopOn(error);
+          if(cancelled||fatal||attempt>=retries){
+            results[index]={ok:false,error,attempts:attempt+1};
+            if(!cancelled){failed++;if(fatal)stopped=error;}
+            break;
+          }
+          retried++;await sleep(delay(attempt));
+          if(signal?.aborted){results[index]={ok:false,error,attempts:attempt+1};break;}
+        }
+      }
       done++;try{onProgress({done,failed,total:list.length,item,result:results[index]});}catch{}
     }
   };
   await Promise.all(Array.from({length:Math.max(0,Math.min(Math.max(1,concurrency|0),list.length))},lane));
   const ok=results.filter(r=>r?.ok).length;
-  return{results,total:list.length,done,ok,failed,cancelled:Boolean(signal?.aborted),stopped};
+  return{results,total:list.length,done,ok,failed,retried,cancelled:Boolean(signal?.aborted),stopped};
 }
 
 // Images déjà en cache pour une parcelle : clés « kind@AAAA-MM-JJ », ou ancienne clé

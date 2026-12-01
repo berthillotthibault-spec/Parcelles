@@ -267,6 +267,48 @@ service cloud.firestore {
         allow delete: if isOwner(workspaceId);
       }
 
+      // Réglages de facturation partagés (exploitation-sync.js) : une seule fiche « invoicing », lue et écrite par les
+      // rôles qui voient la facturation (permissions.js canSeeBilling). Chaque écriture a une version de plus que la
+      // précédente : une écriture faite sur une version périmée est refusée (rien n'est écrasé en silence).
+      function billingRole() { return isMember(workspaceId) && memberRole(workspaceId) in ['owner','manager','editor','accountant']; }
+      function validSettingsDoc() {
+        let d = request.resource.data;
+        return d.keys().hasOnly(['payload','payloadEncoding','version','updatedAt','modifiedBy','modifiedEmail','deviceId','build','schemaVersion'])
+          && d.payload is map && d.payload.keys().size() <= 500
+          && !d.payload.keys().hasAny(['parcellesEscapedObjectV1','parcellesNestedArrayV1'])
+          && d.payloadEncoding == 'nested-arrays-v1'
+          && d.modifiedBy == request.auth.uid
+          && d.version is int && d.version >= 1
+          && d.updatedAt is number
+          && d.get('modifiedEmail', '') is string && d.get('modifiedEmail', '').size() <= 320
+          && d.get('deviceId', '') is string && d.get('deviceId', '').size() <= 128
+          && d.get('build', '') is string && d.get('build', '').size() <= 64
+          && (!('schemaVersion' in d) || (d.schemaVersion is int && d.schemaVersion >= 1 && d.schemaVersion <= 100));
+      }
+      match /settings/{settingId} {
+        allow read: if billingRole() && settingId == 'invoicing';
+        allow create: if billingRole() && settingId == 'invoicing' && request.resource.data.version == 1 && validSettingsDoc();
+        allow update: if billingRole() && settingId == 'invoicing'
+          && request.resource.data.version == resource.data.version + 1 && validSettingsDoc();
+        allow delete: if isOwner(workspaceId);
+      }
+      // Réservation des numéros de facture et de devis (exploitation-sync.js, numberKey) : chaque numéro n'est réservé
+      // qu'une fois, par le premier document qui l'envoie. Jamais modifiée ni supprimée : deux appareils ne peuvent
+      // pas émettre le même numéro.
+      match /numbers/{claimKey} {
+        allow read: if billingRole();
+        allow create: if billingRole()
+          && request.resource.data.keys().hasOnly(['number','invoiceId','claimedBy','claimedEmail','deviceId','claimedAt','schemaVersion'])
+          && request.resource.data.number is string && request.resource.data.number.size() > 0 && request.resource.data.number.size() <= 64
+          && request.resource.data.invoiceId is string && request.resource.data.invoiceId.size() > 0 && request.resource.data.invoiceId.size() <= 256
+          && request.resource.data.claimedBy == request.auth.uid
+          && request.resource.data.claimedEmail is string && request.resource.data.claimedEmail.size() <= 320
+          && request.resource.data.deviceId is string && request.resource.data.deviceId.size() <= 128
+          && request.resource.data.claimedAt is number
+          && (!('schemaVersion' in request.resource.data) || request.resource.data.schemaVersion is int);
+        allow update, delete: if false;
+      }
+
       match /devices/{deviceId} {
         allow read: if isMember(workspaceId);
         allow create, update: if isMember(workspaceId) && request.resource.data.userId == request.auth.uid;

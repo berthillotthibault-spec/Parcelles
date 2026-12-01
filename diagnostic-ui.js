@@ -7,14 +7,16 @@ import {getRecordedErrors, clearRecordedErrors} from './diagnostics.js';
 import {performanceHistory, resourceTimingSummary} from './performance.js';
 import {nativeCapabilities} from './native.js';
 import {platformSummary} from './platform.js';
-import {referenceStatusHtml} from './reference-status-ui.js';
+import {offlineMapRowHtml, referenceStatusHtml, rpgMillesimeNotice, rpgNoticeHtml} from './reference-status-ui.js';
+import {normalizeMeta} from './offline-map.js';
 
 const plural = (n, one, many) => (n > 1 ? many : one);
 const COUNTED = ['parcelles', 'interventions', 'tasks', 'photos', 'documents', 'points', 'clients', 'observations', 'stockItems', 'materiels',
   'platformJobs'];
 // Section « Données de référence » (chantier A0) : vide sans registre auto-update dans ctx.
 // lastUpdateCheck (facultatif) : date du dernier contrôle de version de l'appli (nombre, chaîne ou {at}).
-export function referenceSectionHtml(autoUpdater, lastUpdateCheck) {
+// parcels : parcelles de l’exploitation (avis de millésime RPG) ; offlineMeta : carte hors ligne (normalizeMeta) ; now : horloge.
+export function referenceSectionHtml(autoUpdater, lastUpdateCheck, {parcels = [], offlineMeta = null, now = Date.now()} = {}) {
   if (!autoUpdater) return '';
   let list = [];
   try { list = autoUpdater.status() || []; } catch { list = []; }
@@ -23,9 +25,11 @@ export function referenceSectionHtml(autoUpdater, lastUpdateCheck) {
   const lastAt = last && typeof last === 'object' ? last.at ?? last.checkedAt : last;
   const lastLabel = lastAt ? escapeHtml(localDateTime(lastAt)) : 'jamais';
   const lastHtml = lastUpdateCheck ? `<p class="muted">Dernier contrôle de version de l’appli : ${lastLabel}</p>` : '';
+  const rpg = (() => { try { return rpgMillesimeNotice(parcels, autoUpdater.value?.('rpg-latest')?.year); } catch { return null; } })();
   const listHtml = referenceStatusHtml(list) || '<p class="muted">Aucune source de référence enregistrée.</p>';
+  const offlineHtml = `<h4 class="ref-live-title">Cartes hors ligne</h4><div class="stack-list">${offlineMapRowHtml(offlineMeta, now)}</div>`;
   const disabled = list.length && !list.some(item => item?.pending) ? '' : ' disabled';
-  return `<div class="reference-status-block" id="reference-status">${lastHtml}${listHtml}`
+  return `<div class="reference-status-block" id="reference-status">${lastHtml}${rpgNoticeHtml(rpg)}${listHtml}${offlineHtml}`
     + `<button class="button secondary" type="button" id="ref-refresh-all"${disabled}>Tout vérifier</button></div>`;
 }
 
@@ -139,7 +143,7 @@ export function createDiagnosticUI(ctx) {
       row('Démarrage 7.1', `${perfRows[0]?.readyMs ?? '—'} ms`), row('Rendu des écrans', escapeHtml(renderStatsLabel(scheduler.stats())), 'render-stats'),
       row('Blobs', breakdown ? `${mo(breakdown.blobBytes)} Mo` : '—'),
       row('Sauvegardes', `${backups.filter(b => b.verified).length}/${backups.length} ${plural(backups.length, 'vérifiée', 'vérifiées')}`), '</dl>'].join('');
-    const refHtml = referenceSectionHtml(ctx.autoUpdater, ctx.lastUpdateCheck);
+    const refHtml = referenceSectionHtml(ctx.autoUpdater, ctx.lastUpdateCheck, referenceOptions());
     const body = `${healthHtml}${failed}${definitions}${refHtml}${errorsHtml}<details><summary>Diagnostic complet</summary>`
       + `<pre class="diagnostic-pre">${escapeHtml(JSON.stringify(diag, null, 2))}</pre></details>`;
     const footer = ['<button class="button secondary" id="copy-diagnostic">Copier</button>',
@@ -168,6 +172,25 @@ export function createDiagnosticUI(ctx) {
     bindReferenceSection();
   }
 
+  // Réimport RPG : toujours une confirmation (un nouveau millésime réécrit les identifiants des parcelles).
+  // Le bouton « Continuer » est lié ici (pas de data-action) : il ferme la modale puis ouvre l'assistant RPG fourni par app.js (ctx.openRpgReimport).
+  function askRpgReimport() {
+    ctx.modal('Réimporter le RPG ?', 'Un nouveau millésime réécrit les identifiants des parcelles RPG.',
+      '<p class="form-note">Rien n’est enregistré avant votre accord sur l’écran d’import RPG.</p>',
+      '<button class="button secondary" type="button" data-action="close-modal">Annuler</button>'
+      + '<button class="button primary" type="button" id="rpg-reimport-go">Continuer</button>');
+    document.getElementById('rpg-reimport-go')?.addEventListener('click', () => {
+      ctx.closeModal?.();
+      ctx.openRpgReimport?.();
+    });
+  }
+  // Parcelles et carte hors ligne lues au moment du rendu (accesseurs de ctx, jamais de copie gardée).
+  function referenceOptions() {
+    const parcels = (() => { try { return ctx.active?.('parcelles') || []; } catch { return []; } })();
+    const offlineMeta = (() => { try { return normalizeMeta(JSON.parse(localStorage.getItem('parcelles:offline-map') || 'null')); } catch { return null; } })();
+    return {parcels, offlineMeta, now: Date.now()};
+  }
+
   // Les boutons de la section se gèrent ici (stopPropagation : le gestionnaire délégué d'app.js ne double pas l'appel).
   // Abonnement au registre tant que la section est affichée : « vérification en cours » apparaît sans attendre le rendu suivant.
   let unsubscribeReference = null;
@@ -176,7 +199,7 @@ export function createDiagnosticUI(ctx) {
     if (!updater || !block) return;
     const redraw = () => {
       const current = $('#reference-status');
-      if (current) { current.outerHTML = referenceSectionHtml(updater, ctx.lastUpdateCheck); bindReferenceSection(); }
+      if (current) { current.outerHTML = referenceSectionHtml(updater, ctx.lastUpdateCheck, referenceOptions()); bindReferenceSection(); }
     };
     if (!unsubscribeReference && typeof updater.subscribe === 'function') {
       unsubscribeReference = updater.subscribe(() => {
@@ -186,6 +209,7 @@ export function createDiagnosticUI(ctx) {
     }
     block.addEventListener('click', async event => {
       const target = event.target.closest?.('[data-action], #ref-refresh-all');
+      if (target?.dataset.action === 'rpg-reimport-ask') { event.stopPropagation(); askRpgReimport(); return; }
       const one = target?.dataset.action === 'ref-refresh' ? target : null, all = target?.id === 'ref-refresh-all';
       if (!one && !all) return;
       event.stopPropagation();

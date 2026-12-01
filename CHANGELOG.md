@@ -1,5 +1,15 @@
 # Changelog
 
+## 10.43.0 · vigueur NDVI expliquée, partage entre comptes — 2026-12-01
+
+- Vigueur NDVI : chargement plus fiable (nouvelles tentatives, parcelle affichée en premier, reprise dans la journée et au retour d’Internet, bouton « Réessayer », progression « 12 / 110 parcelles »). Sur un essai à 110 parcelles avec un serveur instable : 106 parcelles chargées au lieu de 79.
+- Vigueur NDVI expliquée : dans la fiche parcelle, « Ce que cela veut dire » (niveau en mots selon la culture et la saison, évolution sur 15 jours, écart avec les parcelles comparables, confiance, conseil) ; synthèse de la ferme (parcelles par niveau, « À regarder cette semaine ») ; légende de la carte en mots avec la date de l’image. Aucune conclusion sur une image trop nuageuse ou trop ancienne.
+- Exploitation partagée : les réglages de facturation (identité, TVA, banque, numérotation, modèle) passent d’un compte à l’autre ; un même numéro de facture ne peut plus être émis par deux appareils.
+- Exploitation partagée : les données saisies sur un téléphone avant de rejoindre l’exploitation en ligne peuvent y être envoyées, après aperçu et confirmation (Compte et synchronisation).
+- Synchronisation : une fiche reçue invalide ne bloque plus la réception des autres données ; une modification refusée par le rôle du compte est signalée au lieu d’être ignorée.
+- Barème du matériel : Nouvelle-Aquitaine ajoutée (barème régional 2025) ; épandeur rempli à l’hectare ; la presse, chiffrée à la balle, est indiquée en note sans conversion.
+- Références : avis quand un millésime RPG plus récent est disponible (réimport avec confirmation) ; les cartes hors connexion se renouvellent seules par petits lots au-delà de 30 jours.
+
 ## 10.42.0 · barème CUMA, recherche de clients, nouvelle icône — 2026-12-01
 
 - Barème du matériel : rempli automatiquement d’après l’adresse de l’exploitation, à partir du barème d’entraide officiel de la région (édition Est 2024-2025 du réseau CUMA et des chambres d’agriculture pour l’Auvergne-Rhône-Alpes, la Bourgogne-Franche-Comté, le Grand Est et les Hauts-de-France ; édition 2025-2026 des chambres d’agriculture pour le Centre-Val de Loire ; dans les autres régions, la saisie reste manuelle). Chaque montant affiche sa source (page, matériel, volume, main-d’œuvre comprise ou non) ; aucun montant n’est inventé, les montants saisis ne sont jamais écrasés, et une nouvelle édition se charge toute seule.

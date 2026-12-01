@@ -108,3 +108,16 @@ test('barème : le millésime d’exemple suit l’année injectée', async () =
   assert.equal(ratesYearPlaceholder(() => new Date('2026-11-12T12:00:00')), 'ex. 2025');
   assert.equal(ratesYearPlaceholder(() => new Date('2031-03-01T12:00:00')), 'ex. 2030');
 });
+
+test('épandeur au barème en €/ha : l’écart se calcule sur le coût à l’hectare, pas sur l’heure', () => {
+  const s = farm({machineRates: {values: {epandeur: {value: 66, unit: 'ha', origin: 'official'}}}}, {
+    materiels: [{id: 'm3', nom: 'Épandeur 12 t', amortization: 2000}],
+    maintenanceRecords: [], integrationImports: [],
+    interventions: [{id: 'w6', parcelId: 'p1', type: 'Épandage', date: '2026-10-05', status: 'Terminé', equipmentId: 'm3', duration: 5}]});
+  const r = machineCost(s, s.materiels[0], {campaign: C});
+  assert.equal(r.category, 'epandeur');
+  assert.equal(r.refUnit, 'ha');
+  assert.equal(r.refValue, 66);
+  assert.equal(r.perHa, 200); // 2 000 € sur 10 ha (surface de la parcelle)
+  assert.equal(r.refGapPct, 203); // (200 / 66 - 1) × 100
+});

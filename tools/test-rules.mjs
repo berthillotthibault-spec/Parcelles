@@ -777,3 +777,63 @@ storageTest('accès limité : pièces jointes refusées après la date de fin, a
   await assertFails(st.getDownloadURL(attRef(asStorage('old', 'old@ex.fr'))));
   await assertFails(putAttachment(asStorage('old', 'old@ex.fr'), 'photos', 'ph2'));
 });
+
+// --- Réglages de facturation partagés et réservation des numéros (exploitation-sync.js) ---
+const settingsRef = (db, id = 'invoicing') => doc(db, 'workspaces', WS, 'settings', id);
+const numberRef = (db, key = 'k1') => doc(db, 'workspaces', WS, 'numbers', key);
+const settingsDoc = (uid, over = {}) => ({
+  payload: {legalName: 'Ferme du Haut', numbering: {facture: {prefix: 'F'}}}, payloadEncoding: 'nested-arrays-v1', version: 1,
+  updatedAt: Date.now(), modifiedBy: uid, modifiedEmail: uid + '@ex.fr', deviceId: 'd1', build: 'test', schemaVersion: 10, ...over
+});
+const claimDoc = (uid, over = {}) => ({
+  number: 'F2026-0001', invoiceId: 'inv1', claimedBy: uid, claimedEmail: uid + '@ex.fr', deviceId: 'd1', claimedAt: Date.now(), schemaVersion: 10, ...over
+});
+const withEmail = uid => as(uid, uid + '@ex.fr');
+
+test('réglages : écrits par la facturation (propriétaire, responsable, collaborateur, comptabilité), lus par eux seulement', async () => {
+  await assertSucceeds(setDoc(settingsRef(withEmail('owner')), settingsDoc('owner')));
+  for (const uid of ['owner', 'mg', 'ed', 'ac']) await assertSucceeds(getDoc(settingsRef(withEmail(uid))));
+  for (const uid of ['vw', 'op', 'adv']) await assertFails(getDoc(settingsRef(withEmail(uid))));
+  await assertFails(getDoc(settingsRef(guest())));
+});
+
+test('réglages : mise à jour seulement à la version suivante (écriture sur version périmée refusée)', async () => {
+  await assertSucceeds(setDoc(settingsRef(withEmail('owner')), settingsDoc('owner')));
+  await assertSucceeds(setDoc(settingsRef(withEmail('ac')), settingsDoc('ac', {version: 2})));
+  await assertFails(setDoc(settingsRef(withEmail('ed')), settingsDoc('ed', {version: 2})), 'FAILLE : version périmée acceptée');
+  await assertFails(setDoc(settingsRef(withEmail('mg')), settingsDoc('mg', {version: 4})), 'FAILLE : saut de version accepté');
+  await assertSucceeds(setDoc(settingsRef(withEmail('mg')), settingsDoc('mg', {version: 3})));
+});
+
+test('réglages : hors rôles de facturation, création hors v1, clés inconnues, auteur forgé ou codage absent refusés', async () => {
+  for (const uid of ['op', 'vw', 'adv']) await assertFails(setDoc(settingsRef(withEmail(uid)), settingsDoc(uid)));
+  await assertFails(setDoc(settingsRef(withEmail('owner')), settingsDoc('owner', {version: 2})));
+  await assertFails(setDoc(settingsRef(withEmail('owner')), settingsDoc('ed')));
+  await assertFails(setDoc(settingsRef(withEmail('owner')), settingsDoc('owner', {extra: 1})));
+  await assertFails(setDoc(settingsRef(withEmail('owner')), settingsDoc('owner', {payload: {parcellesEscapedObjectV1: '{}'}})));
+  const noEncoding = settingsDoc('owner'); delete noEncoding.payloadEncoding;
+  await assertFails(setDoc(settingsRef(withEmail('owner')), noEncoding));
+});
+
+test('réglages : suppression réservée au propriétaire, autres documents du dossier settings refusés', async () => {
+  await assertSucceeds(setDoc(settingsRef(withEmail('owner')), settingsDoc('owner')));
+  await assertFails(deleteDoc(settingsRef(withEmail('ac'))));
+  await assertFails(setDoc(settingsRef(withEmail('owner'), 'autre'), settingsDoc('owner')));
+  await assertFails(getDoc(settingsRef(withEmail('owner'), 'autre')));
+  await assertSucceeds(deleteDoc(settingsRef(withEmail('owner'))));
+});
+
+test('numéros : une réservation par le premier document, jamais modifiée ; rôles de facturation seulement', async () => {
+  await assertSucceeds(setDoc(numberRef(withEmail('ac')), claimDoc('ac')));
+  await assertFails(setDoc(numberRef(withEmail('ed')), claimDoc('ed', {invoiceId: 'inv2'})), 'FAILLE : numéro réservé deux fois');
+  await assertFails(setDoc(numberRef(withEmail('ac')), claimDoc('ac', {invoiceId: 'inv9'})), 'FAILLE : réservation modifiée');
+  await assertFails(deleteDoc(numberRef(withEmail('owner'))));
+  await assertFails(setDoc(numberRef(withEmail('op'), 'k2'), claimDoc('op', {number: 'F2026-0002'})));
+  await assertFails(setDoc(numberRef(withEmail('adv'), 'k2'), claimDoc('adv', {number: 'F2026-0002'})));
+  await assertFails(setDoc(numberRef(withEmail('vw'), 'k2'), claimDoc('vw', {number: 'F2026-0002'})));
+  await assertFails(setDoc(numberRef(withEmail('ed'), 'k3'), claimDoc('ac', {number: 'F2026-0003'})), 'FAILLE : auteur forgé');
+  await assertFails(setDoc(numberRef(withEmail('ed'), 'k4'), claimDoc('ed', {number: 'F2026-0004', extra: 1})));
+  await assertSucceeds(getDoc(numberRef(withEmail('owner'))));
+  await assertFails(getDoc(numberRef(withEmail('op'))));
+  await assertFails(getDoc(numberRef(withEmail('adv'))));
+});

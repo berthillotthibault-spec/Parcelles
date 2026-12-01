@@ -88,6 +88,12 @@ test.beforeEach(async ({page, context, baseURL}) => {
 
 test('Aujourd’hui', async ({page}) => {
   await aller(page, 'today');
+  // Défilement initial instable (0, 35 ou 65 px selon le passage, bloc asynchrone) : en capture pleine page, l'en-tête
+  // collant et le lien d'évitement fixe (hors écran à 0 px) étaient peints décalés de ce défilement, et le lien
+  // « Aller au contenu » apparaissait. On retire le focus, on remonte en haut et on attend deux images avant la capture.
+  await page.evaluate(() => { document.activeElement?.blur(); scrollTo(0, 0); });
+  await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await expect.poll(() => page.evaluate(() => scrollY)).toBe(0);
   await capture(page, 'aujourdhui');
   await capture(page, 'aujourdhui-ecran', {pleinePage: false});
 });

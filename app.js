@@ -191,7 +191,7 @@ const recentParcelIds=Array.isArray(readLocalJson('parcelles:recent',[]))?readLo
 async function init(){
   perf.mark('init-start');
   // n° 147 : contexte partagé (app-context.js) ; les valeurs qui changent pendant la session sont des accesseurs.
-  initContext({autoUpdater,lastUpdateCheck,$,$$,lazy,recentParcelIds,state,active,parcelById,todayIso,toast,savedToast,modal,closeModal,confirmDelete,switchView,readLocalText,openProfileMenu,openQuickWork,openGrazingEntry,openHerdMove,openHerdPick,
+  initContext({autoUpdater,lastUpdateCheck,openRpgReimport:()=>lazy.run('rpgOnboarding',()=>rpgOnboardingUI.open({commune:state().exploitation.commune||''})),$,$$,lazy,recentParcelIds,state,active,parcelById,todayIso,toast,savedToast,modal,closeModal,confirmDelete,switchView,readLocalText,openProfileMenu,openQuickWork,openGrazingEntry,openHerdMove,openHerdPick,
     renderAll,renderNetwork,renderToday,renderWork,renderParcels,renderParcelDetailPage,viewTransitions,workSubviews,workSwipe,nextAction,neighbors,photoGeo,
     approachUI,entityTypeLabel,openWorkForm,openBatchWorkForm,openWorkActions,openWorkFilters,openTaskForm,openTasks,openCalendar,openAttachmentForm,
     openParcel,openParcelDetail,openParcelForm,openParcelActions,openParcelFilters,openParcelWeather,openNote,routeParcel,shareParcel,
@@ -362,7 +362,7 @@ function renderSchemaBanner(){
   if(text)text.textContent=held?'Des modifications du cloud viennent d’une version plus récente de Parcelles · en attente de la mise à jour':'Vos données viennent d’une version plus récente de Parcelles · lecture seule en attendant';
 }
 
-async function backgroundSync(){if(store?.tabReadOnly||store?.schemaLock||state().preferences.autoSync===false||!navigator.onLine||!sync?.status?.connected)return;try{await sync.sync();renderNetwork();liveSyncUI?.refresh();}catch(error){console.warn('[Parcelles] synchronisation arrière-plan',error);}}
+async function backgroundSync(){if(store?.tabReadOnly||store?.schemaLock||state().preferences.autoSync===false||!navigator.onLine||!sync?.status?.connected)return;try{await sync.sync();renderNetwork();liveSyncUI?.refresh();import('./exploitation-transfer-ui.js').then(m=>m.offerLocalTransferOnce({sync,modal,closeModal,toast})).catch(error=>console.warn('[Parcelles] proposition d’envoi',error));}catch(error){console.warn('[Parcelles] synchronisation arrière-plan',error);}}
 
 function state(){return store.view();} // instantané partagé, en lecture seule (Store.view)
 function active(type,data=state()){return(data[type]||[]).filter(item=>!item.deletedAt);}

@@ -5,12 +5,14 @@ import {canonicalData, queueStats, safeMergeEntity, sanitizeCloudError, syncRetr
 import {syncBaseKey, threeWayMerge} from './sync-merge.js';
 import {EVICTED_ATTACHMENTS_KEY} from './storage-care.js';
 import {DEMO_WORKSPACE_ID} from './state.js';
+// Réglages de facturation partagés et numéros (sync-exploitation.js) : chargés à la demande, hors du graphe de démarrage.
+const exploitationSync=()=>import('./sync-exploitation.js');
 
 // n° 118 : l’exploitation de démonstration n’est jamais envoyée au cloud.
 export const DEMO_SYNC_MESSAGE='Mode démonstration : la synchronisation est coupée. Revenez à votre ferme pour synchroniser.';
 
 const FIREBASE_VERSION='10.14.1';
-const CLOUD_ENTITY_TYPES=ENTITY_TYPES.filter(type=>!['syncConflicts','devices','members','assistantMessages','automationRuns','platformJobs','platformEvents'].includes(type));
+export const CLOUD_ENTITY_TYPES=ENTITY_TYPES.filter(type=>!['syncConflicts','devices','members','assistantMessages','automationRuns','platformJobs','platformEvents'].includes(type));
 const clean=value=>JSON.parse(JSON.stringify(value??null));
 const emailKey=value=>String(value||'').trim().toLocaleLowerCase('fr');
 // Heure serveur Firestore (Timestamp, {seconds,nanoseconds} ou nombre) en millisecondes ; null si absente.
@@ -23,7 +25,7 @@ export function serverMillis(value){
 }
 // n° 131 : auteur et heure de la version du cloud, pour l’écran de conflit (jamais de jeton ni d’uid).
 export function conflictRemoteMeta(doc){if(!doc||typeof doc!=='object')return null;return {modifiedEmail:String(doc.modifiedEmail||'').slice(0,320),deviceId:String(doc.deviceId||'').slice(0,128),updatedAt:Number(doc.updatedAt)||null,serverUpdatedAt:serverMillis(doc.serverUpdatedAt)};}
-const CURSOR_MARGIN_MS=5000,PAGE_SIZE=500;
+const CURSOR_MARGIN_MS=5000;export const PAGE_SIZE=500;
 // n° 137 : taille des lots d’écriture locale pendant une synchronisation (statuts de file, documents reçus).
 export const SYNC_WRITE_BATCH=25;
 // Lecture seule de l’état courant sans copie complète (repli sur une copie pour un magasin sans « state »).
@@ -201,25 +203,31 @@ export class SyncService{
     return Number(remoteData?.updatedAt||0)>Number(lastSyncAt||0);
   }
 
+  // Réglages de facturation partagés, numéros et transfert : logique dans sync-exploitation.js (chargé à la demande ;
+  // resolveInvoicingConflict, planTransfer et transferLocalData s'appellent depuis ce module).
+  async syncInvoicingSettings(){return (await exploitationSync()).syncInvoicingSettings(this);}
+  async claimInvoiceNumber(entityId,record){return (await exploitationSync()).claimInvoiceNumber(this,entityId,record);}
   async bootstrapWorkspace(){if(!this.db||!this.workspaceId||this.syncCursor>0)return{seeded:0,remoteEmpty:false};if(readFilters(this.role))return{seeded:0,remoteEmpty:false};const ref=this.db.collection('workspaces').doc(this.workspaceId).collection('data'),probe=await ref.limit(1).get();if(!probe.empty)return{seeded:0,remoteEmpty:false};if(!this.can('write'))return{seeded:0,remoteEmpty:true};let seeded=0;const snapshot=this.store.snapshot();for(const type of CLOUD_ENTITY_TYPES){if(!this.canWriteEntity(type,'create'))continue;for(const entity of(snapshot[type]||[])){if(!entity?.id)continue;await this.writeRemoteEntity(type,entity.id,entity,'bootstrap');await this.saveBase(type,entity);seeded++;}}if(seeded)await this.audit('bootstrap','workspace',this.workspaceId,{seeded});return{seeded,remoteEmpty:true};}
 
   // n° 137 : pendant pushPending, les statuts sont gardés en mémoire (queueStatusBuffer) puis appliqués
   // en une seule mutation par lot ; hors envoi, chaque statut est appliqué tout de suite comme avant.
   async markQueueDone(id){await this.setQueueStatus({id,status:'done'});}
   async markQueueConflict(id){await this.setQueueStatus({id,status:'conflict'});}
+  // Opération refusée par le rôle : l'état « error » la rend visible (file d'envoi, compteur) au lieu de la marquer « faite ».
+  async markQueueRejected(id,message){await this.setQueueStatus({id,status:'error',message:String(message||'Refusé par le rôle.'),at:Date.now()});}
   async markQueueFailure(id,error){const message=sanitizeCloudError(error);await this.setQueueStatus({id,status:'failure',message,at:Date.now()});return message;}
   async setQueueStatus(update){if(Array.isArray(this.queueStatusBuffer)){this.queueStatusBuffer.push(update);return;}await this.applyQueueStatuses([update]);}
   // Applique les statuts en attente ; en cas d’échec d’enregistrement ils restent en mémoire pour une nouvelle tentative.
   async flushQueueStatuses(){const buffer=this.queueStatusBuffer;if(!buffer?.length)return;const lot=buffer.slice();await this.applyQueueStatuses(lot);buffer.splice(0,lot.length);}
   async applyQueueStatuses(updates){
     if(!updates?.length)return;
-    const labels={done:'Opération synchronisée.',conflict:'Opération en conflit.',failure:'Échec temporaire de synchronisation.'};
+    const labels={done:'Opération synchronisée.',conflict:'Opération en conflit.',failure:'Échec temporaire de synchronisation.',error:'Opération refusée par le rôle.'};
     await this.store.mutate(updates.length===1?labels[updates[0].status]:'Opérations synchronisées.',state=>{
       const p=state.preferences||{},max=Math.max(1,Number(p.syncRetryMax||5)),base=Math.max(5,Number(p.syncRetryBaseSeconds||15));
       for(const update of updates){
         const item=state.queue.find(q=>q.id===update.id);if(!item)continue;
         if(update.status==='failure'){item.attempts=Number(item.attempts||0)+1;item.lastError=update.message;item.lastAttemptAt=update.at;item.nextRetryAt=update.at+syncRetryDelay(item.attempts,base);item.status=item.attempts>=max?'error':'pending';}
-        else{item.status=update.status;item.lastError=null;item.nextRetryAt=0;}
+        else{item.status=update.status;item.lastError=update.status==='error'?(update.message||null):null;item.nextRetryAt=0;}
       }
     },{queue:false,log:false,bypassPermissions:true});
   }
@@ -240,11 +248,13 @@ export class SyncService{
     this.queueStatusBuffer=[];
     try{for(const operation of pending){
       try{
-        if(!CLOUD_ENTITY_TYPES.includes(operation.entity)){await this.markQueueDone(operation.id);continue;}const queuedLocal=this.store.get?.(operation.entity,operation.entityId,{includeDeleted:true}),farmKind=operation.payload?.farmKind??queuedLocal?.farmKind;if(!this.canWriteEntity(operation.entity,operation.action,farmKind,operation.fields,{record:queuedLocal||operation.payload||null})){await this.markQueueDone(operation.id);continue;}
+        if(!CLOUD_ENTITY_TYPES.includes(operation.entity)){await this.markQueueDone(operation.id);continue;}const queuedLocal=this.store.get?.(operation.entity,operation.entityId,{includeDeleted:true}),farmKind=operation.payload?.farmKind??queuedLocal?.farmKind;if(!this.canWriteEntity(operation.entity,operation.action,farmKind,operation.fields,{record:queuedLocal||operation.payload||null})){await this.markQueueRejected(operation.id,`Refusé par le rôle « ${this.roleName} » : ${operation.entity} ne peut pas être envoyé. Demandez à un responsable de rétablir la modification.`);continue;}
         const localEntity=this.store.get(operation.entity,operation.entityId,{includeDeleted:true});const localPayload=localEntity||operation.payload||{id:operation.entityId,deletedAt:Date.now()};const remote=await this.remoteRef(operation.entity,operation.entityId).get(),remoteData=remote.exists?decodeCloudDocument(remote.data()):null;
         if(remoteData&&isNewerRemoteSchema(remoteData)){this.flagNewerSchema([{entityType:operation.entity,entityId:operation.entityId,schemaVersion:remoteSchemaVersion(remoteData)}]);continue;}
         // n° 20 (vague 12) : rôle limité à quelques champs (relevé de compteur de l'opérateur terrain) : seuls ces champs
         // partent, posés sur la fiche du serveur (firestore.rules refuse tout autre changement), puis la copie locale s'aligne.
+        // Facture ou devis : numéro réservé en ligne avant l’envoi (un numéro déjà pris ailleurs bloque cette fiche, visiblement).
+        if(operation.entity==='integrationImports'){const claim=await this.claimInvoiceNumber(operation.entityId,localPayload);if(!claim.ok){await this.markQueueRejected(operation.id,claim.message);errors++;continue;}}
         if(Array.isArray(operation.fields)&&operation.fields.length&&!this.canWriteEntity(operation.entity,operation.action,farmKind)){
           if(!remoteData?.payload||remoteData.deletedAt||remoteData.payload.deletedAt)throw new Error('Fiche absente du cloud : un responsable doit d’abord la synchroniser.');
           // Relevé concurrent : un autre appareil a changé ces champs depuis le dernier pull (base de fusion, sinon copie locale).
@@ -294,7 +304,7 @@ export class SyncService{
   // changes : ce qui a réellement changé ici (pour le toast et le liseré), avec l’état local d’avant.
   flagNewerSchema(held){const version=Math.max(...held.map(item=>item.schemaVersion),this.newerSchema?.version||0);this.newerSchema={version,count:held.length,at:Date.now()};try{this.onNewerSchema?.(this.newerSchema);}catch{}}
   async applyPulledDocs(docList,{last=this.syncCursor,serverLast=this.serverCursor}={}){
-    let pulled=0,conflicts=0,merged=0;const changes=[],held=[];
+    let pulled=0,conflicts=0,merged=0;const changes=[],held=[],rejected=[];
     // n° 137 : les documents à appliquer sont regroupés (un seul enregistrement et un seul rendu par lot) ;
     // la suite (base de fusion, réécriture fusionnée, compteurs) n’a lieu qu’une fois le lot réellement appliqué.
     let batch=[];
@@ -302,9 +312,9 @@ export class SyncService{
       if(!batch.length)return;const lot=batch;batch=[];
       const items=lot.map(({type,entity,expectedQueueId})=>({type,entity,expectedQueueId}));
       const results=await this.store.applyRemoteMany(items);
-      let failure=null;
-      for(let index=0;index<lot.length;index++){const result=results[index]||{};if(result.error){failure??=result.error;continue;}if(result.applied)await lot[index].onApplied();}
-      if(failure)throw failure;
+      // Une fiche distante invalide (contrôle de state.js) est écartée et journalisée : elle ne bloque plus le pull
+      // ni le curseur, donc les autres fiches (clients, animaux, séjours…) arrivent quand même.
+      for(let index=0;index<lot.length;index++){const result=results[index]||{};if(result.error){rejected.push({entityType:lot[index].type,entityId:lot[index].entity?.id??null,message:String(result.error.message||result.error).slice(0,300)});continue;}if(result.applied)await lot[index].onApplied();}
     };
     const apply=(type,entity,expectedQueueId,onApplied)=>{batch.push({key:`${type}:${entity.id}`,type,entity,expectedQueueId,onApplied});return batch.length>=SYNC_WRITE_BATCH?flush():null;};
     try{
@@ -348,7 +358,8 @@ export class SyncService{
     }
     if(changes.length)try{this.onRemoteChanges?.(changes);}catch{}
     if(held.length)this.flagNewerSchema(held);
-    return{pulled,conflicts,merged,changes,held};
+    if(rejected.length){try{this.store.log?.('sync-rejected',`${rejected.length} fiche${rejected.length>1?'s':''} reçue${rejected.length>1?'s':''} du cloud écartée${rejected.length>1?'s':''} (données invalides).`,{items:rejected.slice(0,20)});}catch{}}
+    return{pulled,conflicts,merged,changes,held,rejected};
   }
 
   // Temps réel (n° 136) : documents dont serverUpdatedAt dépasse le curseur serveur. Ne fait rien si une
@@ -387,9 +398,9 @@ export class SyncService{
     if(!this.status.connected||!this.user||!this.db||!this.workspaceId)throw new Error('Synchronisation indisponible : compte et exploitation cloud requis.');if(!this.networkAllows())throw new Error('Synchronisation différée par le réglage réseau.');
     await this.refreshMembership();if(!this.member)throw new Error('Vous n’êtes plus membre de cette exploitation.');await this.measureClockOffset();
     try{
-      const bootstrap=await this.bootstrapWorkspace(),pushed=await this.pushPending(),pulled=await this.pullRemote(),attachments=await this.syncAttachmentBlobs(),completedAt=Date.now();
+      const bootstrap=await this.bootstrapWorkspace(),pushed=await this.pushPending(),pulled=await this.pullRemote(),settings=await this.syncInvoicingSettings().catch(error=>({error:sanitizeCloudError(error)})),attachments=await this.syncAttachmentBlobs(),completedAt=Date.now();
       await this.store.mutate('Synchronisation terminée.',state=>{for(const conflict of state.syncConflicts||[]){if(conflict.status==='open'&&canonicalData(conflict.local)===canonicalData(conflict.remote)){conflict.status='resolved';conflict.resolution='identical';conflict.resolvedAt=completedAt;for(const item of state.queue){if(item.status==='conflict'&&item.entity===conflict.entity&&item.entityId===conflict.entityId){item.status='pending';item.nextRetryAt=0;}}}}state.metadata.lastSyncAt=completedAt;state.metadata.lastSyncError=null;state.metadata.syncFailureCount=0;state.metadata.syncBackoffUntil=null;state.metadata.syncCursors=state.metadata.syncCursors||{};state.metadata.syncCursors[this.workspaceId]=pulled.cursor;state.metadata.syncServerCursors={...(state.metadata.syncServerCursors||{}),[this.workspaceId]:pulled.serverCursor};state.metadata.syncCursorScopes={...(state.metadata.syncCursorScopes||{}),[this.workspaceId]:pulled.scope};if(this.clockSkew)state.metadata.clockSkew=clone(this.clockSkew);state.queue=state.queue.filter(item=>item.status!=='done');},{queue:false,log:false,bypassPermissions:true});
-      const {changes:_changes,...pulledSummary}=pulled;this.lastResult={...bootstrap,...pushed,...pulledSummary,...attachments,at:completedAt,queue:this.queueSummary()};return this.lastResult;
+      const {changes:_changes,...pulledSummary}=pulled;this.lastResult={...bootstrap,...pushed,...pulledSummary,...attachments,settings,at:completedAt,queue:this.queueSummary()};return this.lastResult;
     }catch(error){const message=sanitizeCloudError(error);await this.store.mutate('Synchronisation interrompue.',state=>{state.metadata.lastSyncError=message;state.metadata.syncFailureCount=Number(state.metadata.syncFailureCount||0)+1;state.metadata.syncBackoffUntil=Date.now()+syncRetryDelay(Math.min(8,state.metadata.syncFailureCount),15);},{queue:false,log:false,bypassPermissions:true});await this.audit('sync-error','sync',this.workspaceId,{message});throw new Error(message);}
   }
   async sync(options={}){if(this.syncPromise)return this.syncPromise;this.syncPromise=this._sync(options).finally(()=>{this.syncPromise=null;});return this.syncPromise;}

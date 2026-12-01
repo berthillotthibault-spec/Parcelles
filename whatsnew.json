@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "10.43.0",
+      "date": "2026-12-01",
+      "title": "Vigueur NDVI expliquée, partage entre comptes",
+      "items": [
+        "Vigueur NDVI : chargement plus fiable et explications en mots dans la fiche, la carte et une synthèse « À regarder cette semaine ».",
+        "Exploitation partagée : réglages de facturation communs, sans doublon de numéro de facture.",
+        "Données saisies avant de rejoindre l’exploitation : envoi possible après confirmation.",
+        "Barème du matériel : Nouvelle-Aquitaine ajoutée."
+      ]
+    },
+    {
       "version": "10.42.0",
       "date": "2026-12-01",
       "title": "Barème CUMA, recherche de clients, nouvelle icône",

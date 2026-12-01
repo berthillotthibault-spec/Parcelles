@@ -80,7 +80,10 @@ export function evictionList(entries,cap=TILE_CAP_BYTES){
 // x-parcelles-cached-at ; sw.js applique la même règle (copie locale : un service worker
 // classique ne peut pas importer ce module).
 export const TILE_REFRESH_AGE_MS=30*24*3600*1000;
-export const AUTO_RENEW_AGE_MS=90*24*3600*1000;
+// Renouvellement automatique : même seuil que tileNeedsRefresh (30 jours), mais par lots bornés.
+export const AUTO_RENEW_AGE_MS=TILE_REFRESH_AGE_MS;
+// Tuiles au plus téléchargées par session (ouverture de l’appli) : jamais toute la carte d’un coup.
+export const RENEW_MAX_TILES_PER_SESSION=48;
 // Tuile à renouveler : plus vieille que maxAgeMs, ou sans date (âge inconnu, traitée comme ancienne).
 export function tileNeedsRefresh(headers,now=Date.now(),maxAgeMs=TILE_REFRESH_AGE_MS){
   const raw=typeof headers?.get==='function'?headers.get('x-parcelles-cached-at'):headers?.['x-parcelles-cached-at'];
@@ -93,10 +96,26 @@ export function planCoverageGap(urls,cachedUrlSet){
   const cached=cachedUrlSet instanceof Set?cachedUrlSet:new Set(cachedUrlSet||[]);
   return [...new Set(Array.isArray(urls)?urls:[])].filter(url=>!cached.has(url));
 }
-// Carte téléchargée depuis plus de maxAgeMs (90 jours par défaut).
+// Carte téléchargée depuis plus de maxAgeMs (30 jours par défaut).
 export function autoRenewDue(meta,now=Date.now(),{maxAgeMs=AUTO_RENEW_AGE_MS}={}){
   const at=Number(meta?.at);
   return Number.isFinite(at)&&at>0&&Number(now)-at>maxAgeMs;
+}
+
+// Planification d’un lot de renouvellement. urls : tuiles prévues ; headersByUrl : Map url -> en-têtes
+// de la tuile en cache (absente = manquante). Manquantes d’abord (nouvelles parcelles), puis anciennes
+// (plus de maxAgeMs). Renvoie au plus maxTiles URL à demander ; due = total à faire (lot compris).
+export function planRenewalBatch(urls,headersByUrl,{now=Date.now(),maxAgeMs=TILE_REFRESH_AGE_MS,maxTiles=RENEW_MAX_TILES_PER_SESSION}={}){
+  const missing=[],stale=[];let bytes=0;
+  const list=[...new Set(Array.isArray(urls)?urls:[])];
+  for(const url of list){
+    const headers=headersByUrl?.get?.(url);
+    if(!headers){missing.push(url);continue;}
+    bytes+=Number(headers.get?.('x-parcelles-size')??headers['x-parcelles-size'])||0;
+    if(tileNeedsRefresh(headers,now,maxAgeMs))stale.push(url);
+  }
+  const due=[...missing,...stale],cap=Math.max(0,Math.floor(Number(maxTiles)||0));
+  return {urls:due.slice(0,cap),due:due.length,missing:missing.length,stale:stale.length,total:list.length,bytes,left:Math.max(0,due.length-cap)};
 }
 
 const pad=n=>String(n).padStart(2,'0');

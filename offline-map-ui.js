@@ -2,13 +2,13 @@
 // Pré-télécharge les tuiles IGN autour des parcelles dans un cache dédié (« tiles-v1 »)
 // que le service worker sert en priorité ; ce cache survit aux mises à jour de l'application.
 import {escapeHtml} from './utils.js';
-import {BATCH_SIZE, OFFLINE_LAYERS, TILE_CAP_BYTES, autoRenewDue, chunk, evictionList, fitPlan, formatBytes, formatCount, normalizeMeta, offlineLayer, offlineSummary, planCoverageGap, plannedUrls, tileCacheName, tileNeedsRefresh} from './offline-map.js';
+import {BATCH_SIZE, OFFLINE_LAYERS, RENEW_MAX_TILES_PER_SESSION, TILE_CAP_BYTES, autoRenewDue, chunk, evictionList, fitPlan, formatBytes, formatCount, normalizeMeta, offlineLayer, offlineSummary, planRenewalBatch, plannedUrls, tileCacheName, tileNeedsRefresh} from './offline-map.js';
 
 const META_KEY='parcelles:offline-map';
-// Dernière tentative de renouvellement automatique : au plus une par jour, même si des tuiles
-// restent introuvables chez l'IGN (sinon chaque démarrage relancerait le même essai).
+// Dernière tentative de renouvellement automatique : au plus une toutes les 6 heures (un lot de
+// RENEW_MAX_TILES_PER_SESSION tuiles à chaque fois), même si des tuiles restent introuvables chez l'IGN.
 const AUTO_KEY='parcelles:offline-map:auto';
-const AUTO_MIN_INTERVAL_MS=24*3600*1000;
+const AUTO_MIN_INTERVAL_MS=6*3600*1000;
 
 export function createOfflineMapUI(host){
   const {state,active,modal,toast}=host;
@@ -72,7 +72,7 @@ export function createOfflineMapUI(host){
   // refresh : retélécharge aussi les tuiles en cache depuis plus de 30 jours (tileNeedsRefresh) ;
   // en cas d'échec, l'ancienne tuile reste servie. silent : ni progression, ni toast, ni demande
   // de stockage persistant (renouvellement automatique). Renvoie un bilan pour les appels silencieux.
-  async function download({refresh=false,silent=false,layer:forcedLayer,cadastre:forcedCadastre,parcels:forcedParcels}={}){
+  async function download({refresh=false,silent=false,layer:forcedLayer,cadastre:forcedCadastre,parcels:forcedParcels,urls:forcedUrls,renewal=false}={}){
     if(job)return {started:false,reason:'busy'};
     const fail=(reason,message)=>{if(!silent)showError(message);return {started:false,reason};};
     if(navigator.onLine===false)return fail('offline','Connectez-vous à Internet pour télécharger la carte.');
@@ -81,7 +81,7 @@ export function createOfflineMapUI(host){
     if(plan.tooLarge)return fail('too-large','L’emprise est trop grande pour le plafond de stockage.');
     try{const estimate=await navigator.storage?.estimate?.();if(estimate?.quota&&estimate.quota-(estimate.usage||0)<plan.estimatedBytes*1.2)return fail('quota',`Espace insuffisant sur l’appareil : environ ${formatBytes(plan.estimatedBytes)} nécessaires.`);}catch{}
     if(!silent){try{await navigator.storage?.persist?.();}catch{}}
-    const urls=plannedUrls(plan,{layer,cadastre}),controller=new AbortController(),startedAt=Date.now(),previous=readMeta();
+    const urls=forcedUrls||plannedUrls(plan,{layer,cadastre}),controller=new AbortController(),startedAt=Date.now(),previous=readMeta();
     job={controller,total:urls.length,done:0,bytes:0,failed:0,fresh:0,stale:0,silent};
     const onOffline=()=>controller.abort('offline');window.addEventListener('offline',onOffline);
     renderProgress();
@@ -114,7 +114,7 @@ export function createOfflineMapUI(host){
     // Des tuiles anciennes n'ont pas pu être renouvelées : la carte garde sa date d'avant (sinon elle
     // s'afficherait « à jour » et le renouvellement automatique attendrait 90 jours de plus).
     const keepDate=current.stale>0&&previous&&previous.layer===layer&&previous.cadastre===cadastre;
-    if(current.done>current.failed)writeMeta({at:keepDate?Math.min(previous.at,Date.now()):Date.now(),layer,cadastre,tiles:current.done-current.failed,total:current.total,bytes:current.bytes,failed:current.failed,maxZoom:plan.zooms[plan.zooms.length-1],complete:complete&&current.done===current.total});
+    if(!renewal&&current.done>current.failed)writeMeta({at:keepDate?Math.min(previous.at,Date.now()):Date.now(),layer,cadastre,tiles:current.done-current.failed,total:current.total,bytes:current.bytes,failed:current.failed,maxZoom:plan.zooms[plan.zooms.length-1],complete:complete&&current.done===current.total});
     await evict(cache,startedAt).catch(()=>{});
     if(document.getElementById('om-form'))open();
     const result={started:true,reason:reason||'',total:current.total,fresh:current.fresh,stale:current.stale,failed:current.failed,bytes:current.bytes};
@@ -129,8 +129,9 @@ export function createOfflineMapUI(host){
   }
   // Renouvellement automatique, en tâche de fond après le rendu : seulement avec une carte déjà
   // téléchargée, en ligne, hors économiseur de données et hors réseau mobile (quand il est connu),
-  // sans téléchargement en cours. Déclenché si la carte a plus de 90 jours ou si des tuiles prévues
-  // manquent au cache (nouvelle parcelle, téléchargement interrompu). Renvoie {started, reason}.
+  // sans téléchargement en cours. Chaque session ne retélécharge qu'un lot de RENEW_MAX_TILES_PER_SESSION
+  // tuiles : les manquantes (nouvelles parcelles) d'abord, puis celles de plus de 30 jours (tileNeedsRefresh).
+  // La date de la carte n'avance que lorsque plus rien n'est à renouveler. Renvoie {started, reason, due, left}.
   async function maybeAutoRenew({parcels:list,connection=navigator.connection,online=navigator.onLine!==false,now=Date.now()}={}){
     if(!supported())return {started:false,reason:'unsupported'};
     const meta=readMeta();if(!meta)return {started:false,reason:'no-meta'};
@@ -143,17 +144,26 @@ export function createOfflineMapUI(host){
     const items=(Array.isArray(list)?list:parcels()).filter(p=>p&&!p.deletedAt&&p.geometry);
     const plan=fitPlan(items,{layer:meta.layer,cadastre:meta.cadastre});
     if(!plan.tiles.length||plan.tooLarge)return {started:false,reason:'no-plan'};
-    let trigger=autoRenewDue(meta,now)?'age':'';
-    if(!trigger){
-      let cachedUrls;
-      try{const cache=await caches.open(await cacheName());cachedUrls=new Set((await cache.keys()).map(request=>request.url));}catch{return {started:false,reason:'storage'};}
-      if(planCoverageGap(plannedUrls(plan,{layer:meta.layer,cadastre:meta.cadastre}),cachedUrls).length)trigger='gap';
-    }
-    if(!trigger)return {started:false,reason:'up-to-date'};
+    const urls=plannedUrls(plan,{layer:meta.layer,cadastre:meta.cadastre});
+    let cache,headers;
+    try{cache=await caches.open(await cacheName());headers=await scanCache(cache,urls);}catch{return {started:false,reason:'storage'};}
+    const batch=planRenewalBatch(urls,headers,{now,maxTiles:RENEW_MAX_TILES_PER_SESSION});
+    if(!batch.due)return {started:false,reason:'up-to-date'};
     if(job)return {started:false,reason:'busy'};
     try{localStorage.setItem(AUTO_KEY,String(now));}catch{}
-    const result=await download({refresh:true,silent:true,layer:meta.layer,cadastre:meta.cadastre,parcels:items});
-    return {...result,trigger};
+    const result=await download({refresh:true,silent:true,layer:meta.layer,cadastre:meta.cadastre,parcels:items,urls:batch.urls,renewal:true});
+    // Bilan réel relu dans le cache (un lot peut échouer en partie) ; la date n'avance qu'à la fin.
+    try{
+      const after=await scanCache(cache,urls),left=planRenewalBatch(urls,after,{now:Date.now(),maxTiles:0});
+      writeMeta({...meta,at:left.due===0?Date.now():meta.at,tiles:left.total-left.missing,total:left.total,bytes:left.bytes,failed:0,complete:left.missing===0,maxZoom:plan.zooms[plan.zooms.length-1]});
+      return {...result,trigger:batch.stale>0?'age':'gap',due:batch.due,left:left.due};
+    }catch{return {...result,trigger:batch.stale>0?'age':'gap',due:batch.due,left:null};}
+  }
+  // Tuiles prévues présentes dans le cache : url -> en-têtes (absente = manquante). Par lots pour ne pas saturer.
+  async function scanCache(cache,urls){
+    const found=new Map();
+    for(const part of chunk(urls,50))await Promise.all(part.map(async url=>{const hit=await cache.match(url);if(hit)found.set(url,hit.headers);}));
+    return found;
   }
   async function evict(cache,keepAfter){
     const keys=await cache.keys();let total=0;const rows=[];

@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {AUTO_RENEW_AGE_MS, TILE_REFRESH_AGE_MS, autoRenewDue, fitPlan, planCoverageGap, plannedUrls, tileNeedsRefresh} from './offline-map.js';
+import {AUTO_RENEW_AGE_MS, RENEW_MAX_TILES_PER_SESSION, TILE_REFRESH_AGE_MS, autoRenewDue, fitPlan, planCoverageGap, plannedUrls, tileNeedsRefresh} from './offline-map.js';
 
 const DAY=24*3600*1000,NOW=Date.UTC(2026,10,12,8);
 const sq=(x,y,d=0.004)=>({type:'Polygon',coordinates:[[[x,y],[x+d,y],[x+d,y+d*0.7],[x,y+d*0.7],[x,y]]]});
@@ -20,12 +20,12 @@ test('tileNeedsRefresh : en-tête absent, récent, ancien',()=>{
   assert.equal(TILE_REFRESH_AGE_MS,30*DAY);
 });
 
-test('autoRenewDue : au-delà de 90 jours seulement',()=>{
-  assert.equal(AUTO_RENEW_AGE_MS,90*DAY);
+test('autoRenewDue : au-delà de 30 jours (même seuil que tileNeedsRefresh)',()=>{
+  assert.equal(AUTO_RENEW_AGE_MS,30*DAY);
   assert.equal(autoRenewDue(null,NOW),false);
   assert.equal(autoRenewDue({at:NOW-10*DAY},NOW),false);
-  assert.equal(autoRenewDue({at:NOW-91*DAY},NOW),true);
-  assert.equal(autoRenewDue({at:NOW-91*DAY},NOW,{maxAgeMs:120*DAY}),false);
+  assert.equal(autoRenewDue({at:NOW-31*DAY},NOW),true);
+  assert.equal(autoRenewDue({at:NOW-31*DAY},NOW,{maxAgeMs:60*DAY}),false);
 });
 
 test('planCoverageGap : une parcelle ajoutée donne des tuiles manquantes',()=>{
@@ -138,17 +138,31 @@ test('maybeAutoRenew : un téléchargement en cours bloque le renouvellement',as
   assert.equal(ui.isBusy(),false);
 });
 
-test('maybeAutoRenew : carte de plus de 90 jours, retéléchargement silencieux des tuiles anciennes',async()=>{
-  const urls=seed({metaAge:100*DAY,tileAge:100*DAY});
+test('maybeAutoRenew : carte de plus de 30 jours, renouvelée par lots bornés jusqu’au bout',async()=>{
+  const urls=seed({metaAge:40*DAY,tileAge:40*DAY});
+  assert.ok(urls.length>RENEW_MAX_TILES_PER_SESSION,'carte assez grande pour tester la borne');
   const result=await ui.maybeAutoRenew({connection:{type:'wifi'}});
   assert.equal(result.started,true);assert.equal(result.trigger,'age');
-  assert.equal(fetched.length,urls.length,'toutes les tuiles de plus de 30 jours sont retéléchargées');
-  assert.equal(result.fresh,urls.length);assert.equal(result.failed,0);
+  assert.equal(fetched.length,RENEW_MAX_TILES_PER_SESSION,'une session ne télécharge qu’un lot');
+  assert.equal(result.fresh,RENEW_MAX_TILES_PER_SESSION);assert.equal(result.failed,0);
+  assert.equal(result.left,urls.length-RENEW_MAX_TILES_PER_SESSION,'le reste attend les sessions suivantes');
   assert.equal(toasts.length,0,'aucun toast en mode silencieux');
-  const meta=JSON.parse(localStorage.getItem(META));assert.ok(Date.now()-meta.at<5000);assert.equal(meta.layer,'ign-plan');assert.equal(meta.complete,true);
+  // La date de la carte n’avance pas tant qu’il reste des tuiles anciennes.
+  let meta=JSON.parse(localStorage.getItem(META));assert.ok(Date.now()-meta.at>39*DAY);assert.equal(meta.layer,'ign-plan');
   assert.equal(await (await uiCache.match(urls[0])).text(),'tuile');
-  // Au plus une tentative par jour.
+  // Une seule tentative par fenêtre de 6 heures.
   fetched=[];assert.equal((await ui.maybeAutoRenew({connection:{type:'wifi'}})).reason,'recent');assert.equal(fetched.length,0);
+  // Sessions suivantes : jamais plus d’un lot à la fois, jusqu’à ce que tout soit à jour.
+  let sessions=1;
+  while(true){
+    store.set(AUTO,String(Date.now()-7*3600*1000));fetched=[];
+    const next=await ui.maybeAutoRenew({connection:{type:'wifi'}});
+    if(next.reason==='up-to-date')break;
+    assert.ok(fetched.length<=RENEW_MAX_TILES_PER_SESSION,'borne par session');
+    sessions++;assert.ok(sessions<50,'boucle infinie');
+  }
+  assert.equal(sessions,Math.ceil(urls.length/RENEW_MAX_TILES_PER_SESSION));
+  meta=JSON.parse(localStorage.getItem(META));assert.ok(Date.now()-meta.at<5000,'date avancée une fois tout renouvelé');assert.equal(meta.complete,true);
 });
 
 test('maybeAutoRenew : une parcelle ajoutée étend la carte, sans retélécharger les tuiles récentes',async()=>{
@@ -160,7 +174,9 @@ test('maybeAutoRenew : une parcelle ajoutée étend la carte, sans retélécharg
   const gap=planCoverageGap(plannedUrls(fitPlan(after,{layer:'ign-plan'}),{layer:'ign-plan'}),new Set(before));
   const result=await ui.maybeAutoRenew({parcels:after,connection:{}});
   assert.equal(result.trigger,'gap');
-  assert.deepEqual([...fetched].sort(),[...gap].sort(),'seules les tuiles manquantes sont demandées');
+  const expected=gap.slice(0,RENEW_MAX_TILES_PER_SESSION);
+  assert.equal(fetched.length,expected.length,'lot borné aux tuiles manquantes');
+  assert.deepEqual([...fetched].sort(),[...expected].sort(),'seules les tuiles manquantes sont demandées');
   assert.equal(toasts.length,0);
 });
 

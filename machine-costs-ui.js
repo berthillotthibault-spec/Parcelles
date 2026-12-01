@@ -86,7 +86,10 @@ ${r.completeness!==null&&r.completeness<80?`<p class="notice warning">Seuls ${r.
       const meta=[ref.avecMO===true?'avec main-d’œuvre':ref.avecMO===false?'hors main-d’œuvre':'',ref.carburant===true?'carburant compris':'',ref.page?`p. ${ref.page}`:''].filter(Boolean).join(', ');
       return `<li><strong>${e(c.label)} : ${n1.format(v.value)} €/${v.unit}</strong>${ref.ligne?` — ${e(ref.ligne)}`:''}${meta?` (${e(meta)})`:''}</li>`;
     });
-    return items.length?`<h4>Ligne de référence des montants officiels</h4><ul class="mc-sources">${items.join('')}</ul>`:'';
+    // Barème exprimé dans une autre unité (ex. presse en €/balle) : affiché tel quel, jamais converti.
+    const notes=RATE_CATEGORIES.map(c=>official.values?.[c.key]?.note).filter(Boolean).map(t=>`<li>${e(t)}</li>`);
+    const notesHtml=notes.length?`<ul class="mc-sources">${notes.join('')}</ul>`:'';
+    return (items.length?`<h4>Ligne de référence des montants officiels</h4><ul class="mc-sources">${items.join('')}</ul>`:'')+notesHtml;
   }
 
   /** Ce que l'app sait du barème officiel de l'exploitation : département, source, état. */

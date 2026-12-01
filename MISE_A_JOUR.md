@@ -1,6 +1,6 @@
-# Mettre à jour Parcelles 10.42.0
+# Mettre à jour Parcelles 10.43.0
 
-Build attendu : `2026.12.01-v10.42.0`. Format de données inchangé : aucune
+Build attendu : `2026.12.01-v10.43.0`. Format de données inchangé : aucune
 migration, aucune réimportation.
 
 Après mise en ligne, choisir le style dans **Réglages › Affichage › Style visuel** :
@@ -8,8 +8,8 @@ Après mise en ligne, choisir le style dans **Réglages › Affichage › Style 
 l’appareil et n’affecte pas les données.
 
 Fichiers à téléverser ensemble : tout le contenu du dossier
-`Parcelles-a-uploader-2026.12.01-v10.42.0` (fichiers modifiés et nouveaux
-depuis la 10.41.2 : scripts, feuilles de style, polices `.woff2`, `sw.js`,
+`Parcelles-a-uploader-2026.12.01-v10.43.0` (fichiers modifiés et nouveaux
+depuis la 10.42.0 : scripts, feuilles de style, polices `.woff2`, `sw.js`,
 `index.html`, `utils.js`, `whatsnew.json`, `CHANGELOG.md` et ce fichier).
 
 ## Publier la nouvelle version
@@ -21,12 +21,12 @@ racine, sans dossier `js/`, `css/` ni `icons/`.
    **Profil → Mes données**.
 2. Téléverser sur la branche `main` du dépôt GitHub **tous les fichiers modifiés,
    ensemble** (une version partielle mélangerait l’ancien et le nouveau code).
-   Pour la 10.42.0 : tout le contenu du dossier `Parcelles-a-uploader-2026.12.01-v10.42.0`.
+   Pour la 10.43.0 : tout le contenu du dossier `Parcelles-a-uploader-2026.12.01-v10.43.0`.
    Les fichiers `test-*.mjs` sont des outils de développement, sans effet sur le site.
 3. Attendre la fin du déploiement GitHub Pages (une à deux minutes).
 4. Ouvrir Parcelles depuis son icône, avec Internet. Accepter **Mettre à jour**
    si proposé, puis fermer complètement l’application et la rouvrir.
-5. Vérifier le build `2026.12.01-v10.42.0` dans **Profil › Mes données ›
+5. Vérifier le build `2026.12.01-v10.43.0` dans **Profil › Mes données ›
    Diagnostic** et l’absence de ressources manquantes.
 
 Ne pas supprimer les données du site ni réinstaller l’icône : les données de

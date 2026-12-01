@@ -69,7 +69,7 @@ const hasAmounts = source => Object.values(source.values ?? {}).some(v => v && v
 
 /**
  * Montants d'une source : {catégorie: {value, unit, page, ligne, avecMO, carburant}}.
- * value reste null quand le barème ne le donne pas ; page, ligne, avecMO et carburant servent à l'affichage de la source.
+ * value reste null quand le barème ne le donne pas ; page, ligne, avecMO, carburant et note servent à l'affichage de la source.
  */
 export function amountsOf(source) {
   const values = {};
@@ -80,7 +80,8 @@ export function amountsOf(source) {
       page: Number.isInteger(v?.page) ? v.page : null,
       ligne: typeof v?.ligne === 'string' ? v.ligne : null,
       avecMO: typeof v?.avecMO === 'boolean' ? v.avecMO : null,
-      carburant: typeof v?.carburant === 'boolean' ? v.carburant : null
+      carburant: typeof v?.carburant === 'boolean' ? v.carburant : null,
+      note: typeof v?.note === 'string' && v.note.trim() ? v.note.trim() : null
     };
   }
   return values;

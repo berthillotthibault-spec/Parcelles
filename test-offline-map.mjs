@@ -66,13 +66,13 @@ test('indicateur « à jour le … » et métadonnées tolérantes',()=>{
   assert.equal(offlineSummary(null),'Pas encore téléchargée');
   const meta=normalizeMeta({at:new Date('2026-10-07T09:00:00').getTime(),layer:'ign-photo',cadastre:true,tiles:154,bytes:4.5*1024*1024});
   const day=24*3600*1000,now=meta.at+36*day;
-  assert.equal(offlineSummary(meta,now),'À jour le 07/10 (il y a 36 jours) · Photo IGN + cadastre · 4,5 Mo');
+  assert.equal(offlineSummary(meta,now),'Téléchargée le 07/10 (il y a 36 jours) · Photo IGN + cadastre · 4,5 Mo · plus de 30 jours : à mettre à jour');
   assert.equal(offlineSummary(meta,meta.at+3600*1000),'À jour le 07/10 (aujourd’hui) · Photo IGN + cadastre · 4,5 Mo');
   assert.equal(offlineSummary(meta,meta.at+day),'À jour le 07/10 (hier) · Photo IGN + cadastre · 4,5 Mo');
-  assert.equal(offlineSummary({...meta,complete:false,tiles:64,total:318},now),'Incomplète (64 / 318 tuiles) le 07/10 (il y a 36 jours) · Photo IGN + cadastre · 4,5 Mo');
-  assert.equal(offlineSummary(normalizeMeta({at:meta.at,layer:'ign-photo',tiles:64,bytes:2048,complete:false}),now),'Incomplète (64 tuiles) le 07/10 (il y a 36 jours) · Photo IGN · 2 Ko');
+  assert.equal(offlineSummary({...meta,complete:false,tiles:64,total:318},now),'Incomplète (64 / 318 tuiles) le 07/10 (il y a 36 jours) · Photo IGN + cadastre · 4,5 Mo · plus de 30 jours : à mettre à jour');
+  assert.equal(offlineSummary(normalizeMeta({at:meta.at,layer:'ign-photo',tiles:64,bytes:2048,complete:false}),now),'Incomplète (64 tuiles) le 07/10 (il y a 36 jours) · Photo IGN · 2 Ko · plus de 30 jours : à mettre à jour');
   // Au-delà de 90 jours : plus « à jour », avertissement explicite.
-  assert.equal(offlineSummary(meta,meta.at+120*day),'Téléchargée le 07/10 (il y a 120 jours) · Photo IGN + cadastre · 4,5 Mo · plus de 90 jours : à mettre à jour');
+  assert.equal(offlineSummary(meta,meta.at+120*day),'Téléchargée le 07/10 (il y a 120 jours) · Photo IGN + cadastre · 4,5 Mo · plus de 30 jours : à mettre à jour');
   assert.equal(normalizeMeta({at:1,layer:'osm'}),null);assert.equal(normalizeMeta('x'),null);
   assert.equal(formatBytes(2048),'2 Ko');assert.equal(formatBytes(160*1024*1024),'160 Mo');
 });

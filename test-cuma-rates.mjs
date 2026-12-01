@@ -186,7 +186,13 @@ test('département 01 (AuRA) : montants du barème Est 2024-2025, avec ligne et 
   assert.match(off.values.tracteur.ligne, /700 h\/an/);
   assert.equal(off.values.moissonneuse.value, 127);
   assert.equal(off.values.moissonneuse.avecMO, true);
-  assert.equal(off.values.epandeur.value, null);
+  assert.equal(off.values.epandeur.value, 66);
+  assert.equal(off.values.epandeur.unit, 'ha');
+  assert.equal(off.values.epandeur.page, 32);
+  assert.match(off.values.epandeur.ligne, /25 t\/ha/);
+  // Presse : le document ne donne qu'un coût en €/balle : pas de montant converti, une note affichée.
+  assert.equal(off.values.presse.value, null);
+  assert.match(off.values.presse.note, /6 €\/balle.*p\. 41/);
 });
 
 test('département 08 : barème plus récent sans montants signalé, montants Est affichés pour le millésime retenu', () => {
@@ -238,13 +244,41 @@ test('fichier servi : chaque montant renseigné a sa page, sa ligne de référen
       assert.equal(typeof v.avecMO, 'boolean', `avecMO absent pour ${key} dans ${s.id}`);
     }
   }
-  assert.equal(counts['cuma-est-2024-2025'], 11);
+  assert.equal(counts['cuma-est-2024-2025'], 12);
   assert.equal(counts['cvl-horizons-2025-2026'], 2);
   assert.equal(served.sources.find(s => s.id === 'cuma-est-2024-2025').regions.join(','), '27,32,44,84');
 });
 
 test('amountsOf garde la provenance des montants', () => {
   const out = amountsOf({values: {tracteur: {value: 20.6, unit: 'h', page: 12, ligne: 'L', avecMO: false, carburant: true}, herse: {value: null, unit: 'ha'}}});
-  assert.deepEqual(out.tracteur, {value: 20.6, unit: 'h', page: 12, ligne: 'L', avecMO: false, carburant: true});
-  assert.deepEqual(out.herse, {value: null, unit: 'ha', page: null, ligne: null, avecMO: null, carburant: null});
+  assert.deepEqual(out.tracteur, {value: 20.6, unit: 'h', page: 12, ligne: 'L', avecMO: false, carburant: true, note: null});
+  assert.deepEqual(out.herse, {value: null, unit: 'ha', page: null, ligne: null, avecMO: null, carburant: null, note: null});
+});
+
+test('Nouvelle-Aquitaine (région 75, dépt 33) : barème régional janvier 2025, hors main-d’œuvre, montants et pages du document', () => {
+  const off = officialRatesFor(served, '33');
+  assert.equal(off.region, '75');
+  assert.equal(off.source.id, 'chambre-regionale-na-2025');
+  assert.equal(off.hasAmounts, true);
+  assert.equal(off.values.tracteur.value, 22.9);
+  assert.equal(off.values.tracteur.page, 4);
+  assert.equal(off.values.tracteur.avecMO, false);
+  assert.equal(off.values.moissonneuse.value, 80.2);
+  assert.equal(off.values.moissonneuse.unit, 'ha');
+  assert.equal(off.values.chargeur.value, 30.7);
+  assert.equal(off.values.chargeur.carburant, null);
+  // Épandage et presse : unités du document (€/voyage, €/balle) : pas de conversion, une note seulement.
+  assert.equal(off.values.epandeur.value, null);
+  assert.match(off.values.epandeur.note, /15,8 €\/voy/);
+  assert.equal(off.values.presse.value, null);
+  assert.match(off.values.presse.note, /2,70 €\/balle/);
+  assert.equal(off.values.remorque.value, null);
+});
+
+test('Mayenne (dépt 53, région 52) : barème 2025 identifié, aucun montant inventé tant que les colonnes ne sont pas confirmées', () => {
+  const off = officialRatesFor(served, '53');
+  assert.equal(off.region, '52');
+  assert.equal(off.source.id, 'fdcuma-mayenne-2025');
+  assert.equal(off.hasAmounts, false);
+  assert.ok(Object.values(off.values).every(v => v.value === null));
 });

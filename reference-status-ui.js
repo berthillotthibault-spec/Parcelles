@@ -4,6 +4,7 @@
 // Affiche aussi les sources « en direct » (lues à chaque consultation, hors registre) pour que tout
 // l'appareil de données soit visible au même endroit, avec la date de la dernière lecture connue.
 import {escapeHtml} from './utils.js';
+import {AUTO_RENEW_AGE_MS, RENEW_MAX_TILES_PER_SESSION, offlineSummary} from './offline-map.js';
 
 const pad = n => String(n).padStart(2, '0');
 
@@ -104,7 +105,24 @@ export function rpgMillesimeNotice(parcels,published){
   if(!years.length||!Number.isSafeInteger(latest))return{years,counts,total,latest:null,behind:false,text:''};
   const behind=years.some(y=>y<latest);
   const text=behind
-    ?`Parcelles RPG importées : millésime ${years.join(', ')} (${total} parcelle${total>1?'s':''}). Le millésime ${latest} est publié : réimportez le RPG pour le mettre à jour.`
+    ?`RPG ${latest} disponible, vos parcelles viennent du RPG ${years.join(', ')} (${total} parcelle${total>1?'s':''}).`
     :`Parcelles RPG importées : millésime ${latest}, à jour.`;
   return{years,counts,total,latest,behind,text};
+}
+
+/** Ligne « Carte hors ligne » : date de la dernière mise à jour complète et règle de renouvellement (meta : normalizeMeta). */
+export function offlineMapRowHtml(meta, now = Date.now()){
+  const summary = meta ? offlineSummary(meta, now) : 'Pas encore téléchargée';
+  const next = meta
+    ? `renouvellement automatique après ${Math.round(AUTO_RENEW_AGE_MS / (24 * 3600 * 1000))} jours, par lots de ${RENEW_MAX_TILES_PER_SESSION} tuiles au plus, en ligne seulement`
+    : 'téléchargement décidé par vous, dans Plus › Mes données › Carte hors ligne';
+  return `<div class="list-row ref-status-row ref-live" data-live="carte-hors-ligne"><div><strong>Carte hors ligne (fonds IGN)</strong>`
+    + `<small>${escapeHtml(summary)}</small><small class="ref-next">${escapeHtml(next)}</small></div></div>`;
+}
+
+/** Avis RPG (rpgMillesimeNotice) avec le bouton de réimport, qui demande confirmation ; chaîne vide si rien à dire. */
+export function rpgNoticeHtml(notice){
+  if(!notice||!notice.behind)return '';
+  return `<div class="notice warning ref-rpg" role="status"><p>${escapeHtml(notice.text)}</p>`
+    + `<button class="button secondary small" type="button" data-action="rpg-reimport-ask">Réimporter le RPG…</button></div>`;
 }

@@ -23,7 +23,7 @@ const APP_LISTS = {'contour-edit-ui.js': 'CONTOUR_EDIT_ACTIONS', 'walk-measure-u
 // Liste blanche documentée : data-action littéral traité par l'écouteur propre d'un module -ui (action: fichier qui le traite).
 // Vide aujourd'hui : les modules -ui qui gèrent leurs propres boutons utilisent d'autres attributs (data-… dédiés).
 // Toute entrée ajoutée doit rester exacte (affichée, non enregistrée, et citée par le fichier qui la traite).
-const OTHER_DELEGATES = {};
+const OTHER_DELEGATES = {'rpg-reimport-ask': 'diagnostic-ui.js'};
 
 async function tables() {
   const out = {};

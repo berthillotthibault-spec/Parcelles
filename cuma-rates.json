@@ -82,12 +82,12 @@
           "carburant": true
         },
         "epandeur": {
-          "value": null,
-          "unit": "h",
+          "value": 66,
+          "unit": "ha",
           "page": 32,
-          "ligne": "Épandeur à fumier 12 t / 14 m3 (hypothèse 25 t/ha) : document en €/ha, non convertie en €/h",
-          "avecMO": null,
-          "carburant": null
+          "ligne": "Épandeur à fumier 12 t / 14 m3 (41 640 €, 400 voyages/an), coût total €/ha AVEC main-d’œuvre, hypothèse 25 t/ha du document",
+          "avecMO": true,
+          "carburant": true
         },
         "fauche": {
           "value": 36.6,
@@ -99,11 +99,12 @@
         },
         "presse": {
           "value": null,
-          "unit": "h",
+          "unit": "balle",
           "page": 41,
-          "ligne": "Presses à balles : document en €/balle, non convertie en €/h",
-          "avecMO": null,
-          "carburant": null
+          "ligne": "Chambre variable 120x160 (42 000 €, 1 200 balles/an), coût total €/balle AVEC main-d’œuvre",
+          "avecMO": true,
+          "carburant": true,
+          "note": "Barème en €/balle : 6 €/balle (chambre variable 120x160, 1 200 balles/an, AVEC main-d’œuvre, carburant compris, p. 41). Ficelle en plus. Non converti en €/h : le document ne donne pas de coût horaire de presse."
         },
         "remorque": {
           "value": 58.7,
@@ -460,6 +461,259 @@
         "autre": {
           "value": null,
           "unit": "h"
+        }
+      }
+    },
+    {
+      "id": "chambre-regionale-na-2025",
+      "organisme": "Chambre régionale d’agriculture Nouvelle-Aquitaine (barème d’entraide régional)",
+      "millesime": "2025",
+      "url": "https://vienne.chambres-agriculture.fr/fileadmin/user_upload/250_chambre_dagriculture_de_la_vienne/Images/Informations_juridiques/Brochure_Bar_me_entraide_r_gional_2025_CsANA_VF_compressed.pdf",
+      "regions": [
+        "75"
+      ],
+      "departements": [],
+      "conditions": "Barème d’entraide régional, édition janvier 2025 (document de la Chambre régionale, copie publiée par la Chambre de la Vienne). Tarifs d’entraide hors main-d’œuvre de conduite (22 €/h, à moduler entre 18 et 25 €/h). Carburant à 1,0 €/L dans les charges variables. Coûts indicatifs.",
+      "values": {
+        "tracteur": {
+          "value": 22.9,
+          "unit": "h",
+          "page": 4,
+          "ligne": "Tracteur 100 ch Semi-PS 4 RM, 600 h/an, tarif d’entraide €/h",
+          "avecMO": false,
+          "carburant": true
+        },
+        "moissonneuse": {
+          "value": 80.2,
+          "unit": "ha",
+          "page": 10,
+          "ligne": "Moissonneuse-batteuse céréales 5,50 m neuve (180 000 €), 300 ha/an, tarif €/ha",
+          "avecMO": false,
+          "carburant": true
+        },
+        "ensileuse": {
+          "value": 199,
+          "unit": "h",
+          "page": 10,
+          "ligne": "Ensileuse automotrice 6 rangs + pick-up, occasion (150 000 €), 270 ha/an, tarif €/h",
+          "avecMO": false,
+          "carburant": true
+        },
+        "pulverisateur": {
+          "value": 6,
+          "unit": "ha",
+          "page": 8,
+          "ligne": "Pulvérisateur porté DPAE 1200 L, rampe 24 m (35 000 €), 600 ha/an, tarif €/ha",
+          "avecMO": false,
+          "carburant": true
+        },
+        "semoir": {
+          "value": 14.3,
+          "unit": "ha",
+          "page": 8,
+          "ligne": "Semoir à grain 4 m intégré pneumatique (30 000 €), 220 ha/an, tarif €/ha",
+          "avecMO": false,
+          "carburant": true
+        },
+        "dechaumeur": {
+          "value": 11.8,
+          "unit": "ha",
+          "page": 6,
+          "ligne": "Déchaumeur NS 9 dents 4 m (20 000 €), 250 ha/an, tarif €/ha",
+          "avecMO": false,
+          "carburant": true
+        },
+        "charrue": {
+          "value": 19.5,
+          "unit": "ha",
+          "page": 7,
+          "ligne": "Charrue réversible 4 socs NS neuve (17 000 €), 130 ha/an, tarif €/ha",
+          "avecMO": false,
+          "carburant": true
+        },
+        "herse": {
+          "value": 20.7,
+          "unit": "ha",
+          "page": 7,
+          "ligne": "Herse rotative fixe 4 m + packer (21 000 €), 150 ha/an, tarif €/ha",
+          "avecMO": false,
+          "carburant": true
+        },
+        "epandeur": {
+          "value": null,
+          "unit": "h",
+          "page": 9,
+          "ligne": "Épandeur fumier 12 t + table d’épandage, 400 voyages/an, tarif €/voyage (non converti)",
+          "avecMO": null,
+          "carburant": null,
+          "note": "Barème en €/voyage : 15,8 €/voy (épandeur fumier 12 t + table d’épandage, 400 voyages/an, p. 9), hors main-d’œuvre. Hypothèse de dose non indiquée : non converti en €/ha ni €/h."
+        },
+        "fauche": {
+          "value": 15.8,
+          "unit": "ha",
+          "page": 10,
+          "ligne": "Faucheuse rotative 3 m (11 500 €), 100 ha/an, tarif €/ha",
+          "avecMO": false,
+          "carburant": true
+        },
+        "presse": {
+          "value": null,
+          "unit": "balle",
+          "page": 11,
+          "ligne": "Presse à balles R. Baller 120 x 150 variable, 2 000 balles/an, tarif €/balle (non converti)",
+          "avecMO": null,
+          "carburant": null,
+          "note": "Barème en €/balle : 2,70 €/balle (presse à balles 120 x 150 variable, 2 000 balles/an, sans ficelle, hors main-d’œuvre, p. 11). Non converti en €/h : le barème ne donne pas de coût horaire de presse."
+        },
+        "remorque": {
+          "value": null,
+          "unit": "h",
+          "page": 12,
+          "ligne": "Benne 12-14 t, tarif €/voyage ou colonne « 1/2 journée, h ou km » (unité non précisée)",
+          "avecMO": null,
+          "carburant": null,
+          "note": "Barème pour une benne 12-14 t (p. 12) : 8,5 €/voy. dans la colonne €/voyage, et 68 dans la colonne « € 1/2 journée, h ou km » (unité non précisée). Aucune conversion."
+        },
+        "chargeur": {
+          "value": 30.7,
+          "unit": "h",
+          "page": 12,
+          "ligne": "Chargeur télescopique 7 m 4,0 t (95 000 €), 800 h/an, tarif €/h",
+          "avecMO": false,
+          "carburant": null
+        },
+        "autre": {
+          "value": null,
+          "unit": "h",
+          "page": null,
+          "ligne": "Pas de ligne de référence retenue",
+          "avecMO": null,
+          "carburant": null
+        }
+      }
+    },
+    {
+      "id": "fdcuma-mayenne-2025",
+      "organisme": "Fédération départementale des CUMA de la Mayenne et Chambre d’agriculture Pays de la Loire (barème d’entraide)",
+      "millesime": "2025",
+      "url": "https://mayenne.cuma.fr/resource/bareme-dentraide/",
+      "regions": [],
+      "departements": [
+        "53"
+      ],
+      "conditions": "Barème d’entraide de la Mayenne, période du 1er janvier au 31 décembre 2025, document scanné (lu par reconnaissance de caractères). Montants non intégrés : colonnes des tableaux à confirmer.",
+      "values": {
+        "tracteur": {
+          "value": null,
+          "unit": "h",
+          "page": null,
+          "ligne": null,
+          "avecMO": null,
+          "carburant": null
+        },
+        "moissonneuse": {
+          "value": null,
+          "unit": "ha",
+          "page": null,
+          "ligne": null,
+          "avecMO": null,
+          "carburant": null
+        },
+        "ensileuse": {
+          "value": null,
+          "unit": "h",
+          "page": null,
+          "ligne": null,
+          "avecMO": null,
+          "carburant": null
+        },
+        "pulverisateur": {
+          "value": null,
+          "unit": "ha",
+          "page": null,
+          "ligne": null,
+          "avecMO": null,
+          "carburant": null
+        },
+        "semoir": {
+          "value": null,
+          "unit": "ha",
+          "page": null,
+          "ligne": null,
+          "avecMO": null,
+          "carburant": null
+        },
+        "dechaumeur": {
+          "value": null,
+          "unit": "ha",
+          "page": null,
+          "ligne": null,
+          "avecMO": null,
+          "carburant": null
+        },
+        "charrue": {
+          "value": null,
+          "unit": "ha",
+          "page": null,
+          "ligne": null,
+          "avecMO": null,
+          "carburant": null
+        },
+        "herse": {
+          "value": null,
+          "unit": "ha",
+          "page": null,
+          "ligne": null,
+          "avecMO": null,
+          "carburant": null
+        },
+        "epandeur": {
+          "value": null,
+          "unit": "h",
+          "page": null,
+          "ligne": null,
+          "avecMO": null,
+          "carburant": null
+        },
+        "fauche": {
+          "value": null,
+          "unit": "ha",
+          "page": null,
+          "ligne": null,
+          "avecMO": null,
+          "carburant": null
+        },
+        "presse": {
+          "value": null,
+          "unit": "h",
+          "page": null,
+          "ligne": null,
+          "avecMO": null,
+          "carburant": null
+        },
+        "remorque": {
+          "value": null,
+          "unit": "h",
+          "page": null,
+          "ligne": null,
+          "avecMO": null,
+          "carburant": null
+        },
+        "chargeur": {
+          "value": null,
+          "unit": "h",
+          "page": null,
+          "ligne": null,
+          "avecMO": null,
+          "carburant": null
+        },
+        "autre": {
+          "value": null,
+          "unit": "h",
+          "page": null,
+          "ligne": null,
+          "avecMO": null,
+          "carburant": null
         }
       }
     }

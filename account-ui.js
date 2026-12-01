@@ -139,6 +139,18 @@ export function createAccountUI(ctx) {
       + `${n('downloaded')} ${plural(n('downloaded'), 'reçu', 'reçus')}.</div>`;
   }
 
+  // Réglages de facturation modifiés des deux côtés (exploitation-sync.js) : on tranche, rien n'est écrasé.
+  function invoicingConflictBlock(data) {
+    const conflicts = data.exploitation?.invoicingConflicts || [];
+    if (!conflicts.length) return '';
+    const show = value => escapeHtml(typeof value === 'string' ? value : JSON.stringify(value ?? '—')).slice(0, 80);
+    const rows = conflicts.map(c => `<div class="menu-row"><span>!</span><span><strong>Facturation : ${escapeHtml(c.key)}</strong>`
+      + `<small>Ici : ${show(c.local)} · Autre appareil : ${show(c.remote)}</small></span>`
+      + `<button class="button secondary" data-invoicing-conflict="${escapeHtml(c.key)}" data-choice="local">Garder la mienne</button>`
+      + `<button class="button secondary" data-invoicing-conflict="${escapeHtml(c.key)}" data-choice="remote">Prendre l’autre</button></div>`).join('');
+    return `<h3>Facturation à trancher</h3><div class="stack-list" id="invoicing-conflicts">${rows}</div>`;
+  }
+
   async function openSync() {
     const sync = ctx.sync, data = ctx.state(), stats = queueStats(data.queue);
     const conflicts = ctx.active('syncConflicts', data).filter(c => c.status === 'open');
@@ -153,15 +165,32 @@ export function createAccountUI(ctx) {
       data.metadata.lastSyncError ? `<div class="notice warning">Dernière erreur : ${escapeHtml(data.metadata.lastSyncError)}</div>` : '',
       sync.lastResult ? syncSummary(sync.lastResult) : '',
       conflicts.length ? `<h3>Conflits à résoudre</h3><div class="stack-list">${conflictRows}</div>` : '',
+      invoicingConflictBlock(data),
       '<div class="notice info" style="margin-top:14px">Une erreur réseau n’efface jamais la saisie locale. ',
       'Les tentatives sont espacées progressivement et les opérations en échec restent visibles.</div>'].join('');
     const footer = ['<button class="button secondary" data-action="open-account">Compte & équipe</button>',
+      sync.status.connected ? '<button class="button secondary" id="local-transfer">Envoyer les données de ce téléphone</button>' : '',
       '<button class="button secondary" data-action="open-security">Sécurité</button>',
       stats.error ? '<button class="button secondary" id="retry-sync-errors">Réessayer les erreurs</button>' : '',
       '<button class="button secondary" data-action="close-modal">Fermer</button>',
       sync.status.connected ? '<button class="button primary" id="run-sync">Synchroniser maintenant</button>' : ''].join('');
     ctx.modal('Synchronisation', 'File robuste, reprises automatiques et conflits explicites.', body, footer, 'large');
     $('#retry-sync-errors')?.addEventListener('click', async () => { await sync.retryFailed(); openSync(); ctx.toast('File de synchronisation réarmée.'); });
+    $('#local-transfer')?.addEventListener('click', async () => {
+      const {openLocalTransfer} = await import('./exploitation-transfer-ui.js');
+      openLocalTransfer({sync, modal: ctx.modal, closeModal: ctx.closeModal, toast: ctx.toast});
+    });
+    $('#invoicing-conflicts')?.addEventListener('click', async event => {
+      const button = event.target.closest?.('[data-invoicing-conflict]');
+      if (!button) return;
+      const billing = await import('./sync-exploitation.js');
+      try {
+        await billing.resolveInvoicingConflict(sync, button.dataset.invoicingConflict, button.dataset.choice);
+        ctx.toast('Réglage de facturation tranché.');
+      }
+      catch (error) { ctx.toast(error.message, 'error'); }
+      ctx.renderNetwork(); openSync();
+    });
     $('#run-sync')?.addEventListener('click', async () => {
       const b = $('#run-sync');
       b.disabled = true; b.textContent = 'Synchronisation…';
