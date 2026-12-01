@@ -67,7 +67,7 @@ export function confiance(last,{now=Date.now()}={}){
   if(!last||!Number.isFinite(last.ndvi))return{niveau:'aucune',conclusion:false,texte:'Pas d’image exploitable.'};
   const age=ageDays(last.date,now),cloud=Number.isFinite(last.cloudCoverage)?last.cloudCoverage:100,valid=Number.isFinite(last.validFraction)?last.validFraction:0;
   const info=`image du ${formatImageDate(last.date)}, nuages ${Math.round(cloud)} %`;
-  if(age===null||age>21||cloud>20)return{niveau:'faible',conclusion:false,texte:`Confiance faible : ${info}. Attendez une image plus récente avant de décider.`};
+  if(age===null||age>21||cloud>30)return{niveau:'faible',conclusion:false,texte:`Confiance faible : ${info}. Attendez une image plus récente avant de décider.`};
   if(age<=10&&cloud<=10&&valid>=.9)return{niveau:'bonne',conclusion:true,texte:`Confiance bonne : ${info}.`};
   return{niveau:'moyenne',conclusion:true,texte:`Confiance moyenne : ${info}.`};
 }

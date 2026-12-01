@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.43.1",
+      "date": "2026-12-01",
+      "title": "Légende de la vigueur plus compacte",
+      "items": [
+        "La légende de la vigueur se range en haut à gauche, comme les autres légendes.",
+        "Les parcelles sans image disent pourquoi : pas encore chargée, trop ancienne ou trop nuageuse.",
+        "Bouton « Charger les images » directement dans la légende."
+      ]
+    },
+    {
       "version": "10.43.0",
       "date": "2026-12-01",
       "title": "Vigueur NDVI expliquée, partage entre comptes",

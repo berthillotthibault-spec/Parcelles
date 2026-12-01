@@ -1,7 +1,7 @@
 // Légende interactive de la carte (n° 53) : totaux par catégorie et isolement d'une catégorie.
 // Logique pure : aucun accès à Leaflet ni au DOM, aucune écriture.
 import {geometryAreaHa} from './utils.js';
-import {NDVI_CLASSES,NDVI_NO_DATA,ageLabel,ageRange,formatImageDate} from './ndvi-map.js';
+import {NDVI_CLASSES,NDVI_NO_DATA,ageDays,ageLabel,ageRange,formatImageDate} from './ndvi-map.js';
 import {VIGUEUR_BANDS,SEASON_BOOST,confiance,seasonOf,vigueurBand} from './ndvi-advice.js';
 
 export const DIMMED_OPACITY=.15;
@@ -53,54 +53,35 @@ export function sortEtatLegend(groups,style='terroir'){
   return [...(groups||[])].sort((a,b)=>rank(a.label)-rank(b.label));
 }
 
-// Vigueur (NDVI) en mots : légende et valeur de la fiche. Logique pure (chantier NDVI).
-// Mêmes seuils que ndvi-advice.js (VIGUEUR_BANDS) ; la nuance de saison s'applique par image.
 const decimalText=value=>Number(value).toFixed(2).replace('.',',');
-export const PAS_IMAGE_LABEL='Pas d’image récente';
-export const PAS_IMAGE={label:PAS_IMAGE_LABEL,color:NDVI_NO_DATA.color,hatch:true};
-// Un niveau par ligne, du plus faible au plus fort (même ordre que VIGUEUR_BANDS et NDVI_CLASSES).
+export const NOT_LOADED_LABEL='Pas encore chargée';
+export const TOO_OLD_LABEL='Image trop ancienne';
+export const TOO_CLOUDY_LABEL='Image trop nuageuse';
+const MISSING=[TOO_OLD_LABEL,TOO_CLOUDY_LABEL,NOT_LOADED_LABEL];
+export const isVigueurMissing=label=>MISSING.includes(label);
 export const VIGUEUR_LEGEND=VIGUEUR_BANDS.map((band,i)=>({label:NDVI_CLASSES[i].label,color:NDVI_CLASSES[i].color,word:band.label,id:band.id}));
-const WORD_BY_LABEL=new Map([...VIGUEUR_LEGEND.map(row=>[row.label,row.word]),[PAS_IMAGE_LABEL,PAS_IMAGE_LABEL],[NDVI_NO_DATA.label,PAS_IMAGE_LABEL]]);
 const SEASON_TEXT={hiver:'En hiver',automne:'En automne'};
-
-// Mot de niveau pour une clé de légende (null si la clé ne relève pas de la vigueur).
-export function vigueurWord(label){return WORD_BY_LABEL.get(label)??null;}
-
-// Ordre de légende : du sol nu à très forte, puis « pas d’image récente ».
-export function vigueurRank(label){
-  const index=VIGUEUR_LEGEND.findIndex(row=>row.label===label);
-  if(index>=0)return index;
-  return label===PAS_IMAGE_LABEL||label===NDVI_NO_DATA.label?VIGUEUR_LEGEND.length:VIGUEUR_LEGEND.length+1;
-}
-
-// Couleur, clé, mot et détail d'une parcelle en mode Vigueur. Une image trop ancienne ou trop
-// nuageuse ne classe pas la parcelle : elle part en « Pas d’image récente » (hachurée).
+export function vigueurWord(label){const row=VIGUEUR_LEGEND.find(r=>r.label===label);return row?row.word:null;}
+export function vigueurRank(label){const index=VIGUEUR_LEGEND.findIndex(row=>row.label===label);return index>=0?index:VIGUEUR_LEGEND.length+Math.max(0,MISSING.indexOf(label));}
 export function vigueurColorInfo(summary,{culture='',now=Date.now()}={}){
-  const last=summary?.last;
-  if(!last)return{...PAS_IMAGE,detail:summary?'Aucune image exploitable en cache (nuages ou qualité insuffisante).':'Aucune donnée satellite en cache pour cette parcelle.',short:'Pas d’image',alert:false,word:PAS_IMAGE_LABEL};
-  if(!confiance(last,{now}).conclusion)return{...PAS_IMAGE,detail:`Image du ${formatImageDate(last.date)} trop ancienne ou trop nuageuse : pas de niveau pour l’instant.`,short:'Pas d’image récente',alert:false,word:PAS_IMAGE_LABEL};
+  const missing=(label,detail,short)=>({label,color:NDVI_NO_DATA.color,hatch:true,detail,short,alert:false,word:label});
+  if(!summary)return missing(NOT_LOADED_LABEL,'Pas de donnée satellite en cache : chargez les images.','Pas chargée');
+  const last=summary.last;
+  if(!last)return missing(TOO_CLOUDY_LABEL,'Aucune image exploitable en cache (nuages ou qualité insuffisante).','Image trop nuageuse');
+  if(!confiance(last,{now}).conclusion){const age=ageDays(last.date,now);return age===null||age>21?missing(TOO_OLD_LABEL,`Dernière image valide du ${formatImageDate(last.date)} : plus de 21 jours.`,'Image trop ancienne'):missing(TOO_CLOUDY_LABEL,`Image du ${formatImageDate(last.date)} trop nuageuse.`,'Image trop nuageuse');}
   const band=vigueurBand(last.ndvi,{culture,date:last.date}),row=VIGUEUR_LEGEND[VIGUEUR_BANDS.findIndex(b=>b.id===band.id)];
   const age=summary.ageLabel||ageLabel(last.date,now),value=decimalText(last.ndvi);
   return{label:row.label,color:row.color,word:row.word,short:`NDVI ${value} · ${age}`,detail:`${row.word} · NDVI ${value} · image du ${formatImageDate(last.date)} · ${age}`,alert:Boolean(summary.signals?.length)};
 }
-
-// Saison commune à toutes les images exploitables de la ferme, ou null si elles diffèrent.
 export function vigueurFarmSeason(summaries,{now=Date.now()}={}){
   const seasons=new Set();
   for(const summary of summaries||[]){const last=summary?.last;if(last&&confiance(last,{now}).conclusion)seasons.add(seasonOf(last.date));}
   return seasons.size===1?[...seasons][0]:null;
 }
-
-// Ligne de légende : mot de niveau, nombre de parcelles, surface (sans plage NDVI, qui dépend de la saison).
-export function vigueurLegendLine(group){
-  return legendLine({...group,label:vigueurWord(group.label)??group.label});
-}
-
-// Note sous la légende : image la plus récente, nuance de saison, alertes, et ce que mesure le NDVI.
-export function vigueurLegendNoteHtml({summaries=[],alerts=0,offline=false,now=Date.now()}={}){
-  const list=(summaries||[]).filter(Boolean),withImage=list.filter(s=>s.last);
-  const lines=[];
-  if(!list.length)lines.push('Aucune valeur en cache : Couches › Mettre à jour toutes les parcelles.');
+export function vigueurLegendLine(group){return `${vigueurWord(group.label)??group.label} · ${group.count} · ${haText(group.ha)} ha`;}
+export function vigueurLegendNoteHtml({summaries=[],alerts=0,offline=false,now=Date.now(),open=false}={}){
+  const list=(summaries||[]).filter(Boolean),withImage=list.filter(s=>s.last),lines=['Chiffres : parcelles · hectares.'];
+  if(!list.length)lines.push('Aucune valeur en cache : chargez les images.');
   else{
     const newest=withImage.map(s=>s.last.date).sort().at(-1);
     lines.push(newest?`Image la plus récente : ${formatImageDate(newest)} · ${ageRange(list)}`:'Aucune image exploitable en cache.');
@@ -111,6 +92,11 @@ export function vigueurLegendNoteHtml({summaries=[],alerts=0,offline=false,now=D
   }
   lines.push('Le NDVI mesure la vigueur du vert, pas le rendement.');
   if(offline)lines.push('hors connexion');
-  // Un seul bloc : dans la légende en ligne (style A), chaque <p> deviendrait une colonne.
-  return `<div class="ndvi-legend-note-block">${lines.map(line=>`<p class="ndvi-legend-note">${line}</p>`).join('')}</div>`;
+  return `<div class="ndvi-legend-note-block" id="ndvi-legend-note"${open?'':' hidden'}>${lines.map(line=>`<p class="ndvi-legend-note">${line}</p>`).join('')}</div>`;
 }
+// Note repliable : « Détails ».
+export const vigueurDetailsHtml=({open=false}={})=>`<button type="button" class="ndvi-legend-more" data-legend-more aria-expanded="${open}" aria-controls="ndvi-legend-note">Détails</button>`;
+export const vigueurFooterHtml=({notLoaded=0,blocker=''}={})=>{
+  const load=notLoaded>0?`<button type="button" class="ndvi-legend-load" data-sat="ndvi-refresh"${blocker?' disabled':''}>Charger les images</button>`:'';
+  return `<div class="ndvi-legend-foot${load?'':' ndvi-legend-foot-empty'}">${load}<p class="ndvi-legend-why" id="ndvi-legend-status" role="status" aria-live="polite">${notLoaded>0?blocker:''}</p></div>`;
+};

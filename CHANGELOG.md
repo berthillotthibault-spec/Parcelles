@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.43.1 · légende de la vigueur — 2026-12-01
+
+- Carte › Vigueur (NDVI) : la légende reprend la bande défilante des autres légendes (en haut à gauche, à côté des outils), une ligne courte par niveau (« Moyenne · 2 · 6,7 ha ») ; la note s’ouvre par « Détails » dans une bulle, sans repousser la carte.
+- Parcelles sans image : trois cas distincts (« Pas encore chargée », « Image trop ancienne », « Image trop nuageuse ») ; un bouton « Charger les images » lance la mise à jour quand des parcelles n’ont jamais été chargées, avec la raison s’il est indisponible (compte en ligne requis, hors connexion).
+- Une image jusqu’à 30 % de nuages est maintenant prise en compte (le seuil de 20 % écartait des images valides).
+
 ## 10.43.0 · vigueur NDVI expliquée, partage entre comptes — 2026-12-01
 
 - Vigueur NDVI : chargement plus fiable (nouvelles tentatives, parcelle affichée en premier, reprise dans la journée et au retour d’Internet, bouton « Réessayer », progression « 12 / 110 parcelles »). Sur un essai à 110 parcelles avec un serveur instable : 106 parcelles chargées au lieu de 79.

@@ -45,6 +45,8 @@ html[data-style="terroir"] .parcel-label:has(.pl-sub,.parcel-label-reentry){bord
 .map-circle-button{min-width:48px;min-height:48px}
 .legend-toggle,.legend-reset{min-height:48px}
 @media (prefers-reduced-motion:reduce){.map-bottom-sheet{transition:none}}
+/* Vigueur (NDVI), style A : même couche que la règle A de base, pour que ses !important (top, left, width) gagnent. */
+html[data-style="terroir"] .map-legend .legend-content.is-ndvi .legend-filter.is-focused{box-shadow:inset 0 0 0 2px var(--brand)}
 }
 /* Carte, style B « Plein champ » (rep-figma-B §5) : couche overrides, après style-champ.css (même couche, ordre source). Aucune couleur en dur. */
 @layer overrides{
@@ -84,11 +86,33 @@ html[data-style="champ"] .map-legend{max-width:calc(100% - 128px)!important;max-
 html[data-style="champ"] .map-legend .legend-content{flex-wrap:wrap;row-gap:6px;overflow:visible}
 html[data-style="champ"] .map-legend .legend-item{white-space:normal}
 }
-/* Vigueur (NDVI) : légende en liste verticale, note sous la liste (chantier NDVI). À ajouter en fin de style-carte.css. */
-html[data-style="terroir"] .map-legend .legend-content.is-ndvi{flex-direction:column;align-items:stretch;gap:6px;overflow-x:hidden;overflow-y:auto;max-height:60vh!important;width:min(300px,calc(100vw - 110px))!important;max-width:min(300px,calc(100vw - 110px))!important}
-html[data-style="champ"] .map-legend:has(.is-ndvi){max-height:min(60vh,520px)}
-html[data-style="champ"] .map-legend .legend-content.is-ndvi{flex-direction:column;align-items:stretch;overflow:visible;max-height:none!important;width:min(300px,100%)!important;max-width:100%!important}
-.map-legend .legend-content.is-ndvi .ndvi-legend-note-block{flex:0 0 100%;max-width:100%}
-.ndvi-legend-note-block .ndvi-legend-note{max-width:none;margin:4px 2px 0}
-html[data-style="champ"] .map-legend .legend-content.is-ndvi .legend-item{min-height:56px}
+/* Vigueur (NDVI) : légende compacte, un niveau par ligne, défilement interne, hauteur bornée (≈ 30-40 % de la carte).
+   « Détails » (note) et « Charger les images » sont dans le pied, toujours visible. Le conteneur est reconnu par :has. */
+html[data-style="champ"] .map-legend .ndvi-legend-list{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:6px 12px}
+html[data-style="champ"] .map-legend .legend-content.is-ndvi .legend-item{width:auto;min-height:56px;white-space:nowrap}
+html[data-style="champ"] .map-legend .legend-content.is-ndvi .ndvi-legend-foot{flex-direction:row;flex-wrap:wrap;align-items:center;gap:8px;margin:0;padding:0;border-top:0}
+html[data-style="champ"] .map-legend .legend-content.is-ndvi .ndvi-legend-more,html[data-style="champ"] .map-legend .legend-content.is-ndvi .ndvi-legend-load{width:auto;margin:0}
+/* Pied (A et B) : boutons de 48 px (A) et 56 px (B) ; le texte d'état est masqué quand il est vide. */
+.map-legend .ndvi-legend-foot{flex:none;display:flex;flex-direction:column;gap:2px;margin-top:4px;padding-top:4px;border-top:1px solid var(--border-subtle)}
+.map-legend .ndvi-legend-foot-empty{display:none}
+.map-legend .ndvi-legend-more{width:100%;margin-top:4px}
+.map-legend .ndvi-legend-more,.map-legend .ndvi-legend-load{min-height:48px;padding:0 12px;border-radius:12px;border:1px solid var(--border-subtle);background:var(--surface);color:var(--text-primary);font:600 13px/1 var(--font-sans);cursor:pointer;text-align:left}
+.map-legend .ndvi-legend-load{width:100%}
+html[data-style="champ"] .map-legend .ndvi-legend-more,html[data-style="champ"] .map-legend .ndvi-legend-load{min-height:56px;font-size:14px}
+html[data-style="champ"] .map-legend .ndvi-legend-foot{padding-top:8px}
+.map-legend .ndvi-legend-load:disabled{opacity:.55;cursor:default}
+.map-legend .ndvi-legend-more:focus-visible,.map-legend .ndvi-legend-load:focus-visible{outline:3px solid var(--brand);outline-offset:1px}
+.map-legend .ndvi-legend-why{margin:0;font:400 12px/1.3 var(--font-sans);color:var(--text-secondary)}
+.map-legend .ndvi-legend-why:empty{display:none}
+.map-legend .ndvi-legend-note-block .ndvi-legend-note{max-width:none;margin:4px 2px 0;font-size:12px;line-height:1.35}
+/* Note « Détails » de la légende Vigueur : bulle sous la légende, sans agrandir la bande. */
+.map-legend .legend-content.is-ndvi .ndvi-legend-note-block{position:absolute;left:16px;top:calc(100% + 6px);width:min(320px,calc(100vw - 32px));max-width:none;padding:8px 12px;background:var(--surface);color:var(--text-primary);border:1px solid var(--border-subtle);border-radius:12px;box-shadow:var(--shadow-float);z-index:5}
+/* Vigueur (NDVI), style A : même bande défilante que les autres légendes (en haut à gauche, à côté des outils),
+   un niveau par ligne courte ; « Détails » ouvre la note dans une bulle sous la bande. */
+html[data-style="terroir"] .map-legend .legend-content.is-ndvi{flex-wrap:nowrap;align-items:center;gap:14px;overflow-x:auto;overflow-y:hidden}
+html[data-style="terroir"] .map-legend .ndvi-legend-list{display:flex;flex-direction:row;align-items:center;gap:14px;flex:none}
+html[data-style="terroir"] .map-legend .legend-content.is-ndvi .legend-item{flex:none;width:auto;min-height:48px;white-space:nowrap}
+html[data-style="terroir"] .map-legend .legend-content.is-ndvi .ndvi-legend-foot{flex-direction:row;align-items:center;gap:10px;flex:none;margin:0;padding:0;border-top:0}
+html[data-style="terroir"] .map-legend .legend-content.is-ndvi .ndvi-legend-more,html[data-style="terroir"] .map-legend .legend-content.is-ndvi .ndvi-legend-load{width:auto;margin:0;flex:none;white-space:nowrap}
+html[data-style="terroir"] .map-legend .legend-content.is-ndvi .ndvi-legend-why{white-space:nowrap}
 }

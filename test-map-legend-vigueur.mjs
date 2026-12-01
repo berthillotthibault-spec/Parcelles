@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {vigueurColorInfo,vigueurWord,vigueurRank,vigueurFarmSeason,vigueurLegendLine,vigueurLegendNoteHtml,VIGUEUR_LEGEND,PAS_IMAGE_LABEL,PAS_IMAGE} from './map-legend.js';
+import {vigueurColorInfo,vigueurWord,vigueurRank,vigueurFarmSeason,vigueurLegendLine,vigueurLegendNoteHtml,vigueurFooterHtml,vigueurDetailsHtml,isVigueurMissing,VIGUEUR_LEGEND,NOT_LOADED_LABEL,TOO_OLD_LABEL,TOO_CLOUDY_LABEL} from './map-legend.js';
 import {NDVI_CLASSES} from './ndvi-map.js';
 
 const NOW=Date.parse('2026-12-01T12:00:00Z');
@@ -35,20 +35,31 @@ test('nuance de saison : en hiver, 0,35 devient « Moyenne » (seuil relevé de 
   assert.equal(vigueurColorInfo(summaryOf(image('2026-07-15',0.35)),{now:NOW_JUL}).word,'Faible');
 });
 
-test('image trop ancienne ou trop nuageuse : « Pas d’image récente », hachurée', () => {
+test('image valide de plus de 21 jours : « Image trop ancienne », hachurée', () => {
   const old=vigueurColorInfo(summaryOf(image('2026-10-01',0.7)),{now:NOW});
-  assert.equal(old.label,PAS_IMAGE_LABEL);assert.equal(old.hatch,true);assert.equal(old.color,PAS_IMAGE.color);
-  assert.match(old.detail,/trop ancienne ou trop nuageuse/);
-  const cloudy=vigueurColorInfo(summaryOf(image('2026-11-29',0.7,{cloudCoverage:25})),{now:NOW});
-  assert.equal(cloudy.label,PAS_IMAGE_LABEL);
+  assert.equal(old.label,TOO_OLD_LABEL);assert.equal(old.hatch,true);
+  assert.match(old.detail,/plus de 21 jours/);
+  assert.equal(old.short,'Image trop ancienne');
 });
 
-test('sans image ou sans cache : « Pas d’image récente », hachurée', () => {
-  const none=vigueurColorInfo(null,{now:NOW});
-  assert.equal(none.label,PAS_IMAGE_LABEL);assert.equal(none.hatch,true);
-  assert.match(none.detail,/Aucune donnée satellite en cache/);
+test('image de moins de 21 jours à 25 % de nuages (valide pour le cache, seuil 30 %) : classée, pas hachurée', () => {
+  const cloudy=vigueurColorInfo(summaryOf(image('2026-11-29',0.7,{cloudCoverage:25})),{now:NOW});
+  assert.equal(cloudy.word,'Bonne');assert.equal(cloudy.hatch,undefined);
+});
+
+test('aucune image exploitable en cache : « Image trop nuageuse », hachurée', () => {
   const noImage=vigueurColorInfo(summaryOf(null),{now:NOW});
+  assert.equal(noImage.label,TOO_CLOUDY_LABEL);assert.equal(noImage.hatch,true);
   assert.match(noImage.detail,/Aucune image exploitable/);
+});
+
+test('parcelle jamais chargée (pas de résumé) : « Pas encore chargée », hachurée, distincte des autres raisons', () => {
+  const none=vigueurColorInfo(undefined,{now:NOW});
+  assert.equal(none.label,NOT_LOADED_LABEL);assert.equal(none.hatch,true);
+  assert.match(none.detail,/Pas de donnée satellite en cache/);
+  assert.equal(vigueurColorInfo(null,{now:NOW}).label,NOT_LOADED_LABEL);
+  assert.deepEqual([NOT_LOADED_LABEL,TOO_OLD_LABEL,TOO_CLOUDY_LABEL].map(isVigueurMissing),[true,true,true]);
+  assert.equal(isVigueurMissing(VIGUEUR_LEGEND[0].label),false);
 });
 
 test('alerte : signal de tendance repris, sinon absente', () => {
@@ -56,16 +67,17 @@ test('alerte : signal de tendance repris, sinon absente', () => {
   assert.equal(vigueurColorInfo(summaryOf(image('2026-07-10',0.5)),{now:NOW_JUL}).alert,false);
 });
 
-test('ordre de légende : sol nu d’abord, « pas d’image récente » en dernier', () => {
-  const labels=[PAS_IMAGE_LABEL,VIGUEUR_LEGEND[4].label,VIGUEUR_LEGEND[0].label,VIGUEUR_LEGEND[2].label];
-  assert.deepEqual([...labels].sort((a,b)=>vigueurRank(a)-vigueurRank(b)),[VIGUEUR_LEGEND[0].label,VIGUEUR_LEGEND[2].label,VIGUEUR_LEGEND[4].label,PAS_IMAGE_LABEL]);
+test('ordre de légende : sol nu d’abord, raisons d’absence ensuite, « pas encore chargée » en dernier', () => {
+  const labels=[NOT_LOADED_LABEL,TOO_OLD_LABEL,VIGUEUR_LEGEND[4].label,VIGUEUR_LEGEND[0].label,TOO_CLOUDY_LABEL,VIGUEUR_LEGEND[2].label];
+  assert.deepEqual([...labels].sort((a,b)=>vigueurRank(a)-vigueurRank(b)),[VIGUEUR_LEGEND[0].label,VIGUEUR_LEGEND[2].label,VIGUEUR_LEGEND[4].label,TOO_OLD_LABEL,TOO_CLOUDY_LABEL,NOT_LOADED_LABEL]);
   assert.equal(vigueurWord(VIGUEUR_LEGEND[3].label),'Bonne');
   assert.equal(vigueurWord('Maïs'),null);
 });
 
-test('ligne de légende en mots : niveau, parcelles, surface', () => {
-  assert.equal(vigueurLegendLine({label:VIGUEUR_LEGEND[3].label,count:2,ha:38.2}),'Bonne · 2 parcelles · 38,2 ha');
-  assert.equal(vigueurLegendLine({label:PAS_IMAGE_LABEL,count:1,ha:5}),'Pas d’image récente · 1 parcelle · 5 ha');
+test('ligne de légende en mots : une seule ligne, niveau · parcelles · surface', () => {
+  assert.equal(vigueurLegendLine({label:VIGUEUR_LEGEND[3].label,count:2,ha:38.2}),'Bonne · 2 · 38,2 ha');
+  assert.equal(vigueurLegendLine({label:VIGUEUR_LEGEND[2].label,count:2,ha:6.7}),'Moyenne · 2 · 6,7 ha');
+  assert.equal(vigueurLegendLine({label:NOT_LOADED_LABEL,count:100,ha:253.5}),'Pas encore chargée · 100 · 253,5 ha');
 });
 
 test('saison commune de la ferme : seulement si toutes les images conclusives sont dans la même saison', () => {
@@ -84,8 +96,27 @@ test('note de légende : image la plus récente, nuance de saison, alertes, mise
   assert.doesNotMatch(html,/hors connexion/);
 });
 
-test('note de légende : sans cache, message d’aide ; hors connexion signalé', () => {
-  assert.match(vigueurLegendNoteHtml({summaries:[],now:NOW}),/Mettre à jour toutes les parcelles/);
+test('note de légende : repliée par défaut, ouverte sur demande ; sans cache, message d’aide ; hors connexion signalé', () => {
+  assert.match(vigueurLegendNoteHtml({summaries:[],now:NOW}),/id="ndvi-legend-note" hidden/);
+  assert.doesNotMatch(vigueurLegendNoteHtml({summaries:[],now:NOW,open:true}),/ hidden/);
+  assert.match(vigueurLegendNoteHtml({summaries:[],now:NOW}),/chargez les images/);
+  assert.match(vigueurLegendNoteHtml({summaries:[summaryOf(image('2026-07-10',0.5))],now:NOW_JUL}),/Chiffres : parcelles · hectares/);
   assert.match(vigueurLegendNoteHtml({summaries:[summaryOf(image('2026-07-10',0.5))],offline:true,now:NOW}),/hors connexion/);
   assert.doesNotMatch(vigueurLegendNoteHtml({summaries:[summaryOf(image('2026-07-10',0.5))],now:NOW_JUL}),/relevés/);
+});
+
+test('bouton « Détails » : aria-expanded et aria-controls reliés à la note', () => {
+  assert.match(vigueurDetailsHtml({}),/class="ndvi-legend-more" data-legend-more aria-expanded="false" aria-controls="ndvi-legend-note">Détails</);
+  assert.match(vigueurDetailsHtml({open:true}),/aria-expanded="true"/);
+});
+
+test('pied : « Charger les images » seulement s’il reste des parcelles jamais chargées ; raison courte désactivée', () => {
+  assert.equal(vigueurFooterHtml({notLoaded:0}).includes('ndvi-legend-foot-empty'),true);
+  const loaded=vigueurFooterHtml({notLoaded:100});
+  assert.match(loaded,/data-sat="ndvi-refresh">Charger les images</);
+  assert.doesNotMatch(loaded,/disabled/);
+  const blocked=vigueurFooterHtml({notLoaded:100,blocker:'Compte cloud requis'});
+  assert.match(blocked,/ disabled>Charger les images/);
+  assert.match(blocked,/Compte cloud requis/);
+  assert.match(blocked,/id="ndvi-legend-status" role="status"/);
 });

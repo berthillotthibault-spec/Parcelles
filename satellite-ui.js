@@ -15,12 +15,13 @@ export function createSatelliteUI({store,sync,map,openParcel,showMap,observe,mod
   // v9 n° 43 : carte « État des cultures » — résumés NDVI de toutes les parcelles depuis le cache.
   const activeParcels=()=>(store.view?.()??store.snapshot()).parcelles.filter(p=>!p.deletedAt&&p.geometry);
   const scopeKey=()=>JSON.stringify(service.scope());
-  function publishNdvi(render=true){const data=new Map();for(const p of activeParcels()){const summary=ndviSummary(service.entriesFor(p));if(summary)data.set(p.id,summary);}map.setNdviData?.(data,{render});
+  function publishNdvi(render=true){const data=new Map();for(const p of activeParcels()){const summary=ndviSummary(service.entriesFor(p));if(summary)data.set(p.id,summary);}map.setNdviData?.(data,{render,blocker:bulkBlockerShort()});
     // Idée 10 : comparaison à culture égale (même cache), publiée pour le fil « À décider ».
     try{peers=ndviPeerComparison(activeParcels(),p=>data.get(p.id)?.series||[]);}catch{peers=[];}publishNdviPeers(peers);
     // Séries NDVI pour la phénologie : levée vue par satellite (ndvi-phenology.js).
     publishNdviSeries(new Map([...data].map(([id,summary])=>[id,summary.series||[]])));
   }
+  function bulkBlockerShort(){return bulk?'Mise à jour en cours…':!bulkBlocker()?'':!navigator.onLine?'Hors connexion':!service.endpoint()?'Configuration nécessaire':!sync.user?'Compte cloud requis':'Déjà mise à jour aujourd’hui';}
   function peerHtml(p){const r=peers.find(x=>x.parcelId===p.id);if(!r)return'';
     const head=r.lagging?'Plus faible que les parcelles de même culture':'Dans la moyenne des parcelles de même culture';
     return`<article class="satellite-signal ndvi-peer${r.lagging?' is-lagging':''}"><strong>${esc(head)}</strong><p>${esc(r.text)}.</p>`+
@@ -33,7 +34,7 @@ export function createSatelliteUI({store,sync,map,openParcel,showMap,observe,mod
     if(bulk)return `${head}<progress max="${bulk.total}" value="${bulk.done}" aria-label="Mise à jour satellite"></progress><p class="ly-note" role="status" aria-live="polite">${bulk.cancelling?'Annulation…':`${bulk.done} / ${bulk.total} parcelles${bulk.failed?` · ${bulk.failed} échec${bulk.failed>1?'s':''}`:''} · ${NDVI_CONCURRENCY} requêtes à la fois`}</p><button type="button" class="button secondary" data-sat="ndvi-cancel"${bulk.cancelling?' disabled':''}>Annuler</button>${synthesisHtml()}`;
     return `${head}<button type="button" class="button secondary" data-sat="ndvi-refresh"${blocker||!parcels.length?' disabled':''}>Mettre à jour toutes les parcelles</button><p class="ly-note" role="status" aria-live="polite">${esc(message||blocker||`${parcels.length} requête${parcels.length>1?'s':''}, ${NDVI_CONCURRENCY} à la fois, au plus une fois par jour. Hors connexion, seul le cache est utilisé.`)}</p>${synthesisHtml()}`;
   }
-  function paintBulk(message=''){const root=document.querySelector('#ndvi-refresh');if(root)root.innerHTML=ndviStatusHtml(message);}
+  function paintBulk(message=''){const root=document.querySelector('#ndvi-refresh');if(root)root.innerHTML=ndviStatusHtml(message);const status=document.querySelector('#ndvi-legend-status');if(status)status.textContent=bulk?`${bulk.done} / ${bulk.total}`:message;}
   function ndviControls(){return `<section class="ly-ndvi" id="ndvi-refresh">${ndviStatusHtml()}</section>`;}
   // silent (actualisation automatique) : pas de toast de succès, seulement sur un refus d'autorisation.
   // only : liste d'ids à reprendre (échecs), sans la règle « une fois par jour ».
