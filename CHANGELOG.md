@@ -1,5 +1,10 @@
 # Changelog
 
+## 10.43.2 · rappel du SIREN des clients professionnels — 2026-12-01
+
+- Facturation › Clients : un client qui semble professionnel (GAEC, EARL, SCEA, SARL, commune, coopérative…) et n’a ni SIREN ni n° de TVA français est marqué « SIREN à compléter » ; sa fiche explique pourquoi (mention obligatoire sur les factures à partir du 1er septembre 2027) avec un bouton « Compléter la fiche ».
+- À l’émission d’une facture ou d’un devis, le même rappel apparaît même si le type « Professionnel » n’est pas coché (avertissement, sans bloquer).
+
 ## 10.43.1 · légende de la vigueur — 2026-12-01
 
 - Carte › Vigueur (NDVI) : la légende reprend la bande défilante des autres légendes (en haut à gauche, à côté des outils), une ligne courte par niveau (« Moyenne · 2 · 6,7 ha ») ; la note s’ouvre par « Détails » dans une bulle, sans repousser la carte.

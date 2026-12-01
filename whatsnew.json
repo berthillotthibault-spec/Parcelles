@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.43.2",
+      "date": "2026-12-01",
+      "title": "Rappel du SIREN des clients",
+      "items": [
+        "Facturation › Clients : « SIREN à compléter » pour les clients professionnels sans SIREN.",
+        "Le SIREN du client sera obligatoire sur les factures à partir du 1er septembre 2027.",
+        "Le rappel apparaît aussi à l’émission d’une facture, sans la bloquer."
+      ]
+    },
+    {
       "version": "10.43.1",
       "date": "2026-12-01",
       "title": "Légende de la vigueur plus compacte",

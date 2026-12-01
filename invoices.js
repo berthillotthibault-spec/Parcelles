@@ -316,6 +316,12 @@ export function validateDraft(v,{customRates=[],docType=null}={}){
 // ---------- Mentions légales et conformité ----------
 const COMPANY_RE=/\b(sarl|sas|sasu|eurl|sa|snc|sca|scea|earl|gaec|sel|selarl|scop|cuma)\b/;
 const COMMERCIAL_RE=/\b(sarl|sas|sasu|eurl|sa|snc|sca|selarl)\b/;
+// Client dont le nom désigne un professionnel (forme de société, collectivité, coopérative) : son SIREN sera
+// obligatoire sur les factures à partir du 1er septembre 2027 (réforme de la facturation électronique). On prévient dès maintenant.
+const PRO_NAME_RE=/\b(sarl|sas|sasu|eurl|sa|snc|sca|scea|earl|gaec|sel|selarl|scop|cuma|sci|scp|gfa|eta|commune|mairie|communaute|syndicat|departement|region|cooperative|association|etablissement|entreprise|societe)\b/;
+export const looksProfessional=name=>PRO_NAME_RE.test(normalize(name||''));
+/** Vrai si une fiche client ressemble à un professionnel et n'a ni SIREN ni n° de TVA français. */
+export const clientSirenMissing=client=>!!client&&!text(client.siren).replace(/\s/g,'')&&!sirenFromVat(client.vatNumber)&&looksProfessional(client.name);
 export const clientIsPro=doc=>doc.clientKind==='pro'||(doc.clientKind!=='particulier'&&!!(doc.clientSiren||doc.clientVat))?true:doc.clientKind==='particulier'?false:null;
 // Vendeur d’un document : paramètres actuels pour un brouillon, instantané figé pour un document émis.
 // Document émis par l’ancien code (sans legalMentions) : son instantané ne connaît ni modèle, ni escompte,
@@ -367,6 +373,7 @@ export function complianceReport(state,doc,{today=isoDay()}={}){
   if(COMMERCIAL_RE.test(form)&&!s.rcs)warnings.push('Mention RCS (ville du greffe) non indiquée.');
   const pro=clientIsPro(doc);
   if(accounting||t==='devis'){
+    if(pro===null&&t!=='avoir'&&!doc.clientSiren&&!sirenFromVat(doc.clientVat)&&looksProfessional(doc.clientName))warnings.push('Client probablement professionnel : renseignez son SIREN (obligatoire sur la facture à partir du 1er septembre 2027) ou indiquez « Particulier ».');
     if(pro===true){
       if(!doc.clientSiren&&!sirenFromVat(doc.clientVat)){if(issue>=E_INVOICING_DATE)errors.push('SIREN du client professionnel obligatoire (facturation électronique).');else warnings.push('SIREN du client professionnel : mention obligatoire de la réforme de la facturation électronique, à renseigner.');}
       if(t!=='avoir'&&!/40\s*€|40 euros/.test(s.penalty))errors.push('Client professionnel : mentionnez l’indemnité forfaitaire de 40 € pour frais de recouvrement.');
