@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.45.0 · plus de cours, actualités agricoles à jour à chaque lancement — 2026-12-06
+
+- Appli Marchés, Cours : 91 indices officiels de l’INSEE au lieu de 20, rangés par rubrique. Intrants : engrais (dont urée, phosphate d’ammoniaque, NPK, amendements), énergie (GNR, électricité, gaz, lubrifiants), semences par culture, protection des cultures (fongicides, herbicides, insecticides, régulateurs, biocontrôle), alimentation animale (tourteaux, aliments par espèce), matériel et services (vétérinaire, entretien, tracteurs, bâtiments). Produits : grandes cultures (blé dur, orge de brasserie, triticale, avoine, sorgho, soja, lin, betteraves, fourrages, pommes de terre…), élevage et lait (lait de chèvre, bovins maigres, jeunes bovins, vaches, génisses, poulets, œufs…), vins, fruits et légumes.
+- Cours et actualités sont rafraîchis à chaque lancement de l’application, en tâche de fond (sauf hors connexion ou en mode économie de données), puis gardés en cache pendant la session. La date et l’heure du relevé sont affichées sous les données.
+- Actualités centrées sur l’agriculture : seuls les articles qui parlent d’agriculture sont gardés (fini l’enseignement, les courses hippiques, la forêt ou les articles d’entreprise générale de Service Public). Nouveaux thèmes : PAC et aides, Élevage, Cultures, Climat et environnement, Réglementation, Fiscal et social.
+
 ## 10.44.1 · relais « veille » en service — 2026-12-06
 
 - Appli Marchés : le relais officiel est en service. Les prix des céréales sur les marchés français et des engrais dans l’UE, les actualités officielles et la recherche des propriétaires personnes morales (fiche cadastre) fonctionnent désormais.

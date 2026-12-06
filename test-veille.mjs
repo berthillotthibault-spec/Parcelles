@@ -1,7 +1,7 @@
 // 10.44 : appli Marchés — actualités (veille.js), calendrier et liens (veille-calendar.js), relais (tools/worker-veille.example.js).
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {FEEDS, TOPICS, parseRss, mergeNews, safeLink, relayUrl} from './veille.js';
+import {FEEDS, TOPICS, parseRss, mergeNews, safeLink, relayUrl, isAgricultural} from './veille.js';
 import {KEY_DATES, LINK_GROUPS, VERIFIED_ON, upcomingDates, daysUntil} from './veille-calendar.js';
 import worker, {upstreamFor, fetchUpstream, FEEDS as WORKER_FEEDS, PM_PREFIX} from './tools/worker-veille.example.js';
 import {PM_ARCHIVE_PREFIX} from './cadastre-owners.js';
@@ -14,23 +14,34 @@ test('flux : sources officielles, mêmes identifiants et adresses que le relais'
   assert.equal(PM_PREFIX, PM_ARCHIVE_PREFIX, 'relais et application autorisent la même archive DGFiP');
 });
 
-test('RSS : CDATA, entités, liens https seulement, thème, filtre du flux généraliste', () => {
+test('RSS : CDATA, entités, liens https seulement, thème, seuls les articles agricoles', () => {
   const xml = `<rss><channel><item><title><![CDATA[PAC : l’aide &amp; la télédéclaration]]></title><link>https://agriculture.gouv.fr/pac</link>
     <pubDate>Fri, 04 Dec 2026 18:40:37 +0100</pubDate><description>&lt;p&gt;Les exploitants&#160;agricoles…&lt;/p&gt;</description></item>
     <item><title>Piège</title><link>javascript:alert(1)</link></item>
     <item><title>Journée de la Stratégie PI</title><link>https://www.service-public.gouv.fr/a</link></item>
     <item><title>Suppression du régime simplifié de TVA</title><link>https://www.service-public.gouv.fr/b</link></item></channel></rss>`;
   const all = parseRss(xml, {id: 'agri', label: 'Ministère'});
-  assert.equal(all.length, 3, 'le lien javascript: est écarté');
-  assert.equal(all[0].title, 'PAC : l’aide & la télédéclaration');
+  assert.deepEqual(all.map(i => i.title), ['PAC : l’aide & la télédéclaration'], 'lien javascript: et articles non agricoles écartés');
   assert.equal(all[0].summary, 'Les exploitants agricoles…');
   assert.equal(all[0].date, '2026-12-04T17:40:37.000Z');
-  assert.equal(all[0].topic, 'agricole');
-  const filtered = parseRss(xml, {id: 'entreprendre', label: 'Service Public', filtered: true});
-  assert.deepEqual(filtered.map(i => i.title), ['PAC : l’aide & la télédéclaration', 'Suppression du régime simplifié de TVA']);
-  assert.equal(filtered[1].topic, 'fiscal');
+  assert.equal(all[0].topic, 'pac');
+  assert.equal(all[0].source, 'Ministère');
   assert.equal(safeLink('data:text/html,x'), '');
   assert.ok(TOPICS.every(t => t.re instanceof RegExp));
+});
+
+test('filtre agricole : sujets de l’exploitation gardés, sujets voisins écartés (titres réels des flux officiels)', () => {
+  for (const title of ['Influenza aviaire : la situation en France', 'Sécheresse 2026 : 78 % des communes herbagères éligibles à l’indemnisation',
+    'Actualités réglementaires phytosanitaires (semaine 49)', 'Augmentation du seuil des aides de minimis pour le secteur de l\'agriculture',
+    'Prix du blé et de l’orge', 'Lauréats de l’appel à projets « Innovation variétale des filières légumineuses »']) assert.ok(isAgricultural(title), title);
+  for (const title of ['Les formations et diplômes de l\'enseignement agricole', 'Calendrier des courses hippiques 2027', 'L’été 2026, une épreuve inédite pour les forêts françaises',
+    'Augmentation du Smic : quel impact pour les entreprises ?', 'Prélèvement à la source des cotisations sociales par les plateformes', 'Le niveau de la Journée PI',
+    '« Stop au gaspillage alimentaire ! » : le ministère de l\'Agriculture renouvelle sa campagne']) assert.ok(!isAgricultural(title), title);
+  const topic = title => TOPICS.find(t => t.re.test(title))?.id;
+  assert.equal(topic('Influenza aviaire : la situation en France'), 'elevage');
+  assert.equal(topic('Herbicides : nouvelles autorisations'), 'cultures');
+  assert.equal(topic('Nitrates : contrôle des zones vulnérables'), 'climat');
+  assert.equal(topic('Taux de cotisations MSA 2027'), 'social');
 });
 
 test('fusion : sans doublon, plus récents d’abord, articles sans date à la fin dans l’ordre', () => {

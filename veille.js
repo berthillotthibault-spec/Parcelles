@@ -6,16 +6,25 @@ export const FEEDS = Object.freeze([
   {id: 'agri', label: 'Ministère de l’Agriculture', url: 'https://agriculture.gouv.fr/rss.xml'},
   {id: 'agri-presse', label: 'Ministère de l’Agriculture · presse', url: 'https://agriculture.gouv.fr/rss_presse.xml'},
   {id: 'agri-publications', label: 'Ministère de l’Agriculture · publications', url: 'https://agriculture.gouv.fr/rss_publications.xml'},
-  {id: 'entreprendre', label: 'Service Public Entreprendre', url: 'https://www.service-public.gouv.fr/abonnements/rss/actu-actu-pro.rss', filtered: true}
+  {id: 'entreprendre', label: 'Service Public Entreprendre', url: 'https://www.service-public.gouv.fr/abonnements/rss/actu-actu-pro.rss'}
 ]);
-// Thèmes affichés sur chaque article (le premier qui correspond). Le flux Service Public, généraliste, ne garde que
-// les articles qui touchent l'un de ces thèmes.
+// 10.45 : actualités centrées sur l’agriculture. Un article n’est gardé que si son titre ou son résumé parle
+// d’agriculture (AGRICULTURE) et que son titre ne relève pas d’un sujet voisin sans lien avec l’exploitation
+// (OFF_TOPIC : enseignement, forêt, courses hippiques, vie du ministère…). Vaut pour tous les flux, y compris le
+// flux généraliste de Service Public Entreprendre (seuls ses articles qui concernent les agriculteurs restent).
+// Pas de \b devant une lettre accentuée : en JavaScript, é n’est pas un caractère de mot.
+export const AGRICULTURE = /agricol|agricult|agronom|exploitant|paysan|(?<![a-zà-ÿ])élev|\bPAC\b|politique agricole|récolte|moisson|semis|semence|céréal|\bblés?(?=[^a-zà-ÿ]|$)|maïs|\borges?\b|colza|tournesol|oléagin|protéagin|légumineu|betterav|pommes? de terre|fourrag|prairie|herbag|pâtur|\blait|fromag|bovin|vache|\bveaux?\b|\bporcs?\b|porcin|\bovins?\b|caprin|volaill|avicol|œufs|influenza|catarrhale|\bFCO\b|dermatose|tuberculose bovine|épizoot|vétérinaire|santé animale|bien-être animal|alimentation animale|santé des végétaux|ravageur|phyto|pesticide|herbicide|fongicide|engrais|fertilis|nitrate|irrigation|sécheresse|calamit|viticul|viticole|vigne|vendange|\bvins?\b|\bAOP\b|raisin|arboricul|fruits et légumes|maraîch|horticul|apicul|abeille|\bHVE\b|\bMSA\b|FranceAgriMer|chambres? d.agriculture/i;
+export const OFF_TOPIC = /enseignement|formations?\b|diplôme|apprenant|lycée|étudiant|hippique|gaspillage|élections? professionnelle|administration centrale|salon des maires|journalisme|forêt|forestier|pêche maritime|aquacult|recrutement|concours (externe|interne)/i;
+export const isAgricultural = (title, summary = '') => AGRICULTURE.test(`${title} ${summary}`) && !OFF_TOPIC.test(title);
+
+// Thèmes affichés sur chaque article (le premier qui correspond), tous agricoles.
 export const TOPICS = Object.freeze([
-  {id: 'agricole', label: 'Agricole', re: /agricol|agricult|exploitant|éleva|elevage|\bPAC\b|rural|viticul|foresti|forêt|semence|phyto|bétail|cheptel|lait|céréal/i},
-  {id: 'fiscal', label: 'Fiscal', re: /\bTVA\b|imp[oô]t|fiscal|\bCFE\b|\bIFER\b|taxe|factur|déclaration de résultat|CVAE/i},
-  {id: 'social', label: 'Social', re: /\bMSA\b|Urssaf|cotisation|Smic|salari|employeur|sécurité sociale|retraite/i},
-  {id: 'aides', label: 'Aides', re: /\baide|subvention|prime|indemni|soutien|exonér/i},
-  {id: 'energie', label: 'Énergie', re: /carburant|gazole|énergie|electricit|électricit|décarbon/i}
+  {id: 'pac', label: 'PAC et aides', re: /\bPAC\b|politique agricole commune|plan stratégique national|\baides?\b|subvention|indemnis|soutien|calamit|appel à projets|\bprêts?\b|crédit d.impôt|exonér/i},
+  {id: 'elevage', label: 'Élevage', re: /(?<![a-zà-ÿ])élev|bovin|vache|\bveaux?\b|\bporcs?\b|porcin|\bovins?\b|caprin|volaill|avicol|\blait|influenza|catarrhale|\bFCO\b|dermatose|tuberculose|épizoot|vétérinaire|santé animale|bien-être animal|alimentation animale|abeille|apicul|herbag|pâtur|prairie|fourrag/i},
+  {id: 'cultures', label: 'Cultures', re: /phyto|pesticide|herbicide|fongicide|ravageur|santé des végétaux|semence|variét|céréal|\bblés?(?=[^a-zà-ÿ]|$)|maïs|\borges?\b|colza|tournesol|oléagin|protéagin|légumineu|betterav|pommes? de terre|récolte|moisson|vigne|viticul|viticole|\bvins?\b|vendange|raisin|fruits|légumes|maraîch|arboricul|horticul|engrais|fertilis|irrigation/i},
+  {id: 'climat', label: 'Climat et environnement', re: /climat|sécheresse|grêle|inondation|\beau\b|nitrate|\bHVE\b|environnement|biodiversit|\bhaies?\b|carbone|écologique|biologique|\bbio\b/i},
+  {id: 'reglementation', label: 'Réglementation', re: /réglementa|arrêté|décret|consultation publique|obligation|contrôle/i},
+  {id: 'social', label: 'Fiscal et social', re: /\bMSA\b|\bTVA\b|imp[oô]t|fiscal|cotisation|\bSmic\b|salari|employeur|retraite|Urssaf|\bCFE\b/i}
 ]);
 
 const decode = s => String(s ?? '')
@@ -33,7 +42,7 @@ export function safeLink(value) {
   try { const url = new URL(decode(value)); return url.protocol === 'https:' ? url.href : ''; } catch { return ''; }
 }
 
-/** Articles d'un flux RSS 2.0 : [{title, link, date (ISO ou ''), summary, topic}] dans l'ordre du flux. */
+/** Articles agricoles d'un flux RSS 2.0 : [{title, link, date (ISO ou ''), summary, topic}] dans l'ordre du flux. */
 export function parseRss(xml, feed = {}) {
   const items = [];
   for (const m of String(xml || '').matchAll(/<item\b[^>]*>([\s\S]*?)<\/item>/gi)) {
@@ -42,8 +51,8 @@ export function parseRss(xml, feed = {}) {
     const when = new Date(decode(tag(m[1], 'pubDate')) || decode(tag(m[1], 'dc:date')));
     const summary = decode(tag(m[1], 'description')).slice(0, 280);
     const text = `${title} ${summary}`;
+    if (!isAgricultural(title, summary)) continue;
     const topic = TOPICS.find(t => t.re.test(text))?.id || '';
-    if (feed.filtered && !topic) continue;
     items.push({title, link, date: Number.isNaN(when.getTime()) ? '' : when.toISOString(), summary, topic, source: feed.label || '', feed: feed.id || ''});
   }
   return items;

@@ -1,7 +1,7 @@
 // 10.44 : appli Marchés, cours et repères (markets.js). Réponses fictives au format des sources officielles.
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {INSEE_SERIES, inseeUrl, parseInseeSdmx, parseEuroPrice, parseEuCereals, parseEuFertilisers, monthlyMeans, seasonalProfile, seriesStats,
+import {INSEE_SERIES, SERIES_FAMILIES, inseeUrl, parseInseeSdmx, parseEuroPrice, parseEuCereals, parseEuFertilisers, monthlyMeans, seasonalProfile, seriesStats,
   timingAdvice, formatChange, positionText, CAUTION, MIN_REGULARITY} from './markets.js';
 
 // Série mensuelle synthétique : base qui monte de 1 %/an, creux en juillet (−6 %), pic en décembre (+6 %).
@@ -19,9 +19,12 @@ function synthetic({from = 2015, to = 2026, lastMonth = 10, dip = 6, peak = 6, n
 }
 
 test('URL INSEE : identifiants vérifiés à 9 chiffres, une seule requête', () => {
-  assert.equal(INSEE_SERIES.length, 20);
+  assert.equal(INSEE_SERIES.length, 91);
   assert.ok(INSEE_SERIES.every(s => /^\d{9}$/.test(s.id) && ['intrants', 'produits'].includes(s.group)));
-  assert.equal(new Set(INSEE_SERIES.map(s => s.id)).size, 20);
+  assert.equal(new Set(INSEE_SERIES.map(s => s.id)).size, 91);
+  for (const s of INSEE_SERIES) assert.ok(SERIES_FAMILIES[s.group].some(([k]) => k === s.family), `${s.label} : rubrique connue`);
+  for (const [group, families] of Object.entries(SERIES_FAMILIES)) for (const [k] of families) assert.ok(INSEE_SERIES.some(s => s.group === group && s.family === k), `${k} : non vide`);
+  assert.ok(inseeUrl().length < 2000, 'une seule requête GET raisonnable');
   assert.equal(inseeUrl(['010777319', 'x', '010776600'], '2015-01'), 'https://api.insee.fr/series/BDM/data/SERIES_BDM/010777319+010776600?startPeriod=2015-01');
   assert.throws(() => inseeUrl(['abc']), /Aucune série/);
 });
@@ -98,4 +101,43 @@ test('indicateurs : variations sur 1 et 12 mois, position sur 5 ans, formats', (
   assert.equal(positionText(0.1), 'dans le quart le plus bas de ses 5 dernières années');
   assert.equal(positionText(0.5), 'dans la moyenne de ses 5 dernières années');
   assert.equal(seriesStats([]), null);
+});
+
+// 10.45 : markets-data.js — réseau à la première lecture de la session (lancement), puis cache ; repli hors connexion.
+test('données : rafraîchies au premier appel de la session même si le cache est récent, puis cache', async () => {
+  const {cached} = await import('./markets-data.js');
+  const db = new Map([['k', {at: 1000, value: 'ancien'}]]);
+  const storage = {get: async k => db.get(k), set: async (k, v) => { db.set(k, v); }};
+  const session = new Set(), pending = new Map();
+  let calls = 0, now = 2000;
+  const load = async () => `neuf ${++calls}`;
+  const opts = {now: () => now, session, pending};
+  const first = await cached(storage, 'k', 3600e3, load, opts);
+  assert.equal(first.value, 'neuf 1', 'cache récent mais pas encore rafraîchi depuis le lancement');
+  assert.equal((await cached(storage, 'k', 3600e3, load, opts)).value, 'neuf 1', 'ensuite le cache sert');
+  now += 3601e3;
+  assert.equal((await cached(storage, 'k', 3600e3, load, opts)).value, 'neuf 2', 'cache périmé dans la session');
+  const [a, b] = await Promise.all([cached(storage, 'x', 1, load, opts), cached(storage, 'x', 1, load, opts)]);
+  assert.equal(a.value, b.value, 'une seule requête pour deux appels simultanés');
+  const fail = await cached(storage, 'k', 0, async () => { throw new Error('hors ligne'); }, {now: () => now, session: new Set(), pending});
+  assert.equal(fail.fresh, false);
+  assert.equal(fail.value, 'neuf 2', 'repli sur la dernière copie');
+  await assert.rejects(cached(storage, 'vide', 0, async () => { throw new Error('hors ligne'); }, {session: new Set(), pending}), /hors ligne/);
+});
+
+test('démarrage : INSEE toujours, relais seulement s’il est configuré, rien hors connexion', async () => {
+  const {refreshAtStartup, CACHE_KEYS} = await import('./markets-data.js');
+  const db = new Map(), storage = {get: async k => db.get(k), set: async (k, v) => { db.set(k, v); }};
+  const urls = [];
+  const fetchFn = async url => { urls.push(url); return {ok: true, text: async () => '<rss></rss>', json: async () => []}; };
+  assert.equal(await refreshAtStartup({storage, fetchFn, nav: {onLine: false}}), null);
+  assert.equal(await refreshAtStartup({storage, fetchFn, nav: {onLine: true, connection: {saveData: true}}}), null);
+  assert.equal(urls.length, 0);
+  const options = {session: new Set(), pending: new Map()};
+  assert.deepEqual(await refreshAtStartup({storage, fetchFn, nav: {onLine: true}, endpoint: () => '', options}), {insee: true});
+  assert.ok(db.has(CACHE_KEYS.insee));
+  urls.length = 0;
+  const res = await refreshAtStartup({storage, fetchFn, nav: {onLine: true}, endpoint: () => 'https://r.test', options: {session: new Set(), pending: new Map()}});
+  assert.deepEqual(res, {insee: true, cereals: true, fertilisers: true, news: true});
+  assert.ok(urls.some(u => u.startsWith('https://r.test/feed?id=')) && urls.some(u => u.startsWith('https://r.test/eu/cereal')));
 });

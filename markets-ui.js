@@ -1,13 +1,14 @@
 // 10.44 : appli « Marchés » — écran plein à onglets : Cours, Actus, Calendrier, Forum. Module différé
 // (lazy-modules.js, clé « markets »), feuille markets.css liée à la première ouverture (lazy-styles.js).
 // Données : markets.js (INSEE direct ; Commission européenne par le relais), veille.js (flux officiels par le relais),
-// veille-calendar.js (dates et liens vérifiés), forum-ui.js. Caches dans le stockage de l'appareil : l'écran reste
+// veille-calendar.js (dates et liens vérifiés), forum-ui.js. Chargement et caches : markets-data.js (rafraîchis à chaque
+// lancement de l'application) ; l'écran reste
 // lisible hors connexion avec la date des données.
 import {html, raw} from './safe-html.js';
 import {loadSheet} from './lazy-styles.js';
-import {INSEE_SERIES, CEREAL_SERIES, FERTILISER_LABELS, MONTHS, CAUTION, inseeUrl, parseInseeSdmx, parseEuCereals, parseEuFertilisers, monthlyMeans,
-  seriesStats, timingAdvice, formatChange} from './markets.js';
-import {FEEDS, TOPICS, parseRss, mergeNews, relayUrl} from './veille.js';
+import {INSEE_SERIES, SERIES_FAMILIES, CEREAL_SERIES, FERTILISER_LABELS, MONTHS, CAUTION, monthlyMeans, seriesStats, timingAdvice, formatChange} from './markets.js';
+import {TOPICS} from './veille.js';
+import {createMarketData} from './markets-data.js';
 import {KEY_DATES, LINK_GROUPS, VERIFIED_ON, upcomingDates, daysUntil} from './veille-calendar.js';
 import {createForumUI} from './forum-ui.js';
 
@@ -15,35 +16,23 @@ await loadSheet('markets.css');
 
 export const TABS = Object.freeze([['cours', 'Cours'], ['actus', 'Actus'], ['calendrier', 'Calendrier'], ['forum', 'Forum']]);
 const GROUPS = [['intrants', 'Intrants · achat'], ['produits', 'Produits · vente'], ['cereales', 'Céréales €/t'], ['engrais', 'Engrais UE €/t']];
-const TTL = {insee: 24 * 3600e3, eu: 12 * 3600e3, news: 3600e3};
 const nf = (v, d = 1) => Number(v).toLocaleString('fr-FR', {maximumFractionDigits: d, minimumFractionDigits: d});
 const monthLabel = period => { const [y, m] = period.split('-'); return `${MONTHS[Number(m) - 1]} ${y}`; };
+const timeLabel = at => new Date(at).toLocaleTimeString('fr-FR', {hour: '2-digit', minute: '2-digit'});
 const dayLabel = iso => new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString('fr-FR', {day: 'numeric', month: 'long', year: 'numeric'}).replace(/^1 /, '1er ');
 
 export function createMarketsUI(host = {}) {
   const {store, modal, toast, doc = globalThis.document} = host;
   const endpoint = () => String(globalThis.PARCELLES_VEILLE_ENDPOINT || '').trim();
   let tab = 'cours', group = 'intrants', topic = '', installed = false;
+  const family = {intrants: SERIES_FAMILIES.intrants[0][0], produits: SERIES_FAMILIES.produits[0][0]};
   const charts = new Map();
   const forum = createForumUI({store, toast, getSync: host.getSync});
   const panel = () => doc.getElementById('mk-panel');
 
-  // Données en cache local (clé, durée) : réseau si périmé ; repli sur le cache en cas d'échec.
-  async function cached(key, ttl, load) {
-    const saved = await store.storage.get(key).catch(() => null);
-    if (saved && Date.now() - saved.at < ttl) return {...saved, fresh: true};
-    try {
-      const value = await load();
-      const entry = {at: Date.now(), value};
-      await store.storage.set(key, entry).catch(() => {});
-      return {...entry, fresh: true};
-    } catch (error) {
-      if (saved) return {...saved, fresh: false, error};
-      throw error;
-    }
-  }
-  const getText = async url => { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); };
-  const getJson = async url => { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
+  // Données : markets-data.js (réseau à la première lecture après le lancement de l'application, puis cache).
+  const data = createMarketData({storage: store.storage, endpoint});
+  const updated = d => `Relevé le ${dayLabel(new Date(d.at).toISOString())} à ${timeLabel(d.at)}, mis à jour à chaque lancement de l’application.`;
 
   function open(name = 'cours') {
     loadSheet('markets.css');
@@ -75,30 +64,35 @@ export function createMarketsUI(host = {}) {
     const intro = html`<p class="mk-caution"><strong>Repères, pas prévisions.</strong> ${CAUTION}</p>`;
     el.innerHTML = String(html`${chips}${intro}<p class="mk-empty" role="status">Chargement des données officielles…</p>`);
     charts.clear();
-    let cards, source, stale;
+    let cards, source, stale, families = '', when = '';
     try {
       if (group === 'intrants' || group === 'produits') {
-        const data = await cached('markets-insee-v1', TTL.insee, async () => Object.fromEntries(parseInseeSdmx(await getText(inseeUrl()))));
+        const d = await data.insee();
         source = 'INSEE, indices mensuels des prix agricoles (IPAMPA pour les intrants, IPPAP pour les produits), base 2020 = 100.';
-        cards = INSEE_SERIES.filter(s => s.group === group).map(s => ({key: s.id, label: s.label, points: data.value[s.id]?.points || [], unit: '', role: group, noun: 'l’indice'}));
-        stale = data.fresh ? '' : `Hors ligne ou source indisponible : données du ${dayLabel(new Date(data.at).toISOString())}.`;
+        const fam = family[group];
+        families = html`<div class="mk-chips is-sub" role="group" aria-label="Rubriques">${SERIES_FAMILIES[group].map(([k, label]) => html`<button type="button" class="mk-chip${fam === k ? ' is-on' : ''}" data-mk="family" data-value="${k}" aria-pressed="${fam === k}">${label}</button>`)}</div>`;
+        cards = INSEE_SERIES.filter(s => s.group === group && s.family === fam).map(s => ({key: s.id, label: s.label, points: d.value[s.id]?.points || [], unit: '', role: group, noun: 'l’indice'}));
+        stale = d.fresh ? '' : `Hors ligne ou source indisponible : données du ${dayLabel(new Date(d.at).toISOString())}.`;
+        when = d.fresh ? updated(d) : '';
       } else if (!endpoint()) {
         el.innerHTML = String(html`${chips}${intro}<div class="mk-empty"><p>Ces prix (Commission européenne) passent par le relais « veille », pas encore configuré.</p>
           <p class="mk-note">Indices INSEE disponibles sans relais : onglets Intrants et Produits.</p></div>`);
         return;
       } else if (group === 'cereales') {
-        const data = await cached('markets-eu-cereal-v1', TTL.eu, async () => Object.fromEntries(parseEuCereals(await getJson(relayUrl(endpoint(), 'eu/cereal', {since: String(new Date().getFullYear() - 10)})))));
+        const d = await data.cereals();
         source = 'Commission européenne (portail agri-food), prix hebdomadaires France en €/t ; repères calculés sur les moyennes mensuelles.';
         cards = CEREAL_SERIES.map(c => {
-          const weekly = data.value[`${c.product}|${c.market}`] || [];
+          const weekly = d.value[`${c.product}|${c.market}`] || [];
           return {key: `${c.product}|${c.market}`, label: c.label, points: monthlyMeans(weekly), unit: ' €/t', role: 'produits', noun: 'le prix', lastWeek: weekly.at(-1)};
         });
-        stale = data.fresh ? '' : `Données du ${dayLabel(new Date(data.at).toISOString())}.`;
+        stale = d.fresh ? '' : `Données du ${dayLabel(new Date(d.at).toISOString())}.`;
+        when = d.fresh ? updated(d) : '';
       } else {
-        const data = await cached('markets-eu-fert-v1', TTL.eu, async () => Object.fromEntries(parseEuFertilisers(await getJson(relayUrl(endpoint(), 'eu/fertiliser')))));
+        const d = await data.fertilisers();
         source = 'Commission européenne (portail agri-food), prix mensuels moyens des engrais dans l’Union européenne, en €/t.';
-        cards = Object.entries(FERTILISER_LABELS).map(([k, label]) => ({key: k, label, points: data.value[k] || [], unit: ' €/t', role: 'intrants', noun: 'le prix'}));
-        stale = data.fresh ? '' : `Données du ${dayLabel(new Date(data.at).toISOString())}.`;
+        cards = Object.entries(FERTILISER_LABELS).map(([k, label]) => ({key: k, label, points: d.value[k] || [], unit: ' €/t', role: 'intrants', noun: 'le prix'}));
+        stale = d.fresh ? '' : `Données du ${dayLabel(new Date(d.at).toISOString())}.`;
+        when = d.fresh ? updated(d) : '';
       }
     } catch (error) {
       el.innerHTML = String(html`${chips}${intro}<div class="mk-empty"><p>Source officielle indisponible pour le moment (${error.message}).</p>
@@ -106,8 +100,8 @@ export function createMarketsUI(host = {}) {
       return;
     }
     if (tab !== 'cours' || !panel()) return;
-    el.innerHTML = String(html`${chips}${intro}${stale ? html`<p class="mk-note is-warn" role="status">${stale}</p>` : ''}
-      <div class="mk-grid">${cards.map(card)}</div><p class="mk-source">Source : ${source}</p>`);
+    el.innerHTML = String(html`${chips}${families}${intro}${stale ? html`<p class="mk-note is-warn" role="status">${stale}</p>` : ''}
+      <div class="mk-grid">${cards.map(card)}</div><p class="mk-source">Source : ${source}${when ? html` ${when}` : ''}</p>`);
   }
 
   function card(c) {
@@ -169,25 +163,21 @@ export function createMarketsUI(host = {}) {
       return;
     }
     el.innerHTML = String(html`<p class="mk-empty" role="status">Chargement des actualités officielles…</p>`);
-    let data;
+    let news;
     try {
-      data = await cached('markets-news-v1', TTL.news, async () => {
-        const lists = await Promise.all(FEEDS.map(f => getText(relayUrl(endpoint(), 'feed', {id: f.id})).then(xml => parseRss(xml, f)).catch(() => null)));
-        if (lists.every(l => l === null)) throw new Error('aucun flux joignable');
-        return mergeNews(lists.filter(Boolean));
-      });
+      news = await data.news();
     } catch (error) {
       el.innerHTML = String(html`<div class="mk-empty"><p>Actualités indisponibles pour le moment (${error.message}).</p><button type="button" class="button secondary" data-mk="reload">Réessayer</button></div>`);
       return;
     }
     if (tab !== 'actus' || !panel()) return;
-    const items = data.value.filter(n => !topic || n.topic === topic);
+    const items = news.value.filter(n => !topic || n.topic === topic);
     el.innerHTML = String(html`<div class="mk-chips" role="group" aria-label="Thèmes">${[{id: '', label: 'Tout'}, ...TOPICS].map(t => html`<button type="button" class="mk-chip${topic === t.id ? ' is-on' : ''}" data-mk="topic" data-value="${t.id}" aria-pressed="${topic === t.id}">${t.label}</button>`)}</div>
-      ${data.fresh ? '' : html`<p class="mk-note is-warn">Actualités du ${dayLabel(new Date(data.at).toISOString())} (hors ligne).</p>`}
+      ${news.fresh ? '' : html`<p class="mk-note is-warn">Actualités du ${dayLabel(new Date(news.at).toISOString())} (hors ligne).</p>`}
       ${items.length ? html`<ul class="mk-news">${items.map(n => html`<li><a href="${n.link}" target="_blank" rel="noopener"><strong>${n.title}</strong></a>
         <span class="mk-note">${n.source}${n.date ? ` · ${dayLabel(n.date)}` : ''}${n.topic ? html` · <span class="mk-tag">${TOPICS.find(t => t.id === n.topic)?.label}</span>` : ''}</span>
         ${n.summary ? html`<p>${n.summary}</p>` : ''}</li>`)}</ul>` : html`<p class="mk-empty">Aucune actualité dans ce thème.</p>`}
-      <p class="mk-source">Sources : flux officiels du ministère de l’Agriculture et de Service Public Entreprendre. Chaque titre ouvre l’article d’origine.</p>`);
+      <p class="mk-source">Sources : flux officiels du ministère de l’Agriculture et de Service Public Entreprendre, limités aux sujets agricoles. Chaque titre ouvre l’article d’origine.${news.fresh ? ` ${updated(news)}` : ''}</p>`);
   }
 
   // ——— Calendrier, démarches, aides, conseils ———
@@ -213,6 +203,7 @@ export function createMarketsUI(host = {}) {
         if (what === 'tab') setTab(mk.dataset.value);
         else if (what === 'group') { group = mk.dataset.value; paint(); }
         else if (what === 'topic') { topic = mk.dataset.value; paint(); }
+        else if (what === 'family') { family[group] = mk.dataset.value; paint(); }
         else if (what === 'reload') paint();
         return;
       }

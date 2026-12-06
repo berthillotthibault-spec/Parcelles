@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.45.0",
+      "date": "2026-12-06",
+      "title": "Plus de cours, actualités agricoles",
+      "items": [
+        "Appli Marchés : 91 indices officiels (engrais, énergie, semences, phytos, aliments, matériel, cultures, élevage, vins, fruits et légumes).",
+        "Cours et actualités rafraîchis à chaque lancement de l’application, avec l’heure du relevé.",
+        "Actualités limitées aux sujets agricoles, classées par thème : PAC et aides, élevage, cultures, climat, réglementation, fiscal et social."
+      ]
+    },
+    {
       "version": "10.44.1",
       "date": "2026-12-06",
       "title": "Prix, actualités et propriétaires en service",

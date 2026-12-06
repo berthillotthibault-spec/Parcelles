@@ -11,6 +11,10 @@
 .mk-chips{display:flex;flex-wrap:wrap;gap:8px}
 .mk-chip{min-height:44px;padding:0 14px;border:1px solid var(--chip-border,var(--border-subtle));border-radius:999px;background:var(--surface);color:var(--text-primary);font:inherit;cursor:pointer}
 .mk-chip.is-on{background:var(--text-primary);border-color:var(--text-primary);color:var(--surface)}
+/* 10.45 : rubriques d'un groupe d'indices, sous les groupes : plus discrètes, sélection en couleur de marque. */
+.mk-chips.is-sub{gap:6px;padding-left:10px;border-left:2px solid var(--border-subtle)}
+.mk-chips.is-sub .mk-chip{font-size:.9em;padding:0 12px}
+.mk-chips.is-sub .mk-chip.is-on{background:var(--brand);border-color:var(--brand);color:var(--surface)}
 .mk-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
 .mk-card{display:grid;gap:8px;padding:14px 16px;border:1px solid var(--border-subtle);border-radius:16px;background:var(--surface);min-width:0}
 .mk-card h3{margin:0;font-size:1rem;color:var(--text-primary)}
