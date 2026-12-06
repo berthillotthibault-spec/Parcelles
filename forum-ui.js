@@ -47,11 +47,12 @@ export function createForumUI({store, toast, getSync, confirmAction = message =>
     else await renderList();
   }
 
-  function renderCharter() {
-    paint(html`<form class="mk-card fo-charter" data-fo-form="charter" novalidate><h3>Charte du forum</h3>
+  // 10.45.2 : aussi pour changer de pseudo (pré-rempli) ; les messages déjà publiés gardent l'ancien.
+  function renderCharter(current = '') {
+    paint(html`${current ? html`<button type="button" class="fo-link" data-fo="back">‹ Tous les sujets</button>` : ''}<form class="mk-card fo-charter" data-fo-form="charter" novalidate><h3>${current ? 'Changer de pseudo' : 'Charte du forum'}</h3>
       <ol>${CHARTER.map(line => html`<li>${line}</li>`)}</ol>
-      <label>Pseudo affiché<input name="name" maxlength="40" autocomplete="nickname" required placeholder="Ex. : Éleveur de l’Ain"></label>
-      <p class="mk-note">Votre pseudo est visible par tous les membres ; votre adresse e-mail ne l’est jamais.</p>
+      <label>Pseudo affiché<input name="name" maxlength="40" autocomplete="nickname" required placeholder="Ex. : Éleveur de l’Ain" value="${current}"></label>
+      <p class="mk-note">Votre pseudo est visible par tous les membres ; votre adresse e-mail ne l’est jamais.${current ? ' Le nouveau pseudo s’applique à vos prochains messages.' : ''}</p>
       <label class="fo-check"><input type="checkbox" name="accept" required> J’accepte la charte</label>
       <p class="form-error" hidden></p><button type="submit" class="button primary">Entrer dans le forum</button></form>`);
   }
@@ -67,7 +68,7 @@ export function createForumUI({store, toast, getSync, confirmAction = message =>
       const topics = snap.docs.map(d => ({id: d.id, ...d.data()}));
       paint(html`<div class="fo-head"><div class="mk-chips" role="group" aria-label="Rubriques">
           ${[{id: '', label: 'Toutes'}, ...FORUM_CATEGORIES].map(c => html`<button type="button" class="mk-chip${view.category === c.id ? ' is-on' : ''}" data-fo="category" data-value="${c.id}" aria-pressed="${view.category === c.id}">${c.label}</button>`)}
-        </div><div class="fo-actions"><button type="button" class="button primary" data-fo="new">Nouveau sujet</button>
+        </div><div class="fo-actions"><button type="button" class="button primary" data-fo="new">Nouveau sujet</button><button type="button" class="button secondary" data-fo="rename">Changer de pseudo</button>
         ${mod ? html`<button type="button" class="button secondary" data-fo="reports">Signalements</button>` : ''}</div></div>
         <p class="mk-note">Vous êtes « ${profile.name} ». ${mod ? 'Modérateur : les messages masqués sont visibles pour vous.' : ''}</p>
         ${topics.length ? html`<ul class="fo-list">${topics.map(t => html`<li><button type="button" class="fo-topic${t.hidden ? ' is-hidden' : ''}" data-fo="open" data-id="${t.id}">
@@ -167,6 +168,7 @@ export function createForumUI({store, toast, getSync, confirmAction = message =>
     if (what === 'back' || what === 'reload') { view = what === 'reload' ? view : {...view, name: 'list', topicId: ''}; return render(root); }
     if (what === 'open') { view = {...view, name: 'topic', topicId: control.dataset.id}; return renderTopic(control.dataset.id); }
     if (what === 'reports') { view = {...view, name: 'reports'}; return renderReports(); }
+    if (what === 'rename') return renderCharter(profile?.name || '');
     try {
       if (what === 'report') {
         const reason = globalThis.prompt?.('Pourquoi signalez-vous ce message ? (500 caractères au plus)');

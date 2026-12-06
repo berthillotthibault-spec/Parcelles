@@ -55,3 +55,11 @@ test('charte, libellés, dates relatives', () => {
   assert.equal(relativeTime({toDate: () => new Date('2026-12-06T09:00:00Z')}, now), 'il y a 3 h');
   assert.equal(relativeTime(null, now), '');
 });
+
+test('10.45.2 : « Changer de pseudo » rouvre le formulaire pré-rempli', async () => {
+  const {readFileSync}=await import('node:fs');
+  const src=readFileSync(new URL('./forum-ui.js',import.meta.url),'utf8');
+  assert.match(src,/data-fo="rename">Changer de pseudo/);
+  assert.match(src,/if \(what === 'rename'\) return renderCharter\(profile\?\.name \|\| ''\);/);
+  assert.match(src,/value="\$\{current\}"/);
+});

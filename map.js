@@ -525,7 +525,7 @@ export class ParcelMap{
       const p=feature.properties||{},id=rpgFeatureId(feature,{year}),code=p.CODE_CULTU||p.code_cultu,culture=code?rpgCultureLabel(code,code):(p.GROUPE_CULTURE||p.groupe_culture||'Culture non renseignée'),surface=p.SURF_PARC??p.surf_parc??p.SURFACE??p.surface;
       // 10.44 : fiche détaillée (champs publics du RPG anonymisé), construite à l'ouverture seulement.
       const details=()=>`<dl class="rpg-details">${rpgDetails(p,{year}).map(([k,v])=>`<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl>`;
-      this.bindMapPopup(layer,()=>`<div class="rpg-popup"><strong>Parcelle RPG · ${escapeHtml(year)}</strong><small>${escapeHtml(culture)}${surface!==undefined&&surface!==null&&Number(surface)>0?` · ${formatNumber(surface)} ha`:''}</small>${details()}<small class="cadastre-note">Données PAC publiques et anonymisées : le nom de l’exploitant n’est pas publié.</small><button type="button" data-action="add-rpg-parcel" data-id="${escapeHtml(id)}">Ajouter cette parcelle</button></div>`,{maxWidth:320});
+      this.bindMapPopup(layer,()=>`<div class="rpg-popup"><strong>Parcelle RPG · ${escapeHtml(year)}</strong><small>${escapeHtml(culture)}${surface!==undefined&&surface!==null&&Number(surface)>0?` · ${formatNumber(surface)} ha`:''}</small>${details()}<small class="cadastre-note">Données PAC publiques et anonymisées : le nom de l’exploitant n’est pas publié.</small><button type="button" data-action="add-rpg-parcel" data-id="${escapeHtml(id)}">Ajouter cette parcelle</button></div>`,{maxWidth:320,className:'map-pan-popup'});
       layer.on('mouseover',()=>layer.setStyle({weight:4,fillOpacity:.5}));layer.on('mouseout',()=>layer.setStyle(RPG_STYLE));
     }});
   }

@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.45.2",
+      "date": "2026-12-06",
+      "title": "Fiche RPG et pseudo du forum",
+      "items": [
+        "La carte se déplace aussi en faisant glisser le doigt sur une fiche RPG.",
+        "Forum : bouton « Changer de pseudo » pour vos prochains messages.",
+        "Les messages déjà publiés gardent le pseudo d’origine."
+      ]
+    },
+    {
       "version": "10.45.1",
       "date": "2026-12-06",
       "title": "Fiches cadastre et bâtiment simplifiées",

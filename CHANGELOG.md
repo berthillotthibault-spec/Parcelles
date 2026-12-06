@@ -1,5 +1,10 @@
 # Changelog
 
+## 10.45.2 · fiche RPG qui se laisse glisser, pseudo du forum modifiable — 2026-12-06
+
+- La carte se déplace aussi quand on fait glisser le doigt sur une fiche RPG, comme pour les fiches cadastre et bâtiment.
+- Forum : bouton « Changer de pseudo ». Le nouveau pseudo s’applique aux prochains messages ; les messages déjà publiés gardent l’ancien.
+
 ## 10.45.1 · fiches cadastre et bâtiment plus simples, carte sans parcelles — 2026-12-06
 
 - Fiche d’une parcelle cadastrale raccourcie : référence, commune et surface, « Voir le propriétaire » et « Créer une parcelle ». Feuille, identifiant et code INSEE ne sont plus affichés.
