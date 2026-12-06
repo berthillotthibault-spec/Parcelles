@@ -53,7 +53,9 @@ npm run audit                 # Playwright audit of the mockup (needs the server
 npm run parcours              # Playwright end-to-end billing + messages journey (tests-visual/parcours-complet.spec.mjs), PORT_VISUEL to change the port
 ```
 
-`tools/audit-maquette.mjs <url> <outdir> --seed` seeds a blank browser profile (never the user's data). Service-worker caching makes stale files likely in a normal browser: use a private window or `Plus › Mes données › Diagnostic` (Mise à jour / Nettoyer cache).
+`tools/audit-maquette.mjs <url> <outdir> --seed` seeds a blank browser profile (never the user's data). The « veille » relay (`PARCELLES_VEILLE_ENDPOINT`) answers 403 to any origin other than GitHub Pages: in local or Playwright tests, route its requests through node with an `origin: https://berthillotthibault-spec.github.io` header. A Leaflet popup whose DOM is changed in place must be built from an element (`popup.setContent(el)`), then `popup.update()` to resize and re-pan; with string content `update()` rewrites the original HTML.
+
+Service-worker caching makes stale files likely in a normal browser: use a private window or `Plus › Mes données › Diagnostic` (Mise à jour / Nettoyer cache).
 
 ## Architecture
 

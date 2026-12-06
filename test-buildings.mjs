@@ -38,7 +38,7 @@ test('repère « Bâtiment » : centre, contour, emprise, source dédoublonnable
 
 test('propriétaire particulier : aucune donnée personnelle, démarche officielle', () => {
   const html=cadastreProcedureHtml();
-  assert.match(html,/ne sont pas publics/);assert.match(html,/R\*107 A-2/);
+  assert.match(html,/n’est pas public/);assert.match(html,/R\*107 A-2/);
   assert.ok(html.includes(CADASTRE_OWNER_PROCEDURE.url));assert.match(CADASTRE_OWNER_PROCEDURE.url,/^https:\/\/www\.impots\.gouv\.fr\//);
 });
 
@@ -54,7 +54,7 @@ test('câblage : interrupteur Couches, type de repère, actions', () => {
 test('bulle : détails, total de la sélection, actions seulement s’il y a une sélection', () => {
   const b={id:'1',type:'Bâtiment en dur',inseeCode:'01004',geometry:square};
   const on=buildingPopupHtml(b,{selected:true,count:2,totalM2:1234,areaM2:879});
-  assert.match(on,/sélectionné/);assert.match(on,/Sélection : 2 bâtiments · 1\u202f?234 m²/);assert.match(on,/Enregistrer les 2 bâtiments comme repères/);
+  assert.match(on,/Emprise au sol : 879 m²/);assert.match(on,/Sélection : 2 bâtiments · 1\u202f?234 m²/);assert.match(on,/Enregistrer les 2 bâtiments comme repères/);
   const off=buildingPopupHtml({...b,type:'<b>x</b>'},{selected:false,count:0,totalM2:0,areaM2:12});
   assert.doesNotMatch(off,/data-action="buildings-save"/);assert.match(off,/&lt;b&gt;x&lt;\/b&gt;/);
 });

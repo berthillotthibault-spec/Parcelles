@@ -86,13 +86,13 @@ export function parseCadastreResponse(payload){
 
 // 10.44 : propriétaire particulier. Ses coordonnées ne sont pas publiques ; démarche officielle (vérifiée le 2026-12-06).
 export const CADASTRE_OWNER_PROCEDURE=Object.freeze({
-  text:'Toute personne peut demander en mairie la communication ponctuelle du relevé de propriété d’une parcelle (article R*107 A-2 du livre des procédures fiscales). Le service des impôts fonciers renseigne aussi.',
+  text:'Son relevé de propriété se demande en mairie (article R*107 A-2 du livre des procédures fiscales) ou au service des impôts fonciers.',
   url:'https://www.impots.gouv.fr/particulier/questions/comment-puis-je-acceder-la-documentation-cadastrale',
-  label:'Documentation cadastrale (impots.gouv.fr)'
+  label:'Démarche (impots.gouv.fr)'
 });
 export function cadastreProcedureHtml(){
   const p=CADASTRE_OWNER_PROCEDURE;
-  return `<small>Le nom, l’adresse et le téléphone d’un propriétaire particulier ne sont pas publics. ${p.text}</small><a href="${p.url}" target="_blank" rel="noopener">${p.label}</a>`;
+  return `<small>Le nom d’un propriétaire particulier n’est pas public. ${p.text}</small><a href="${p.url}" target="_blank" rel="noopener">${p.label}</a>`;
 }
 
 export function cadastreReference(info){

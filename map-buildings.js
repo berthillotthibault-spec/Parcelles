@@ -58,17 +58,17 @@ export function buildingToPoint(building, {areaM2, center}) {
     source: 'cadastre', sourceId: `cadastre-batiment:${building.id}`};
 }
 const m2Text = value => `${new Intl.NumberFormat('fr-FR').format(value)} m²`;
-/** Bulle d'un bâtiment : détails, état de la sélection et actions. */
+/** Bulle d'un bâtiment (10.45.1 : version courte) : type et emprise, total de la sélection, actions. */
 export function buildingPopupHtml(building, {selected, count, totalM2, areaM2}) {
-  const rows = [['Type', building.type], ['Emprise au sol', m2Text(areaM2)], ['Commune (INSEE)', building.inseeCode]].filter(([, v]) => v);
   const save = count > 1 ? `Enregistrer les ${count} bâtiments comme repères` : 'Enregistrer comme repère';
-  return `<div class="rpg-popup building-popup"><strong>Bâtiment cadastral${selected ? ' · sélectionné' : ''}</strong>`
-    + `<dl class="rpg-details">${rows.map(([k, v]) => `<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl>`
-    + `<small role="status">${count ? `Sélection : ${count} bâtiment${count > 1 ? 's' : ''} · ${m2Text(totalM2)}` : 'Aucun bâtiment sélectionné.'}`
-    + `${selected ? '' : ' Touchez un bâtiment pour l’ajouter.'}</small>`
+  const status = count > 1 || (count && !selected) ? `Sélection : ${count} bâtiment${count > 1 ? 's' : ''} · ${m2Text(totalM2)}`
+    : selected ? 'Sélectionné. Touchez d’autres bâtiments pour les ajouter.' : 'Touchez un bâtiment pour le sélectionner.';
+  return `<div class="rpg-popup building-popup"><strong>${escapeHtml(building.type)}</strong>`
+    + `<small>Emprise au sol : ${m2Text(areaM2)}</small>`
+    + `<small role="status">${status}</small>`
     + (count ? `<button type="button" data-action="buildings-save">${save}</button>`
       + '<button type="button" class="is-secondary" data-action="buildings-clear">Tout désélectionner</button>' : '')
-    + '<small class="cadastre-note">Emprise calculée depuis le contour cadastral : indicative.</small></div>';
+    + '</div>';
 }
 
 // ——— Couche Leaflet, attachée à l'instance ParcelMap (map.js) ———
@@ -159,7 +159,7 @@ function toggle(parcelMap, building, latlng) {
   building.layer?.setStyle(style(s.selection.has(building.id)));
   const totalM2 = [...s.selection.values()].reduce((sum, x) => sum + (x.areaM2 || 0), 0);
   const html = buildingPopupHtml(building, {selected: s.selection.has(building.id), count: s.selection.size, totalM2, areaM2: areaOf(building)});
-  L.popup({...parcelMap.mapPopupPadding?.(), maxWidth: 320}).setLatLng(latlng || building.layer?.getBounds().getCenter()).setContent(html).openOn(parcelMap.map);
+  L.popup({...parcelMap.mapPopupPadding?.(), maxWidth: 320, className: 'map-pan-popup'}).setLatLng(latlng || building.layer?.getBounds().getCenter()).setContent(html).openOn(parcelMap.map);
 }
 
 /** Bâtiments sélectionnés, avec leur centre et leur emprise. */

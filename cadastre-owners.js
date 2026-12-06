@@ -231,25 +231,26 @@ export async function lookupOwners(idu, {endpoint, storage, fetchImpl = globalTh
 
 // ——— Affichage dans la bulle cadastre (appelé par app.js : showCadastreOwner) ———
 // Pas de popup.update() : Leaflet y réécrirait le contenu d'origine de la bulle.
-/** Bloc « propriétaire » de la bulle : personnes morales trouvées, sinon démarche officielle pour un particulier. */
+/** Bloc « propriétaire » de la bulle (10.45.1 : version courte) : personnes morales trouvées, sinon particulier et démarche officielle. */
 export function ownersHtml({owners = [], year} = {}, {escapeHtml, procedureHtml}) {
-  const source = `<small>Source : DGFiP, fichier des parcelles des personnes morales (situation ${escapeHtml(year)}).</small>`;
+  const source = `<small>Source : DGFiP, personnes morales, situation ${escapeHtml(year)}.</small>`;
   if (!owners.length) {
-    return '<strong>Aucune personne morale inscrite</strong><small>Cette parcelle n’apparaît pas dans le fichier des personnes morales : '
-      + `son propriétaire est probablement un particulier.</small>${procedureHtml()}${source}`;
+    return `<strong>Propriétaire particulier probable</strong><small>Aucune personne morale inscrite sur cette parcelle.</small>${procedureHtml()}${source}`;
   }
   const plural = owners.length > 1 ? 's' : '';
-  return `<strong>Propriétaire${plural} (personne${plural} morale${plural})</strong>${owners.map(o => {
-    const url = sirenUrl(o.siren), meta = [codeLabel(o.right), codeLabel(o.group)].filter(Boolean).join(' · ');
-    const siren = url ? ` · SIREN <a href="${url}" target="_blank" rel="noopener">${escapeHtml(o.siren)}</a>` : '';
-    return `<span><b>${escapeHtml(o.name)}</b>${o.form ? ` · ${escapeHtml(o.form)}` : ''}<br><small>${escapeHtml(meta)}${siren}</small></span>`;
+  return `<strong>Propriétaire${plural}</strong>${owners.map(o => {
+    const url = sirenUrl(o.siren), right = codeLabel(o.right);
+    const meta = [o.form, right && right !== 'Propriétaire' ? right : ''].filter(Boolean).map(escapeHtml).join(' · ');
+    const siren = url ? `<a href="${url}" target="_blank" rel="noopener">SIREN ${escapeHtml(o.siren)}</a>` : '';
+    return `<span><b>${escapeHtml(o.name)}</b>${meta || siren ? `<br><small>${[meta, siren].filter(Boolean).join(' · ')}</small>` : ''}</span>`;
   }).join('')}${source}`;
 }
 
 /** Recherche et affichage dans la bulle ouverte (élément .cadastre-owner[data-idu]). */
-export async function showOwnerInPopup(idu, {storage, endpoint, escapeHtml, formatNumber, procedureHtml, doc = globalThis.document}) {
+// onChange : appelé après chaque changement du bloc, pour que la bulle se redimensionne et reste visible (10.46).
+export async function showOwnerInPopup(idu, {storage, endpoint, escapeHtml, formatNumber, procedureHtml, onChange = () => {}, doc = globalThis.document}) {
   const slot = () => [...doc.querySelectorAll('.cadastre-owner')].find(el => el.dataset.idu === idu) || null;
-  const show = html => { const el = slot(); if (el) el.innerHTML = html; };
+  const show = html => { const el = slot(); if (el) { el.innerHTML = html; onChange(); } };
   const retry = `<button type="button" class="is-secondary" data-action="cadastre-owner" data-id="${escapeHtml(idu)}">Réessayer</button>`;
   if (!text(endpoint)) { show(procedureHtml()); return; }
   if (globalThis.navigator?.onLine === false) { show(`<small>Hors connexion : la recherche du propriétaire reprendra au retour du réseau.</small>${retry}`); return; }
@@ -260,11 +261,12 @@ export async function showOwnerInPopup(idu, {storage, endpoint, escapeHtml, form
       confirmDownload: ({dep, year, bytes}) => new Promise(resolve => {
         const el = slot();
         if (!el) { resolve(false); return; }
-        el.innerHTML = `<small>Première recherche dans le département ${escapeHtml(dep)} : le fichier officiel des personnes morales (DGFiP, situation ${escapeHtml(year)}, `
-          + `${mb(bytes)} Mo) sera téléchargé une seule fois sur cet appareil.</small>`
+        el.innerHTML = `<small>Première recherche dans le département ${escapeHtml(dep)} : fichier officiel DGFiP ${escapeHtml(year)} `
+          + `(${mb(bytes)} Mo), téléchargé une seule fois sur cet appareil.</small>`
           + '<button type="button" class="is-secondary" data-pm-ok>Télécharger</button><button type="button" class="is-secondary" data-pm-no>Annuler</button>';
         el.querySelector('[data-pm-ok]').onclick = () => resolve(true);
         el.querySelector('[data-pm-no]').onclick = () => resolve(false);
+        onChange();
       }),
       onProgress: p => {
         if (p.step === 'download') show(`<small role="status">Téléchargement du fichier du département (${mb(p.bytes)} Mo)…</small>`);

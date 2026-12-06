@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "10.45.1",
+      "date": "2026-12-06",
+      "title": "Fiches cadastre et bâtiment simplifiées",
+      "items": [
+        "Fiches cadastre et bâtiment plus courtes : référence, commune, surface et actions.",
+        "La carte se déplace aussi en faisant glisser le doigt sur une fiche.",
+        "Propriétaire (personnes morales) : la fiche se recadre pour rester visible quand le résultat arrive.",
+        "Couches › Colorer par › Aucune masque vos parcelles."
+      ]
+    },
+    {
       "version": "10.45.0",
       "date": "2026-12-06",
       "title": "Plus de cours, actualités agricoles",

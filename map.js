@@ -60,6 +60,8 @@ export class ParcelMap{
     this.layers.parcels=L.featureGroup().addTo(this.map);this.layers.points=L.layerGroup().addTo(this.map);this.layers.rpg=L.layerGroup().addTo(this.map);this.layers.gps=L.layerGroup().addTo(this.map);this.layers.drawing=L.layerGroup().addTo(this.map);this.layers.measure=L.layerGroup().addTo(this.map);this.layers.labels=L.layerGroup().addTo(this.map);this.layers.parcelDecor=L.layerGroup().addTo(this.map);this.labelEntries=[];this.parcelLayers=new Map();this.map.getPane('parcelHaloPane').style.pointerEvents='none';this.vectorRenderer=L.canvas({padding:.15,pane:'parcelPane'});this.map.on('moveend resize',()=>this.scheduleLabels());this.map.on('zoomstart',()=>this.setZooming(true));this.map.on('zoomend',()=>this.setZooming(false));
     this.map.createPane('cadastrePane').style.zIndex='300';this.map.getPane('cadastrePane').style.pointerEvents='none';
     this.map.on('click',event=>this.handleCadastreClick(event));
+    // 10.45.1 : glisser sur une fiche map-pan-popup déplace la carte (le clic reste à la fiche).
+    this.map.on('popupopen',event=>{const el=event.popup?.getElement?.();if(!el?.classList.contains('map-pan-popup'))return;for(const node of [el,...el.querySelectorAll('.leaflet-popup-content-wrapper,.leaflet-popup-content')])L.DomEvent.off(node,'mousedown touchstart',L.DomEvent.stopPropagation);});
     this.setBaseLayer('osm');
   }
 
@@ -170,22 +172,23 @@ export class ParcelMap{
   getCadastreInfo(idu){return this.cadastreInfo&&this.cadastreInfo.idu===idu?structuredClone(this.cadastreInfo):null;}
   clearCadastreSelection(){this.cadastreController?.abort();this.cadastreController=null;this.cadastreHighlight?.remove();this.cadastreHighlight=null;if(this.cadastrePopup){const popup=this.cadastrePopup;this.cadastrePopup=null;this.map?.closePopup(popup);}}
   cadastrePopupHtml(info){
-    const area=info.contenanceM2===null?'':`${formatNumber(info.contenanceM2/10000)} ha (${new Intl.NumberFormat('fr-FR').format(info.contenanceM2)} m²)`;
-    // 10.44 : référence complète, puis propriétaire s'il s'agit d'une personne morale (fichier DGFiP par le relais).
-    const rows=[['Référence',cadastreReference(info)],['Commune',[info.commune,info.inseeCode&&`(${info.inseeCode})`].filter(Boolean).join(' ')],['Feuille',info.feuille],['Contenance',area],['Identifiant (IDU)',info.idu]].filter(([,v])=>v);
+    const ha=info.contenanceM2===null?'':`${formatNumber(info.contenanceM2/10000)} ha`;
+    const ref=[info.section,info.numero].filter(Boolean).join(' ');
     const relay=Boolean(String(globalThis.PARCELLES_VEILLE_ENDPOINT||'').trim());
-    const owner=!info.idu?'':relay?`<div class="cadastre-owner" data-idu="${escapeHtml(info.idu)}"><button type="button" class="is-secondary" data-action="cadastre-owner" data-id="${escapeHtml(info.idu)}">Propriétaire (personnes morales)</button></div>`:`<div class="cadastre-owner" data-idu="${escapeHtml(info.idu)}">${cadastreProcedureHtml()}</div>`;
-    return`<div class="rpg-popup cadastre-popup"><strong>Parcelle cadastrale</strong><dl class="rpg-details">${rows.map(([k,v])=>`<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl>${owner}<small class="cadastre-note">Indicatif : le cadastre n’a pas de valeur de bornage.</small>${info.geometry&&info.idu?`<button type="button" data-action="add-cadastre-parcel" data-id="${escapeHtml(info.idu)}">Créer une parcelle depuis ce contour</button>`:''}</div>`;
+    const owner=!info.idu?'':`<div class="cadastre-owner" data-idu="${escapeHtml(info.idu)}">${relay?`<button type="button" class="is-secondary" data-action="cadastre-owner" data-id="${escapeHtml(info.idu)}">Voir le propriétaire</button>`:cadastreProcedureHtml()}</div>`;
+    return`<div class="rpg-popup cadastre-popup"><strong title="${escapeHtml(cadastreReference(info))}">Parcelle ${escapeHtml(ref||'cadastrale')}</strong><small>${escapeHtml([info.commune,ha].filter(Boolean).join(' · '))}</small>${owner}${info.geometry&&info.idu?`<button type="button" data-action="add-cadastre-parcel" data-id="${escapeHtml(info.idu)}">Créer une parcelle</button>`:''}</div>`;
   }
+  // 10.45.1 : fiche agrandie : taille recalculée, carte recadrée.
+  refreshCadastrePopup(){const popup=this.cadastrePopup;if(popup&&this.map?.hasLayer(popup))popup.update();}
   async handleCadastreClick(event){
     if(!this.cadastreLayer||!this.map||this.mapToolActive()||this.multiple)return;
     const target=event?.originalEvent?.target;
     if(target?.closest?.('.leaflet-interactive,.leaflet-marker-icon,.leaflet-popup,.leaflet-control'))return;
     const latlng=event?.latlng;if(!latlng)return;
     this.clearCadastreSelection();
-    const popup=L.popup({...this.mapPopupPadding(),maxWidth:320}).setLatLng(latlng);this.cadastrePopup=popup;
+    const popup=L.popup({...this.mapPopupPadding(),maxWidth:320,className:'map-pan-popup'}).setLatLng(latlng);this.cadastrePopup=popup;
     popup.on('remove',()=>{if(this.cadastrePopup===popup){this.cadastrePopup=null;this.cadastreController?.abort();this.cadastreController=null;this.cadastreHighlight?.remove();this.cadastreHighlight=null;}});
-    const show=html=>{if(this.cadastrePopup===popup){popup.setContent(html);if(!this.map.hasLayer(popup))popup.openOn(this.map);}};
+    const show=html=>{if(this.cadastrePopup===popup){const box=document.createElement('div');box.innerHTML=html;popup.setContent(box.firstElementChild);if(!this.map.hasLayer(popup))popup.openOn(this.map);}};
     if(typeof navigator!=='undefined'&&navigator.onLine===false){show('<div class="rpg-popup cadastre-popup"><strong>Cadastre indisponible</strong><small>Hors connexion : la consultation cadastrale reprendra au retour du réseau.</small></div>');return;}
     show('<div class="rpg-popup cadastre-popup" role="status"><strong>Cadastre</strong><small>Recherche de la parcelle cadastrale…</small></div>');
     const controller=new AbortController();this.cadastreController=controller;const timer=setTimeout(()=>controller.abort(),12000);
@@ -212,7 +215,7 @@ export class ParcelMap{
   syncLayerBadge(prefs={}){const el=globalThis.document?.getElementById('map-layers-badge');if(!el)return;const n=mapLayersActiveCount({colorMode:this.colorMode,baseLayer:prefs.mapLayer,cadastreOn:prefs.mapCadastre,rpgVisible:this.rpgVisible});el.hidden=n===0;el.textContent=String(n);el.setAttribute('aria-label',n?`Couches de la carte, ${n} couche${n>1?'s':''} active${n>1?'s':''}`:'Couches de la carte');}
   setNdviData(data,{render=true,blocker=''}={}){this.ndvi=data instanceof Map?data:new Map();this.ndviBlocker=blocker||'';if(render&&this.map&&NDVI_MODES.includes(this.colorMode))this.render(this.lastState);}
   colorInfo(parcel){
-    if(this.colorMode==='none')return {label:'Parcelles',color:NEUTRAL_PARCEL_COLOR}; // 10.44 : « Colorer par : Aucune », contours neutres
+    if(this.colorMode==='none')return {label:'Parcelles',color:NEUTRAL_PARCEL_COLOR}; // 10.45.1 : « Aucune » masque les parcelles (render)
     if(this.colorMode==='ndvi')return vigueurColorInfo(this.ndvi?.get(parcel.id),{culture:parcel.culture});if(NDVI_MODES.includes(this.colorMode))return ndviColorInfo(this.ndvi?.get(parcel.id),this.colorMode); // v9 n° 43
     if(this.colorMode==='bcae7')return bcae7ColorInfo(this.lastState,parcel); // v5b n° 58
     if(this.colorMode==='owner')return ownerColorInfo(parcel); // v7b n° 93
@@ -232,7 +235,7 @@ export class ParcelMap{
   setWind(wind){this.wind=wind&&Number.isFinite(Number(wind.direction))?wind:null;}
   drawWind(){
     if(!this.map)return;this.layers.wind??=L.layerGroup().addTo(this.map);this.layers.wind.clearLayers();
-    const parcel=this.wind&&!this.multiple?(this.lastState.parcelles||[]).find(p=>p.id===this.selectedId&&!p.deletedAt&&p.geometry):null;if(!parcel)return;
+    const parcel=this.wind&&!this.multiple&&this.colorMode!=='none'?(this.lastState.parcelles||[]).find(p=>p.id===this.selectedId&&!p.deletedAt&&p.geometry):null;if(!parcel)return;
     const lp=labelPoint(parcel.geometry),c=lp?{latitude:lp[1],longitude:lp[0]}:geometryCentroid(parcel.geometry);if(!c)return;
     const from=Number(this.wind.direction),toward=windToward(from),water=windTowardWater(parcel,(this.lastState.points||[]).filter(p=>!p.deletedAt),from),speed=Number(this.wind.speed);
     const age=this.wind.loadedAt&&Date.now()-this.wind.loadedAt>3600000?` · ${forecastAge({loadedAt:this.wind.loadedAt},Date.now(),{online:navigator.onLine!==false})}`:'';
@@ -255,7 +258,7 @@ export class ParcelMap{
     this.today=today;this.dayFlags=new Map([...grouped].map(([id,group])=>[id,parcelDayFlags(group,id,today)]));this.animateDay=animateHighlights(grouped.size);this.hideHover?.();
     for(const id of this.selectedIds)if(!grouped.has(id))this.selectedIds.delete(id);
     this.init();if(!this.map)return;
-    const parcels=(state.parcelles||[]).filter(item=>!item.deletedAt),points=(state.points||[]).filter(item=>!item.deletedAt);const forget=layer=>{this.suspendedPopups.delete(layer);layer.eachLayer?.(forget);};forget(this.layers.points);this.layers.points.clearLayers();this.pointMarkers.clear();
+    const parcels=this.colorMode==='none'?[]:(state.parcelles||[]).filter(item=>!item.deletedAt),points=(state.points||[]).filter(item=>!item.deletedAt);const forget=layer=>{this.suspendedPopups.delete(layer);layer.eachLayer?.(forget);};forget(this.layers.points);this.layers.points.clearLayers();this.pointMarkers.clear();
     this.labelEntries=[];this.renderParcels(parcels);this.scheduleLabels();
     points.filter(point=>point.latitude!==null&&point.latitude!==undefined&&point.latitude!==''&&point.longitude!==null&&point.longitude!==undefined&&point.longitude!==''&&Number.isFinite(Number(point.latitude))&&Number.isFinite(Number(point.longitude))).forEach(point=>{
       if(point.geometry&&['Polygon','MultiPolygon'].includes(point.geometry.type))L.geoJSON(point.geometry,{pane:'parcelPane',renderer:this.vectorRenderer,interactive:false,style:()=>({color:'#824510',weight:2,dashArray:'5 4',fillColor:'#c98a4b',fillOpacity:.14})}).addTo(this.layers.points); // v6a n° 50 : zone mesurée

@@ -387,7 +387,7 @@ function showBuildingsStatus(message){const stage=$('.map-stage');if(!stage)retu
 // 10.44 : bâtiments du cadastre (map-buildings.js) et propriétaire personne morale (cadastre-owners.js), chargés à la demande.
 async function setMapBuildings(on){if(!on&&!lazy.get('mapBuildings'))return;(await lazy.load('mapBuildings')).setBuildings(parcelMap,on,{onStatus:showBuildingsStatus});}
 async function mapBuildingsAction(name){const m=await lazy.load('mapBuildings');if(name==='clear')m.clearSelection(parcelMap);else await m.saveSelection(parcelMap,{store,active,toast,openPointEditor:openMapPointEditor});}
-async function showCadastreOwner(idu){return (await lazy.load('cadastreOwners')).showOwnerInPopup(idu,{storage:store.storage,endpoint:globalThis.PARCELLES_VEILLE_ENDPOINT,escapeHtml,formatNumber,procedureHtml:cadastreProcedureHtml});}
+async function showCadastreOwner(idu){return (await lazy.load('cadastreOwners')).showOwnerInPopup(idu,{storage:store.storage,endpoint:globalThis.PARCELLES_VEILLE_ENDPOINT,escapeHtml,formatNumber,procedureHtml:cadastreProcedureHtml,onChange:()=>parcelMap.refreshCadastrePopup()});}
 const MAP_FILTER_LABELS={all:'Toutes',favorites:'Favoris',todo:'À faire',clients:'Clients',none:'Aucune'};
 let mapParcelFilter='all';
 function mapRenderState(data){

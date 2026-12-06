@@ -1,5 +1,13 @@
 # Changelog
 
+## 10.45.1 · fiches cadastre et bâtiment plus simples, carte sans parcelles — 2026-12-06
+
+- Fiche d’une parcelle cadastrale raccourcie : référence, commune et surface, « Voir le propriétaire » et « Créer une parcelle ». Feuille, identifiant et code INSEE ne sont plus affichés.
+- Fiche d’un bâtiment raccourcie : type, emprise au sol, sélection en cours et actions.
+- La carte se déplace aussi quand on fait glisser le doigt sur une fiche cadastre ou bâtiment : plus besoin de toucher ailleurs.
+- Propriétaire (personnes morales) : la fiche s’agrandit et la carte se recadre quand le résultat arrive. Auparavant, la fiche grandissait sans se recadrer et le propriétaire pouvait passer sous l’en-tête, hors de l’écran. Texte plus court : nom, forme juridique, SIREN.
+- Couches › Colorer par › Aucune masque désormais vos parcelles (au lieu de contours neutres) ; le badge du bouton Couches le rappelle.
+
 ## 10.45.0 · plus de cours, actualités agricoles à jour à chaque lancement — 2026-12-06
 
 - Appli Marchés, Cours : 91 indices officiels de l’INSEE au lieu de 20, rangés par rubrique. Intrants : engrais (dont urée, phosphate d’ammoniaque, NPK, amendements), énergie (GNR, électricité, gaz, lubrifiants), semences par culture, protection des cultures (fongicides, herbicides, insecticides, régulateurs, biocontrôle), alimentation animale (tourteaux, aliments par espèce), matériel et services (vétérinaire, entretien, tracteurs, bâtiments). Produits : grandes cultures (blé dur, orge de brasserie, triticale, avoine, sorgho, soja, lin, betteraves, fourrages, pommes de terre…), élevage et lait (lait de chèvre, bovins maigres, jeunes bovins, vaches, génisses, poulets, œufs…), vins, fruits et légumes.

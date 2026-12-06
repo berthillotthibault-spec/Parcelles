@@ -107,9 +107,9 @@ test('bloc propriétaire : échappement, lien SIREN réservé aux vrais SIREN, p
   const esc=v=>String(v).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const deps={escapeHtml:esc,procedureHtml:()=>'<p>DEMARCHE</p>'};
   const html=ownersHtml({year:2026,owners:[{name:'SCI <B>',form:'SCI',siren:'123456789',group:'0 - Personnes morales non remarquables',right:'P - Propriétaire'},{name:'GFA',form:'GFA',siren:'U1',group:'',right:'U - Usufruitier'}]},deps);
-  assert.match(html,/Propriétaires \(personnes morales\)/);assert.match(html,/SCI &lt;B&gt;/);
+  assert.match(html,/<strong>Propriétaires<\/strong>/);assert.match(html,/SCI &lt;B&gt;/);
   assert.match(html,/annuaire-entreprises\.data\.gouv\.fr\/entreprise\/123456789/);assert.doesNotMatch(html,/entreprise\/U1/);
-  assert.match(html,/Usufruitier/);assert.match(html,/situation 2026/);assert.doesNotMatch(html,/DEMARCHE/);
+  assert.match(html,/Usufruitier/);assert.doesNotMatch(html,/· Propriétaire/,'droit par défaut non répété');assert.match(html,/situation 2026/);assert.doesNotMatch(html,/DEMARCHE/);
   const none=ownersHtml({year:2026,owners:[]},deps);
-  assert.match(none,/probablement un particulier/);assert.match(none,/DEMARCHE/);
+  assert.match(none,/particulier probable/);assert.match(none,/DEMARCHE/);
 });
