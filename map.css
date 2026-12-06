@@ -52,3 +52,21 @@
 }
 /* Chargement RPG : la progression s’affiche dans la feuille Couches quand elle est ouverte ; sinon l’indicateur reste sur la carte. */
 @layer features{html:has(#modal-root.has-modal #map-layer-form) .activity-progress{display:none!important}}
+@layer features{
+/* 10.44 : « Colorer par : Aucune » masque la légende. */
+.map-legend[hidden]{display:none!important}
+/* 10.44 : fiches RPG et cadastre détaillées, propriétaire personne morale, bâtiments. */
+.rpg-details{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:0;font-size:.84rem;line-height:1.35}
+.rpg-details dt{color:var(--c-sage-dark);font-weight:500}
+.rpg-details dd{margin:0;color:var(--c-pine);font-variant-numeric:tabular-nums}
+.cadastre-owner{display:grid;gap:4px;padding:8px 10px;border-radius:10px;background:var(--surface-secondary,rgba(0,0,0,.04));font-size:.84rem}
+.cadastre-owner strong{font-size:.86rem}
+.cadastre-owner a{color:inherit;text-decoration:underline}
+.map-buildings-status{position:absolute;z-index:11;left:50%;bottom:calc(40px + var(--safe-bottom,0px));transform:translateX(-50%);max-width:min(420px,calc(100vw - 32px));margin:0;padding:8px 14px;border-radius:999px;background:var(--surface,#fff);color:var(--c-pine);box-shadow:var(--shadow-float,0 4px 16px rgba(0,0,0,.15));font-size:.84rem;text-align:center;pointer-events:none}
+html[data-view="map"]:has(#map-parcel-sheet:not(.is-empty)) .map-buildings-status{bottom:calc(var(--map-sheet-clearance,224px) + 8px)}
+.map-buildings-status[hidden]{display:none}
+/* Volet des bâtiments au-dessus du canevas des parcelles : seule la forme d’un bâtiment capte le toucher. */
+.leaflet-building-pane>svg{pointer-events:none}
+}
+/* 10.44 : bouton secondaire des bulles (contour) ; même couche que le style des boutons du thème (design-v3.css). */
+@layer theme{.parcel-popup button.is-secondary,.rpg-popup button.is-secondary{background:transparent;color:var(--brand,var(--c-brand-deep));border:1.5px solid currentColor}}

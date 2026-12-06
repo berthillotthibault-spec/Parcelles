@@ -39,7 +39,7 @@ The repo **is** the deployed site: every served file lives at the root (no `js/`
 Node is installed per-user in `~/.local/node/bin` (not on the default PATH): `export PATH=~/.local/node/bin:$PATH`.
 
 ```bash
-npm test                      # node --check on every served .js, then all test-*.mjs (node:test)
+npm test                      # node --check on every served .js, then the test-*.mjs LISTED in package.json (add new test files there)
 node --test test-motion.mjs   # one file
 node --test --test-name-pattern="<name>" test-home-priorities.mjs   # one test
 npm run serve                 # http-server on :8080 with no-store caching

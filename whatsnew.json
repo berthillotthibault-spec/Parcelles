@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.44.0",
+      "date": "2026-12-06",
+      "title": "Carte sans filtre, fiches détaillées, nouvelle appli Marchés",
+      "items": [
+        "Carte : « Aucune » pour la coloration et pour les parcelles affichées ; bâtiments du cadastre sélectionnables.",
+        "Fiches RPG et cadastre complètes, propriétaire affiché quand c’est une personne morale (fichier officiel DGFiP).",
+        "Appli Marchés : cours et indices officiels, actualités, échéances, aides et forum entre agriculteurs."
+      ]
+    },
+    {
       "version": "10.43.2",
       "date": "2026-12-01",
       "title": "Rappel du SIREN des clients",

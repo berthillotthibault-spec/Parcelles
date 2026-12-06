@@ -1,6 +1,6 @@
-# Mettre à jour Parcelles 10.43.2
+# Mettre à jour Parcelles 10.44.0
 
-Build attendu : `2026.12.01-v10.43.2`. Format de données inchangé : aucune
+Build attendu : `2026.12.06-v10.44.0`. Format de données inchangé : aucune
 migration, aucune réimportation.
 
 Après mise en ligne, choisir le style dans **Réglages › Affichage › Style visuel** :
@@ -8,9 +8,29 @@ Après mise en ligne, choisir le style dans **Réglages › Affichage › Style 
 l’appareil et n’affecte pas les données.
 
 Fichiers à téléverser ensemble : tout le contenu du dossier
-`Parcelles-a-uploader-2026.12.01-v10.43.2` (fichiers modifiés et nouveaux
-depuis la 10.43.1 : scripts, feuilles de style, polices `.woff2`, `sw.js`,
+`Parcelles-a-uploader-2026.12.06-v10.44.0` (fichiers modifiés et nouveaux
+depuis la 10.43.2 : scripts, feuilles de style, `sw.js`,
 `index.html`, `utils.js`, `whatsnew.json`, `CHANGELOG.md` et ce fichier).
+
+## Nouveautés 10.44.0 : ce qui demande une action de votre part
+
+Sans ces trois étapes, tout fonctionne en mode réduit : carte « Aucune », fiches RPG et cadastre,
+bâtiments, indices INSEE, échéances et liens de l’appli Marchés.
+
+1. **Relais « veille »** (actualités officielles, prix européens des céréales et des engrais,
+   propriétaires personnes morales). Avec Wrangler, depuis le dossier du dépôt :
+   `wrangler deploy tools/worker-veille.example.js --name parcelles-veille --compatibility-date 2026-12-01`.
+   Il n’a besoin d’aucune clé ; il n’accepte que l’origine `https://berthillotthibault-spec.github.io`
+   (variable `ALLOWED_ORIGINS` pour en changer). Coller ensuite son adresse dans `config.js` :
+   `window.PARCELLES_VEILLE_ENDPOINT = "https://parcelles-veille.<votre-compte>.workers.dev";`
+   puis téléverser `config.js`.
+2. **Forum : règles et index Firestore.** Publier `firestore.rules` et `firestore.indexes.json`
+   (`firebase deploy --only firestore:rules,firestore:indexes`). La création des index prend
+   quelques minutes ; pendant ce temps le forum affiche « index en cours de création ».
+3. **Modérateur du forum.** Dans la console Firebase › Firestore, créer la collection
+   `forumModerators` et un document dont l’identifiant est votre UID (Authentication › Users),
+   avec un champ quelconque (par exemple `since` = date du jour). Le modérateur voit les messages
+   masqués, les signalements, et peut masquer ou supprimer un message.
 
 ## Publier la nouvelle version
 
@@ -21,12 +41,12 @@ racine, sans dossier `js/`, `css/` ni `icons/`.
    **Profil → Mes données**.
 2. Téléverser sur la branche `main` du dépôt GitHub **tous les fichiers modifiés,
    ensemble** (une version partielle mélangerait l’ancien et le nouveau code).
-   Pour la 10.43.2 : tout le contenu du dossier `Parcelles-a-uploader-2026.12.01-v10.43.2`.
+   Pour la 10.44.0 : tout le contenu du dossier `Parcelles-a-uploader-2026.12.06-v10.44.0`.
    Les fichiers `test-*.mjs` sont des outils de développement, sans effet sur le site.
 3. Attendre la fin du déploiement GitHub Pages (une à deux minutes).
 4. Ouvrir Parcelles depuis son icône, avec Internet. Accepter **Mettre à jour**
    si proposé, puis fermer complètement l’application et la rouvrir.
-5. Vérifier le build `2026.12.01-v10.43.2` dans **Profil › Mes données ›
+5. Vérifier le build `2026.12.06-v10.44.0` dans **Profil › Mes données ›
    Diagnostic** et l’absence de ressources manquantes.
 
 Ne pas supprimer les données du site ni réinstaller l’icône : les données de

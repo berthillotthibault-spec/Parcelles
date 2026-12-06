@@ -1,0 +1,81 @@
+/* 10.44 : appli « Marchés et veille » (markets-ui.js, forum-ui.js) : onglets, cartes de cours et courbes, actualités,
+   calendrier, forum. Jetons de tokens.css uniquement (clair, sombre, contraste renforcé), cibles de 44 px. */
+@layer features{
+.mk{display:grid;gap:14px;min-width:0}
+.mk-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px;margin:-2px;border-bottom:1px solid var(--line)}
+.mk-tab{flex:none;min-height:44px;padding:0 16px;border:0;border-bottom:3px solid transparent;background:transparent;color:var(--text-secondary);font:inherit;font-weight:600;cursor:pointer}
+.mk-tab.is-on{color:var(--text-primary);border-bottom-color:var(--brand)}
+.mk-tab:focus-visible,.mk-chip:focus-visible,.fo-topic:focus-visible{outline:3px solid var(--brand);outline-offset:2px}
+.mk-panel{display:grid;gap:14px;min-width:0}
+.mk-panel:focus{outline:none}
+.mk-chips{display:flex;flex-wrap:wrap;gap:8px}
+.mk-chip{min-height:44px;padding:0 14px;border:1px solid var(--chip-border,var(--border-subtle));border-radius:999px;background:var(--surface);color:var(--text-primary);font:inherit;cursor:pointer}
+.mk-chip.is-on{background:var(--text-primary);border-color:var(--text-primary);color:var(--surface)}
+.mk-grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr))}
+.mk-card{display:grid;gap:8px;padding:14px 16px;border:1px solid var(--border-subtle);border-radius:16px;background:var(--surface);min-width:0}
+.mk-card h3{margin:0;font-size:1rem;color:var(--text-primary)}
+.mk-value{margin:0;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}
+.mk-value strong{font-size:1.5rem;font-variant-numeric:tabular-nums;color:var(--text-primary)}
+.mk-value span,.mk-note,.mk-source{color:var(--text-secondary);font-size:.86rem}
+.mk-note,.mk-source{margin:0}
+.mk-note.is-warn{padding:8px 12px;border-radius:10px;background:var(--warning-soft);color:var(--text-primary)}
+.mk-changes{margin:0;display:flex;flex-wrap:wrap;gap:4px 16px;color:var(--text-secondary);font-size:.86rem}
+.mk-changes b{color:var(--text-primary);font-variant-numeric:tabular-nums}
+.mk-advice{margin:0;font-size:.9rem;line-height:1.45;color:var(--text-primary)}
+.mk-caution{margin:0;padding:10px 12px;border-radius:12px;background:var(--surface-secondary);color:var(--text-secondary);font-size:.86rem;line-height:1.4}
+.mk-caution strong{color:var(--text-primary)}
+.mk-empty{margin:0;padding:18px 12px;text-align:center;color:var(--text-secondary);display:grid;gap:10px;justify-items:center}
+.mk-empty p{margin:0}
+/* Courbe : une série par carte (le titre la nomme), trait 2 px, axes et grille discrets, repère au toucher. */
+.mk-chart{margin:0;display:grid;gap:4px}
+.mk-chart svg{width:100%;height:auto;display:block;touch-action:pan-y}
+.mk-line{fill:none;stroke:var(--brand);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.mk-dot,.mk-cross-dot{fill:var(--brand);stroke:var(--surface);stroke-width:2}
+.mk-grid-line{stroke:var(--line);stroke-width:1;stroke-dasharray:2 3}
+.mk-cross{display:none}.mk-cross.is-on{display:inline}
+.mk-cross-line{stroke:var(--text-tertiary,var(--text-secondary));stroke-width:1}
+.mk-axis{fill:var(--text-secondary);font-size:10px;font-variant-numeric:tabular-nums}
+.mk-tip{min-height:1.2em;color:var(--text-primary);font-size:.84rem;font-variant-numeric:tabular-nums}
+.mk-table summary{cursor:pointer;color:var(--text-secondary);font-size:.86rem;min-height:32px;display:flex;align-items:center}
+.mk-table table{width:100%;border-collapse:collapse;font-size:.86rem;font-variant-numeric:tabular-nums}
+.mk-table th,.mk-table td{padding:4px 6px;text-align:left;border-bottom:1px solid var(--line)}
+.mk-table td:last-child,.mk-table th:last-child{text-align:right}
+/* Actualités et calendrier */
+.mk-news,.mk-dates,.mk-links,.fo-list{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.mk-news li{display:grid;gap:4px;padding:12px 0;border-bottom:1px solid var(--line)}
+.mk-news a{color:var(--text-primary);text-decoration:none}
+.mk-news a:hover strong{text-decoration:underline}
+.mk-news p{margin:0;color:var(--text-secondary);font-size:.88rem;line-height:1.4}
+.mk-tag{display:inline-block;padding:0 8px;border-radius:999px;background:var(--brand-soft);color:var(--text-primary)}
+.mk-section{display:grid;gap:10px}
+.mk-section h3{margin:4px 0 0;font-size:1.05rem}
+.mk-dates p{margin:0;line-height:1.4}
+.mk-date{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-weight:600;color:var(--text-primary)}
+.mk-date span:not(.mk-status){color:var(--text-secondary);font-weight:400;font-size:.86rem}
+.mk-status{padding:2px 10px;border-radius:999px;font-size:.78rem;font-weight:600}
+.mk-status.is-ok{background:var(--brand-soft);color:var(--text-primary)}
+.mk-status.is-wait{background:var(--warning-soft);color:var(--text-primary)}
+.mk-dates a,.mk-links a{color:var(--brand)}
+.mk-links{grid-template-columns:repeat(auto-fill,minmax(min(100%,260px),1fr))}
+.mk-links a{display:grid;gap:2px;min-height:44px;padding:10px 12px;border:1px solid var(--border-subtle);border-radius:12px;background:var(--surface);text-decoration:none}
+.mk-links a strong{color:var(--text-primary)}
+.mk-links a span{color:var(--text-secondary);font-size:.86rem}
+/* Forum */
+.fo-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px}
+.fo-actions{display:flex;flex-wrap:wrap;gap:8px}
+.fo-topic{width:100%;display:grid;gap:4px;min-height:56px;padding:12px 14px;border:1px solid var(--border-subtle);border-radius:14px;background:var(--surface);color:var(--text-primary);text-align:left;font:inherit;cursor:pointer}
+.fo-topic span{color:var(--text-secondary);font-size:.86rem}
+.fo-topic.is-hidden,.fo-post.is-hidden{opacity:.6;border-style:dashed}
+.fo-body{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5}
+.fo-reply{margin-left:12px}
+.fo-count{margin:6px 0 0}
+.fo-tools{display:flex;flex-wrap:wrap;gap:14px}
+.fo-link{min-height:44px;padding:0;border:0;background:transparent;color:var(--brand);font:inherit;font-weight:600;cursor:pointer;justify-self:start}
+.fo-link.is-danger{color:var(--danger)}
+.fo-form label,.fo-charter label{display:grid;gap:6px;font-weight:600}
+.fo-form input,.fo-form select,.fo-form textarea,.fo-charter input[name="name"]{min-height:44px;padding:10px 12px;border:1px solid var(--field-border,var(--border-strong));border-radius:10px;background:var(--surface);color:var(--text-primary);font:inherit}
+.fo-charter ol{margin:0;padding-left:20px;display:grid;gap:6px;line-height:1.4}
+.fo-check{display:flex!important;align-items:center;gap:10px;font-weight:500!important;min-height:44px}
+.fo-check input{width:22px;height:22px}
+@media (forced-colors:active){.mk-line{stroke:CanvasText}.mk-chip.is-on,.mk-tab.is-on{outline:2px solid Highlight}}
+}

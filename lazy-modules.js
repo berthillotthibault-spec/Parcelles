@@ -79,6 +79,9 @@ export const LAZY_MODULES = Object.freeze({
   diagnostic: () => import('./diagnostic-ui.js'), // écran Santé de l’application
   // n° 147 : logique servie seulement à l’enregistrement ou à l’import (le graphe de démarrage ne grossit pas)
   mapRecords: () => import('./map-records.js'),
+  cadastreOwners: () => import('./cadastre-owners.js'), // 10.44 : propriétaires personnes morales (DGFiP)
+  mapBuildings: () => import('./map-buildings.js'), // 10.44 : bâtiments du cadastre sur la carte
+  markets: () => import('./markets-ui.js'), // 10.44 : appli Marchés (cours, actus, calendrier, forum)
   integrations: () => import('./integrations.js'),
   measureLib: () => import('./walk-measure.js'), // périmètre de l’outil Mesurer de la carte
   treasuryLogic: () => import('./treasury.js'), // n° 88 : point bas de trésorerie de la carte « Ma campagne »
@@ -146,7 +149,8 @@ export const LAZY_ACTIONS = Object.freeze(Object.fromEntries([
   ...actions('demoFarm', 'open-demo'),
   ...actions('fieldCoverage', 'field-track-map', 'field-track-gpx'),
   ...actions('importExport', 'export-work-csv', 'export-geojson', 'export-parcels-csv'),
-  ...actions('billingHub', 'open-invoices', 'new-invoice', 'billing-remind', 'billing-prepare-invoice')
+  ...actions('billingHub', 'open-invoices', 'new-invoice', 'billing-remind', 'billing-prepare-invoice'),
+  ...actions('markets', 'open-markets', 'open-market-news', 'open-market-calendar', 'open-forum')
 ]));
 
 // Boutons traités par l'écouteur propre d'un module différé mais affichés par un module chargé au

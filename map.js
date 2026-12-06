@@ -5,13 +5,13 @@ import {campaignFor, escapeHtml, formatNumber, geometryCentroid, geometryAreaHa,
 import {labelPoint,labelLevel,labelLines,resolveLabelCollisions,parcelDayFlags,animateHighlights,labelFlagClasses,nextWorkText} from './map-labels.js';
 import {legendGroups,legendLine,groupBounds,sortEtatLegend,vigueurColorInfo,vigueurLegendLine,vigueurLegendNoteHtml,vigueurRank,vigueurFooterHtml,vigueurDetailsHtml,isVigueurMissing,NOT_LOADED_LABEL} from './map-legend.js';
 import {syncLocateSlot,renderGrazingPill,grazingPillCount,currentStyle} from './map-refonte-controls.js';
-import {fetchRpgFeatures, rpgFeatureId, rpgCultureLabel} from './rpg.js';
+import {fetchRpgFeatures, rpgFeatureId, rpgCultureLabel, rpgDetails} from './rpg.js';
 import {ringError} from './geometry-ops.js';
 import {bcae7ColorInfo} from './pac.js'; // v5b n° 58
 import {activeReentries} from './phyto.js';
 import {parcelIft,iftColor} from './ift.js';
 import {windToward,windTowardWater,compass,forecastAge} from './spray-window.js';
-import {baseLayerDefinition,CADASTRE_OVERLAY,normalizeCadastreOpacity,cadastreQueryUrl,parseCadastreResponse,cadastreReference} from './basemaps.js';
+import {baseLayerDefinition,CADASTRE_OVERLAY,normalizeCadastreOpacity,cadastreQueryUrl,parseCadastreResponse,cadastreReference,cadastreProcedureHtml} from './basemaps.js';
 import {ownerColorInfo} from './land.js'; // v7b n° 93
 import {soilColorInfo} from './soil-analysis.js'; // v8b n° 68
 import {INFRA_KIND,infraType} from './hedges.js'; // v8b n° 70
@@ -22,6 +22,7 @@ const DEFAULT_CENTER=[46.31,4.95];
 const CULTURE_PALETTE=['#287a4a','#4b8f6a','#7a9d44','#b08a32','#7f6bb2','#3f83a8','#bd6f4a','#699b8a','#9a6d3f','#557a9c','#8c7a3f','#a36d8e'];
 // Couleurs de culture de la maquette v3 (table CULT), avant la palette de repli.
 const DESIGN_CULTURE_COLORS=[['prairie temp','#9ccb83'],['prairie','#6fb37a'],['ble','#d9a441'],['colza','#e3d34a'],['mais','#e0873a'],['orge','#c7b06a'],['tournesol','#f0b429'],['jachere','#b3aa9b']];
+const NEUTRAL_PARCEL_COLOR='#4f6b57'; // 10.44 : contour unique quand « Colorer par » vaut « Aucune »
 const RPG_STYLE={color:'#805000',weight:2.5,opacity:1,fillColor:'#f6ce59',fillOpacity:.34,dashArray:'6 3'};
 
 export function cultureColor(culture=''){
@@ -169,8 +170,12 @@ export class ParcelMap{
   getCadastreInfo(idu){return this.cadastreInfo&&this.cadastreInfo.idu===idu?structuredClone(this.cadastreInfo):null;}
   clearCadastreSelection(){this.cadastreController?.abort();this.cadastreController=null;this.cadastreHighlight?.remove();this.cadastreHighlight=null;if(this.cadastrePopup){const popup=this.cadastrePopup;this.cadastrePopup=null;this.map?.closePopup(popup);}}
   cadastrePopupHtml(info){
-    const area=info.contenanceM2===null?'':`Contenance : ${formatNumber(info.contenanceM2/10000)} ha (${new Intl.NumberFormat('fr-FR').format(info.contenanceM2)} m²)`;
-    return`<div class="rpg-popup cadastre-popup"><strong>Parcelle cadastrale</strong><small>${escapeHtml(cadastreReference(info))}${info.commune?` · ${escapeHtml(info.commune)}`:''}</small>${area?`<small>${area}</small>`:''}<small class="cadastre-note">Indicatif : le cadastre n’a pas de valeur de bornage.</small>${info.geometry&&info.idu?`<button type="button" data-action="add-cadastre-parcel" data-id="${escapeHtml(info.idu)}">Créer une parcelle depuis ce contour</button>`:''}</div>`;
+    const area=info.contenanceM2===null?'':`${formatNumber(info.contenanceM2/10000)} ha (${new Intl.NumberFormat('fr-FR').format(info.contenanceM2)} m²)`;
+    // 10.44 : référence complète, puis propriétaire s'il s'agit d'une personne morale (fichier DGFiP par le relais).
+    const rows=[['Référence',cadastreReference(info)],['Commune',[info.commune,info.inseeCode&&`(${info.inseeCode})`].filter(Boolean).join(' ')],['Feuille',info.feuille],['Contenance',area],['Identifiant (IDU)',info.idu]].filter(([,v])=>v);
+    const relay=Boolean(String(globalThis.PARCELLES_VEILLE_ENDPOINT||'').trim());
+    const owner=!info.idu?'':relay?`<div class="cadastre-owner" data-idu="${escapeHtml(info.idu)}"><button type="button" class="is-secondary" data-action="cadastre-owner" data-id="${escapeHtml(info.idu)}">Propriétaire (personnes morales)</button></div>`:`<div class="cadastre-owner" data-idu="${escapeHtml(info.idu)}">${cadastreProcedureHtml()}</div>`;
+    return`<div class="rpg-popup cadastre-popup"><strong>Parcelle cadastrale</strong><dl class="rpg-details">${rows.map(([k,v])=>`<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl>${owner}<small class="cadastre-note">Indicatif : le cadastre n’a pas de valeur de bornage.</small>${info.geometry&&info.idu?`<button type="button" data-action="add-cadastre-parcel" data-id="${escapeHtml(info.idu)}">Créer une parcelle depuis ce contour</button>`:''}</div>`;
   }
   async handleCadastreClick(event){
     if(!this.cadastreLayer||!this.map||this.mapToolActive()||this.multiple)return;
@@ -199,7 +204,7 @@ export class ParcelMap{
     }finally{clearTimeout(timer);if(this.cadastreController===controller)this.cadastreController=null;}
   }
 
-  setColorMode(mode){const next=['culture','status','work','animals','last','client','cost','margin','ift','bcae7','owner','soilph','ndvi','ndvitrend'].includes(mode)?mode:'culture';if(this.colorMode===next)return;this.colorMode=next;this.legendFocus=null;this.render(this.lastState);}
+  setColorMode(mode){const next=['none','culture','status','work','animals','last','client','cost','margin','ift','bcae7','owner','soilph','ndvi','ndvitrend'].includes(mode)?mode:'culture';if(this.colorMode===next)return;this.colorMode=next;this.legendFocus=null;this.render(this.lastState);}
   // v9 n° 43 : résumés NDVI par parcelle (cache satellite), fournis par satellite-ui.js.
   // Portance par parcelle (portanceByParcel) : sert au mode « État » (À éviter). Sans donnée, la règle est sautée.
   setPortance(map){this.portance=map instanceof Map?map:new Map();if(this.colorMode==='status'&&this.map)this.render(this.lastState);}
@@ -207,6 +212,7 @@ export class ParcelMap{
   syncLayerBadge(prefs={}){const el=globalThis.document?.getElementById('map-layers-badge');if(!el)return;const n=mapLayersActiveCount({colorMode:this.colorMode,baseLayer:prefs.mapLayer,cadastreOn:prefs.mapCadastre,rpgVisible:this.rpgVisible});el.hidden=n===0;el.textContent=String(n);el.setAttribute('aria-label',n?`Couches de la carte, ${n} couche${n>1?'s':''} active${n>1?'s':''}`:'Couches de la carte');}
   setNdviData(data,{render=true,blocker=''}={}){this.ndvi=data instanceof Map?data:new Map();this.ndviBlocker=blocker||'';if(render&&this.map&&NDVI_MODES.includes(this.colorMode))this.render(this.lastState);}
   colorInfo(parcel){
+    if(this.colorMode==='none')return {label:'Parcelles',color:NEUTRAL_PARCEL_COLOR}; // 10.44 : « Colorer par : Aucune », contours neutres
     if(this.colorMode==='ndvi')return vigueurColorInfo(this.ndvi?.get(parcel.id),{culture:parcel.culture});if(NDVI_MODES.includes(this.colorMode))return ndviColorInfo(this.ndvi?.get(parcel.id),this.colorMode); // v9 n° 43
     if(this.colorMode==='bcae7')return bcae7ColorInfo(this.lastState,parcel); // v5b n° 58
     if(this.colorMode==='owner')return ownerColorInfo(parcel); // v7b n° 93
@@ -430,6 +436,8 @@ export class ParcelMap{
   }
   setLegend(){
     const legend=document.querySelector('#map-legend');if(!legend)return;
+    // 10.44 : sans coloration, pas de légende (la carte reste nue).
+    legend.hidden=this.colorMode==='none';if(legend.hidden){this.legendValues=[];this.legendFocus=null;legend.innerHTML='';syncLocateSlot(document,currentStyle(document));renderGrazingPill(document,{count:grazingPillCount(this.lastState?.grazingSessions),style:currentStyle(document)});return;}
     const parcels=(this.lastState.parcelles||[]).filter(p=>!p.deletedAt&&p.geometry);
     const economic=['cost','margin'].includes(this.colorMode),ndviMode=NDVI_MODES.includes(this.colorMode),vigueur=this.colorMode==='ndvi',values=this.colorMode==='status'?sortEtatLegend(legendGroups(parcels,p=>this.colorInfo(p)),currentStyle(document)):legendGroups(parcels,p=>this.colorInfo(p));if(economic)economicLegend(values,parcels,p=>this.colorInfo(p));if(ndviMode)values.sort((a,b)=>this.colorMode==='ndvi'?vigueurRank(a.label)-vigueurRank(b.label):legendRank(this.colorMode,a.label)-legendRank(this.colorMode,b.label));this.legendValues=values;if(this.legendFocus!=null&&!values.some(v=>v.label===this.legendFocus))this.legendFocus=null;syncLocateSlot(document,currentStyle(document));renderGrazingPill(document,{count:grazingPillCount(this.lastState?.grazingSessions),style:currentStyle(document)});this.bindLegend(legend);
     legend.innerHTML=`<button class="legend-toggle" type="button" data-action="toggle-legend">Légende · ${{culture:'Culture',status:'État',work:'Travaux',animals:'Animaux',last:'Dernière intervention',client:'Client',cost:'Coût/ha',margin:'Marge/ha',ift:'IFT',bcae7:'BCAE 7',owner:'Propriétaires',soilph:'pH du sol',ndvi:'Vigueur (NDVI)',ndvitrend:'Tendance 15 j'}[this.colorMode]}${(c=>c?` · ${escapeHtml(c)}`:'')(this.colorMode==='bcae7'?campaignFor(localDay()):['cost','margin'].includes(this.colorMode)?this.economics?.values().next().value?.campaign:'')}</button><div class="legend-content${ndviMode?' is-ndvi':''}">${this.legendFocus!=null?'<button type="button" class="legend-reset" data-legend-reset="1">Tout afficher</button>':''}${vigueur?'<div class="ndvi-legend-list">':''}${values.map((info,index)=>`<button type="button" class="legend-item legend-filter${this.legendFocus===info.label?' is-focused':''}${this.legendFocus!=null&&this.legendFocus!==info.label?' is-dimmed':''}" data-legend-index="${index}" aria-pressed="${this.legendFocus===info.label}" title="Appui : isoler sur la carte · appui long : voir la liste"><span class="legend-dot${ndviMode&&(info.label===NDVI_NO_DATA.label||isVigueurMissing(info.label))?' is-hatched':''}" style="background:${info.color}"></span><span class="legend-text">${escapeHtml(this.colorMode==='ndvi'?vigueurLegendLine(info):legendLine(info)+(info.extra||''))}</span></button>`).join('')}${economic?`<button type="button" class="legend-item legend-intra" data-my="profit-zones"${this.selectedId?` data-id="${escapeHtml(this.selectedId)}"`:''} title="Croise la carte de rendement et les charges €/ha de la campagne">Intra-parcellaire · zones non rentables</button>`:''}${vigueur?vigueurDetailsHtml({open:!!this.legendNoteOpen})+vigueurLegendNoteHtml({summaries:parcels.map(p=>this.ndvi?.get(p.id)).filter(Boolean),alerts:parcels.filter(p=>this.ndvi?.get(p.id)?.signals?.length).length,offline:navigator.onLine===false,open:!!this.legendNoteOpen}):ndviMode?this.ndviLegendHtml(parcels):''}${this.rpgVisible?'<div class="legend-item"><span class="legend-swatch rpg"></span> RPG/PAC</div>':''}<div class="legend-item"><span class="legend-dot gps"></span> Position</div>${vigueur?'</div>'+vigueurFooterHtml({notLoaded:values.find(v=>v.label===NOT_LOADED_LABEL)?.count??0,blocker:this.ndviBlocker||''}):''}</div>`;
@@ -512,7 +520,9 @@ export class ParcelMap{
   createRpgLayer(data,year=this.rpgYear||2024){
     return L.geoJSON(data,{pane:'parcelPane',renderer:this.vectorRenderer,style:RPG_STYLE,onEachFeature:(feature,layer)=>{
       const p=feature.properties||{},id=rpgFeatureId(feature,{year}),code=p.CODE_CULTU||p.code_cultu,culture=code?rpgCultureLabel(code,code):(p.GROUPE_CULTURE||p.groupe_culture||'Culture non renseignée'),surface=p.SURF_PARC??p.surf_parc??p.SURFACE??p.surface;
-      this.bindMapPopup(layer,`<div class="rpg-popup"><strong>Parcelle RPG · ${escapeHtml(year)}</strong><small>${escapeHtml(culture)}${surface!==undefined&&surface!==null?` · ${formatNumber(surface)} ha`:''}</small><button type="button" data-action="add-rpg-parcel" data-id="${escapeHtml(id)}">Ajouter cette parcelle</button></div>`,{maxWidth:320});
+      // 10.44 : fiche détaillée (champs publics du RPG anonymisé), construite à l'ouverture seulement.
+      const details=()=>`<dl class="rpg-details">${rpgDetails(p,{year}).map(([k,v])=>`<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl>`;
+      this.bindMapPopup(layer,()=>`<div class="rpg-popup"><strong>Parcelle RPG · ${escapeHtml(year)}</strong><small>${escapeHtml(culture)}${surface!==undefined&&surface!==null&&Number(surface)>0?` · ${formatNumber(surface)} ha`:''}</small>${details()}<small class="cadastre-note">Données PAC publiques et anonymisées : le nom de l’exploitant n’est pas publié.</small><button type="button" data-action="add-rpg-parcel" data-id="${escapeHtml(id)}">Ajouter cette parcelle</button></div>`,{maxWidth:320});
       layer.on('mouseover',()=>layer.setStyle({weight:4,fillOpacity:.5}));layer.on('mouseout',()=>layer.setStyle(RPG_STYLE));
     }});
   }

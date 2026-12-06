@@ -30,7 +30,7 @@ export const PROFILE_GROUPS = [
   {id: 'farm', title: 'Exploitation', ids: ['open-materiel-hub', 'open-equipment', 'open-stock', 'open-rotations', 'open-seeds', 'open-soil-analyses', 'open-hedges',
     'open-grazing', 'open-herd', 'open-herd-health', 'open-forage', 'open-observations', 'planning', 'open-calendar', 'open-templates', 'open-itinerary', 'open-day-route',
     'open-team-work', 'open-weather', 'open-field-mode', 'open-chantiers', 'open-public-works']},
-  {id: 'management', title: 'Gestion', ids: ['open-clients', 'open-invoices', 'open-statistics', 'open-treasury', 'open-crop-margins',
+  {id: 'management', title: 'Gestion', ids: ['open-clients', 'open-invoices', 'open-statistics', 'open-markets', 'open-market-news', 'open-market-calendar', 'open-forum', 'open-treasury', 'open-crop-margins',
     'open-net-margin', 'open-campaign-history', 'open-herd-economics', 'open-machine-costs', 'open-fuel', 'open-land', 'open-claims',
     'open-documents', 'open-accounting-export', 'open-reports', 'open-messages', 'open-green-indicators']},
   {id: 'rules', title: 'Réglementaire', ids: ['open-traceability', 'open-phyto-register', 'open-phyto-catalog', 'open-nitrogen', 'open-covers',

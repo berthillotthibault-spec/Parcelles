@@ -135,6 +135,7 @@ export function filterMapParcels(data,filter='all'){
   ].map(item=>item.parcelId));
   return (data.parcelles||[]).filter(parcel=>{
     if(parcel.deletedAt||parcel.archived)return false;
+    if(filter==='none')return false; // 10.44 : « Parcelles affichées : Aucune »
     if(filter==='favorites')return Boolean(parcel.favorite);
     if(filter==='clients')return Boolean(parcel.clientId)||(parcel.ownershipType||'own')!=='own';
     if(filter==='todo')return pending.has(parcel.id)||String(parcel.status||'').toLowerCase().includes('faire');

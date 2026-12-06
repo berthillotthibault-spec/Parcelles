@@ -8,14 +8,14 @@ import {withProgress} from './motion.js';
 import {onboardingRpgYears} from './rpg-onboarding.js';
 
 // Carte et satellite sont créés après l’enregistrement du module : lus par accesseurs à l’ouverture.
-export function createMapLayersUI({state, store, active, modal, toast, getMap = () => null, getSatellite = () => null, regulatory, photoGeo, renderMapSheet = () => {}, doc = globalThis.document} = {}) {
+export function createMapLayersUI({state, store, active, modal, toast, getMap = () => null, getSatellite = () => null, regulatory, photoGeo, renderMapSheet = () => {}, setBuildings = async () => {}, doc = globalThis.document} = {}) {
   const $ = selector => doc.querySelector(selector), document = doc;
   const setText = (selector, text) => { const el = $(selector); if (el) el.textContent = text; };
   function open(){
   const parcelMap=getMap(),satelliteUI=getSatellite();
   const prefs=state().preferences;
   const economicRows=[...mapEconomics(state()).values()];
-  const colorModes=[['culture','Culture'],['status','État'],...(active('interventions').length?[['work','Travaux'],['last','Dernière intervention']]:[]),...(active('grazingSessions').length?[['animals','Animaux']]:[]),...(active('clients').length?[['client','Client']]:[]),...(economicRows.some(r=>r.costHa!==null)?[['cost','Coût/ha']]:[]),...(economicRows.some(r=>r.marginHa!==null)?[['margin','Marge/ha']]:[]),...(active('interventions').some(isTreatment)?[['ift','IFT']]:[])];
+  const colorModes=[['none','Aucune'],['culture','Culture'],['status','État'],...(active('interventions').length?[['work','Travaux'],['last','Dernière intervention']]:[]),...(active('grazingSessions').length?[['animals','Animaux']]:[]),...(active('clients').length?[['client','Client']]:[]),...(economicRows.some(r=>r.costHa!==null)?[['cost','Coût/ha']]:[]),...(economicRows.some(r=>r.marginHa!==null)?[['margin','Marge/ha']]:[]),...(active('interventions').some(isTreatment)?[['ift','IFT']]:[])];
   if(active('parcelles').length)colorModes.push(...PAC_MAP_MODES); // v5b n° 58
   if(active('parcelles').some(p=>p.lease?.ownerName||p.lease?.leaseType))colorModes.push(['owner','Propriétaires']); // v7b n° 93
   if(active('integrationImports').some(r=>r.farmKind==='soilAnalysis'))colorModes.push(['soilph','pH du sol']); // v8b n° 68
@@ -32,6 +32,7 @@ export function createMapLayersUI({state, store, active, modal, toast, getMap = 
     <p class="ly-label">Fond de carte</p><div class="ly-bases" role="radiogroup" aria-label="Fond de carte">${BASE_LAYERS.map(layer=>`<button type="button" class="ly-base${base===layer.id?' is-on':''}" data-ly="base" data-value="${layer.id}" role="radio" aria-checked="${base===layer.id}"><i class="ly-thumb is-${layer.id}"></i><strong>${escapeHtml(layer.label)}</strong><small>${escapeHtml(layer.hint)}</small></button>`).join('')}</div>
     <div class="ly-cadastre"><div class="ly-row"><span><strong>Cadastre</strong><small>Limites, sections et numéros (IGN). Touchez la carte pour la référence.</small></span>${sw('cadastre',cadastreOn,'Afficher le cadastre')}</div>
       <label class="ly-opacity${cadastreOn?'':' hidden'}" id="cadastre-opacity-field"><span>Opacité du cadastre <output id="cadastre-opacity-value">${cadastreOpacity} %</output></span><input type="range" id="cadastre-opacity" min="20" max="100" step="10" value="${cadastreOpacity}" aria-label="Opacité du cadastre"></label>
+      <div class="ly-row"><span><strong>Bâtiments du cadastre</strong><small>Contours IGN à partir d’un zoom rapproché. Touchez-les pour les sélectionner.</small></span>${sw('buildings',Boolean(prefs.mapCadastreBuildings),'Afficher les bâtiments du cadastre')}</div>
       <p class="ly-note">Le cadastre n’a pas de valeur juridique de bornage.${navigator.onLine?'':' Hors connexion : les fonds de carte et le cadastre ne se chargent pas, vos parcelles restent affichées.'}</p></div>
     ${regulatory().layersHtml()}
     <div class="ly-row"><span><strong>Photos</strong><small>Miniatures des photos géolocalisées</small></span>${sw('photos',photoGeo().layerOn(),'Afficher les photos sur la carte')}</div>
@@ -79,6 +80,7 @@ export function createMapLayersUI({state, store, active, modal, toast, getMap = 
       if(g==='color'){setOn('color',v);const ndviWrap=root.querySelector('#ly-ndvi-wrap');if(ndviWrap)ndviWrap.hidden=!['ndvi','ndvitrend'].includes(v);parcelMap.setColorMode(v);renderMapSheet();await store.setPreferences({mapColorMode:v});}
       else if(g==='base'){setOn('base',v);root.querySelectorAll('[data-ly="base"]').forEach(x=>x.setAttribute('aria-checked',String(x.dataset.value===v)));parcelMap.setBaseLayer(v);await store.setPreferences({mapLayer:normalizeBaseLayer(v)});}
       else if(g==='cadastre'){const on=!b.classList.contains('is-on');b.classList.toggle('is-on',on);b.setAttribute('aria-checked',String(on));root.querySelector('#cadastre-opacity-field')?.classList.toggle('hidden',!on);parcelMap.setCadastreOverlay(on,state().preferences.mapCadastreOpacity);await store.setPreferences({mapCadastre:on});if(on)toast(navigator.onLine?'Cadastre affiché. Touchez la carte pour connaître une parcelle cadastrale.':'Cadastre activé : il s’affichera au retour du réseau.');}
+      else if(g==='buildings'){const on=!b.classList.contains('is-on');b.classList.toggle('is-on',on);b.setAttribute('aria-checked',String(on));await setBuildings(on);await store.setPreferences({mapCadastreBuildings:on});if(on)toast(navigator.onLine?'Bâtiments du cadastre affichés à partir d’un zoom rapproché. Touchez-les pour les sélectionner.':'Bâtiments activés : ils s’afficheront au retour du réseau.');}
       else if(g==='radius'){setOn('radius',v);await store.setPreferences({rpgRadiusKm:Number(v)});if(parcelMap.rpgVisible||parcelMap.rpgLoading)await loadRpg(Number(v));}
       else if(g==='labels'){const on=!b.classList.contains('is-on');b.classList.toggle('is-on',on);b.setAttribute('aria-checked',String(on));document.documentElement.classList.toggle('hide-parcel-labels',!on);parcelMap?.updateLabels?.();await store.setPreferences({mapHideLabels:!on});}
       else if(g==='photos'){const on=!b.classList.contains('is-on');b.classList.toggle('is-on',on);b.setAttribute('aria-checked',String(on));await photoGeo().setLayer(on);}

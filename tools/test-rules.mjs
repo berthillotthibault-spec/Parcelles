@@ -837,3 +837,85 @@ test('numéros : une réservation par le premier document, jamais modifiée ; r�
   await assertFails(getDoc(numberRef(withEmail('op'))));
   await assertFails(getDoc(numberRef(withEmail('adv'))));
 });
+
+// --- 10.44 : forum (forum.js / forum-ui.js) ---
+const topic = (uid, extra = {}) => ({title: 'Semis de colza', body: 'Vos dates ?', category: 'cultures', authorUid: uid, authorName: 'Pseudo',
+  createdAt: serverTimestamp(), lastReplyAt: serverTimestamp(), replyCount: 0, hidden: false, charter: 1, ...extra});
+const reply = (uid, extra = {}) => ({body: 'Fin août chez nous.', authorUid: uid, authorName: 'Autre', createdAt: serverTimestamp(), hidden: false, ...extra});
+async function seedForum({hidden = false, replyCount = 0} = {}) {
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'forum', 't1'), {...topic('alice'), createdAt: Timestamp.now(), lastReplyAt: Timestamp.now(), hidden, replyCount});
+    await setDoc(doc(db, 'forum', 't1', 'replies', 'r1'), {...reply('bob'), createdAt: Timestamp.now()});
+    await setDoc(doc(db, 'forum', 't1', 'replies', 'r2'), {...reply('bob'), createdAt: Timestamp.now(), hidden: true});
+    await setDoc(doc(db, 'forumModerators', 'modo'), {since: 1});
+  });
+}
+const replyBatch = (db, uid, data = reply(uid), counter = 1) => {
+  const b = writeBatch(db);
+  b.set(doc(collection(db, 'forum', 't1', 'replies')), data);
+  b.update(doc(db, 'forum', 't1'), {replyCount: counter, lastReplyAt: serverTimestamp()});
+  return b.commit();
+};
+
+test('forum : connexion obligatoire pour lire et écrire', async () => {
+  await seedForum();
+  const anon = env.unauthenticatedContext().firestore();
+  await assertFails(getDoc(doc(anon, 'forum', 't1')));
+  await assertFails(addDoc(collection(anon, 'forum'), topic('x')));
+});
+test('forum : sujet légitime créé ; auteur, date client, champs, rubrique et longueurs contrôlés', async () => {
+  const db = as('alice');
+  await assertSucceeds(addDoc(collection(db, 'forum'), topic('alice')));
+  await assertFails(addDoc(collection(db, 'forum'), topic('bob')));
+  await assertFails(addDoc(collection(db, 'forum'), topic('alice', {createdAt: Timestamp.fromMillis(1)})));
+  await assertFails(addDoc(collection(db, 'forum'), topic('alice', {admin: true})));
+  await assertFails(addDoc(collection(db, 'forum'), topic('alice', {category: 'pub'})));
+  await assertFails(addDoc(collection(db, 'forum'), topic('alice', {title: 'abc'})));
+  await assertFails(addDoc(collection(db, 'forum'), topic('alice', {body: 'x'.repeat(4001)})));
+  await assertFails(addDoc(collection(db, 'forum'), topic('alice', {replyCount: 5})));
+  await assertFails(addDoc(collection(db, 'forum'), topic('alice', {hidden: true})));
+  await assertFails(addDoc(collection(db, 'forum'), topic('alice', {authorName: 'A'})));
+});
+test('forum : liste des sujets visibles seulement, sauf pour un modérateur', async () => {
+  await seedForum();
+  await assertSucceeds(getDocs(query(collection(as('carol'), 'forum'), where('hidden', '==', false))));
+  await assertFails(getDocs(collection(as('carol'), 'forum')));
+  await assertSucceeds(getDocs(collection(as('modo'), 'forum')));
+  await assertSucceeds(getDoc(doc(as('bob'), 'forum', 't1', 'replies', 'r2')), 'l’auteur relit son message masqué');
+  await assertFails(getDoc(doc(as('carol'), 'forum', 't1', 'replies', 'r2')));
+});
+test('forum : réponse et compteur dans le même lot ; compteur falsifié, sujet masqué ou auteur forgé refusés', async () => {
+  await seedForum();
+  await assertSucceeds(replyBatch(as('bob'), 'bob'));
+  await assertFails(replyBatch(as('bob'), 'bob', reply('bob'), 5));
+  await assertFails(replyBatch(as('bob'), 'bob', reply('alice'), 2));
+  await assertFails(addDoc(collection(as('bob'), 'forum', 't1', 'replies'), reply('bob')), 'réponse sans compteur');
+  await assertFails(updateDoc(doc(as('bob'), 'forum', 't1'), {title: 'Pirate'}));
+  await assertFails(updateDoc(doc(as('alice'), 'forum', 't1'), {body: 'Modifié'}));
+  await env.withSecurityRulesDisabled(ctx => updateDoc(doc(ctx.firestore(), 'forum', 't1'), {hidden: true}));
+  await assertFails(replyBatch(as('bob'), 'bob', reply('bob'), 2));
+});
+test('forum : seul un modérateur masque ; suppression par l’auteur (sujet sans réponse) ou le modérateur', async () => {
+  await seedForum({replyCount: 1});
+  await assertFails(updateDoc(doc(as('alice'), 'forum', 't1'), {hidden: true}));
+  await assertFails(updateDoc(doc(as('bob'), 'forum', 't1', 'replies', 'r1'), {hidden: true}));
+  await assertSucceeds(updateDoc(doc(as('modo'), 'forum', 't1', 'replies', 'r1'), {hidden: true}));
+  await assertFails(updateDoc(doc(as('modo'), 'forum', 't1'), {hidden: true, title: 'x'}));
+  await assertFails(deleteDoc(doc(as('alice'), 'forum', 't1')), 'sujet avec réponse');
+  await assertFails(deleteDoc(doc(as('carol'), 'forum', 't1', 'replies', 'r1')));
+  await assertSucceeds(deleteDoc(doc(as('bob'), 'forum', 't1', 'replies', 'r1')));
+  await assertSucceeds(deleteDoc(doc(as('modo'), 'forum', 't1')));
+});
+test('forum : signalements écrits par tous, lus et classés par les modérateurs seulement ; modérateurs non inscriptibles', async () => {
+  await seedForum();
+  const report = (uid, extra = {}) => ({path: 'forum/t1/replies/r1', reason: 'Insulte', reporterUid: uid, createdAt: serverTimestamp(), ...extra});
+  await assertSucceeds(addDoc(collection(as('carol'), 'forumReports'), report('carol')));
+  await assertFails(addDoc(collection(as('carol'), 'forumReports'), report('bob')));
+  await assertFails(addDoc(collection(as('carol'), 'forumReports'), report('carol', {path: 'workspaces/ws1'})));
+  await assertFails(getDocs(collection(as('carol'), 'forumReports')));
+  await assertSucceeds(getDocs(collection(as('modo'), 'forumReports')));
+  await assertFails(setDoc(doc(as('carol'), 'forumModerators', 'carol'), {since: 1}));
+  await assertSucceeds(getDoc(doc(as('modo'), 'forumModerators', 'modo')));
+  await assertFails(getDoc(doc(as('carol'), 'forumModerators', 'modo')));
+});

@@ -1,0 +1,95 @@
+// 10.44 : appli Marchés — actualités (veille.js), calendrier et liens (veille-calendar.js), relais (tools/worker-veille.example.js).
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {FEEDS, TOPICS, parseRss, mergeNews, safeLink, relayUrl} from './veille.js';
+import {KEY_DATES, LINK_GROUPS, VERIFIED_ON, upcomingDates, daysUntil} from './veille-calendar.js';
+import worker, {upstreamFor, FEEDS as WORKER_FEEDS, PM_PREFIX} from './tools/worker-veille.example.js';
+import {PM_ARCHIVE_PREFIX} from './cadastre-owners.js';
+
+const OFFICIAL = /^https:\/\/(www\.|www1\.)?(agriculture\.gouv\.fr|telepac\.agriculture\.gouv\.fr|mesdemarches\.agriculture\.gouv\.fr|agreste\.agriculture\.gouv\.fr|impots\.gouv\.fr|msa\.fr|franceagrimer\.fr|visionet\.franceagrimer\.fr|aides-territoires\.beta\.gouv\.fr|entreprendre\.service-public\.(gouv\.)?fr|service-public\.gouv\.fr|ephy\.anses\.fr|chambres-agriculture\.fr|arvalis\.fr|idele\.fr)\//;
+
+test('flux : sources officielles, mêmes identifiants et adresses que le relais', () => {
+  assert.ok(FEEDS.every(f => OFFICIAL.test(f.url)));
+  assert.deepEqual(Object.fromEntries(FEEDS.map(f => [f.id, f.url])), WORKER_FEEDS);
+  assert.equal(PM_PREFIX, PM_ARCHIVE_PREFIX, 'relais et application autorisent la même archive DGFiP');
+});
+
+test('RSS : CDATA, entités, liens https seulement, thème, filtre du flux généraliste', () => {
+  const xml = `<rss><channel><item><title><![CDATA[PAC : l’aide &amp; la télédéclaration]]></title><link>https://agriculture.gouv.fr/pac</link>
+    <pubDate>Fri, 04 Dec 2026 18:40:37 +0100</pubDate><description>&lt;p&gt;Les exploitants&#160;agricoles…&lt;/p&gt;</description></item>
+    <item><title>Piège</title><link>javascript:alert(1)</link></item>
+    <item><title>Journée de la Stratégie PI</title><link>https://www.service-public.gouv.fr/a</link></item>
+    <item><title>Suppression du régime simplifié de TVA</title><link>https://www.service-public.gouv.fr/b</link></item></channel></rss>`;
+  const all = parseRss(xml, {id: 'agri', label: 'Ministère'});
+  assert.equal(all.length, 3, 'le lien javascript: est écarté');
+  assert.equal(all[0].title, 'PAC : l’aide & la télédéclaration');
+  assert.equal(all[0].summary, 'Les exploitants agricoles…');
+  assert.equal(all[0].date, '2026-12-04T17:40:37.000Z');
+  assert.equal(all[0].topic, 'agricole');
+  const filtered = parseRss(xml, {id: 'entreprendre', label: 'Service Public', filtered: true});
+  assert.deepEqual(filtered.map(i => i.title), ['PAC : l’aide & la télédéclaration', 'Suppression du régime simplifié de TVA']);
+  assert.equal(filtered[1].topic, 'fiscal');
+  assert.equal(safeLink('data:text/html,x'), '');
+  assert.ok(TOPICS.every(t => t.re instanceof RegExp));
+});
+
+test('fusion : sans doublon, plus récents d’abord, articles sans date à la fin dans l’ordre', () => {
+  const a = [{link: 'https://x/1', date: '2026-12-01T00:00:00Z'}, {link: 'https://x/2', date: ''}];
+  const b = [{link: 'https://x/1', date: '2026-12-01T00:00:00Z'}, {link: 'https://x/3', date: '2026-12-03T00:00:00Z'}, {link: 'https://x/4', date: ''}];
+  assert.deepEqual(mergeNews([a, b]).map(i => i.link), ['https://x/3', 'https://x/1', 'https://x/2', 'https://x/4']);
+  assert.equal(relayUrl('https://r.test/', 'feed', {id: 'agri'}), 'https://r.test/feed?id=agri');
+  assert.throws(() => relayUrl('', 'feed'), /non configuré/);
+});
+
+test('calendrier : chaque date est sourcée sur un site officiel, statut explicite, ordre et décompte', () => {
+  assert.match(VERIFIED_ON, /^\d{4}-\d{2}-\d{2}$/);
+  for (const d of KEY_DATES) {
+    assert.ok(OFFICIAL.test(d.source), `${d.title} : source officielle (${d.source})`);
+    assert.ok(['confirmé', 'à confirmer'].includes(d.status));
+    assert.ok(d.status === 'à confirmer' || /^\d{4}-\d{2}-\d{2}$/.test(d.date), `${d.title} : une date confirmée a une date`);
+    assert.ok(d.title && d.detail && d.sourceLabel);
+  }
+  const next = upcomingDates('2027-01-02');
+  assert.deepEqual(next.map(d => d.date), ['2027-02-05', '2027-05-04', '2027-05-04', '2027-05-05', '']);
+  assert.equal(upcomingDates('2026-12-06')[0].date, '2026-12-15');
+  assert.equal(daysUntil('2026-12-15', '2026-12-06'), 9);
+  assert.equal(daysUntil('2027-05-04', '2026-12-31'), 124);
+});
+
+test('liens : tous officiels ou institutionnels, https, libellé et description', () => {
+  const links = LINK_GROUPS.flatMap(g => g.links);
+  assert.ok(links.length >= 12);
+  for (const l of links) { assert.ok(OFFICIAL.test(l.url), l.url); assert.ok(l.label && l.detail); }
+  assert.deepEqual(LINK_GROUPS.map(g => g.id), ['demarches', 'aides', 'conseils']);
+});
+
+test('relais : liste blanche stricte, plages bornées, années valides', () => {
+  const plan = path => upstreamFor(new URL(`https://relais.test${path}`), {year: 2026});
+  assert.equal(plan('/feed?id=agri').url, 'https://agriculture.gouv.fr/rss.xml');
+  assert.equal(plan('/feed?id=evil').status, 404);
+  assert.equal(plan('/feed?url=https://evil.example').status, 404);
+  assert.match(plan('/eu/cereal?since=2016').url, /cereal\/prices\?memberStateCodes=FR&beginDate=01\/01\/2016$/);
+  assert.equal(plan('/eu/cereal?since=1990').status, 400);
+  assert.match(plan('/eu/fertiliser').url, /fertiliser\/prices\?memberStateCodes=FR$/);
+  const zip = u => `/zip?url=${encodeURIComponent(u)}`;
+  assert.deepEqual(plan(`${zip(`${PM_PREFIX}a`)}&start=0&end=99`), {url: `${PM_PREFIX}a`, range: 'bytes=0-99', ttl: 0, type: 'application/octet-stream'});
+  assert.equal(plan(`${zip(`${PM_PREFIX}a`)}&suffix=65536`).range, 'bytes=-65536');
+  assert.equal(plan(`${zip('https://evil.example/a.zip')}&suffix=10`).status, 403);
+  assert.equal(plan(`${zip(`${PM_PREFIX}../../x`)}&suffix=10`).status, 403);
+  assert.equal(plan(`${zip(`${PM_PREFIX}a`)}&start=0&end=${32 * 1024 * 1024}`).status, 400);
+  assert.equal(plan(`${zip(`${PM_PREFIX}a`)}&start=9&end=1`).status, 400);
+  assert.equal(plan('/autre').status, 404);
+});
+
+test('relais : origine autorisée seulement, GET seulement, réponse CORS', async () => {
+  const env = {ALLOWED_ORIGINS: 'https://app.test'};
+  const req = (path, init = {}) => new Request(`https://relais.test${path}`, {...init, headers: {origin: 'https://app.test', ...(init.headers || {})}});
+  assert.equal((await worker.fetch(new Request('https://relais.test/health', {headers: {origin: 'https://evil.test'}}), env)).status, 403);
+  const pre = await worker.fetch(req('/feed?id=agri', {method: 'OPTIONS'}), env);
+  assert.equal(pre.status, 204); assert.equal(pre.headers.get('access-control-allow-origin'), 'https://app.test');
+  assert.equal((await worker.fetch(req('/feed?id=agri', {method: 'POST'}), env)).status, 405);
+  const health = await worker.fetch(req('/health'), env);
+  assert.deepEqual(await health.json(), {ok: true});
+  const bad = await worker.fetch(req('/feed?id=evil'), env);
+  assert.equal(bad.status, 404); assert.equal(bad.headers.get('access-control-allow-origin'), 'https://app.test');
+});

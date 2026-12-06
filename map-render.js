@@ -86,7 +86,7 @@ export function etatCarte({flags=null,portance=null,situation=null}={}){
 
 // Nombre de couches « actives » (hors réglage par défaut) : badge du bouton Couches.
 export function mapLayersActiveCount({colorMode='culture',baseLayer='osm',cadastreOn=false,rpgVisible=false}={}){
-  return [colorMode!=='culture',(baseLayer||'osm')!=='osm',Boolean(cadastreOn),Boolean(rpgVisible)].filter(Boolean).length;
+  return [!['culture','none'].includes(colorMode),(baseLayer||'osm')!=='osm',Boolean(cadastreOn),Boolean(rpgVisible)].filter(Boolean).length;
 }
 
 // Carte parcelle -> portance (Map id -> portance) à partir du cache « Eau du sol ». assess = assessParcel.

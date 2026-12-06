@@ -21,6 +21,10 @@ export const mapActions = {
   'show-point'({id}) { const point=ctx.store.get('points',id); if(point){ctx.closeModal();ctx.switchView('map');ctx.parcelMap.focusPoint(id);} },
   'add-rpg-parcel'({id}) { ctx.openRpgParcelForm(id); },
   'add-cadastre-parcel'({id}) { ctx.openCadastreParcelForm(id); },
+  async 'cadastre-owner'({id}) { await ctx.showCadastreOwner(id); },
+  // 10.44 : bâtiments du cadastre sélectionnés -> repères « Bâtiment » ; propriétaire personne morale (modules différés).
+  async 'buildings-save'() { await ctx.mapBuildingsAction('save'); },
+  async 'buildings-clear'() { await ctx.mapBuildingsAction('clear'); },
   'edit-map-point'({id}) { ctx.openMapPointEditor(id); },
   'move-map-point'({id}) { ctx.startMapPointPlacement({id}); },
   'delete-map-point'({id}) {
@@ -78,3 +82,4 @@ export const mapActions = {
   async 'export-parcels-format'({id}) { await ctx.getParcelFormatsUI().run(id); },
   'open-offline-map'() { ctx.offlineMap().open(); },
 };
+

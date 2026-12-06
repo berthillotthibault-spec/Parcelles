@@ -43,6 +43,12 @@ export const APPS = [
     plus: null,
     tools: ['open-pac', 'open-telepac-import', 'open-parcel-check', 'open-phyto-register', 'open-phyto-catalog', 'open-nitrogen',
       'open-covers', 'open-traceability', 'open-compliance', 'open-green-indicators', 'open-regulated-ops']},
+  // 10.44 : cours et indices officiels, actualités, échéances et démarches, forum (markets-ui.js).
+  {id: 'marches', title: 'Marchés', icon: 'chart', color: '#2f6f73', desc: 'Cours, actualités, échéances et forum', home: 'space',
+    tabs: [{label: 'Accueil', icon: 'home', view: 'space'}, {label: 'Cours', icon: 'chart', action: 'open-markets'},
+      {label: 'Actus', icon: 'files', action: 'open-market-news'}, {label: 'Forum', icon: 'message', action: 'open-forum'}],
+    plus: null,
+    tools: ['open-markets', 'open-market-news', 'open-market-calendar', 'open-forum']},
   {id: 'tp', title: 'Travaux publics', icon: 'tools', color: '#a07a12', desc: 'Chantiers, engins, heures et quantités', home: 'space',
     tabs: [{label: 'Accueil', icon: 'home', view: 'space'}, {label: 'Chantiers', icon: 'work', action: 'open-public-works'}],
     plus: null,

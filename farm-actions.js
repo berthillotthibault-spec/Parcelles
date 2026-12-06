@@ -42,6 +42,11 @@ export const farmActions = {
   'print-equipment-report'({id}) { openPrintableReport(equipmentReportHtml(ctx.state(),id)); },
   'open-clients'() { ctx.openClients(); },
   'open-invoices'({id, control}) { ctx.billingHubUI?.open(control.dataset.tab||id||''); },
+  // 10.44 : appli Marchés (markets-ui.js) : un onglet par action.
+  'open-markets'() { ctx.marketsUI?.open('cours'); },
+  'open-market-news'() { ctx.marketsUI?.open('actus'); },
+  'open-market-calendar'() { ctx.marketsUI?.open('calendrier'); },
+  'open-forum'() { ctx.marketsUI?.open('forum'); },
   'open-messages'() { ctx.messagingUI?.openMessagesCenter(); },
   'new-invoice'({id}) { ctx.billingHubUI?.newInvoice(id||''); },
   // Idée 13 (fil « À décider ») : relance préremplie (rien n'est envoyé sans confirmation) et brouillon de facture prérempli.

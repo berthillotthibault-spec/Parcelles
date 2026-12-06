@@ -365,3 +365,32 @@ export const rpgLatestSource=Object.freeze({
     return Number.isSafeInteger(year)&&year>=RPG_OLDEST_YEAR&&year<=new Date().getFullYear();
   }
 });
+
+// 10.44 : fiche RPG détaillée. Seuls les champs publics du RPG anonymisé de l'IGN (aucun nom d'exploitant).
+// Groupes : table officielle RPG.LATEST:codes_cultures (WFS Géoplateforme, lue le 2026-12-06).
+export const RPG_GROUP_LABELS=Object.freeze({'1':'Blé tendre','2':'Maïs grain et ensilage','3':'Orge','4':'Autres céréales','5':'Colza','6':'Tournesol','7':'Autres oléagineux','8':'Protéagineux','9':'Plantes à fibres','11':'Gel (surfaces gelées sans production)','14':'Riz','15':'Légumineuses à grains','16':'Fourrage','17':'Estives et landes','18':'Prairies permanentes','19':'Prairies temporaires','20':'Vergers','21':'Vignes','22':'Fruits à coque','23':'Oliviers','24':'Autres cultures industrielles','25':'Légumes ou fleurs','26':'Canne à sucre','28':'Divers'});
+// Catégorie de la culture principale (cat_cult_p) : descriptif IGN « RPG Version 3.0 », novembre 2025.
+export const RPG_CATEGORY_LABELS=Object.freeze({CP:'Cultures permanentes',PP:'Prairies permanentes',TA:'Terres arables'});
+const flag=value=>value===true||value==='true'||value===1||value==='1'||value==='t';
+/** Lignes de la fiche RPG : [libellé, valeur], dans l'ordre d'affichage, sans valeur vide. */
+export function rpgDetails(properties,{year}={}){
+  const p=properties||{},rows=[];
+  const code=String(property(p,'code_cultu','CODE_CULTU')??'').trim();
+  if(code)rows.push(['Culture principale',`${rpgCultureLabel(code,property(p,'nom_cultu','NOM_CULTU','lib_cultu','LIB_CULTU')??code)} (${code})`]);
+  const group=String(property(p,'code_group','CODE_GROUP')??'').trim();
+  if(group&&group!=='NR')rows.push(['Groupe de cultures',RPG_GROUP_LABELS[group]?`${RPG_GROUP_LABELS[group]} (${group})`:group]);
+  const category=String(property(p,'cat_cult_p','CAT_CULT_P')??'').trim().toUpperCase();
+  if(RPG_CATEGORY_LABELS[category])rows.push(['Catégorie',RPG_CATEGORY_LABELS[category]]);
+  const catch1=String(property(p,'culture_d1','CULTURE_D1')??'').trim(),catch2=String(property(p,'culture_d2','CULTURE_D2')??'').trim();
+  const catches=[catch1,catch2].filter(Boolean).map(c=>`${rpgCultureLabel(c,c)}${rpgCultureLabel(c,c)===c?'':` (${c})`}`);
+  if(catches.length)rows.push([catches.length>1?'Cultures dérobées':'Culture dérobée',catches.join(' · ')]);
+  const rawSurface=property(p,'surf_parc','SURF_PARC'),surface=typeof rawSurface==='number'?rawSurface:Number(String(rawSurface??'').replace(',','.'));
+  if(rawSurface!==null&&Number.isFinite(surface)&&surface>0)rows.push(['Surface déclarée',`${surface.toLocaleString('fr-FR',{maximumFractionDigits:2})} ha`]);
+  const labels=[flag(property(p,'bio','BIO'))&&'Agriculture biologique',flag(property(p,'pp','PP'))&&'Prairie permanente',flag(property(p,'iae','IAE'))&&'Éligible IAE (infrastructure agroécologique)'].filter(Boolean);
+  if(labels.length)rows.push(['Déclaré',labels.join(' · ')]);
+  const ilot=identifier(property(p,'num_ilot','NUM_ILOT')),key=rpgParcelKey(p);
+  if(ilot)rows.push(['Îlot',ilot]);
+  if(key)rows.push(['Identifiant RPG',key]);
+  if(year)rows.push(['Millésime',String(year)]);
+  return rows;
+}

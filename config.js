@@ -17,3 +17,7 @@ window.PARCELLES_SATELLITE_ENDPOINT = "https://parcelles-satellite.berthillotthi
 // Catalogue phyto E-Phy (n° 59) : URL publique d’un service (Worker) qui renvoie l’export E-Phy
 // en CSV ou JSON. Vide : import manuel d’un fichier. Aucune clé ici.
 window.PARCELLES_EPHY_ENDPOINT = "";
+
+// Relais « veille » (10.44, tools/worker-veille.example.js) : actualités officielles, prix européens et fichier DGFiP
+// des personnes morales. Vide : appli Marchés en mode réduit (indices INSEE, calendrier, liens). Aucune clé ici.
+window.PARCELLES_VEILLE_ENDPOINT = "";

@@ -346,5 +346,78 @@ service cloud.firestore {
       );
       allow update: if false;
     }
+    // ——— 10.44 : forum entre utilisateurs connectés (appli « Marchés », forum.js / forum-ui.js) ———
+    // Modérateurs : document forumModerators/{uid} créé à la main dans la console (jamais par l'application).
+    // Lecture réservée aux comptes connectés ; un message masqué n'est lu que par son auteur et les modérateurs
+    // (une liste doit donc filtrer hidden == false). Date serveur obligatoire, champs et longueurs contrôlés,
+    // aucun message d'autrui modifiable ; le compteur de réponses n'avance que de 1, avec la réponse (même lot).
+    function isModerator() { return signedIn() && exists(/databases/$(database)/documents/forumModerators/$(request.auth.uid)); }
+    function forumText(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
+    function forumCategory(c) { return c in ['cultures', 'elevage', 'materiel', 'marches', 'reglementation', 'entraide', 'divers']; }
+    function forumReadable(d) { return signedIn() && (d.hidden == false || isModerator() || d.authorUid == request.auth.uid); }
+    function onlyHiddenChanged() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden']) && request.resource.data.hidden is bool;
+    }
+
+    match /forum/{topicId} {
+      allow read: if forumReadable(resource.data);
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['title', 'body', 'category', 'authorUid', 'authorName', 'createdAt', 'lastReplyAt', 'replyCount', 'hidden', 'charter'])
+        && request.resource.data.keys().hasAll(['title', 'body', 'category', 'authorUid', 'authorName', 'createdAt', 'lastReplyAt', 'replyCount', 'hidden', 'charter'])
+        && request.resource.data.authorUid == request.auth.uid
+        && forumText(request.resource.data.authorName, 2, 40)
+        && forumText(request.resource.data.title, 5, 120)
+        && forumText(request.resource.data.body, 1, 4000)
+        && forumCategory(request.resource.data.category)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.lastReplyAt == request.time
+        && request.resource.data.replyCount == 0
+        && request.resource.data.hidden == false
+        && request.resource.data.charter == 1;
+      allow update: if signedIn() && (
+        (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replyCount', 'lastReplyAt'])
+          && request.resource.data.replyCount == resource.data.replyCount + 1
+          && request.resource.data.lastReplyAt == request.time
+          && resource.data.hidden == false)
+        || (isModerator() && onlyHiddenChanged())
+      );
+      // L'auteur supprime son sujet tant qu'il n'a pas de réponse ; ensuite, seul un modérateur.
+      allow delete: if signedIn() && ((resource.data.authorUid == request.auth.uid && resource.data.replyCount == 0) || isModerator());
+
+      match /replies/{replyId} {
+        allow read: if forumReadable(resource.data);
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['body', 'authorUid', 'authorName', 'createdAt', 'hidden'])
+          && request.resource.data.keys().hasAll(['body', 'authorUid', 'authorName', 'createdAt', 'hidden'])
+          && request.resource.data.authorUid == request.auth.uid
+          && forumText(request.resource.data.authorName, 2, 40)
+          && forumText(request.resource.data.body, 1, 4000)
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.hidden == false
+          && get(/databases/$(database)/documents/forum/$(topicId)).data.hidden == false
+          && getAfter(/databases/$(database)/documents/forum/$(topicId)).data.replyCount
+            == get(/databases/$(database)/documents/forum/$(topicId)).data.replyCount + 1;
+        allow update: if isModerator() && onlyHiddenChanged();
+        allow delete: if signedIn() && (resource.data.authorUid == request.auth.uid || isModerator());
+      }
+    }
+
+    match /forumReports/{reportId} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['path', 'reason', 'reporterUid', 'createdAt'])
+        && request.resource.data.keys().hasAll(['path', 'reason', 'reporterUid', 'createdAt'])
+        && request.resource.data.reporterUid == request.auth.uid
+        && request.resource.data.path is string
+        && request.resource.data.path.matches('forum/[A-Za-z0-9]{1,40}(/replies/[A-Za-z0-9]{1,40})?')
+        && forumText(request.resource.data.reason, 1, 500)
+        && request.resource.data.createdAt == request.time;
+      allow read, delete: if isModerator();
+      allow update: if false;
+    }
+
+    match /forumModerators/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
   }
 }

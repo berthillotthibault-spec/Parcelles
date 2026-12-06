@@ -1,5 +1,15 @@
 # Changelog
 
+## 10.44.0 · carte sans filtre, fiches RPG et cadastre, bâtiments, appli Marchés — 2026-12-06
+
+- Carte : « Aucune » dans Couches › Colorer par (contours neutres, sans légende) et dans Outils › Parcelles affichées (vos parcelles masquées, il reste le fond, le RPG et le cadastre).
+- Fiche RPG détaillée : culture et code, groupe de cultures, catégorie (terres arables, prairies permanentes, cultures permanentes), cultures dérobées, agriculture biologique, prairie permanente, éligibilité IAE, îlot, identifiant et millésime (tables officielles de l’IGN). Le RPG public est anonyme : aucun nom d’exploitant n’est publié.
+- Fiche cadastre complète (référence, commune et code INSEE, feuille, contenance, IDU) et propriétaire quand c’est une personne morale (commune, société, GFA, État…), d’après le fichier officiel de la DGFiP : dénomination, forme juridique, droit et SIREN. Le fichier du département (quelques Mo) est téléchargé une seule fois, après accord. Pour un particulier, aucune donnée personnelle : la démarche officielle (relevé de propriété en mairie) est indiquée.
+- Bâtiments du cadastre : Couches › Bâtiments du cadastre, à partir d’un zoom rapproché. Touchez un ou plusieurs bâtiments pour les sélectionner (type, emprise au sol, total) et enregistrez-les comme repères « Bâtiment ».
+- Nouvelle appli « Marchés » : indices officiels INSEE des intrants (engrais, ammonitrates, solutions azotées, GNR, aliments, semences, phyto) et des produits (céréales, oléagineux, lait, bovins, porcins, ovins), prix des céréales sur les marchés français et des engrais dans l’UE (Commission européenne), avec des repères « quand acheter / quand vendre » tirés de 10 ans de données (statistiques, jamais des prévisions).
+- Appli Marchés : actualités officielles (ministère de l’Agriculture, Service Public Entreprendre) classées par thème, échéances fiscales et PAC vérifiées avec leur source, liens vers les démarches, les aides et les conseils officiels.
+- Appli Marchés : forum entre agriculteurs connectés, par rubrique, avec charte, signalement et modération.
+
 ## 10.43.2 · rappel du SIREN des clients professionnels — 2026-12-01
 
 - Facturation › Clients : un client qui semble professionnel (GAEC, EARL, SCEA, SARL, commune, coopérative…) et n’a ni SIREN ni n° de TVA français est marqué « SIREN à compléter » ; sa fiche explique pourquoi (mention obligatoire sur les factures à partir du 1er septembre 2027) avec un bouton « Compléter la fiche ».

@@ -8,8 +8,8 @@ import {appAlerts, billingSummary, tpSummary} from './apps.js';
 import {APPS, APP_IDS, DEFAULT_APP, appById, appForAction, appForView, appRoute, appTools, normalizeAppId, parseAppRoute, returnChip, startScreen, switchTarget, visibleApps} from './apps.js';
 import {TOOL_MODULES} from './activity-modules.js';
 
-test('les huit applis du découpage validé, Champs en premier', () => {
-  assert.deepEqual(APP_IDS, ['champs', 'troupeau', 'facturation', 'materiel', 'gestion', 'reglementaire', 'tp', 'reglages']);
+test('les neuf applis du découpage validé (Marchés ajoutée en 10.44), Champs en premier', () => {
+  assert.deepEqual(APP_IDS, ['champs', 'troupeau', 'facturation', 'materiel', 'gestion', 'reglementaire', 'marches', 'tp', 'reglages']);
   assert.equal(DEFAULT_APP, 'champs');
   assert.equal(appById('inconnue').id, 'champs');
   assert.equal(normalizeAppId(42), 'champs');
