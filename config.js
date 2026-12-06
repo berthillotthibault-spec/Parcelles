@@ -20,4 +20,4 @@ window.PARCELLES_EPHY_ENDPOINT = "";
 
 // Relais « veille » (10.44, tools/worker-veille.example.js) : actualités officielles, prix européens et fichier DGFiP
 // des personnes morales. Vide : appli Marchés en mode réduit (indices INSEE, calendrier, liens). Aucune clé ici.
-window.PARCELLES_VEILLE_ENDPOINT = "";
+window.PARCELLES_VEILLE_ENDPOINT = "https://parcelles-veille.berthillotthibault.workers.dev";

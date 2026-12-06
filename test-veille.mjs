@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {FEEDS, TOPICS, parseRss, mergeNews, safeLink, relayUrl} from './veille.js';
 import {KEY_DATES, LINK_GROUPS, VERIFIED_ON, upcomingDates, daysUntil} from './veille-calendar.js';
-import worker, {upstreamFor, FEEDS as WORKER_FEEDS, PM_PREFIX} from './tools/worker-veille.example.js';
+import worker, {upstreamFor, fetchUpstream, FEEDS as WORKER_FEEDS, PM_PREFIX} from './tools/worker-veille.example.js';
 import {PM_ARCHIVE_PREFIX} from './cadastre-owners.js';
 
 const OFFICIAL = /^https:\/\/(www\.|www1\.)?(agriculture\.gouv\.fr|telepac\.agriculture\.gouv\.fr|mesdemarches\.agriculture\.gouv\.fr|agreste\.agriculture\.gouv\.fr|impots\.gouv\.fr|msa\.fr|franceagrimer\.fr|visionet\.franceagrimer\.fr|aides-territoires\.beta\.gouv\.fr|entreprendre\.service-public\.(gouv\.)?fr|service-public\.gouv\.fr|ephy\.anses\.fr|chambres-agriculture\.fr|arvalis\.fr|idele\.fr)\//;
@@ -92,4 +92,20 @@ test('relais : origine autorisée seulement, GET seulement, réponse CORS', asyn
   assert.deepEqual(await health.json(), {ok: true});
   const bad = await worker.fetch(req('/feed?id=evil'), env);
   assert.equal(bad.status, 404); assert.equal(bad.headers.get('access-control-allow-origin'), 'https://app.test');
+});
+
+test('relais : nouvelle tentative sur erreur 5xx ou coupure, jamais sur 4xx', async () => {
+  const real = globalThis.fetch, wait = async () => {};
+  try {
+    const answers = [new Error('coupure'), new Response('x', {status: 500}), new Response('ok', {status: 200})];
+    let calls = 0;
+    globalThis.fetch = async () => { const a = answers[calls++]; if (a instanceof Error) throw a; return a; };
+    assert.equal((await fetchUpstream({url: 'https://x.test'}, {wait})).status, 200); assert.equal(calls, 3);
+    calls = 0; globalThis.fetch = async () => { calls++; return new Response('', {status: 404}); };
+    assert.equal((await fetchUpstream({url: 'https://x.test'}, {wait})).status, 404); assert.equal(calls, 1);
+    calls = 0; globalThis.fetch = async () => { calls++; return new Response('', {status: 503}); };
+    assert.equal((await fetchUpstream({url: 'https://x.test'}, {wait})).status, 503); assert.equal(calls, 3);
+    globalThis.fetch = async () => { throw new Error('coupure'); };
+    assert.equal(await fetchUpstream({url: 'https://x.test'}, {wait}), null);
+  } finally { globalThis.fetch = real; }
 });

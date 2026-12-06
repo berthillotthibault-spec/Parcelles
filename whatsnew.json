@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.44.1",
+      "date": "2026-12-06",
+      "title": "Prix, actualités et propriétaires en service",
+      "items": [
+        "Appli Marchés : prix des céréales (marchés français) et des engrais (UE) disponibles.",
+        "Actualités officielles du ministère de l’Agriculture et de Service Public classées par thème.",
+        "Fiche cadastre : propriétaire affiché quand c’est une personne morale."
+      ]
+    },
+    {
       "version": "10.44.0",
       "date": "2026-12-06",
       "title": "Carte sans filtre, fiches détaillées, nouvelle appli Marchés",

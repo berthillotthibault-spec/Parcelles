@@ -1,5 +1,10 @@
 # Changelog
 
+## 10.44.1 · relais « veille » en service — 2026-12-06
+
+- Appli Marchés : le relais officiel est en service. Les prix des céréales sur les marchés français et des engrais dans l’UE, les actualités officielles et la recherche des propriétaires personnes morales (fiche cadastre) fonctionnent désormais.
+- Relais : nouvelle tentative automatique quand une source officielle répond une erreur passagère (l’API de la Commission européenne en renvoie parfois une au premier appel).
+
 ## 10.44.0 · carte sans filtre, fiches RPG et cadastre, bâtiments, appli Marchés — 2026-12-06
 
 - Carte : « Aucune » dans Couches › Colorer par (contours neutres, sans légende) et dans Outils › Parcelles affichées (vos parcelles masquées, il reste le fond, le RPG et le cadastre).

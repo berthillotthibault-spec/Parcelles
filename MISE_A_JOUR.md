@@ -1,6 +1,6 @@
-# Mettre à jour Parcelles 10.44.0
+# Mettre à jour Parcelles 10.44.1
 
-Build attendu : `2026.12.06-v10.44.0`. Format de données inchangé : aucune
+Build attendu : `2026.12.06-v10.44.1`. Format de données inchangé : aucune
 migration, aucune réimportation.
 
 Après mise en ligne, choisir le style dans **Réglages › Affichage › Style visuel** :
@@ -8,11 +8,15 @@ Après mise en ligne, choisir le style dans **Réglages › Affichage › Style 
 l’appareil et n’affecte pas les données.
 
 Fichiers à téléverser ensemble : tout le contenu du dossier
-`Parcelles-a-uploader-2026.12.06-v10.44.0` (fichiers modifiés et nouveaux
+`Parcelles-a-uploader-2026.12.06-v10.44.1` (fichiers modifiés et nouveaux
 depuis la 10.43.2 : scripts, feuilles de style, `sw.js`,
 `index.html`, `utils.js`, `whatsnew.json`, `CHANGELOG.md` et ce fichier).
 
 ## Nouveautés 10.44.0 : ce qui demande une action de votre part
+
+État au 6 décembre 2026 : les trois étapes ci-dessous sont faites (relais déployé sur
+`https://parcelles-veille.berthillotthibault.workers.dev`, règles et index publiés, modérateur créé).
+Elles restent décrites pour un nouveau déploiement.
 
 Sans ces trois étapes, tout fonctionne en mode réduit : carte « Aucune », fiches RPG et cadastre,
 bâtiments, indices INSEE, échéances et liens de l’appli Marchés.
@@ -41,12 +45,12 @@ racine, sans dossier `js/`, `css/` ni `icons/`.
    **Profil → Mes données**.
 2. Téléverser sur la branche `main` du dépôt GitHub **tous les fichiers modifiés,
    ensemble** (une version partielle mélangerait l’ancien et le nouveau code).
-   Pour la 10.44.0 : tout le contenu du dossier `Parcelles-a-uploader-2026.12.06-v10.44.0`.
+   Pour la 10.44.1 : tout le contenu du dossier `Parcelles-a-uploader-2026.12.06-v10.44.1`.
    Les fichiers `test-*.mjs` sont des outils de développement, sans effet sur le site.
 3. Attendre la fin du déploiement GitHub Pages (une à deux minutes).
 4. Ouvrir Parcelles depuis son icône, avec Internet. Accepter **Mettre à jour**
    si proposé, puis fermer complètement l’application et la rouvrir.
-5. Vérifier le build `2026.12.06-v10.44.0` dans **Profil › Mes données ›
+5. Vérifier le build `2026.12.06-v10.44.1` dans **Profil › Mes données ›
    Diagnostic** et l’absence de ressources manquantes.
 
 Ne pas supprimer les données du site ni réinstaller l’icône : les données de

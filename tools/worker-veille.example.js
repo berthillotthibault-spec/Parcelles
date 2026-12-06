@@ -73,6 +73,20 @@ export function upstreamFor(url, {year = new Date().getUTCFullYear()} = {}) {
   return {error: 'Adresse inconnue.', status: 404};
 }
 
+// Les sources officielles répondent parfois 5xx ou coupent la connexion une fois (API agri-food de la Commission
+// au premier appel) : deux nouvelles tentatives espacées, puis la dernière réponse (ou null si aucune).
+export async function fetchUpstream(plan, {tries = 3, wait = ms => new Promise(r => setTimeout(r, ms))} = {}) {
+  let last = null;
+  for (let i = 0; i < tries; i++) {
+    if (i) await wait(400 * i);
+    try {
+      last = await fetch(plan.url, {headers: {'user-agent': 'Parcelles-veille/1.0', ...(plan.range ? {range: plan.range} : {})}, redirect: 'follow'});
+      if (last.status < 500) return last;
+    } catch { last = null; }
+  }
+  return last;
+}
+
 export default {
   async fetch(request, env, ctx) {
     const origin = allowedOrigin(request, env);
@@ -87,12 +101,8 @@ export default {
       const hit = await cache.match(key);
       if (hit) return new Response(hit.body, {status: 200, headers: {'content-type': plan.type, 'cache-control': `public, max-age=${plan.ttl}`, ...cors(origin)}});
     }
-    let upstream;
-    try {
-      upstream = await fetch(plan.url, {headers: {'user-agent': 'Parcelles-veille/1.0', ...(plan.range ? {range: plan.range} : {})}, redirect: 'follow'});
-    } catch {
-      return error('Source officielle injoignable.', 502, origin);
-    }
+    const upstream = await fetchUpstream(plan);
+    if (!upstream) return error('Source officielle injoignable.', 502, origin);
     if (!upstream.ok) return error(`Source officielle : réponse ${upstream.status}.`, 502, origin);
     if (plan.range && upstream.status !== 206) return error('La source ne renvoie pas la plage demandée.', 502, origin);
     const headers = {'content-type': plan.type, 'cache-control': plan.ttl ? `public, max-age=${plan.ttl}` : 'no-store', ...cors(origin)};
