@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.47.1",
+      "date": "2026-12-07",
+      "title": "Plus rapide et plus fluide",
+      "items": [
+        "Les enregistrements sont jusqu’à 8 fois plus rapides sur les grosses exploitations.",
+        "Changer d’écran ne recopie plus toutes vos données : l’appli répond sans à-coup.",
+        "La synchronisation consomme moins de ressources en arrière-plan."
+      ]
+    },
+    {
       "version": "10.47.0",
       "date": "2026-12-07",
       "title": "Une couleur par appli",

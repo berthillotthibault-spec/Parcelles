@@ -96,8 +96,8 @@ export function createSatelliteUI({store,sync,map,openParcel,showMap,observe,mod
     if(!ready)return 'not-ready';if(autoRunning||bulk)return 'running';
     if(globalThis.navigator?.connection?.saveData===true)return 'save-data';
     // Mode démonstration : parcelles fictives, on ne consomme pas le quota du compte.
-    if(store.isDemo||store.workspaceContext?.()?.demo||store.snapshot().metadata?.demo)return 'demo';
-    if(store.snapshot().preferences?.ndviAutoRefresh===false)return 'preference';
+    if(store.isDemo||store.workspaceContext?.()?.demo||(store.view?.()??store.snapshot()).metadata?.demo)return 'demo';
+    if((store.view?.()??store.snapshot()).preferences?.ndviAutoRefresh===false)return 'preference';
     if(!writable())return 'read-only';
     if(!activeParcels().length)return 'no-parcel';
     if(bulkBlocker({retry}))return 'blocked';

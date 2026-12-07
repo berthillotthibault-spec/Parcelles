@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.47.1 · enregistrements et navigation plus rapides — 2026-12-07
+
+- Enregistrer une modification ne recopie plus toutes les données de l’exploitation : seules les collections modifiées sont recopiées pour l’affichage, et le point de retour en cas d’échec réutilise la copie d’affichage. Sur une grosse exploitation (500 parcelles, 3 000 travaux, mobile simulé ×4), un enregistrement passe de 154 ms à 19 ms.
+- Changer d’écran ou rafraîchir l’affichage ne refait plus de copie complète des données tant que rien n’a changé depuis le dernier enregistrement (de ~67 ms à moins d’1 ms sur la même exploitation).
+- La synchronisation et le satellite lisent les réglages sans copier toutes les données.
+
 ## 10.47.0 · une couleur d’accent par appli, politique de confidentialité — 2026-12-07
 
 - Chaque appli a maintenant sa couleur d’accent, choisie pour trancher avec sa couleur propre : ocre blé (Champs, Réglages), vert prairie (Troupeau), orange (Facturation), bleu ciel (Matériel), or (Gestion), menthe (Réglementaire), corail (Marchés), bleu chantier (Travaux publics).

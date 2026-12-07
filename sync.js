@@ -124,12 +124,12 @@ export class SyncService{
   serverTimeAt(ms){return this.firebaseSdk()?.firestore?.Timestamp?.fromMillis?.(ms)??null;}
   can(capability){return roleCan(this.role,capability);}
   canWriteEntity(entity,action,farmKind,fields,{record=null,previous=null}={}){if(['preferences','assistantMessages','syncConflicts'].includes(entity))return true;return canMutate(this.role,{entity,action,farmKind,fields,record,previous,uid:this.user?.uid||'',email:this.user?.email||''});}
-  queueSummary(){return queueStats(this.store.snapshot().queue);}
-  networkAllows({attachments=false,live=false}={}){const p=this.store.snapshot().preferences,kind=connectionKind();if(!navigator.onLine)return false;if((p.syncWifiOnly||attachments&&p.syncAttachmentsWifiOnly||live&&p.syncLiveWifiOnly)&&['cellular','2g','3g','4g','5g'].includes(kind))return false;return true;}
+  queueSummary(){return queueStats(liveState(this.store).queue);}
+  networkAllows({attachments=false,live=false}={}){const p=liveState(this.store).preferences,kind=connectionKind();if(!navigator.onLine)return false;if((p.syncWifiOnly||attachments&&p.syncAttachmentsWifiOnly||live&&p.syncLiveWifiOnly)&&['cellular','2g','3g','4g','5g'].includes(kind))return false;return true;}
 
   async init(){
     if(this.demoActive){this.reset(DEMO_SYNC_MESSAGE);return this.status;}
-    const prefs=this.store.snapshot().preferences;
+    const prefs=liveState(this.store).preferences;
     if(!prefs.syncEnabled){this.reset('Synchronisation désactivée.');return this.status;}
     const config=window.PARCELLES_FIREBASE_CONFIG;
     if(!config?.apiKey||!config?.projectId){this.reset('Synchronisation demandée, mais Firebase n’est pas configuré.',true);return this.status;}
@@ -385,7 +385,7 @@ export class SyncService{
   }
 
   async syncAttachmentBlobs(){
-    const prefs=this.store.snapshot().preferences;if(!this.storage||!prefs.syncAttachments)return{uploaded:0,downloaded:0,attachmentErrors:0,attachmentsDeferred:false};if(!this.networkAllows({attachments:true}))return{uploaded:0,downloaded:0,attachmentErrors:0,attachmentsDeferred:true};
+    const prefs=liveState(this.store).preferences;if(!this.storage||!prefs.syncAttachments)return{uploaded:0,downloaded:0,attachmentErrors:0,attachmentsDeferred:false};if(!this.networkAllows({attachments:true}))return{uploaded:0,downloaded:0,attachmentErrors:0,attachmentsDeferred:true};
     // n° 135 : les pièces libérées volontairement de l’appareil ne sont pas retéléchargées d’office.
     const evicted=new Set((await this.store.storage.get(EVICTED_ATTACHMENTS_KEY).catch(()=>null))||[]);
     let uploaded=0,downloaded=0,attachmentErrors=0;for(const type of ['photos','documents'])for(const entity of this.store.list(type)){try{const localBlob=await this.store.storage.blobGet(entity.id);if(localBlob&&!entity.cloudPath&&this.canWriteEntity(type,'update')){const path=`workspaces/${this.workspaceId}/attachments/${type}/${entity.id}`,ref=this.storage.ref(path);await ref.put(localBlob,{contentType:localBlob.type||entity.mime||'application/octet-stream',customMetadata:{entityId:entity.id,entityType:type}});const updated={...entity,cloudPath:path,cloudSyncedAt:Date.now(),updatedAt:Date.now(),version:Number(entity.version||0)+1};await this.store.applyRemote(type,updated);await this.writeRemoteEntity(type,entity.id,updated,'attachment');await this.saveBase(type,updated);uploaded++;}else if(!localBlob&&entity.cloudPath&&!evicted.has(entity.id)){const url=await this.storage.ref(entity.cloudPath).getDownloadURL(),response=await fetch(url);if(response.ok){await this.store.storage.blobPut(entity.id,await response.blob());downloaded++;}}}catch{attachmentErrors++;}}
@@ -394,7 +394,7 @@ export class SyncService{
 
   async _sync({force=false}={}){
     this.requireNotDemo();
-    if(!force&&Number(this.store.snapshot().metadata.syncBackoffUntil||0)>Date.now())throw new Error('Synchronisation automatique temporairement différée après un échec réseau.');
+    if(!force&&Number(liveState(this.store).metadata.syncBackoffUntil||0)>Date.now())throw new Error('Synchronisation automatique temporairement différée après un échec réseau.');
     if(!this.status.connected||!this.user||!this.db||!this.workspaceId)throw new Error('Synchronisation indisponible : compte et exploitation cloud requis.');if(!this.networkAllows())throw new Error('Synchronisation différée par le réglage réseau.');
     await this.refreshMembership();if(!this.member)throw new Error('Vous n’êtes plus membre de cette exploitation.');await this.measureClockOffset();
     try{

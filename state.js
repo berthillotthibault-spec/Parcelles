@@ -594,14 +594,21 @@ export class Store{
   view(){
     const meta=/** @type {{revision?:number,updatedAt?:string}} */(this.state?.metadata||{}),cached=this._view;
     if(cached&&cached.state===this.state&&cached.revision===meta.revision&&cached.updatedAt===meta.updatedAt)return cached.value;
-    const value=clone(this.state);
+    // Après un enregistrement, ne recopie que les collections modifiées.
+    const fp=this._fp&&this._fp.state===this.state&&this._fp.stamp===stateStamp(this.state)?this._fp.map:null;
+    let value;
+    if(fp){
+      const parts=this._viewParts,next=new Map();value={};
+      for(const key of Object.keys(this.state)){const json=fp.get(key),part=parts?.get(key),copy=json!==undefined&&part?.json===json?part.value:clone(this.state[key]);value[key]=copy;if(json!==undefined)next.set(key,{json,value:copy});}
+      this._viewParts=next;
+    }else{value=clone(this.state);this._viewParts=null;}
     if(globalThis.__PARCELLES_FREEZE_VIEWS)deepFreeze(value);
     this._view={state:this.state,revision:meta.revision,updatedAt:meta.updatedAt,value};
     if(!this._viewTimer)this._viewTimer=setTimeout(()=>{this._view=null;this._viewTimer=null;},0);
     return value;
   }
   // Modification sur place sans changement de révision (journal, file d'envoi, sauvegarde auto) : instantané à refaire.
-  invalidateView(){this._view=null;}
+  invalidateView(){this._view=null;this._fp=null;}
   subscribe(listener){this.listeners.add(listener);return()=>this.listeners.delete(listener);}
   // n° 137 : une seule copie par notification, partagée par tous les abonnés et gelée en surface (lecture seule).
   notify(event){const data=this.listeners.size?Object.freeze({...this.view()}):null;for(const listener of this.listeners){try{const result=listener(data,event);if(result?.catch)result.catch(error=>console.error('[Parcelles] Mise à jour de l’affichage impossible.',error));}catch(error){console.error('[Parcelles] Mise à jour de l’affichage impossible.',error);}}}
@@ -621,7 +628,7 @@ export class Store{
           const plan=planCollections(this.state,converting?null:this.persistedCollections);
           fingerprints=plan.fingerprints;stamp=stateStamp(this.state);return plan;
         },{isCurrent:stored=>stateStamp(stored)===expected});
-        this.persistedCollections=fingerprints;this.persistedStamp=stamp;return;
+        this.persistedCollections=fingerprints;this.persistedStamp=stamp;this._fp={state:this.state,stamp,map:fingerprints};return;
       }catch(error){
         // Conversion impossible (quota presque plein…) : rien n’a été écrit, l’ancienne clé est intacte. On reste sur
         // l’ancienne forme pour cette session plutôt que de bloquer l’enregistrement ; nouvel essai au prochain lancement.
@@ -689,7 +696,7 @@ export class Store{
     return true;
   }
   // Après un refus pour cause d’écriture concurrente : recharger, puis signaler l’échec si le rechargement échoue aussi.
-  async _recoverStale(previous){try{await this._reloadFromStorage();}catch(reloadError){console.warn('[Parcelles] rechargement après écriture concurrente impossible.',reloadError);this.state=previous;}}
+  async _recoverStale(previous){try{await this._reloadFromStorage();}catch(reloadError){console.warn('[Parcelles] rechargement après écriture concurrente impossible.',reloadError);this.state=clone(previous);}}
 
   log(type,message,details=null){
     // n° 139 : auteur (si connu) pour le journal d’activité unifié.
@@ -717,7 +724,7 @@ export class Store{
   async _mutate(label,fn,options={}){
     this.assertTabWritable();
     if(!options.bypassPermissions&&this.writeGuard&&!this.writeGuard(options))throw new Error('Votre rôle ne permet pas cette modification.');
-    const previous=this.snapshot();
+    const previous=this.view();this.invalidateView();
     try{
       const result=await fn(this.state);
       this.state.metadata.revision+=1;
@@ -729,11 +736,11 @@ export class Store{
     }catch(error){
       // Une autre fenêtre a enregistré entre-temps : on repart de sa version et on rejoue la modification une fois.
       if(error?.name==='StaleStateError'&&!options.staleRetry){
-        try{await this._reloadFromStorage();}catch(reloadError){this.state=previous;console.warn('[Parcelles] rechargement après écriture concurrente impossible.',reloadError);throw error;}
+        try{await this._reloadFromStorage();}catch(reloadError){this.state=clone(previous);console.warn('[Parcelles] rechargement après écriture concurrente impossible.',reloadError);throw error;}
         return this._mutate(label,fn,{...options,staleRetry:true});
       }
       if(error?.name==='StaleStateError'){await this._recoverStale(previous);throw concurrentWriteError(error);}
-      this.state=previous;throw error;
+      this.state=clone(previous);throw error;
     }
   }
 
@@ -791,7 +798,7 @@ export class Store{
     this.assertTabWritable();
     // Contrôle fiche par fiche (comme upsert) : le rôle peut dépendre de la nature de la fiche (farmKind, ancienne version).
     if(this.writeGuard)for(const entity of entities){const existing=entity?.id?this.get(type,entity.id,{includeDeleted:true}):null;if(!this.writeGuard({entity:type,action:existing?'update':'create',...(entity?.id?{entityId:entity.id}:{}),farmKind:entity?.farmKind??existing?.farmKind,payload:entity}))throw new Error('Votre rôle ne permet pas cette modification.');}
-    const previous=this.snapshot();
+    const previous=this.view();this.invalidateView();
     try{
       const normalized=entities.map(entity=>{const existing=entity.id?this.get(type,entity.id,{includeDeleted:true}):null;const value=normalizeEntity(type,entity,existing);const errors=validate(type,value);if(errors.length)throw new Error(errors.join(' — '));return{value,existing};});
       const changes=[];
@@ -802,11 +809,11 @@ export class Store{
     }catch(error){
       if(error?.name==='StaleStateError'&&!options.staleRetry){
         // Recharge la version de l’autre fenêtre puis rejoue la saisie groupée une seule fois.
-        try{await this._reloadFromStorage();}catch(reloadError){this.state=previous;console.warn('[Parcelles] rechargement après écriture concurrente impossible.',reloadError);throw error;}
+        try{await this._reloadFromStorage();}catch(reloadError){this.state=clone(previous);console.warn('[Parcelles] rechargement après écriture concurrente impossible.',reloadError);throw error;}
         return this._upsertMany(type,entities,{...options,staleRetry:true});
       }
       if(error?.name==='StaleStateError'){await this._recoverStale(previous);throw concurrentWriteError(error);}
-      this.state=previous;throw error;
+      this.state=clone(previous);throw error;
     }
   }
 
@@ -923,7 +930,7 @@ export class Store{
     // Une sauvegarde d’une version plus récente serait rétrogradée : refus, rien n’est modifié.
     if(isNewerSchema(next))throw newerSchemaError(storedSchemaVersion(next),'Cette sauvegarde vient d’une version plus récente de Parcelles. Mettez à jour l’application avant de la restaurer.');
     const migrated=migrateData(next);
-    const previous=this.snapshot();
+    const previous=this.view();this.invalidateView();
     try{
       this.state=migrated;
       this.state.metadata.revision=(previous.metadata?.revision||0)+1;
@@ -933,7 +940,7 @@ export class Store{
     }catch(error){
       // Une restauration n’est jamais rejouée en silence : on affiche la version de l’autre fenêtre et on demande de recommencer.
       if(error?.name==='StaleStateError'){await this._recoverStale(previous);throw concurrentWriteError(error);}
-      this.state=previous;throw error;
+      this.state=clone(previous);throw error;
     }
   }
 }

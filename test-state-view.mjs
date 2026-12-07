@@ -46,3 +46,31 @@ test('gel profond de débogage : toute écriture dans la copie partagée lève u
   }finally{delete globalThis.__PARCELLES_FREEZE_VIEWS;store.invalidateView();}
   assert.equal(deepFreeze(null),null);
 });
+
+// Enregistrement par collection (comme storage.writeState) : view() ne recopie que les collections modifiées.
+function collectionStorage() { const s = memoryStorage(); s.writeState = async (k, plan) => { const p = plan({format: 'collections'}); await s.set(k, p.state); }; return s; }
+
+test('après un enregistrement, seules les collections modifiées sont recopiées', async()=>{
+  const store=new Store(collectionStorage());await store.init();
+  await store.upsert('parcelles',{nom:'Les Noues'});
+  const a=store.view();await tick();
+  await store.upsert('tasks',{title:'Clôture'});
+  const b=store.view();
+  assert.notEqual(b,a);
+  assert.equal(b.parcelles,a.parcelles,'collection inchangée réutilisée');
+  assert.notEqual(b.tasks,a.tasks);assert.equal(b.tasks.length,1);
+  assert.notEqual(b.parcelles,store.state.parcelles,'toujours distincte de l’état réel');
+  assert.deepEqual(b,store.state);
+  store.log('test','journal modifié sur place');await tick();
+  assert.equal(store.view().journal[0].message,'journal modifié sur place','modification sur place : copie refaite');
+});
+
+test('échec d’une modification : l’état est rétabli, sans partager la copie d’affichage', async()=>{
+  const store=new Store(collectionStorage());await store.init();
+  await store.upsert('parcelles',{nom:'Les Noues'});
+  await assert.rejects(store.mutate('casse',state=>{state.parcelles[0].nom='Modifiée';throw new Error('échec');}));
+  assert.equal(store.state.parcelles[0].nom,'Les Noues');
+  const v=store.view();assert.notEqual(v.parcelles,store.state.parcelles);
+  await store.upsert('parcelles',{...store.state.parcelles[0],nom:'Renommée'});
+  assert.equal(v.parcelles[0].nom,'Les Noues','la copie déjà distribuée ne bouge pas');
+});
