@@ -46,18 +46,38 @@ export function postFor(work){
   return 'autre';
 }
 
+// Index calculé une fois : travaux, rotations, campagnes par parcelle et coûts mémorisés (sinon O(parcelles² × travaux)).
+function indexState(state){
+  const works=new Map(),rots=new Map(),camps=new Map(),all=new Set(),push=(m,k,v)=>{const a=m.get(k);if(a)a.push(v);else m.set(k,[v]);};
+  for(const w of state.interventions||[])push(works,w.parcelId,w);
+  for(const r of active(state,'rotations'))push(rots,r.parcelId,r);
+  for(const type of ['interventions','rotations'])for(const r of state[type]||[]){
+    if(r.deletedAt)continue;const id=r.campaignId||(r.date?campaignFor(r.date):null);if(!id)continue;
+    all.add(String(id));let set=camps.get(r.parcelId);if(!set)camps.set(r.parcelId,set=new Set());set.add(String(id));
+  }
+  const desc=set=>[...(set||[])].sort().reverse();
+  return{state,works,rots,camps:new Map([...camps].map(([k,v])=>[k,desc(v)])),all:desc(all),costs:new Map(),cultures:new Map()};
+}
+
 /** Culture d'une parcelle pour une campagne : rotation, sinon culture des travaux, sinon (campagne visée) celle de la fiche. */
-function cultureAt(state,parcel,campaign,fallback=false){
-  const r=active(state,'rotations').find(x=>x.parcelId===parcel.id&&x.campaignId===campaign);
-  if(r?.culture)return String(r.culture);
-  const w=state.interventions.find(x=>x.parcelId===parcel.id&&workCampaign(x)===campaign&&x.culture);
-  if(w)return String(w.culture);
-  return fallback?String(parcel.culture||''):'';
+function cultureAt(ix,parcel,campaign,fallback=false){
+  const key=`${parcel.id}\u0000${campaign}`;let found=ix.cultures.get(key);
+  if(found===undefined){
+    const r=(ix.rots.get(parcel.id)||[]).find(x=>x.campaignId===campaign),w=r?.culture?null:(ix.works.get(parcel.id)||[]).find(x=>workCampaign(x)===campaign&&x.culture);
+    found=r?.culture?String(r.culture):w?String(w.culture):'';ix.cultures.set(key,found);
+  }
+  return found||(fallback?String(parcel.culture||''):'');
 }
 
 /** Coût €/ha d'une parcelle pour une campagne (réalisé + prévu + charges manuelles), et ventilation par poste. */
-function campaignCost(state,parcel,campaign){
-  const s=economicSituation(state,parcel,campaign),area=num(parcel.surfaceHa);
+function campaignCost(ix,parcel,campaign){
+  const key=`${parcel.id}\u0000${campaign}`;
+  if(ix.costs.has(key))return ix.costs.get(key);
+  const value=computeCampaignCost(ix,parcel,campaign);ix.costs.set(key,value);return value;
+}
+function computeCampaignCost(ix,parcel,campaign){
+  // economicSituation ne lit que les travaux de la parcelle : on ne lui passe qu'eux.
+  const s=economicSituation({interventions:ix.works.get(parcel.id)||[]},parcel,campaign),area=num(parcel.surfaceHa);
   if(!(area>0))return null;
   const totalEur=s.total+s.remaining+s.manualCosts,posts=new Map();
   for(const w of [...s.actual,...s.planned]){const c=num(w.cost);if(c===null)continue;const k=postFor(w);posts.set(k,(posts.get(k)||0)+c);}
@@ -66,25 +86,24 @@ function campaignCost(state,parcel,campaign){
   return{parcelId:parcel.id,campaign,area,totalEur,eurPerHa:totalEur/area,posts:perHa,hasData:totalEur>0,unknown:s.unknown+s.unknownPlanned,econ:s};
 }
 
-function previousCampaignIds(state,campaign,parcelId){
-  const ids=new Set();
-  for(const type of ['interventions','rotations'])for(const r of (state[type]||[]).filter(r=>!r.deletedAt&&(!parcelId||r.parcelId===parcelId))){const id=r.campaignId||(r.date?campaignFor(r.date):null);if(id&&String(id)<String(campaign))ids.add(String(id));}
-  return [...ids].sort().reverse();
+function previousCampaignIds(ix,campaign,parcelId){
+  const list=parcelId?ix.camps.get(parcelId)||[]:ix.all,c=String(campaign);
+  return list.filter(id=>id<c);
 }
 
 /** Campagnes antérieures comparables (même culture, coûts saisis) : la parcelle, sinon l'exploitation. */
-function referenceEntries(state,parcel,culture,campaign){
+function referenceEntries(ix,parcel,culture,campaign){
   const key=normalize(culture),own=[];
-  for(const c of previousCampaignIds(state,campaign,parcel.id)){
+  for(const c of previousCampaignIds(ix,campaign,parcel.id)){
     if(own.length>=MAX_CAMPAIGNS)break;
-    if(normalize(cultureAt(state,parcel,c))!==key)continue;
-    const cost=campaignCost(state,parcel,c);if(cost?.hasData)own.push(cost);
+    if(normalize(cultureAt(ix,parcel,c))!==key)continue;
+    const cost=campaignCost(ix,parcel,c);if(cost?.hasData)own.push(cost);
   }
   if(own.length>=2)return{entries:own,scope:'parcelle'};
-  const window=previousCampaignIds(state,campaign).slice(0,MAX_CAMPAIGNS),farm=[];
-  for(const p of active(state,'parcelles'))for(const c of window){
-    if(normalize(cultureAt(state,p,c))!==key)continue;
-    const cost=campaignCost(state,p,c);if(cost?.hasData)farm.push(cost);
+  const window=previousCampaignIds(ix,campaign).slice(0,MAX_CAMPAIGNS),farm=[];
+  for(const p of ix.parcels||=active(ix.state,'parcelles'))for(const c of window){
+    if(normalize(cultureAt(ix,p,c))!==key)continue;
+    const cost=campaignCost(ix,p,c);if(cost?.hasData)farm.push(cost);
   }
   return{entries:farm,scope:'exploitation'};
 }
@@ -100,7 +119,7 @@ function aidsPerHa(state,culture,campaign,cache){
 }
 
 /** Rendement attendu (t/ha) : saisi pour la campagne, sinon moyenne olympique des campagnes antérieures de même culture. */
-export function expectedYield(state,parcel,culture,campaign){
+export function expectedYield(state,parcel,culture,campaign,ix=indexState(state)){
   // Unité absente = t/ha, comme economicSituation, pilotage et crop-margins.
   const unitOf=e=>e?.yieldUnit==='q/ha'?'q/ha':'t/ha',toT=(v,u)=>u==='t/ha'?v:v/10;
   const econ=parcel.economicsByCampaign?.[campaign]||(campaign===campaignFor()?parcel.economics:null)||{};
@@ -108,8 +127,8 @@ export function expectedYield(state,parcel,culture,campaign){
   const y=num(econ.yield);
   if(y!==null&&y>0)return{tPerHa:toT(y,unit),unit,source:'saisi'};
   const past=[];
-  for(const c of previousCampaignIds(state,campaign,parcel.id).slice(0,MAX_CAMPAIGNS)){
-    if(normalize(cultureAt(state,parcel,c))!==normalize(culture))continue;
+  for(const c of previousCampaignIds(ix,campaign,parcel.id).slice(0,MAX_CAMPAIGNS)){
+    if(normalize(cultureAt(ix,parcel,c))!==normalize(culture))continue;
     const e=parcel.economicsByCampaign?.[c],v=num(e?.yield);
     if(v!==null&&v>0)past.push(toT(v,unitOf(e)));
   }
@@ -124,20 +143,20 @@ const eur=v=>`${v>=0?'+':'−'}${Math.abs(r0(v))} €/ha`;
  * Dérive des coûts d'une parcelle pour une campagne, avec prix et rendement d'équilibre.
  * @returns {{parcelId,parcelName,culture,surfaceHa,campaign,totalEurPerHa,refEurPerHa,refCampaigns,status,posts,breakEvenPrice,breakEvenYield,yieldUnit,why:string[],message:string}}
  */
-export function parcelCostDrift(state,parcelId,{campaign=campaignFor(),threshold=0.15,aidsCache=null}={}){
-  const s=cleanState(state),parcel=active(s,'parcelles').find(p=>p.id===parcelId);
+export function parcelCostDrift(state,parcelId,{campaign=campaignFor(),threshold=0.15,aidsCache=null,index=null}={}){
+  const ix=index||indexState(cleanState(state)),s=ix.state,parcel=active(s,'parcelles').find(p=>p.id===parcelId);
   if(!parcel)return null;
-  const culture=cultureAt(s,parcel,campaign,true),surfaceHa=num(parcel.surfaceHa),why=[];
+  const culture=cultureAt(ix,parcel,campaign,true),surfaceHa=num(parcel.surfaceHa),why=[];
   const out={parcelId:parcel.id,parcelName:String(parcel.nom||'Parcelle'),culture,surfaceHa,campaign,totalEurPerHa:null,refEurPerHa:null,refCampaigns:0,status:'reference-insuffisante',posts:[],breakEvenPrice:null,breakEvenYield:null,yieldUnit:'q/ha',why,message:''};
   if(!(surfaceHa>0)){why.push('Surface de la parcelle inconnue : coûts à l’hectare non calculables.');out.message=`${out.parcelName} : surface inconnue, comparaison impossible.`;return out;}
-  const current=campaignCost(s,parcel,campaign);
+  const current=campaignCost(ix,parcel,campaign);
   out.totalEurPerHa=r2(current.eurPerHa);
   if(current.unknown)why.push(`${current.unknown} travaux sans coût renseigné : total sous-estimé.`);
   // Seuils d'équilibre (même sans référence).
   const aids=aidsPerHa(s,culture,campaign,aidsCache);
   if(aids===null)why.push('Aides non comptées : renseignez-les dans la marge nette.');
   const netCharges=Math.max(0,current.eurPerHa-(aids||0));
-  const y=expectedYield(s,parcel,culture,campaign);out.yieldUnit=y.unit;
+  const y=expectedYield(s,parcel,culture,campaign,ix);out.yieldUnit=y.unit;
   if(y.tPerHa!==null&&y.tPerHa>0)out.breakEvenPrice=r0(netCharges/y.tPerHa);
   else why.push('Rendement attendu absent : prix d’équilibre non calculé.');
   if(y.source==='historique')why.push(`Rendement attendu : moyenne de ${y.count} campagnes (${r1(y.unit==='q/ha'?y.tPerHa*10:y.tPerHa)} ${y.unit}).`);
@@ -147,7 +166,7 @@ export function parcelCostDrift(state,parcelId,{campaign=campaignFor(),threshold
   // Référence.
   const label=normalize(culture)?String(culture).toLowerCase():'culture inconnue';
   if(!normalize(culture)){why.unshift('Culture inconnue pour cette campagne : pas de référence.');out.message=`${out.parcelName} : ${r0(current.eurPerHa)} €/ha engagés, culture inconnue.`;return out;}
-  const ref=referenceEntries(s,parcel,culture,campaign);
+  const ref=referenceEntries(ix,parcel,culture,campaign);
   out.refCampaigns=ref.entries.length;
   if(ref.entries.length<2){
     why.unshift(`Moins de 2 campagnes de ${label} comparables : pas de référence.`);
@@ -183,9 +202,9 @@ function breakEvenText(r){
 
 /** Postes en dérive sur toute l'exploitation, triés par enjeu (écart €/ha × surface). */
 export function farmCostDrift(state,{campaign=campaignFor(),threshold=0.15}={}){
-  const out=[],aidsCache=new Map();// netMargin calculé une seule fois pour toute l'exploitation.
+  const out=[],aidsCache=new Map(),index=indexState(cleanState(state));// netMargin et index calculés une seule fois.
   for(const p of active(state||{},'parcelles')){
-    const r=parcelCostDrift(state,p.id,{campaign,threshold,aidsCache});
+    const r=parcelCostDrift(state,p.id,{campaign,threshold,aidsCache,index});
     if(!r||r.status==='reference-insuffisante')continue;
     for(const post of r.posts)if(r.driftPosts.has(post.post))out.push({parcelId:r.parcelId,parcelName:r.parcelName,culture:r.culture,post:post.post,eurPerHa:post.eurPerHa,refEurPerHa:post.refEurPerHa,deltaEurPerHa:post.deltaEurPerHa,deltaPct:post.deltaPct,surfaceHa:r.surfaceHa,stake:r2(post.deltaEurPerHa*r.surfaceHa),
       why:`${r.culture}, ${r.parcelName} : poste ${post.post} ${r0(post.eurPerHa)} €/ha contre ${r0(post.refEurPerHa)} €/ha en moyenne (${pct(post.deltaPct)}, ${eur(post.deltaEurPerHa)} sur ${r1(r.surfaceHa)} ha).`});

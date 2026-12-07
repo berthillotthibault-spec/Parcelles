@@ -57,15 +57,25 @@ export function weekdayLabel(iso, today) {
 const short = iso => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
 // Semis réalisés les années précédentes pour la même culture (le plus récent par année, 3 au plus).
-export function previousSowings(state = {}, key, {today, parcelId = null} = {}) {
-  const year = today.slice(0, 4), byYear = new Map();
+// Semis passés, calculés une fois par appel de sowingAdvices.
+function pastSowings(state, today) {
+  const year = today.slice(0, 4), parcels = new Map(), out = [];
+  for (const p of state.parcelles || []) if (!parcels.has(p.id)) parcels.set(p.id, p);
   for (const w of state.interventions || []) {
     if (w.deletedAt || !['Terminé', 'Terminée'].includes(w.status || 'Terminé') || !SOWING.test(normalize(w.type))) continue;
     const date = String(w.date || '').slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date.slice(0, 4) >= year) continue;
-    const parcel = (state.parcelles || []).find(p => p.id === w.parcelId);
-    if (sowingKey(`${w.culture || ''} ${w.type} ${parcel?.culture || ''}`) !== key) continue;
-    const y = date.slice(0, 4), prev = byYear.get(y);
+    const parcel = parcels.get(w.parcelId);
+    out.push({date, parcelId: w.parcelId, key: sowingKey(`${w.culture || ''} ${w.type} ${parcel?.culture || ''}`)});
+  }
+  return out;
+}
+
+export function previousSowings(state = {}, key, {today, parcelId = null, past = pastSowings(state, today)} = {}) {
+  const byYear = new Map();
+  for (const w of past) {
+    if (w.key !== key) continue;
+    const date = w.date, y = date.slice(0, 4), prev = byYear.get(y);
     const score = parcelId && w.parcelId === parcelId ? 1 : 0;
     if (!prev || score > prev.score || (score === prev.score && date < prev.date)) byYear.set(y, {date, score});
   }
@@ -76,13 +86,13 @@ export function pendingSowings(state = {}) {
   return (state.interventions || []).filter(w => !w.deletedAt && !['Terminé', 'Terminée', 'Annulé', 'Annulée'].includes(w.status || 'Terminé') && SOWING.test(normalize(w.type)));
 }
 
-export function sowingAdvice(state = {}, work, agro, {today, wetMax = SOIL_WET_MAX} = {}) {
+export function sowingAdvice(state = {}, work, agro, {today, wetMax = SOIL_WET_MAX, past} = {}) {
   const parcel = (state.parcelles || []).find(p => p.id === work?.parcelId);
   const key = sowingKey(`${work?.culture || ''} ${work?.type || ''}`) || sowingKey(parcel?.culture || '');
   const th = key && sowingThreshold(key, state.preferences);
   if (!th) return null;
   const days = soilDays(agro?.hourly).filter(d => d.date >= today && d.soilTemp !== null);
-  const previous = previousSowings(state, key, {today, parcelId: work.parcelId});
+  const previous = previousSowings(state, key, {today, parcelId: work.parcelId, past});
   const prevText = previous.length ? ` Vos semis précédents : ${previous.map(short).join(', ')}.` : '';
   const base = {workId: work.id, parcelId: work.parcelId, parcelName: parcel?.nom || '', key, threshold: th.soilMin, label: th.label, previous};
   if (!days.length) return {...base, status: 'no-data', ready: false, message: `Température du sol indisponible (seuil ${th.label} ${th.soilMin} °C).${prevText}`};
@@ -100,7 +110,10 @@ export function sowingAdvice(state = {}, work, agro, {today, wetMax = SOIL_WET_M
   return {...base, status: 'ok', ready, soilTemp: now.soilTemp, moisture, wet, firstDate: first?.date || null, message: message + prevText};
 }
 
-export function sowingAdvices(state = {}, agro, {today}) {
-  return pendingSowings(state).map(w => sowingAdvice(state, w, agro, {today})).filter(Boolean);
+export function sowingAdvices(state = {}, agro, {today, parcelId = null}) {
+  const pending = pendingSowings(state).filter(w => !parcelId || w.parcelId === parcelId);
+  if (!pending.length) return [];
+  const past = pastSowings(state, today);
+  return pending.map(w => sowingAdvice(state, w, agro, {today, past})).filter(Boolean);
 }
 export const isoDay = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;

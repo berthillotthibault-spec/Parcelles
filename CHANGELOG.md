@@ -1,5 +1,12 @@
 # Changelog
 
+## 10.47.2 · accueil, fiche parcelle et liste rapides sur les grosses exploitations — 2026-12-07
+
+Mesures sur une exploitation de 500 parcelles et 3 000 travaux, mobile simulé ×4 :
+- Accueil : 16 s → 0,25 s. Le repérage des postes de coûts en dérive (cost-drift.js) reparcourait tous les travaux pour chaque parcelle, chaque campagne et chaque autre parcelle ; il les indexe désormais une seule fois. Résultats identiques (vérifiés sur 60 exploitations aléatoires). L’appli est aussi prête plus tôt au lancement (4,5 s → 0,8 s).
+- Fiche parcelle : 1,5 s → 0,25 s. Les conseils de semis ne sont calculés que pour la parcelle ouverte, et les semis des années passées une seule fois ; les cartes « Analyse de sol » et « Semis » lisent les données sans les recopier.
+- Liste des parcelles : ~30 % plus rapide. Au-delà de la 20e ligne, les lignes hors écran ne sont ni mises en page ni peintes tant qu’on n’y fait pas défiler.
+
 ## 10.47.1 · enregistrements et navigation plus rapides — 2026-12-07
 
 - Enregistrer une modification ne recopie plus toutes les données de l’exploitation : seules les collections modifiées sont recopiées pour l’affichage, et le point de retour en cas d’échec réutilise la copie d’affichage. Sur une grosse exploitation (500 parcelles, 3 000 travaux, mobile simulé ×4), un enregistrement passe de 154 ms à 19 ms.

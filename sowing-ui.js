@@ -5,10 +5,10 @@ import {escapeHtml as e} from './utils.js';
 import {validateForm} from './form-chips-ui.js';
 
 export function createSowingUI({store, state, modal, closeModal, toast, agro, canWrite = () => true, doc = globalThis.document, today = () => isoDay()} = {}) {
-  const advices = (data = state()) => sowingAdvices(data, agro?.get(), {today: today()});
+  const advices = (data = state(), parcelId = null) => sowingAdvices(data, agro?.get(), {today: today(), parcelId});
 
   function parcelHtml(parcel) {
-    const list = advices().filter(a => a.parcelId === parcel.id);
+    const list = advices(state(), parcel.id).filter(a => a.parcelId === parcel.id);
     if (!list.length) return '';
     if (list.some(a => a.status === 'no-data')) queueMicrotask(() => agro?.ensure());
     const a = list[0], m = a.moisture;

@@ -30,7 +30,7 @@ export function createSoilAnalysisUI({store,modal,toast,getPosition=null}){
   }
 
   function parcelHtml(p){
-    const a=latestAnalysis(data(),p.id),grid=grids(data(),p.id).at(-1);
+    const d=store.view?.()??data(),a=latestAnalysis(d,p.id),grid=grids(d,p.id).at(-1);
     if(!a&&!grid)return`<section class="panel soil-panel"><div class="panel-heading"><h2>Analyse de sol</h2></div><p class="form-note">Aucune analyse enregistrée. Une analyse de moins de 6 ans est souvent demandée (zone vulnérable, MAEC).</p><button class="small-button" data-soil="new" data-parcel="${e(p.id)}">Saisir une analyse</button> <button class="small-button" data-soil="grid" data-parcel="${e(p.id)}">Grille d’échantillonnage</button></section>`;
     const age=a?ageYears(a.date,todayIso()):null,n=a?limingNeed(a):null;
     return`<section class="panel soil-panel"><div class="panel-heading"><h2>Analyse de sol</h2>${a?`<span class="pheno-flag">${e(localDate(a.date))}</span>`:''}</div>

@@ -158,3 +158,13 @@ test('seuil jugé sur la valeur brute : +14,6 % ne devient pas une dérive par a
   assert.equal(r.status,'ok');
   assert.deepEqual(farmCostDrift(state,{campaign:CUR}),[]);
 });
+
+// 10.47.2 : sans index, l'accueil d'une exploitation de 500 parcelles prenait 16 s (mobile simulé ×4).
+test('farmCostDrift reste rapide sur une grosse exploitation', ()=>{
+  const st={parcelles:[],interventions:[],rotations:[]};
+  for(let i=0;i<300;i++)st.parcelles.push({id:'p'+i,nom:'P'+i,surfaceHa:5,culture:['Blé tendre','Maïs grain','Colza'][i%3]});
+  for(let i=0;i<2000;i++){const y=2020+i%6;st.interventions.push({id:'w'+i,parcelId:'p'+(i%300),type:['Semis','Traitement','Fertilisation'][i%3],date:`${y}-04-10`,status:'Terminé',cost:100+i%7*30});}
+  const t=performance.now();farmCostDrift(st,{campaign:'2025/26'});
+  const ms=performance.now()-t;
+  assert.ok(ms<1500,`farmCostDrift : ${Math.round(ms)} ms pour 300 parcelles et 2 000 travaux (≈ 100 ms attendus, 4 s avant l'index)`);
+});

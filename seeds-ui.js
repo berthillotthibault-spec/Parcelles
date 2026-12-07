@@ -52,7 +52,7 @@ export function createSeedsUI({store,modal,toast}){
   }
 
   function parcelHtml(p){
-    const w=parcelSowing(data(),p.id);if(!w)return'';const s=w.seed;
+    const w=parcelSowing(store.view?.()??data(),p.id);if(!w)return'';const s=w.seed;
     return`<section class="panel seed-panel"><div class="panel-heading"><h2>Semis</h2><span class="pheno-flag">${e(w.campaignId||campaignFor(w.date))}</span></div><p><strong>${e(seedLabel(w))}</strong></p><p class="form-note">${[s.origin?`semence ${s.origin==='ferme'?'de ferme':'certifiée'}`:'',s.lot?`lot ${e(s.lot)}`:'',seedKgPerHa(s)!==null?`${n1.format(seedKgPerHa(s))} kg/ha`:'',s.treatment?`traitement : ${e(s.treatment)}`:''].filter(Boolean).join(' · ')||'Variété renseignée au semis.'}</p><button class="small-button" data-seeds="open">Mes variétés</button></section>`;
   }
 

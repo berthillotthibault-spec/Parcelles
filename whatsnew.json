@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.47.2",
+      "date": "2026-12-07",
+      "title": "Encore plus réactive",
+      "items": [
+        "L’accueil s’affiche instantanément, même avec des centaines de parcelles.",
+        "La fiche d’une parcelle s’ouvre jusqu’à 6 fois plus vite.",
+        "La liste des parcelles défile plus légèrement."
+      ]
+    },
+    {
       "version": "10.47.1",
       "date": "2026-12-07",
       "title": "Plus rapide et plus fluide",

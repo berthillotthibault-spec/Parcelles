@@ -387,6 +387,7 @@ html.theme-dark .small-button.danger{color:var(--danger);border-color:color-mix(
 .context-tools .small-button>span,.context-tools .small-button{hyphens:none;overflow-wrap:normal;word-break:normal}
 #view-parcels .context-tools .small-button{white-space:nowrap;font-size:12px;letter-spacing:-.01em}
 .parcel-row{align-items:center}
+#parcel-list>.parcel-row:nth-child(n+21){content-visibility:auto;contain-intrinsic-block-size:auto 109px}
 .parcel-row .crop-dot{width:44px;height:44px;border-radius:14px;flex:none;display:grid;place-items:center;color:rgba(0,0,0,.55);font-size:12px;font-weight:700;letter-spacing:.02em}
 .parcel-row .row-main strong{font-size:17px;font-weight:600}
 .parcel-row .fav-star{color:#b7791f;font-size:13px}
