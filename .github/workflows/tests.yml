@@ -35,7 +35,7 @@ jobs:
           npx http-server -p 8080 -c-1 -s . &
           npx wait-on -t 30000 http://localhost:8080/index.html || sleep 5
           npm run audit
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: audit
@@ -61,7 +61,7 @@ jobs:
       - name: Tests visuels
         continue-on-error: ${{ steps.refs.outputs.linux != 'true' }}
         run: npm run visual
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: rapport-visuel
@@ -70,7 +70,7 @@ jobs:
             tests-visual/.resultats/
           include-hidden-files: true
           if-no-files-found: ignore
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always() && steps.refs.outputs.linux != 'true'
         with:
           name: references-visuelles-linux
