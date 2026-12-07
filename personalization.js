@@ -100,6 +100,8 @@ export function normalizePersonalization(preferences={}){
     assistantDockPhone:preferences.assistantDockPhone===true,
     // n° 18 : bip court à l’enregistrement en mode terrain ou plein champ (désactivé par défaut).
     saveBeep:preferences.saveBeep===true,
+    // 10.46 : sons d’interface (enregistré, erreur, bascule) partout, désactivés par défaut.
+    uiSounds:preferences.uiSounds===true,
     // n° 21 : mode gants ('off', 'on' ou 'field' = automatique en mode terrain).
     glovesMode:normalizeGlovesMode(preferences.glovesMode),
     // n° 116 : activités de l'exploitation ('all' = tout afficher, défaut).

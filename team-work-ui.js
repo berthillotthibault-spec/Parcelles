@@ -151,7 +151,7 @@ export function createTeamWorkUI({store, state, modal, closeModal, toast, bindCh
       ${people.length ? `<div class="chip-choices" data-chip-target="who" role="group" aria-label="Personnes">${people.map(p => `<button type="button" class="choice-chip" data-value="${e(p.name)}" aria-pressed="false">${e(p.name)}</button>`).join('')}</div>` : ''}
       <label class="field-label">Ou votre prénom<input name="whoOther" autocomplete="given-name" maxlength="60" placeholder="Ex. Paul"></label>
       <p class="form-error hidden" id="team-who-error" role="alert"></p>
-      <button type="button" class="button secondary" data-team="who-save">Valider</button></form>`;
+      <button type="button" class="button secondary" data-team="who-save">Enregistrer le prénom</button></form>`;
   }
 
   function overviewHtml() {

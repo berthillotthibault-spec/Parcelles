@@ -851,8 +851,17 @@ async function seedForum({hidden = false, replyCount = 0} = {}) {
     await setDoc(doc(db, 'forumModerators', 'modo'), {since: 1});
   });
 }
+// 10.45.3 : chaque message avance forumThrottle/{uid} dans le même lot (anti-spam, forum-ui.js submit).
+const throttle = (b, db, uid) => b.set(doc(db, 'forumThrottle', uid), {lastPostAt: serverTimestamp()});
+const topicBatch = (db, uid, data = topic(uid), {withThrottle = true} = {}) => {
+  const b = writeBatch(db);
+  if (withThrottle) throttle(b, db, uid);
+  b.set(doc(collection(db, 'forum')), data);
+  return b.commit();
+};
 const replyBatch = (db, uid, data = reply(uid), counter = 1) => {
   const b = writeBatch(db);
+  throttle(b, db, uid);
   b.set(doc(collection(db, 'forum', 't1', 'replies')), data);
   b.update(doc(db, 'forum', 't1'), {replyCount: counter, lastReplyAt: serverTimestamp()});
   return b.commit();
@@ -865,17 +874,31 @@ test('forum : connexion obligatoire pour lire et écrire', async () => {
   await assertFails(addDoc(collection(anon, 'forum'), topic('x')));
 });
 test('forum : sujet légitime créé ; auteur, date client, champs, rubrique et longueurs contrôlés', async () => {
-  const db = as('alice');
-  await assertSucceeds(addDoc(collection(db, 'forum'), topic('alice')));
-  await assertFails(addDoc(collection(db, 'forum'), topic('bob')));
-  await assertFails(addDoc(collection(db, 'forum'), topic('alice', {createdAt: Timestamp.fromMillis(1)})));
-  await assertFails(addDoc(collection(db, 'forum'), topic('alice', {admin: true})));
-  await assertFails(addDoc(collection(db, 'forum'), topic('alice', {category: 'pub'})));
-  await assertFails(addDoc(collection(db, 'forum'), topic('alice', {title: 'abc'})));
-  await assertFails(addDoc(collection(db, 'forum'), topic('alice', {body: 'x'.repeat(4001)})));
-  await assertFails(addDoc(collection(db, 'forum'), topic('alice', {replyCount: 5})));
-  await assertFails(addDoc(collection(db, 'forum'), topic('alice', {hidden: true})));
-  await assertFails(addDoc(collection(db, 'forum'), topic('alice', {authorName: 'A'})));
+  await assertSucceeds(topicBatch(as('alice'), 'alice'));
+  // Un compte neuf par cas refusé : seul le champ testé fait échouer le lot, pas le délai anti-spam.
+  await assertFails(topicBatch(as('u1'), 'u1', topic('bob')));
+  await assertFails(topicBatch(as('u2'), 'u2', topic('u2', {createdAt: Timestamp.fromMillis(1)})));
+  await assertFails(topicBatch(as('u3'), 'u3', topic('u3', {admin: true})));
+  await assertFails(topicBatch(as('u4'), 'u4', topic('u4', {category: 'pub'})));
+  await assertFails(topicBatch(as('u5'), 'u5', topic('u5', {title: 'abc'})));
+  await assertFails(topicBatch(as('u6'), 'u6', topic('u6', {body: 'x'.repeat(4001)})));
+  await assertFails(topicBatch(as('u7'), 'u7', topic('u7', {replyCount: 5})));
+  await assertFails(topicBatch(as('u8'), 'u8', topic('u8', {hidden: true})));
+  await assertFails(topicBatch(as('u9'), 'u9', topic('u9', {authorName: 'A'})));
+});
+test('forum (10.45.3) : anti-spam, 30 s entre deux messages d’un même compte, délai non réinitialisable', async () => {
+  await seedForum();
+  await assertFails(addDoc(collection(as('alice'), 'forum'), topic('alice')), 'sujet sans le délai dans le lot');
+  await assertSucceeds(topicBatch(as('alice'), 'alice'));
+  await assertFails(topicBatch(as('alice'), 'alice'), 'second sujet aussitôt');
+  await assertFails(replyBatch(as('alice'), 'alice'), 'réponse aussitôt après');
+  await assertFails(deleteDoc(doc(as('alice'), 'forumThrottle', 'alice')), 'délai non effaçable');
+  await assertFails(setDoc(doc(as('bob'), 'forumThrottle', 'alice'), {lastPostAt: serverTimestamp()}), 'délai d’autrui');
+  await assertFails(setDoc(doc(as('carol'), 'forumThrottle', 'carol'), {lastPostAt: Timestamp.fromMillis(1)}), 'date client');
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'forumThrottle', 'alice'), {lastPostAt: Timestamp.fromMillis(Date.now() - 31000)}));
+  await assertSucceeds(replyBatch(as('alice'), 'alice'), 'après 30 s');
+  await assertSucceeds(getDoc(doc(as('alice'), 'forumThrottle', 'alice')));
+  await assertFails(getDoc(doc(as('bob'), 'forumThrottle', 'alice')));
 });
 test('forum : liste des sujets visibles seulement, sauf pour un modérateur', async () => {
   await seedForum();
@@ -888,13 +911,13 @@ test('forum : liste des sujets visibles seulement, sauf pour un modérateur', as
 test('forum : réponse et compteur dans le même lot ; compteur falsifié, sujet masqué ou auteur forgé refusés', async () => {
   await seedForum();
   await assertSucceeds(replyBatch(as('bob'), 'bob'));
-  await assertFails(replyBatch(as('bob'), 'bob', reply('bob'), 5));
-  await assertFails(replyBatch(as('bob'), 'bob', reply('alice'), 2));
+  await assertFails(replyBatch(as('dan'), 'dan', reply('dan'), 5));
+  await assertFails(replyBatch(as('eve'), 'eve', reply('alice'), 2));
   await assertFails(addDoc(collection(as('bob'), 'forum', 't1', 'replies'), reply('bob')), 'réponse sans compteur');
   await assertFails(updateDoc(doc(as('bob'), 'forum', 't1'), {title: 'Pirate'}));
   await assertFails(updateDoc(doc(as('alice'), 'forum', 't1'), {body: 'Modifié'}));
   await env.withSecurityRulesDisabled(ctx => updateDoc(doc(ctx.firestore(), 'forum', 't1'), {hidden: true}));
-  await assertFails(replyBatch(as('bob'), 'bob', reply('bob'), 2));
+  await assertFails(replyBatch(as('frank'), 'frank', reply('frank'), 2));
 });
 test('forum : seul un modérateur masque ; suppression par l’auteur (sujet sans réponse) ou le modérateur', async () => {
   await seedForum({replyCount: 1});

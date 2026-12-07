@@ -59,7 +59,7 @@ export function createShareTargetUI({store, modal, closeModal, toast, bindChipCh
       ${rejected.length || rejectedCount ? `<p class="notice warning span-2">Refusés : ${rejected.map(r => `${e(r.name)} (${e(r.reason)})`).join(', ')}${rejectedCount ? `${rejected.length ? ', ' : ''}${rejectedCount} fichier${rejectedCount > 1 ? 's' : ''} au partage` : ''}.</p>` : ''}
       <div class="field-label span-2"><span>Nature *</span><input type="hidden" name="kind" value="${e(kinds[0])}"><div class="chip-choices share-kinds" data-chip-target="kind">${all.map(k => `<button type="button" class="choice-chip${k === kinds[0] ? ' is-on' : ''}" data-value="${k}">${e(SHARE_KINDS[k].label)}</button>`).join('')}</div></div>
       <p class="share-hint span-2" id="share-kind-hint">${e(SHARE_KINDS[kinds[0]].hint)}</p><p class="form-error span-2" hidden></p></form>`,
-      '<button class="button secondary" data-action="close-modal">Ignorer</button><button class="button primary" id="share-triage-go">Continuer</button>');
+      '<button class="button secondary" data-action="close-modal">Ignorer</button><button class="button primary" id="share-triage-go">Importer les fichiers</button>');
     const form = doc.getElementById('share-triage-form');
     bindChipChoices(form);
     form.querySelector('.share-kinds').addEventListener('click', () => queueMicrotask(() => {doc.getElementById('share-kind-hint').textContent = SHARE_KINDS[form.elements.kind.value]?.hint || '';}));

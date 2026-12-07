@@ -2,7 +2,7 @@
 // Réutilise haptic() de motion.js (plugin natif sinon navigator.vibrate ; iOS Safari l'ignore sans effet).
 import {haptic} from './motion.js';
 import {overlayHost} from './utils.js';
-import {SAVED_OVERLAY_MS, beepNotes, feedbackPlan} from './save-feedback.js';
+import {SAVED_OVERLAY_MS, beepNotes, feedbackPlan, isToggleControl} from './save-feedback.js';
 
 const CHECK = '<svg viewBox="0 0 24 24" width="96" height="96" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7"/></svg>';
 
@@ -18,8 +18,8 @@ export function createSaveFeedbackUI({preferences = () => ({}), native = () => n
       let t = audio.currentTime;
       for (const note of beepNotes(kind)) {
         const osc = audio.createOscillator(), gain = audio.createGain();
-        osc.frequency.value = note.freq; osc.type = 'sine';
-        gain.gain.setValueAtTime(0.0001, t); gain.gain.exponentialRampToValueAtTime(0.25, t + 0.01); gain.gain.exponentialRampToValueAtTime(0.0001, t + note.ms / 1000);
+        osc.frequency.value = note.freq; osc.type = note.type || 'sine';
+        gain.gain.setValueAtTime(0.0001, t); gain.gain.exponentialRampToValueAtTime(note.gain || 0.25, t + 0.01); gain.gain.exponentialRampToValueAtTime(0.0001, t + note.ms / 1000);
         osc.connect(gain).connect(audio.destination); osc.start(t); osc.stop(t + note.ms / 1000 + 0.02);
         t += note.ms / 1000 + 0.04;
       }
@@ -44,12 +44,18 @@ export function createSaveFeedbackUI({preferences = () => ({}), native = () => n
   // Appelé par toast() : décide seul s'il faut réagir (contexte terrain, message d'enregistrement).
   function onToast(message, type) {
     const prefs = preferences() || {};
-    const plan = feedbackPlan({type, message, fieldMode: fieldMode(), pleinChamp: prefs.pleinChamp === true, reducedMotion: reduced(), haptics: prefs.nativeHaptics !== false, beep: prefs.saveBeep === true});
+    const plan = feedbackPlan({type, message, fieldMode: fieldMode(), pleinChamp: prefs.pleinChamp === true, reducedMotion: reduced(), haptics: prefs.nativeHaptics !== false, beep: prefs.saveBeep === true, sounds: prefs.uiSounds === true});
     if (plan.haptic) haptic(plan.haptic, {native: native()});
     if (plan.overlay) showCheck(plan.animate);
     if (plan.beep) beep(plan.beep);
     return plan;
   }
 
-  return {onToast, showCheck, beep};
+  // 10.46 : tic doux à la bascule d’une case ou d’un interrupteur, seulement avec « Sons d’interface ».
+  function onToggle(event) {
+    if (!isToggleControl(event?.target) || (preferences() || {}).uiSounds !== true) return false;
+    beep('toggle'); return true;
+  }
+
+  return {onToast, onToggle, showCheck, beep};
 }

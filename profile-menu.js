@@ -37,7 +37,7 @@ export const PROFILE_GROUPS = [
     'open-pac', 'open-parcel-check', 'open-compliance']},
   {id: 'settings', title: 'Réglages', ids: ['notifications', 'network', 'open-assistant', 'open-automations', 'open-integrations', 'open-farm', 'new-machine-mission',
     'open-telepac-import', 'open-regulated-ops', 'open-team-roles', 'open-account', 'open-data-center', 'open-log', 'gloves', 'personalize',
-    'open-settings', 'open-privacy', 'open-app-lock', 'open-advanced-tools', 'open-help']}
+    'open-settings', 'open-pricing', 'open-privacy', 'open-app-lock', 'open-advanced-tools', 'open-help']}
 ];
 
 const ASSIGNED = new Set(PROFILE_GROUPS.flatMap(g => g.ids));

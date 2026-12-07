@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "10.46.0",
+      "date": "2026-12-07",
+      "title": "Boutons plus clairs, sons et offres",
+      "items": [
+        "Les boutons disent ce qu’ils font : « Enregistrer le contour », « Créer la tâche », « Activer la localisation »…",
+        "Sons d’interface discrets, à activer dans Personnaliser.",
+        "Nouvel écran « Offres et tarifs » dans Plus › Compte & application (aperçu, rien n’est facturé).",
+        "Le « + » principal prend une couleur ocre blé, plus facile à repérer."
+      ]
+    },
+    {
       "version": "10.45.3",
       "date": "2026-12-07",
       "title": "Compte et forum mieux protégés",

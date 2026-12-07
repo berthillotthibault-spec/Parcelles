@@ -178,7 +178,7 @@ export function createDiagnosticUI(ctx) {
     ctx.modal('Réimporter le RPG ?', 'Un nouveau millésime réécrit les identifiants des parcelles RPG.',
       '<p class="form-note">Rien n’est enregistré avant votre accord sur l’écran d’import RPG.</p>',
       '<button class="button secondary" type="button" data-action="close-modal">Annuler</button>'
-      + '<button class="button primary" type="button" id="rpg-reimport-go">Continuer</button>');
+      + '<button class="button primary" type="button" id="rpg-reimport-go">Ouvrir l’import RPG</button>');
     document.getElementById('rpg-reimport-go')?.addEventListener('click', () => {
       ctx.closeModal?.();
       ctx.openRpgReimport?.();

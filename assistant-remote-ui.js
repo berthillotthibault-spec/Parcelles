@@ -76,7 +76,7 @@ export function createAssistantRemoteUI({store, state, modal, closeModal, toast,
     const box = thread.ownerDocument.createElement('div');
     box.className = 'assistant-answer is-query assistant-sent-preview';
     const size = new Blob([JSON.stringify(request.body)]).size;
-    box.innerHTML = `<strong>Ce que j’envoie</strong><p>${ask ? 'Avant le premier envoi, voici le contenu exact transmis au service' : 'Contenu exact transmis au service'} (${Math.ceil(size / 1024)} Ko${anonymize ? ', noms remplacés par des alias' : ''}). Rien d’autre ne part.</p><details${ask ? ' open' : ''}><summary>Voir le JSON</summary><pre class="assistant-json" tabindex="0"></pre></details>${ask ? '<div class="assistant-actions"><button type="button" class="small-button" data-preview="cancel">Ne pas envoyer</button><button type="button" class="small-button primary" data-preview="send">Envoyer</button></div>' : ''}`;
+    box.innerHTML = `<strong>Ce que j’envoie</strong><p>${ask ? 'Avant le premier envoi, voici le contenu exact transmis au service' : 'Contenu exact transmis au service'} (${Math.ceil(size / 1024)} Ko${anonymize ? ', noms remplacés par des alias' : ''}). Rien d’autre ne part.</p><details${ask ? ' open' : ''}><summary>Voir le JSON</summary><pre class="assistant-json" tabindex="0"></pre></details>${ask ? '<div class="assistant-actions"><button type="button" class="small-button" data-preview="cancel">Ne pas envoyer</button><button type="button" class="small-button primary" data-preview="send">Envoyer à l’assistant</button></div>' : ''}`;
     box.querySelector('pre').textContent = requestJson(request);
     thread.append(box); thread.scrollTop = thread.scrollHeight;
     if (!ask) return Promise.resolve(true);

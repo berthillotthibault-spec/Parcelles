@@ -19,7 +19,7 @@ export function createWalkMeasureUI({getMap,store,toast,modal,closeModal,mapMode
   function render(){
     if(!session)return;
     const stats=walkStats(session.points),acc=accuracyLevel(session.last?.accuracy);
-    const confirm=session.confirm?'<div class="map-mode-confirm" role="alertdialog"><strong>Abandonner la mesure en cours ?</strong><div><button type="button" class="button secondary" data-action="walk-keep">Continuer</button><button type="button" class="button danger" data-action="walk-discard">Abandonner</button></div></div>':'';
+    const confirm=session.confirm?'<div class="map-mode-confirm" role="alertdialog"><strong>Abandonner la mesure en cours ?</strong><div><button type="button" class="button secondary" data-action="walk-keep">Continuer la mesure</button><button type="button" class="button danger" data-action="walk-discard">Abandonner</button></div></div>':'';
     session.panel.innerHTML=`<div><strong>Mesure en marchant</strong><small class="walk-stats" data-walk-stats>${escapeHtml(walkSummary(stats))}</small><small class="walk-accuracy is-${acc.level}" data-walk-accuracy>${escapeHtml(acc.label)}</small></div><button class="small-button" data-action="walk-undo" ${session.points.length?'':'disabled'}>Annuler le point</button><button class="small-button" data-action="walk-cancel">Quitter</button><button class="button primary" data-action="walk-finish" ${session.points.length>=3?'':'disabled'}>Terminer</button>${confirm}`;
     session.panel.classList.toggle('is-confirming',Boolean(session.confirm));
     const map=getMap()?.map;if(!map||!window.L)return;
@@ -61,7 +61,7 @@ export function createWalkMeasureUI({getMap,store,toast,modal,closeModal,mapMode
   function start(){
     if(mapModes.current){mapModes.leave(()=>start(),{reason:'switch'});return;}
     if(getState()?.preferences?.gpsConsent){begin();return;}
-    modal('Utiliser votre position ?','La mesure en marchant enregistre votre trace GPS sur cet appareil.','<div class="notice info">Un point est posé tous les 3 m quand la précision vaut 8 m ou moins. La position reste sur cet appareil.</div>','<button class="button secondary" data-action="close-modal">Annuler</button><button class="button primary" id="walk-allow-gps">Continuer</button>','small');
+    modal('Utiliser votre position ?','La mesure en marchant enregistre votre trace GPS sur cet appareil.','<div class="notice info">Un point est posé tous les 3 m quand la précision vaut 8 m ou moins. La position reste sur cet appareil.</div>','<button class="button secondary" data-action="close-modal">Annuler</button><button class="button primary" id="walk-allow-gps">Activer la localisation</button>','small');
     document.getElementById('walk-allow-gps').onclick=async()=>{await store.setPreferences({gpsConsent:true});closeModal();begin();};
   }
 

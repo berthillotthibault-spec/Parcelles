@@ -1,0 +1,13 @@
+# 10.45.3 : dépendances de développement (Playwright, ESLint…) et actions de la CI tenues à jour.
+# Les bibliothèques servies (leaflet, xlsx, shp) sont vendorisées et ne bougent pas (VENDOR-README.md).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly

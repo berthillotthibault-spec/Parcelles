@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {feedbackPlan, isSaveMessage, beepNotes, SAVED_OVERLAY_MS} from './save-feedback.js';
+import {feedbackPlan, isSaveMessage, beepNotes, isToggleControl, SAVED_OVERLAY_MS} from './save-feedback.js';
 import {haptic, HAPTIC_PATTERNS} from './motion.js';
 import {normalizePersonalization} from './personalization.js';
 
@@ -49,4 +49,19 @@ test('réglage du bip : désactivé par défaut, exposé dans Personnaliser, bra
   assert.equal(normalizePersonalization({saveBeep: true}).saveBeep, true);
   assert.match(readFileSync(new URL('./personalization-ui.js', import.meta.url), 'utf8'), /name="saveBeep"/);
   assert.match(readFileSync(new URL('./app.js', import.meta.url), 'utf8'), /saveFeedback\(\)\.onToast\(message,type\)/);
+});
+
+test('sons d’interface : enregistré et erreur partout, tic doux à la bascule, désactivés par défaut', () => {
+  assert.equal(normalizePersonalization({}).uiSounds, false);
+  assert.equal(normalizePersonalization({uiSounds: true}).uiSounds, true);
+  assert.equal(feedbackPlan({type: 'success', message: 'Travail enregistré.'}).beep, null);
+  assert.equal(feedbackPlan({type: 'success', message: 'Travail enregistré.', sounds: true}).beep, 'saved');
+  assert.equal(feedbackPlan({type: 'error', message: 'Échec', sounds: true}).beep, 'error');
+  assert.equal(feedbackPlan({type: 'success', message: 'Copié.', sounds: true}).beep, null);
+  const [tick] = beepNotes('toggle');
+  assert.ok(tick.ms <= 40 && tick.gain < 0.25);
+  assert.equal(isToggleControl({tagName: 'INPUT', type: 'checkbox'}), true);
+  assert.equal(isToggleControl({tagName: 'INPUT', type: 'radio'}), true);
+  assert.equal(isToggleControl({tagName: 'INPUT', type: 'text'}), false);
+  assert.equal(isToggleControl({tagName: 'INPUT', type: 'checkbox', disabled: true}), false);
 });

@@ -4137,3 +4137,24 @@ html[data-style="terroir"] .comfort-head {margin: 0; font: 600 13px/18px var(--f
 html[data-style="terroir"] .comfort-row {display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0; min-height: var(--a11y-hit);}
 html[data-style="terroir"] .comfort-row strong {font: 500 16px/20px var(--font-sans); color: var(--ink);}
 }
+
+/* 10.46 : détails d'interface, accent mémorable, micro-interactions (l'écran « Offres et tarifs » a sa feuille différée pricing.css). */
+@layer theme{
+:where(p,li,.form-note,.notice,.empty-text){text-align:start;text-wrap:pretty}
+:where(h1,h2,h3,.empty-title){text-wrap:balance}
+:where(table) :where(td,th){font-variant-numeric:tabular-nums}
+:where(table) :where(td,th):is(.n,.num){text-align:end}
+.modal-footer>.button.danger:first-child{margin-inline-end:auto}
+/* Accent sur le « + » général (Terroir) ; dans une appli il garde la couleur de l'appli. */
+:root:not([data-style="champ"]) .primary-nav:not(.app-nav) .nav-plus{background:var(--accent);color:var(--on-accent);box-shadow:var(--shadow-accent)}
+:root:not([data-style="champ"]) .primary-nav:not(.app-nav) .nav-plus:hover{background:var(--accent-hover)}
+:root:not([data-style="champ"]) .primary-nav:not(.app-nav) .nav-plus:focus-visible{outline-color:var(--accent-text)}
+.button.is-confirmed{border-color:var(--brand);color:var(--brand)}
+@keyframes blur-swap{from{filter:blur(4px);opacity:.3;scale:.94}to{filter:none;opacity:1;scale:1}}
+.is-swapping{animation:blur-swap var(--motion-base,200ms) var(--motion-ease,cubic-bezier(.2,.7,.2,1))}
+.row-check[aria-pressed="true"] .ui-icon,.favorite-toggle .ui-icon{transition:filter .2s,opacity .2s}
+@starting-style{.row-check[aria-pressed="true"] .check-draw{filter:blur(3px)}}
+.filter-row,.chip-row,#parcel-filters,.pricing-grid{overscroll-behavior-x:contain}
+
+@media (prefers-reduced-motion:reduce){.is-swapping{animation:none}}
+}

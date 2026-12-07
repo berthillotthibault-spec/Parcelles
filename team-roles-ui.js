@@ -8,6 +8,7 @@ import {
   accessActive, accessEndInput, accessLabel, canSetAccessEnd, parseAccessEnd
 } from './team-roles.js';
 import {qrSvg} from './qr.js';
+import {confirmInPlace} from './motion.js';
 import {normalizeRole, roleLabel} from './permissions.js';
 import {escapeHtml as e} from './utils.js';
 
@@ -157,7 +158,7 @@ export function createTeamRolesUI({sync, state, modal, closeModal, toast, copyTe
     qa('[data-team-access]').forEach(b => { b.onclick = () => accessScreen(b.dataset.teamAccess); });
     qa('[data-team-transfer]').forEach(b => { b.onclick = () => transferScreen(b.dataset.teamTransfer); });
     q('[data-team-leave]')?.addEventListener('click', leaveScreen);
-    qa('[data-team-copy]').forEach(b => { b.onclick = async () => { const ok = await copyText(inviteLink(b.dataset.teamCopy)); toast(ok ? 'Lien d’invitation copié.' : 'Copie impossible sur ce navigateur.', ok ? 'success' : 'error'); }; });
+    qa('[data-team-copy]').forEach(b => { b.onclick = async () => { const ok = await copyText(inviteLink(b.dataset.teamCopy)); if (ok) confirmInPlace(b, 'Lien copié'); else toast('Copie impossible sur ce navigateur.', 'error'); }; });
     qa('[data-team-revoke]').forEach(b => { b.onclick = () => revokeScreen(b.dataset.teamRevoke); });
     qa('[data-team-qr]').forEach(b => { b.onclick = () => { const invite = cache.invites.find(x => x.token === b.dataset.teamQr); if (invite) inviteDone(invite, {title: 'Invitation en attente'}); }; });
     const form = q('#team-invite-form');
@@ -202,8 +203,8 @@ export function createTeamRolesUI({sync, state, modal, closeModal, toast, copyTe
       <pre class="diagnostic-pre tr-link">${e(link)}</pre><p class="form-note">Grade ${e(roleLabel(invite.role))} : ${e(ROLE_SUMMARY[normalizeRole(invite.role)] || '')} Code seul : <code>${e(invite.token)}</code> · expire le ${dateFr(invite.expiresAt)}.${invite.memberExpiresAt ? ` Accès limité jusqu’au ${dateFr(invite.memberExpiresAt)}.` : ''}</p>`,
     `${back}<button class="button secondary" data-team-copy-code>Copier le code</button><button class="button secondary" data-team-copy-link>Copier le lien</button><button class="button primary" data-team-share>Partager</button>`, 'small');
     wireBack();
-    document.querySelector('[data-team-copy-link]').onclick = async () => { const ok = await copyText(link); toast(ok ? 'Lien copié.' : 'Copie impossible : sélectionnez le lien.', ok ? 'success' : 'error'); };
-    document.querySelector('[data-team-copy-code]').onclick = async () => { const ok = await copyText(invite.token); toast(ok ? 'Code copié.' : 'Copie impossible : sélectionnez le code.', ok ? 'success' : 'error'); };
+    document.querySelector('[data-team-copy-link]').onclick = async event => { const button = event.currentTarget, ok = await copyText(link); if (ok) confirmInPlace(button, 'Lien copié'); else toast('Copie impossible : sélectionnez le lien.', 'error'); };
+    document.querySelector('[data-team-copy-code]').onclick = async event => { const button = event.currentTarget, ok = await copyText(invite.token); if (ok) confirmInPlace(button, 'Code copié'); else toast('Copie impossible : sélectionnez le code.', 'error'); };
     document.querySelector('[data-team-share]').onclick = () => shareInvite(invite, link);
   }
 

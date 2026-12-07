@@ -5,6 +5,13 @@ import {icon} from './ui.js';
 import {summarizeParcelGrazing} from './grazing.js';
 
 export const parcelActions = {
+  // 10.46 : un état vide de recherche propose toujours une issue (bouton dans l'état vide).
+  'clear-parcel-filters'() {
+    const search = document.getElementById('parcel-search'); if (search) search.value = '';
+    ctx.parcelFilter = 'all'; ctx.legendParcelFilter = null;
+    document.querySelectorAll('[data-parcel-filter]').forEach(b => b.classList.toggle('is-active', b.dataset.parcelFilter === 'all'));
+    ctx.renderParcels(ctx.state());
+  },
   // n° 160 : outils des parcelles regroupés derrière « ··· » (la rangée de tuiles reste sur ordinateur).
   'parcels-tools'() {
     const tools = [

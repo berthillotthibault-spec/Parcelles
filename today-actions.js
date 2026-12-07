@@ -127,6 +127,7 @@ export const todayActions = {
     ctx.openTaskForm({title:p.title||'',dueDate:p.dueDate||'',note:p.notes||'',status:'À faire',priority:'Normale',parcelId:''});
   },
   'open-privacy'() { ctx.openPrivacy(); },
+  'open-pricing'() { ctx.pricingUI?.open(); },
   'voice-assistant'() { ctx.startVoiceAssistant(); },
   'open-settings'() { ctx.settingsUI.open(); },
   'open-help'() { ctx.openHelp(); },

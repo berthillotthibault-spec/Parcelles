@@ -33,7 +33,7 @@ export function createActivityLogUI({store, state, sync, modal, toast, openParce
     </form>`;
   }
   function listHtml(list) {
-    if (!list.length) return raw(emptyState({icon: 'search', title: 'Aucune activité pour ces filtres', text: 'Élargissez la période ou retirez un filtre.'}));
+    if (!list.length) return raw(emptyState({icon: 'search', title: 'Aucune activité pour ces filtres', text: 'Élargissez la période ou retirez un filtre.', action: Object.values(filters).some(Boolean) ? {label: 'Retirer les filtres', write: false, attrs: {'data-activity-clear': '1'}} : null}));
     return html`<ol class="activity-timeline">${list.slice(0, 300).map(r => html`<li class="activity-item">
       <button type="button" class="activity-row" data-activity-id="${r.id}" ${raw(r.entityType && r.entityId ? '' : 'disabled')}>
         <strong>${r.message}</strong>
@@ -77,7 +77,7 @@ export function createActivityLogUI({store, state, sync, modal, toast, openParce
     refreshList();
     $('#activity-filters')?.addEventListener('input', event => { const f = event.currentTarget; filters = Object.fromEntries(new FormData(f)); refreshList(); });
     $('#activity-filters')?.addEventListener('submit', event => event.preventDefault());
-    $('#activity-list')?.addEventListener('click', event => { const b = event.target.closest('[data-activity-id]'); if (b && !b.disabled) openEntry(b.dataset.activityId); });
+    $('#activity-list')?.addEventListener('click', event => { if (event.target.closest('[data-activity-clear]')) { $('#activity-filters')?.reset(); filters = {}; refreshList(); return; } const b = event.target.closest('[data-activity-id]'); if (b && !b.disabled) openEntry(b.dataset.activityId); });
     $('#activity-csv')?.addEventListener('click', () => download(`parcelles-activite-${localDay()}.csv`, timelineCsv(current(), {parcelName}), 'text/csv;charset=utf-8'));
     $('#activity-pdf')?.addEventListener('click', exportPdf);
   }

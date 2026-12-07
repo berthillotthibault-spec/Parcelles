@@ -25,8 +25,10 @@
   --z-header:20;--z-nav:30;--z-sheet:40;--z-modal:50;--z-toast:60;--bg:#f7f5f0;--surface:#fff;--surface-secondary:#f1efe9;
   --surface-tertiary:#ebe8e1;--track:#ece8de;--text-primary:#1e2a23;--text-secondary:#5a645e;--text-tertiary:#636a64;--brand:#286a4a;
   --brand-hover:#1d4f37;--brand-soft:#e2ede5;--success:#286a4a;--warning:#8a5300;--danger:#b42318;--info:#2b5c8c;
-  --border-subtle:#e6e1d6;--border-strong:#d9d5cc;--shadow-float:0 4px 16px rgba(0,0,0,.15);
-  --shadow-pop:0 10px 30px rgba(0,0,0,.2);--r-sm:10px;--r-control:12px;--r-card:16px;--r-large:20px;--r-sheet:24px;--s1:4px;
+  --border-subtle:#e6e1d6;--border-strong:#d9d5cc;--shadow-float:0 1px 2px rgba(30,42,35,.06),0 3px 8px rgba(30,42,35,.07),0 10px 22px rgba(30,42,35,.08);
+  --shadow-pop:0 2px 4px rgba(30,42,35,.06),0 8px 18px rgba(30,42,35,.09),0 22px 44px rgba(30,42,35,.12);
+  /* 10.46 : accent ocre blé, la couleur dont on se souvient. Un seul élément par écran (le « + » principal, l’offre mise en avant). */
+  --accent:#c27812;--accent-hover:#d99231;--accent-soft:#f6e7cf;--accent-text:#8a5300;--on-accent:#1f1405;--shadow-accent:0 2px 4px rgba(120,72,8,.16),0 8px 18px rgba(120,72,8,.2);--r-sm:10px;--r-control:12px;--r-card:16px;--r-large:20px;--r-sheet:24px;--s1:4px;
   --s2:8px;--s3:12px;--s4:16px;--s5:20px;--s6:24px;--s7:32px;--s8:40px;--header-h:56px;--nav-h:82px;--sidebar-w:268px;
   --safe-top:env(safe-area-inset-top,0px);--safe-right:env(safe-area-inset-right,0px);
   --safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px);--color-bg:var(--bg);
@@ -72,6 +74,7 @@
   --color-primary:#61b985;--color-primary-pressed:#78c99a;--color-primary-soft:#203d2d;--border:#344138;
   --shadow-sm:0 1px 2px rgba(0,0,0,.22);--shadow-md:0 8px 28px rgba(0,0,0,.28);--shadow-lg:0 18px 48px rgba(0,0,0,.38);
   --bg:#0f1411;--surface:#171d19;--surface-secondary:#1d2520;--surface-tertiary:#252e28;--text-primary:#f2f5f3;
+  --accent:#e3a24c;--accent-hover:#eeb466;--accent-soft:#3a2a14;--accent-text:#eeb466;--on-accent:#1f1405;--shadow-accent:0 6px 18px rgba(0,0,0,.4);
   --text-secondary:#a2ada5;--text-tertiary:#7d8980;--brand:#69b98e;--brand-hover:#7ec9a1;--brand-soft:#173729;--success:#6fc291;
   --warning:#d9a24a;--danger:#e0716a;--info:#78a9d7;--border-subtle:#28332c;--border-strong:#39463e;
   --shadow-float:0 12px 34px rgba(0,0,0,.28);--shadow-pop:0 18px 50px rgba(0,0,0,.38);--line:#222b25;--line-2:#222b25;
@@ -88,6 +91,7 @@
   --color-primary:#9be27a;--color-primary-pressed:#b3ec95;--color-primary-soft:#22392a;--border:#2f4537;
   --bg:#0f1a14;--surface:#18261d;--surface-secondary:#22342a;--surface-tertiary:#22342a;--text-primary:#f4f1e8;
   --text-secondary:#b4bfae;--text-tertiary:#8e9c8d;--brand:#9be27a;--brand-hover:#b3ec95;--brand-soft:#22392a;--success:#9be27a;
+  --accent:#f2a65a;--accent-hover:#f6b878;--accent-soft:#3d2c18;--accent-text:#f6b878;--on-accent:#1f1405;
   --warning:#f2c94c;--warning-soft:#3a3218;--danger:#e8674d;--danger-soft:#3d221c;--info:#7fc4e8;--info-soft:#1d2c3d;
   --border-subtle:#2f4537;--border-strong:#3e5a48;--line:#2f4537;--line-2:#2f4537;--chip-border:#2f4537;--tile:#22342a;--tile-hover:#2b4134;
   --ink:#f4f1e8;--on-ink:#0f1a14;--accent-ink:#9be27a;--accent-ink-text:#0f1a14;--on-brand:#0f1a14;--muted-text:#b4bfae;
@@ -111,6 +115,7 @@ html[data-assistant-dock="hidden"]{--assistant-clearance:0px}
 :root.theme-night{
   --bg:#080a09;--surface:#0e1210;--surface-secondary:#131815;--surface-tertiary:#19201b;--text-primary:#c4ccc6;
   --text-secondary:#8a958d;--text-tertiary:#6b756e;--brand:#4f9471;--brand-hover:#5ea380;--brand-soft:#11281d;--success:#56996f;
+  --accent:#b8823a;--accent-hover:#c6914a;--accent-soft:#2a1f10;--accent-text:#c6914a;--on-accent:#0f0a03;
   --warning:#a8823f;--danger:#a8615b;--border-subtle:#1c241f;--border-strong:#2a342e;--chip-border:#252e28;--ink:#c4ccc6;
   --warning-soft:#211a0b;--danger-soft:#251311;--muted-text:#8a958d;
   --hero:#0f1f16;--hero-2:#16301f;--hero-ink:#c4ccc6;--warning-line:#3d2f12;--map-hatch-1:#161d18;--map-hatch-2:#131915

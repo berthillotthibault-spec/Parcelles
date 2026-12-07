@@ -225,7 +225,7 @@ export function createDocsEditor(ui) {
         <label class="bd-f-exo"${raw(zero ? '' : ' hidden')}>Motif du taux 0 %<select data-f="vatExemption">${exemptionOptions(l.vatExemption)}</select></label>
       </div>
       <details class="bd-line-more"${raw(l.description || l.date ? ' open' : '')}><summary>Description et date</summary><div class="bd-grid-2"><label class="bd-span-2">Description<textarea data-f="description" rows="2" maxlength="2000">${l.description || ''}</textarea></label><label>Date de la prestation<input type="date" data-f="date" value="${l.date || ''}"></label></div></details>
-      <p class="bd-hint" data-hint>${hint ? html`<span>Prix suggéré : ${hint.text}</span> <button type="button" class="text-button" data-bdoc="price-apply" data-price="${hint.price}">Appliquer</button>` : ''}</p></li>`;
+      <p class="bd-hint" data-hint>${hint ? html`<span>Prix suggéré : ${hint.text}</span> <button type="button" class="text-button" data-bdoc="price-apply" data-price="${hint.price}">Utiliser ce prix</button>` : ''}</p></li>`;
   }
   function linesInner() {
     const lines = ed.lines, subs = runningSubtotals(lines);
@@ -395,7 +395,7 @@ export function createDocsEditor(ui) {
   function refreshHint(li, l) {
     const box = li.querySelector('[data-hint]'); if (!box) return;
     const hint = priceHint(ui.state(), l, ed.clientId);
-    box.innerHTML = hint ? String(html`<span>Prix suggéré : ${hint.text}</span> <button type="button" class="text-button" data-bdoc="price-apply" data-price="${hint.price}">Appliquer</button>`) : '';
+    box.innerHTML = hint ? String(html`<span>Prix suggéré : ${hint.text}</span> <button type="button" class="text-button" data-bdoc="price-apply" data-price="${hint.price}">Utiliser ce prix</button>`) : '';
   }
   // Une saisie : rafraîchissement en direct, copie de sécurité et enregistrement différé.
   function touch({structural = false} = {}) {

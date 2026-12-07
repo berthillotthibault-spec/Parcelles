@@ -20,15 +20,36 @@ export function animateElement(element, frames, options = {}) {
   return animation.finished.catch(() => {}).finally(() => runningAnimations.delete(animation));
 }
 
+// 10.46 : une animation vue cent fois par jour finit par agacer. La cascade d’entrée ne se joue qu’à la
+// première visite d’un écran dans la session ; ensuite l’écran apparaît tout de suite.
+const revealedViews = new WeakSet();
 export function revealView(view) {
-  if (!view || reducedMotion?.matches) return;
+  if (!view || reducedMotion?.matches || revealedViews.has(view)) return;
+  revealedViews.add(view);
   // Never transform Leaflet or its ancestors: map controls must stay in place.
   const container = view.querySelector('.page-container');
   if (!container) return;
+  // 10.46 : entrée par un balayage (masque qui s’ouvre de haut en bas) plutôt qu’un simple fondu.
   [...container.children].filter(node => !node.hidden && !node.classList.contains('hidden')).slice(0, 7).forEach((node, i) => {
     node.getAnimations?.().forEach(animation => animation.cancel());
-    animateElement(node, [{opacity: 0, translate: '0 10px'}, {opacity: 1, translate: '0 0'}], {delay: i * 28, fill: 'backwards'});
+    animateElement(node, [{opacity: .3, clipPath: 'inset(0 0 100% 0)', translate: '0 6px'}, {opacity: 1, clipPath: 'inset(0 0 0 0)', translate: '0 0'}], {delay: i * 28, fill: 'backwards'});
   });
+}
+
+// 10.46 : réussite confirmée sur place (copie, petit enregistrement) : une pulsation et le libellé « Copié »
+// le temps d’un regard, au lieu d’un toast. Le texte est aussi lu par #live-region pour les lecteurs d’écran.
+const confirmTimers = new WeakMap();
+export function confirmInPlace(button, label = 'Fait') {
+  if (!button) return;
+  if (!confirmTimers.has(button)) button.dataset.confirmLabel = button.textContent;
+  clearTimeout(confirmTimers.get(button));
+  button.textContent = label; button.classList.add('is-confirmed');
+  const live = globalThis.document?.getElementById('live-region'); if (live) live.textContent = label;
+  animateElement(button, [{scale: 1}, {scale: 1.06}, {scale: 1}], {duration: DUR.slow});
+  confirmTimers.set(button, setTimeout(() => {
+    button.textContent = button.dataset.confirmLabel || button.textContent; button.classList.remove('is-confirmed');
+    delete button.dataset.confirmLabel; confirmTimers.delete(button);
+  }, 1600));
 }
 
 // 10.39 : FLIP. L’élément part de son ancienne place (rect mesuré avant le changement) et glisse vers la nouvelle.

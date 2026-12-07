@@ -1,5 +1,16 @@
 # Changelog
 
+## 10.46.0 · boutons explicites, sons d’interface, offres et tarifs — 2026-12-07
+
+- Les boutons vagues (« Valider », « Confirmer », « Continuer », « Appliquer », « OK ») disent maintenant ce qu’ils font : « Enregistrer le contour », « Créer le travail », « Activer la localisation », « Filtrer les parcelles », « Utiliser ce prix »…
+- Recherche sans résultat (parcelles, pâturage, activité) : un bouton remet la liste complète.
+- Sons d’interface, désactivés par défaut (Personnaliser › Confort d’utilisation) : enregistrement, erreur et un tic doux quand on coche une case. Sons générés par le navigateur, aucun fichier.
+- Nouvel écran « Offres et tarifs » (Plus › Compte & application) : Gratuit, Exploitation, Groupe, bascule mensuel/annuel avec l’économie affichée, tableau comparatif et réassurance. Prix provisoires : rien n’est facturé.
+- Couleur d’accent ocre blé sur le « + » principal et l’offre mise en avant. Ombres plus douces, en plusieurs couches teintées.
+- Copie d’un lien ou d’un code d’invitation : le bouton confirme sur place (« Lien copié ») au lieu d’un message en bas d’écran.
+- Animations : l’entrée en cascade d’un écran ne se joue qu’à la première visite de la session et s’ouvre par un balayage ; les prix changent avec un court flou.
+- Détails : chiffres alignés dans les tableaux, titres équilibrés, bouton de suppression éloigné de l’enregistrement dans les fenêtres.
+
 ## 10.45.3 · sécurité du compte et du forum, pages publiques — 2026-12-07
 
 - Connexion : un seul message, « L’adresse ou le mot de passe ne correspond pas », que le compte existe ou non. On ne peut plus deviner les adresses inscrites.

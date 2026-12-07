@@ -1,0 +1,39 @@
+/* 10.46 : écran « Offres et tarifs » (pricing-ui.js), feuille liée à la première ouverture (lazy-styles.js).
+   Couche theme : la feuille s'insère avant design-v3.css et ses sélecteurs plus précis l'emportent sur les boutons génériques.
+   Jetons de tokens.css uniquement (clair, sombre, Plein champ), cibles de 44 px au moins. */
+@layer theme{
+.pricing{display:grid;gap:16px}
+.pricing-provisional{margin:0}
+.pricing-cycle{display:inline-flex;justify-self:center;gap:4px;margin:0;padding:4px;border:1px solid var(--border-subtle);border-radius:999px;background:var(--surface-secondary)}
+.pricing-cycle label{position:relative;display:block;cursor:pointer}
+.pricing-cycle input{position:absolute;opacity:0;inset:0;margin:0;cursor:pointer}
+.pricing-cycle span{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 20px;border-radius:999px;font:600 15px/20px var(--font-sans);color:var(--text-secondary);transition:background-color .2s,color .2s}
+.pricing-cycle input:checked+span{background:var(--surface);color:var(--text-primary);box-shadow:var(--shadow-float)}
+.pricing-cycle input:focus-visible+span{outline:3px solid var(--brand);outline-offset:2px}
+.pricing-save{padding:2px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent-text);font-size:12px;font-weight:700}
+.pricing-save-line{margin:0;text-align:center;color:var(--text-secondary);font-size:14px}
+.pricing-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;align-items:start}
+.pricing-card{position:relative;display:grid;gap:8px;padding:20px 24px 24px;border:1px solid var(--border-subtle);border-radius:var(--r-card);background:var(--surface)}
+.pricing-card.is-popular{border:2px solid var(--accent);box-shadow:var(--shadow-pop)}
+.pricing-badge{justify-self:start;margin:0;padding:4px 10px;border-radius:999px;background:var(--accent);color:var(--on-accent);font:700 12px/16px var(--font-sans)}
+.pricing-name{margin:0;font:600 18px/1.2 var(--font-sans);color:var(--text-primary)}
+.pricing-price{display:flex;align-items:baseline;gap:6px;margin:4px 0 0}
+.pricing-amount{font:400 44px/1 var(--font-serif);letter-spacing:-.01em;color:var(--text-primary);font-variant-numeric:tabular-nums}
+.pricing-period{font-size:15px;color:var(--text-secondary)}
+.pricing-note{margin:0;min-height:2.6em;font-size:13px;color:var(--text-secondary)}
+.pricing-pitch{margin:4px 0 0;font-size:15px;color:var(--text-primary)}
+.pricing-features,.pricing-reassurance{display:grid;gap:8px;margin:8px 0 12px;padding:0;list-style:none}
+.pricing-features li,.pricing-reassurance li{display:grid;grid-template-columns:18px 1fr;gap:8px;align-items:start;font-size:15px;line-height:1.4}
+.pricing-features svg,.pricing-reassurance svg{margin-top:2px;color:var(--brand)}
+.pricing-cta{width:100%;min-height:48px}
+.pricing .pricing-cta.pricing-cta-accent:not(:disabled){background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.pricing .pricing-cta.button:disabled{opacity:1;box-shadow:none;background:var(--surface-secondary);border-color:var(--border-subtle);color:var(--text-secondary);cursor:default}
+.pricing-reassurance{justify-self:center;margin:0}
+.pricing-compare summary{min-height:44px;display:flex;align-items:center;cursor:pointer;font-weight:600;color:var(--brand)}
+.pricing-table{width:100%;border-collapse:collapse;font-size:14px}
+.pricing-table th,.pricing-table td{padding:10px 8px;border-bottom:1px solid var(--border-subtle);text-align:start;vertical-align:middle}
+.pricing-table :is(td,th).n{text-align:center}
+.pricing-table td svg{color:var(--brand)}
+.pricing-scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){.pricing-cycle span{transition:none}}
+}

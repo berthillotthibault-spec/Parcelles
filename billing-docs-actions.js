@@ -213,7 +213,7 @@ export function createDocsActions(ui) {
         <label class="bd-proposal"><input type="radio" name="target" value="refund"${raw(targets.length ? '' : ' checked')}><span><strong>Rembourser le client</strong><small>enregistré comme paiement négatif</small></span></label>
         <label class="bd-proposal"><input type="radio" name="target" value="later"><span><strong>Décider plus tard</strong><small>le trop-perçu reste visible sur la facture</small></span></label></fieldset>
       <p class="span-2 form-error hidden" role="alert"></p></form>`;
-    ui.modal('Trop-perçu', `${docName(d)} · ${d.clientName}`, String(body), String(footerBack(id, html`<button type="button" class="button primary" data-bdoc="over-save" data-id="${id}">Valider</button>`)), 'small');
+    ui.modal('Trop-perçu', `${docName(d)} · ${d.clientName}`, String(body), String(footerBack(id, html`<button type="button" class="button primary" data-bdoc="over-save" data-id="${id}">Enregistrer le trop-perçu</button>`)), 'small');
   }
   async function overSave(control) {
     const f = $('#bd-over-form'), d = must(control.dataset.id); if (!f || !d) return;

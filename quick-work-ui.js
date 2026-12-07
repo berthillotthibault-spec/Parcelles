@@ -137,7 +137,7 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
       <button type="button" class="qw-tile qw-other" data-qw="more" aria-expanded="${s.showMore ? 'true' : 'false'}"><span class="wk-badge" data-family="other" aria-hidden="true">${raw(icon('more', {size: 20}))}</span><b>Autre…</b></button></div>
       <div class="qw-tools" role="group" aria-label="Dictée et assistant"><button type="button" class="qw-tool" data-action="voice-journal">${raw(icon('mic', {size: 22}))}<span>Dicter</span></button><button type="button" class="qw-tool" data-action="open-assistant">${raw(icon('sparkles', {size: 22}))}<span>Assistant</span></button></div>
       ${s.showMore ? html`<div class="qw-more">${more.length ? html`<div class="qw-tiles">${more.map(tile)}</div>` : ''}
-        <label class="qw-field"><span>Autre type de travail</span><span class="qw-inline"><input id="qw-custom-type" autocomplete="off" placeholder="ex. Broyage" value="${s.customType}"><button type="button" class="button primary" data-qw="custom-type">OK</button></span></label>
+        <label class="qw-field"><span>Autre type de travail</span><span class="qw-inline"><input id="qw-custom-type" autocomplete="off" placeholder="ex. Broyage" value="${s.customType}"><button type="button" class="button primary" data-qw="custom-type">Ajouter ce type</button></span></label>
         <div class="qw-field"><span id="qw-kind">Ce travail utilise (facultatif)</span><div class="qw-machines" role="group" aria-labelledby="qw-kind">${WORK_KINDS.map(([id, label]) => chip(html`data-qw="kind" data-kind="${id}"`, label, s.kind === id))}</div></div></div>` : ''}
       ${routesHtml()}`;
   }
