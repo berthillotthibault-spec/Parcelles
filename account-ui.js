@@ -45,7 +45,8 @@ export function createAccountUI(ctx) {
       + '<label class="span-2">Mot de passe<input name="password" type="password" autocomplete="current-password" minlength="8" required></label></form>'
       + '<div class="notice info">Le premier compte d’une exploitation peut ensuite créer son espace cloud et inviter des collaborateurs.</div>'
       + '<p class="muted">En créant un compte, vous acceptez les '
-      + '<a href="./cgu.html" target="_blank" rel="noopener">conditions d’utilisation</a>. '
+      + '<a href="./cgu.html" target="_blank" rel="noopener">conditions d’utilisation</a> et la '
+      + '<a href="./confidentialite.html" target="_blank" rel="noopener">politique de confidentialité</a>. '
       + 'Un e-mail de confirmation est envoyé à l’adresse saisie.</p>',
       '<button class="button secondary" id="cloud-signup">Créer un compte</button><button class="button primary" id="cloud-login">Se connecter</button>',
       'small');

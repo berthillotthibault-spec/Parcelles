@@ -26,8 +26,8 @@
   <!-- n° 152 : CSP réelle mais permissive (meta : pas de mode rapport ni de frame-ancestors). Elle n’interdit que
        les plugins et le détournement de <base> ; Firebase, tuiles, météo, Worker et assistant restent libres.
        Les violations sont notées dans Plus › Mes données › Diagnostic. -->
-  <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'">
-  <meta name="parcelles-build" content="2026.12.07-v10.46.0">
+  <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; upgrade-insecure-requests">
+  <meta name="parcelles-build" content="2026.12.07-v10.47.0">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="manifest" href="./manifest.webmanifest">
@@ -38,7 +38,7 @@
   <link rel="modulepreload" href="./app.js">
   <link rel="preload" href="./instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./instrument-serif-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./tokens.css?v=7">
+  <link rel="stylesheet" href="./tokens.css?v=8">
   <link rel="stylesheet" href="./leaflet.min.css?v=1">
   <link rel="stylesheet" href="./base.css?v=2">
   <link rel="stylesheet" href="./components.css?v=6">
@@ -52,7 +52,7 @@
   <link rel="stylesheet" href="./public-works.css?v=5">
   <link rel="stylesheet" href="./motion.css?v=2">
   <link rel="stylesheet" href="./personalization.css?v=3">
-  <link rel="stylesheet" href="./style-champ.css?v=27">
+  <link rel="stylesheet" href="./style-champ.css?v=28">
   <link rel="stylesheet" href="./style-carte.css?v=6">
   <link rel="stylesheet" href="./herd-terroir.css?v=7">
   <link rel="stylesheet" href="./materiel-terroir.css?v=4">
@@ -69,7 +69,7 @@
   <link rel="stylesheet" href="./reglementaire-champ.css?v=4">
   <link rel="stylesheet" href="./tp-champ.css?v=3">
   <link rel="stylesheet" href="./reglages-champ.css?v=3">
-  <link rel="stylesheet" href="./design-v3.css?v=4.52">
+  <link rel="stylesheet" href="./design-v3.css?v=4.53">
   <!-- modulepreload : début (node tools/modulepreload.mjs --write) -->
   <link rel="modulepreload" href="./farm-planner.js">
   <link rel="modulepreload" href="./parcel-detail-ui.js">

@@ -12,8 +12,9 @@ html[data-style="champ"] .nav-item small{font:600 14px/18px var(--font-display)}
 html[data-style="champ"] .nav-item.is-active,html[data-style="champ"] .nav-item.is-active small{color:var(--brand)}
 html[data-style="champ"] .nav-item.is-active .ui-icon{background:var(--tile);color:var(--brand)}
 html[data-style="champ"] .nav-plus{grid-template-columns:1fr;justify-items:center;gap:4px;width:64px;height:auto;margin:0;padding:0;border:0;border-radius:0;background:transparent;box-shadow:none;color:var(--brand)}
-html[data-style="champ"] .nav-plus .ui-icon{width:56px;height:56px;padding:0;box-sizing:border-box;border-radius:50%;background:var(--brand);color:var(--on-brand);stroke-width:2.4}
-html[data-style="champ"] .nav-plus-label{display:block;font:600 14px/18px var(--font-display);color:var(--brand)}
+html[data-style="champ"] .nav-plus .ui-icon{width:56px;height:56px;padding:0;box-sizing:border-box;border-radius:50%;background:var(--accent);color:var(--on-accent);stroke-width:2.4}
+html[data-style="champ"] .nav-plus-label{display:block;font:600 14px/18px var(--font-display);color:var(--accent-text)}
+html[data-style="champ"] .button.sidebar-new-work{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 html[data-style="champ"] .qw-tool{border:2px solid var(--border-strong);border-radius:28px;background:var(--tile);color:var(--text-primary);font-family:var(--font-display);font-weight:700}
 html[data-style="champ"] .next-action .cockpit-actions{display:flex;flex-wrap:wrap;gap:10px}
 html[data-style="champ"] .qw-fold{border:1.5px solid var(--border-strong);border-radius:20px;background:var(--tile)}

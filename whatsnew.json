@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.47.0",
+      "date": "2026-12-07",
+      "title": "Une couleur par appli",
+      "items": [
+        "Chaque appli a sa couleur d’accent : vert prairie pour Troupeau, orange pour Facturation, bleu ciel pour Matériel…",
+        "L’accent marque le « + » et l’onglet actif : on voit tout de suite où l’on est.",
+        "Nouvelle page « Confidentialité et mentions légales » : vos données, vos droits, les cookies."
+      ]
+    },
+    {
       "version": "10.46.0",
       "date": "2026-12-07",
       "title": "Boutons plus clairs, sons et offres",

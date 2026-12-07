@@ -120,6 +120,29 @@ html[data-assistant-dock="hidden"]{--assistant-clearance:0px}
   --warning-soft:#211a0b;--danger-soft:#251311;--muted-text:#8a958d;
   --hero:#0f1f16;--hero-2:#16301f;--hero-ink:#c4ccc6;--warning-line:#3d2f12;--map-hatch-1:#161d18;--map-hatch-2:#131915
 }
+/* 10.47 : un accent par appli, complémentaire de sa couleur (2 couleurs d’ambiance : crème + couleur de l’appli ; 1 accent).
+   Champs et Réglages gardent l’ocre blé. Contrastes vérifiés : accent >= 3:1 sur la surface, texte posé dessus et --accent-text >= 4,5:1. */
+:root[data-app="troupeau"]{--accent:#5fa22f;--accent-hover:#6fbe37;--accent-soft:#e9f6df;--accent-text:#457722;--on-accent:#131d0c} /* vert prairie */
+:root[data-app="facturation"]{--accent:#e77123;--accent-hover:#ea8643;--accent-soft:#f9e8dc;--accent-text:#a54d12;--on-accent:#1d130c} /* orange */
+:root[data-app="materiel"]{--accent:#1f9cdb;--accent-hover:#3babe3;--accent-soft:#dceff9;--accent-text:#16709c;--on-accent:#0c171d} /* bleu ciel */
+:root[data-app="gestion"]{--accent:#bd890f;--accent-hover:#dea112;--accent-soft:#f9f0dc;--accent-text:#8e670b;--on-accent:#1d180c} /* or */
+:root[data-app="reglementaire"]{--accent:#29a38b;--accent-hover:#30c0a3;--accent-soft:#def7f2;--accent-text:#1f7a68;--on-accent:#0c1d19} /* menthe */
+:root[data-app="marches"]{--accent:#e76d5a;--accent-hover:#ec8879;--accent-soft:#f9e0dc;--accent-text:#bb301b;--on-accent:#1d0e0c} /* corail */
+:root[data-app="tp"]{--accent:#5e91e8;--accent-hover:#7ea6ed;--accent-soft:#dce7f9;--accent-text:#1d5ecd;--on-accent:#0c121d} /* bleu chantier */
+:root[data-app="troupeau"]:is(.theme-dark,[data-style="champ"]){--accent:#74c639;--accent-hover:#87ce55;--accent-soft:#263b16;--accent-text:#87ce55;--on-accent:#131d0c}
+:root[data-app="facturation"]:is(.theme-dark,[data-style="champ"]){--accent:#e66b19;--accent-hover:#e9803a;--accent-soft:#3b2516;--accent-text:#e9803a;--on-accent:#1d130c}
+:root[data-app="materiel"]:is(.theme-dark,[data-style="champ"]){--accent:#209fdf;--accent-hover:#3fade4;--accent-soft:#162f3b;--accent-text:#3fade4;--on-accent:#0c171d}
+:root[data-app="gestion"]:is(.theme-dark,[data-style="champ"]){--accent:#ecab13;--accent-hover:#efb734;--accent-soft:#3b3016;--accent-text:#efb734;--on-accent:#1d180c}
+:root[data-app="reglementaire"]:is(.theme-dark,[data-style="champ"]){--accent:#33ccad;--accent-hover:#50d3b9;--accent-soft:#163b34;--accent-text:#50d3b9;--on-accent:#0c1d19}
+:root[data-app="marches"]:is(.theme-dark,[data-style="champ"]){--accent:#e76955;--accent-hover:#eb8475;--accent-soft:#3b1b16;--accent-text:#eb8475;--on-accent:#1d0e0c}
+:root[data-app="tp"]:is(.theme-dark,[data-style="champ"]){--accent:#5e91e8;--accent-hover:#7ea6ed;--accent-soft:#16243b;--accent-text:#7ea6ed;--on-accent:#0c121d}
+:root.theme-night[data-app="troupeau"]{--accent:#608844;--accent-hover:#6c994d;--accent-soft:#182112;--accent-text:#6c994d;--on-accent:#0a0e06}
+:root.theme-night[data-app="facturation"]{--accent:#ae6a3d;--accent-hover:#be7646;--accent-soft:#211812;--accent-text:#be7646;--on-accent:#0e0906}
+:root.theme-night[data-app="materiel"]{--accent:#3e81a3;--accent-hover:#4590b5;--accent-soft:#121c21;--accent-text:#4590b5;--on-accent:#060c0e}
+:root.theme-night[data-app="gestion"]{--accent:#967831;--accent-hover:#a98737;--accent-soft:#211d12;--accent-text:#a98737;--on-accent:#0e0c06}
+:root.theme-night[data-app="reglementaire"]{--accent:#408779;--accent-hover:#489988;--accent-soft:#12211e;--accent-text:#489988;--on-accent:#060e0d}
+:root.theme-night[data-app="marches"]{--accent:#bd6051;--accent-hover:#c47164;--accent-soft:#211412;--accent-text:#c47164;--on-accent:#0e0706}
+:root.theme-night[data-app="tp"]{--accent:#557cbe;--accent-hover:#678ac5;--accent-soft:#121721;--accent-text:#678ac5;--on-accent:#06090e}
 /* Terroir épuré + (style A) : barre basse de 102 px, comme la maquette. */
 html[data-style="terroir"]{--nav-h:102px}
 }

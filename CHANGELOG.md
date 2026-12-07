@@ -1,5 +1,12 @@
 # Changelog
 
+## 10.47.0 · une couleur d’accent par appli, politique de confidentialité — 2026-12-07
+
+- Chaque appli a maintenant sa couleur d’accent, choisie pour trancher avec sa couleur propre : ocre blé (Champs, Réglages), vert prairie (Troupeau), orange (Facturation), bleu ciel (Matériel), or (Gestion), menthe (Réglementaire), corail (Marchés), bleu chantier (Travaux publics).
+- L’accent marque le « + » principal, le bouton « Nouveau » sur ordinateur et le repère sous l’onglet actif : on voit à chaque changement d’onglet où l’on est. Aussi en style Plein champ, en mode sombre et en cabine de nuit, avec des contrastes vérifiés.
+- Nouvelle page publique « Confidentialité et mentions légales » (confidentialite.html) : données traitées et pourquoi, services extérieurs, durées de conservation, cookies (aucun bandeau nécessaire : seul le stockage indispensable au fonctionnement est utilisé), droits RGPD et recours CNIL, paiement (rien n’est facturé), accessibilité, hébergeurs. Liée depuis l’inscription, les conditions d’utilisation et l’écran Confidentialité.
+- Le navigateur charge toujours les ressources en HTTPS, même si un lien en http se glissait dans l’application.
+
 ## 10.46.0 · boutons explicites, sons d’interface, offres et tarifs — 2026-12-07
 
 - Les boutons vagues (« Valider », « Confirmer », « Continuer », « Appliquer », « OK ») disent maintenant ce qu’ils font : « Enregistrer le contour », « Créer le travail », « Activer la localisation », « Filtrer les parcelles », « Utiliser ce prix »…
