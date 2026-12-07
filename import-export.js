@@ -17,7 +17,7 @@ async function checksumBlob(blob){
   const hash=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer());
   return [...new Uint8Array(hash)].map(v=>v.toString(16).padStart(2,'0')).join('');
 }
-console.info('[Parcelles] importeur',IMPORT_ENGINE_BUILD);
+// 10.45.3 : plus de console.info au chargement (console de production silencieuse) ; la version de l'importeur reste notée dans chaque import (engineBuild).
 
 export const FIELD_ALIASES={
   name:['NOM_PARCEL','NOM_PARCELLE','nom','name','parcelle','parcel','libelle','désignation','designation'],

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import fs from 'node:fs';
-import {FORUM_CATEGORIES, FORUM_LIMITS, CHARTER, CHARTER_VERSION, validateName, validatePost, topicDoc, replyDoc, reportDoc, categoryLabel, relativeTime} from './forum.js';
+import {FORUM_CATEGORIES, FORUM_LIMITS, FORUM_COOLDOWN_S, cooldownLeft, CHARTER, CHARTER_VERSION, validateName, validatePost, topicDoc, replyDoc, reportDoc, categoryLabel, relativeTime} from './forum.js';
 
 const rules = fs.readFileSync(new URL('./firestore.rules', import.meta.url), 'utf8');
 
@@ -62,4 +62,17 @@ test('10.45.2 : « Changer de pseudo » rouvre le formulaire pré-rempli', async
   assert.match(src,/data-fo="rename">Changer de pseudo/);
   assert.match(src,/if \(what === 'rename'\) return renderCharter\(profile\?\.name \|\| ''\);/);
   assert.match(src,/value="\$\{current\}"/);
+});
+
+test('10.45.3 anti-spam : délai entre deux messages, aligné sur firestore.rules et posé dans le même lot',()=>{
+  assert.equal(FORUM_COOLDOWN_S,30);
+  assert.equal(cooldownLeft(0,1000),0);
+  assert.equal(cooldownLeft(1000,1000),30);
+  assert.equal(cooldownLeft(1000,21000),10);
+  assert.equal(cooldownLeft(1000,31000),0);
+  const rules=fs.readFileSync(new URL('./firestore.rules',import.meta.url),'utf8');
+  assert.match(rules,new RegExp(`duration\\.value\\(${FORUM_COOLDOWN_S}, 's'\\)`));
+  assert.equal((rules.match(/&& forumThrottled\(\)/g)||[]).length,2,'sujet et réponse');
+  const src=fs.readFileSync(new URL('./forum-ui.js',import.meta.url),'utf8');
+  assert.match(src,/batch\.set\(db\(\)\.doc\(`forumThrottle\/\$\{user\(\)\.uid\}`\), \{lastPostAt: now\(\)\}\)/);
 });

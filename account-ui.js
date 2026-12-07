@@ -43,7 +43,10 @@ export function createAccountUI(ctx) {
     ctx.modal('Se connecter', 'Un compte permet la synchronisation multi-appareils.',
       '<form id="cloud-auth-form" class="form-grid"><label class="span-2">Email<input name="email" type="email" autocomplete="email" required></label>'
       + '<label class="span-2">Mot de passe<input name="password" type="password" autocomplete="current-password" minlength="8" required></label></form>'
-      + '<div class="notice info">Le premier compte d’une exploitation peut ensuite créer son espace cloud et inviter des collaborateurs.</div>',
+      + '<div class="notice info">Le premier compte d’une exploitation peut ensuite créer son espace cloud et inviter des collaborateurs.</div>'
+      + '<p class="muted">En créant un compte, vous acceptez les '
+      + '<a href="./cgu.html" target="_blank" rel="noopener">conditions d’utilisation</a>. '
+      + 'Un e-mail de confirmation est envoyé à l’adresse saisie.</p>',
       '<button class="button secondary" id="cloud-signup">Créer un compte</button><button class="button primary" id="cloud-login">Se connecter</button>',
       'small');
     const auth = async mode => {
@@ -51,6 +54,7 @@ export function createAccountUI(ctx) {
       if (!validateForm(f)) return;
       const v = Object.fromEntries(new FormData(f));
       await attempt(() => (mode === 'signup' ? sync.signUp(v.email, v.password) : sync.signIn(v.email, v.password)))();
+      if (mode === 'signup' && sync.verificationSent) ctx.toast('Compte créé : confirmez l’adresse avec le lien reçu par e-mail.', 'success');
     };
     $('#cloud-login').onclick = () => auth('login');
     $('#cloud-signup').onclick = () => auth('signup');

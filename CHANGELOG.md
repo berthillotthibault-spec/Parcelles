@@ -1,5 +1,14 @@
 # Changelog
 
+## 10.45.3 · sécurité du compte et du forum, pages publiques — 2026-12-07
+
+- Connexion : un seul message, « L’adresse ou le mot de passe ne correspond pas », que le compte existe ou non. On ne peut plus deviner les adresses inscrites.
+- Inscription : un e-mail de confirmation de l’adresse est envoyé. Le formulaire renvoie vers les nouvelles conditions d’utilisation.
+- Forum : 30 secondes au moins entre deux messages d’un même compte, imposées par les règles Firestore (à déployer avec cette version).
+- Nouvelles pages : conditions d’utilisation (cgu.html) et page « introuvable » (404.html).
+- Partage d’un lien vers Parcelles : aperçu avec image, titre et description dans les messageries et réseaux sociaux. Plan du site (sitemap.xml) pour les moteurs de recherche.
+- Console du navigateur silencieuse au démarrage. Dépendances de développement corrigées et suivies chaque mois par Dependabot.
+
 ## 10.45.2 · fiche RPG qui se laisse glisser, pseudo du forum modifiable — 2026-12-06
 
 - La carte se déplace aussi quand on fait glisser le doigt sur une fiche RPG, comme pour les fiches cadastre et bâtiment.

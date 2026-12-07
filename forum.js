@@ -10,6 +10,13 @@ export const FORUM_CATEGORIES = Object.freeze([
 ]);
 export const FORUM_LIMITS = Object.freeze({name: [2, 40], title: [5, 120], body: [1, 4000], reason: [1, 500]});
 export const CHARTER_VERSION = 1;
+/** 10.45.3 (anti-spam) : délai minimal entre deux messages d'un même compte, imposé par firestore.rules (forumThrottle). */
+export const FORUM_COOLDOWN_S = 30;
+/** Secondes à attendre avant le prochain message (0 : publication possible). */
+export function cooldownLeft(lastPostAtMs, nowMs = Date.now()) {
+  const last = Number(lastPostAtMs) || 0;
+  return last ? Math.max(0, Math.ceil((last + FORUM_COOLDOWN_S * 1000 - nowMs) / 1000)) : 0;
+}
 export const CHARTER = Object.freeze([
   'Respect : pas d’insulte, de propos discriminatoires ni d’attaque personnelle.',
   'Pas de données personnelles d’autrui (nom, adresse, téléphone, photo sans accord).',

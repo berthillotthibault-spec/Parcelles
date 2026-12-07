@@ -3,13 +3,13 @@
 // Chaque message passe par forum.js (longueurs, rubrique, coordonnées détectées) avant envoi ; l'affichage échappe
 // tout texte (safe-html.js) et garde les retours à la ligne par CSS (pre-wrap).
 import {html, raw} from './safe-html.js';
-import {FORUM_CATEGORIES, CHARTER, CHARTER_VERSION, validateName, validatePost, topicDoc, replyDoc, reportDoc, categoryLabel, relativeTime} from './forum.js';
+import {FORUM_CATEGORIES, CHARTER, CHARTER_VERSION, cooldownLeft, validateName, validatePost, topicDoc, replyDoc, reportDoc, categoryLabel, relativeTime} from './forum.js';
 
 const PAGE = 30;
 const PROFILE_KEY = uid => `forum-profile:${uid}`;
 
 export function createForumUI({store, toast, getSync, confirmAction = message => globalThis.confirm(message)}) {
-  let view = {name: 'list', category: '', topicId: ''}, moderator = null, profile = null, root = null;
+  let view = {name: 'list', category: '', topicId: ''}, moderator = null, profile = null, root = null, lastPostAt = 0;
   const sync = () => getSync?.() || null;
   const fs = () => globalThis.firebase?.firestore;
   const db = () => sync()?.db || null;
@@ -144,17 +144,26 @@ export function createForumUI({store, toast, getSync, confirmAction = message =>
       const check = validatePost(data, {reply: kind === 'reply'});
       if (!check.ok) return show(check.errors.join(' '));
       if (check.warnings.length && !confirmAction(`${check.warnings.join(' ')} Publier quand même ?`)) return;
+      const wait = cooldownLeft(lastPostAt);
+      if (wait) return show(`Patientez encore ${wait} s avant de publier un nouveau message.`);
       if (button) button.disabled = true;
       const author = {uid: user().uid, name: profile.name, now: now()};
+      // Anti-spam : le délai entre deux messages avance dans le même lot (firestore.rules, forumThrottle).
+      const batch = db().batch();
+      batch.set(db().doc(`forumThrottle/${user().uid}`), {lastPostAt: now()});
       if (kind === 'topic') {
-        const ref = await db().collection('forum').add(topicDoc({...check, category: data.category}, author));
+        const ref = db().collection('forum').doc();
+        batch.set(ref, topicDoc({...check, category: data.category}, author));
+        await batch.commit();
+        lastPostAt = Date.now();
         toast('Sujet publié.', 'success');
         view = {name: 'topic', category: view.category, topicId: ref.id};
       } else {
-        const topicRef = db().collection('forum').doc(form.dataset.id), batch = db().batch();
+        const topicRef = db().collection('forum').doc(form.dataset.id);
         batch.set(topicRef.collection('replies').doc(), replyDoc(check, author));
         batch.update(topicRef, {replyCount: fs().FieldValue.increment(1), lastReplyAt: now()});
         await batch.commit();
+        lastPostAt = Date.now();
         toast('Réponse publiée.', 'success');
       }
       await render(root);
@@ -198,7 +207,7 @@ export function createForumUI({store, toast, getSync, confirmAction = message =>
 /** Message lisible d'une erreur Firestore. */
 export function forumError(error) {
   const code = String(error?.code || '');
-  if (code.includes('permission-denied')) return 'Action refusée par le forum (droits ou message non conforme).';
+  if (code.includes('permission-denied')) return 'Action refusée par le forum (droits, message non conforme ou message trop rapproché du précédent : patientez 30 s).';
   if (code.includes('unavailable') || globalThis.navigator?.onLine === false) return 'Forum injoignable : vérifiez votre connexion.';
   if (code.includes('failed-precondition')) return 'Le forum se met en place (index en cours de création). Réessayez dans quelques minutes.';
   return error?.message || 'Erreur inconnue.';

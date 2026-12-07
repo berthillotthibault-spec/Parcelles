@@ -1,9 +1,11 @@
 // n° 126 : messages d'erreur humains (titre, cause probable, action) et rapport sans données métier.
 
+// 10.45.3 : message unique, la connexion ne dit pas si le compte existe.
+const SIGN_IN_REFUSED = ['Connexion refusée', 'L’adresse ou le mot de passe ne correspond pas.', 'Vérifiez la saisie ou utilisez « Mot de passe oublié ».'];
 const AUTH = {
-  'auth/invalid-credential': ['Connexion refusée', 'L’adresse ou le mot de passe ne correspond pas.', 'Vérifiez la saisie ou utilisez « Mot de passe oublié ».'],
-  'auth/wrong-password': ['Connexion refusée', 'Le mot de passe ne correspond pas.', 'Vérifiez la saisie ou utilisez « Mot de passe oublié ».'],
-  'auth/user-not-found': ['Compte introuvable', 'Aucun compte n’existe avec cette adresse.', 'Vérifiez l’adresse ou créez un compte.'],
+  'auth/invalid-credential': SIGN_IN_REFUSED,
+  'auth/wrong-password': SIGN_IN_REFUSED,
+  'auth/user-not-found': SIGN_IN_REFUSED,
   'auth/invalid-email': ['Adresse e-mail invalide', 'L’adresse saisie n’a pas le bon format.', 'Corrigez l’adresse (exemple : nom@exemple.fr).'],
   'auth/email-already-in-use': ['Adresse déjà utilisée', 'Un compte existe déjà avec cette adresse.', 'Connectez-vous plutôt que de créer un compte.'],
   'auth/weak-password': ['Mot de passe trop simple', 'Il faut au moins 6 caractères.', 'Choisissez un mot de passe plus long.'],

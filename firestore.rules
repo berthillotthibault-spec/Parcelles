@@ -358,6 +358,11 @@ service cloud.firestore {
     function onlyHiddenChanged() {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden']) && request.resource.data.hidden is bool;
     }
+    // 10.45.3 (anti-spam) : chaque sujet ou réponse avance, dans le même lot, forumThrottle/{uid}.lastPostAt à la
+    // date serveur ; ce document n'avance qu'après FORUM_COOLDOWN_S (30 s, forum.js) : pas de rafale de messages.
+    function forumThrottled() {
+      return getAfter(/databases/$(database)/documents/forumThrottle/$(request.auth.uid)).data.lastPostAt == request.time;
+    }
 
     match /forum/{topicId} {
       allow read: if forumReadable(resource.data);
@@ -373,7 +378,8 @@ service cloud.firestore {
         && request.resource.data.lastReplyAt == request.time
         && request.resource.data.replyCount == 0
         && request.resource.data.hidden == false
-        && request.resource.data.charter == 1;
+        && request.resource.data.charter == 1
+        && forumThrottled();
       allow update: if signedIn() && (
         (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replyCount', 'lastReplyAt'])
           && request.resource.data.replyCount == resource.data.replyCount + 1
@@ -394,6 +400,7 @@ service cloud.firestore {
           && forumText(request.resource.data.body, 1, 4000)
           && request.resource.data.createdAt == request.time
           && request.resource.data.hidden == false
+          && forumThrottled()
           && get(/databases/$(database)/documents/forum/$(topicId)).data.hidden == false
           && getAfter(/databases/$(database)/documents/forum/$(topicId)).data.replyCount
             == get(/databases/$(database)/documents/forum/$(topicId)).data.replyCount + 1;
@@ -413,6 +420,15 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
       allow read, delete: if isModerator();
       allow update: if false;
+    }
+
+    match /forumThrottle/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['lastPostAt'])
+        && request.resource.data.lastPostAt == request.time
+        && (resource == null || request.time > resource.data.lastPostAt + duration.value(30, 's'));
+      allow delete: if false;
     }
 
     match /forumModerators/{uid} {

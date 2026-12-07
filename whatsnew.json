@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "10.45.3",
+      "date": "2026-12-07",
+      "title": "Compte et forum mieux protégés",
+      "items": [
+        "Connexion : un seul message d’erreur, qui ne révèle pas si un compte existe.",
+        "Inscription : e-mail de confirmation et conditions d’utilisation consultables.",
+        "Forum : 30 secondes au moins entre deux messages, contre le spam.",
+        "Un lien vers Parcelles partagé s’affiche avec une image d’aperçu."
+      ]
+    },
+    {
       "version": "10.45.2",
       "date": "2026-12-06",
       "title": "Fiche RPG et pseudo du forum",
