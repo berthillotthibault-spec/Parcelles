@@ -1043,35 +1043,59 @@ function openPointCreator(){
 }
 
 // 10.49 : multi = pose en série (chaque toucher enregistre un point du même type, sans confirmation, jusqu’à « Terminer »).
-function startMapPointPlacement({id=null,draft=null,multi=false,count=0}={}){
+// 10.51.2 : placed = identifiants des points posés pendant la série (le même tableau d’un toucher au suivant), pour « Précédent ».
+function startMapPointPlacement({id=null,draft=null,multi=false,count=0,placed=[]}={}){
   if(id&&!store.get('points',id))return toast('Ce point n’est plus disponible.','error');
-  if(mapModes.current){mapModes.leave(()=>startMapPointPlacement({id,draft,multi,count}),{reason:'switch'});return;}
+  if(mapModes.current){mapModes.leave(()=>startMapPointPlacement({id,draft,multi,count,placed}),{reason:'switch'});return;}
+  $('#map-point-panel .point-undo')?.remove();
   closeModal();switchView('map');parcelMap.map?.closePopup();
   const panel=$('#map-point-panel'),series=multi&&!id&&draft;
   const started=parcelMap.startPointPlacement(coords=>{
     panel.classList.add('hidden');mapModes.release('point');
-    if(series){const n=count+1,nearest=nearestParcel(coords,state()),nom=draft.nom?`${draft.nom} ${n}`:'';
-      store.upsert('points',{...draft,nom,...coords,parcelId:nearest?.distance<100?nearest.parcel.id:null,source:'local'},{label:`Point ajouté : ${nom||draft.type}`}).then(saved=>{
-        toast(`${n} point${n>1?'s':''} placé${n>1?'s':''}.`,'success',{label:'Annuler',run:()=>store.remove('points',saved.id).then(()=>toast('Dernier point retiré.','info'))});
+    if(series){hapticTick('tick',{enabled:state().preferences.nativeHaptics!==false});const n=count+1,nearest=nearestParcel(coords,state()),nom=draft.nom?`${draft.nom} ${n}`:'';
+      store.upsert('points',{...draft,nom,...coords,parcelId:nearest?.distance<100?nearest.parcel.id:null,source:'local'},{label:`Point ajouté : ${nom||draft.type}`}).then(saved=>{parcelMap.flashPoint(saved.id);placed.push(saved.id);
+        const undo=$('#map-point-panel .point-undo');if(undo)undo.disabled=false;
       },error=>toast(error.message,'error'));
-      startMapPointPlacement({draft,multi:true,count:n});return;}
-    const point=id?store.get('points',id):draft;
-    if(!point)return toast('Ce point n’est plus disponible.','error');
-    modal(id?'Déplacer le point':'Confirmer le point',point.nom||point.name||point.type||'Point',`<p>Utiliser cet emplacement ?</p><p>${coords.latitude.toFixed(6)}, ${coords.longitude.toFixed(6)}</p><p class="form-note">${id?'Le nom, les notes et la parcelle associée sont conservés.':'Le point sera enregistré après confirmation.'}</p>`,`<button class="button secondary" data-action="close-modal">Annuler</button><button class="button secondary" id="choose-point-again">Rechoisir</button><button class="button primary" id="confirm-point-position">Placer le point ici</button>`,'small');
-    const chooseAgain=$('#choose-point-again');chooseAgain.onclick=()=>startMapPointPlacement({id,draft});
-    const button=$('#confirm-point-position');button.onclick=async()=>{
-      if(button.disabled)return;button.disabled=true;chooseAgain.disabled=true;
-      try{
-        let saved;
-        if(id)saved=await (await lazy.load('mapRecords')).updateMapPoint(store,id,coords);
-        else{const nearest=nearestParcel(coords,state());saved=await store.upsert('points',{...draft,...coords,parcelId:nearest?.distance<100?nearest.parcel.id:null,source:'local'},{label:`Point ajouté : ${draft.nom||draft.type}`});}
-        if(button.isConnected){closeModal();parcelMap.focusPoint(saved.id);}savedToast(id?'Point déplacé.':'Point enregistré.');
-      }catch(error){toast(error.message,'error');button.disabled=false;chooseAgain.disabled=false;}
-    };
-  },{onCancel:()=>{panel.classList.add('hidden');mapModes.release('point');}});
-  if(started){mapModes.enter('point',{cleanup:()=>{parcelMap.cancelPointPlacement(false);panel.classList.add('hidden');}});$('#point-placement-title').textContent=id?'Déplacer le point':series?(count?`${count} point${count>1?'s':''} placé${count>1?'s':''} · ${draft.type||'Point'}`:`Placer des points · ${draft.type||'Point'}`):'Placer un point';const hint=panel.querySelector('small'),done=panel.querySelector('[data-action="cancel-map-point"]');if(hint)hint.textContent=series?'Touchez la carte pour chaque point, puis « Terminer ».':'Touchez le nouvel emplacement sur la carte, puis confirmez.';if(done){done.textContent=series&&count?'Terminer':'Annuler';done.classList.toggle('primary',Boolean(series&&count));done.classList.toggle('secondary',!(series&&count));}panel.classList.remove('hidden');}
+      startMapPointPlacement({draft,multi:true,count:n,placed});return;}
+    confirmPointOnMap({id,draft,coords});
+  },{onCancel:()=>{panel.classList.add('hidden');panel.querySelector('.point-undo')?.remove();mapModes.release('point');}});
+  if(started){mapModes.enter('point',{cleanup:()=>{parcelMap.cancelPointPlacement(false);panel.classList.add('hidden');panel.querySelector('.point-undo')?.remove();}});$('#point-placement-title').textContent=id?'Déplacer le point':series?(count?`${count} point${count>1?'s':''} placé${count>1?'s':''} · ${draft.type||'Point'}`:`Placer des points · ${draft.type||'Point'}`):'Placer un point';const hint=panel.querySelector('small'),done=panel.querySelector('[data-action="cancel-map-point"]');if(hint)hint.textContent=series?'Touchez la carte pour chaque point, puis « Terminer ».':'Touchez le nouvel emplacement sur la carte, puis confirmez.';if(done){done.textContent=series&&count?'Terminer':'Annuler';done.classList.toggle('primary',Boolean(series&&count));done.classList.toggle('secondary',!(series&&count));}
+    // 10.51.2 : « Précédent » retire le dernier point posé de la série, autant de fois qu’il y a de points.
+    if(series&&count&&done){const undo=document.createElement('button');undo.type='button';undo.className='button secondary point-undo';undo.textContent='Précédent';undo.disabled=!placed.length;
+      undo.onclick=async()=>{const last=placed.pop();if(!last)return;undo.disabled=true;try{await store.remove('points',last);hapticTick('tick',{enabled:state().preferences.nativeHaptics!==false});toast(count>1?`Point ${count} retiré.`:'Point retiré.','info');mapModes.exit({name:'point',force:true});startMapPointPlacement({draft,multi:true,count:count-1,placed});}catch(error){placed.push(last);undo.disabled=false;toast(error.message,'error');}};
+      done.before(undo);}
+    panel.classList.remove('hidden');}
 }
 
+// 10.51.2 (phase 4) : confirmation sur la carte, sans fenêtre qui l'assombrit. Une épingle marque l'endroit touché ;
+// elle se fait glisser, ou un nouveau toucher la déplace (d’où pas de « Rechoisir »). Le panneau propose Annuler et Placer le point ici.
+function confirmPointOnMap({id=null,draft=null,coords}){
+  const point=id?store.get('points',id):draft;
+  if(!point)return toast('Ce point n’est plus disponible.','error');
+  const panel=$('#map-point-panel'),label=point.nom||point.name||point.type||'Point',vibrate=()=>hapticTick('tick',{enabled:state().preferences.nativeHaptics!==false});
+  let chosen=coords,busy=false;
+  const close=()=>{parcelMap.clearPendingPoint();panel.classList.remove('is-confirm');panel.querySelector('.point-confirm-actions')?.remove();panel.classList.add('hidden');};
+  if(!parcelMap.showPendingPoint(coords,{label,onMove:next=>{chosen=next;vibrate();}}))return;
+  vibrate();
+  mapModes.enter('point',{cleanup:close});
+  $('#point-placement-title').textContent=id?`Déplacer « ${label} » ici ?`:`Placer « ${label} » ici ?`;
+  const hint=panel.querySelector('small');if(hint)hint.textContent='Faites glisser l’épingle ou touchez la carte pour ajuster, puis confirmez.';
+  const actions=document.createElement('div');actions.className='point-confirm-actions';
+  actions.innerHTML='<button type="button" class="button secondary" data-pc="cancel">Annuler</button><button type="button" class="button primary" data-pc="ok">Placer le point ici</button>';
+  panel.append(actions);panel.classList.add('is-confirm');panel.classList.remove('hidden');
+  requestAnimationFrame(()=>parcelMap.revealPendingPoint(panel.getBoundingClientRect()));
+  actions.addEventListener('click',async event=>{
+    const what=event.target.closest('[data-pc]')?.dataset.pc;if(!what||busy)return;
+    if(what==='cancel'){mapModes.exit({name:'point',force:true});return;}
+    busy=true;actions.querySelectorAll('button').forEach(b=>{b.disabled=true;});
+    try{
+      let saved;
+      if(id)saved=await (await lazy.load('mapRecords')).updateMapPoint(store,id,chosen);
+      else{const nearest=nearestParcel(chosen,state());saved=await store.upsert('points',{...draft,...chosen,parcelId:nearest?.distance<100?nearest.parcel.id:null,source:'local'},{label:`Point ajouté : ${draft.nom||draft.type}`});}
+      mapModes.exit({name:'point',force:true});parcelMap.flashPoint(saved.id);savedToast(id?'Point déplacé.':'Point enregistré.');
+    }catch(error){toast(error.message,'error');busy=false;actions.querySelectorAll('button').forEach(b=>{b.disabled=false;});}
+  });
+}
 function openMapPointEditor(id){
   const point=store.get('points',id);if(!point)return toast('Ce point n’est plus disponible.','error');
   parcelMap.cancelPointPlacement();parcelMap.map?.closePopup();

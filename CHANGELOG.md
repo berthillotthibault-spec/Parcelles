@@ -1,5 +1,13 @@
 # Changelog
 
+## 10.51.2 · voir son repère avant de le placer (phase 4) — 2026-12-08
+
+- Placer ou déplacer un repère : après le toucher, un repère provisoire (même dessin que le repère enregistré, avec un halo qui pulse) marque l’endroit choisi. Avant, une fenêtre assombrissait la carte et ne montrait que des coordonnées.
+- Confirmation dans le panneau de la carte (Annuler, Placer le point ici ; plus de « Rechoisir » ni de second « Annuler »), carte visible : le repère se fait glisser au doigt, ou un nouveau toucher le déplace ; la carte se recadre pour qu’il ne soit caché ni par la barre du haut ni par le panneau. Quitter la carte ou changer d’outil retire le repère provisoire.
+- Le point est enregistré à la position ajustée, sans déplacer la carte ; il apparaît avec un court effet (sauf mouvement réduit) et une vibration. Même effet et même vibration à chaque point en pose en série.
+- Pose en série : bouton « Précédent » à côté de « Terminer », qui retire le dernier point posé, puis le précédent, jusqu’au premier ; la pose continue ensuite normalement. Il remplace le « Annuler » du message de chaque point.
+- Vérifié dans Chromium (thème sombre) : toucher, glisser (60 px), nouveau toucher, Placer, Annuler, série de 3 points puis 3 × Précédent et reprise, Terminer, changement d’onglet ; aucune erreur de page.
+
 ## 10.51.1 · repères lisibles, partage d’un point, vibrations — 2026-12-08
 
 - Fiches de la carte (repères, parcelles, RPG) aux couleurs du thème : en sombre et en Cabine de nuit, la fiche restait blanche et « Modifier » / « Déplacer » étaient blanc sur blanc. Fond, texte, croix et boutons suivent maintenant les jetons ; « Supprimer » en contour rouge. Vérifié avec la sonde CVDS en clair, sombre et Cabine de nuit : aucun défaut de contraste.

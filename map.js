@@ -284,7 +284,7 @@ export class ParcelMap{
 
   // Leaflet's native popup click handler stops propagation. Unbinding during a
   // map tool keeps parcel/RPG/point clicks available to the placement handler.
-  mapToolActive(){return Boolean(this.pointPlacementHandler||this.polygonDraw||this.measure||this.editing);}
+  mapToolActive(){return Boolean(this.pointPlacementHandler||this.pendingPoint||this.polygonDraw||this.measure||this.editing);}
   suspendPopups(layer){
     const visit=item=>{const popup=item.getPopup?.();if(popup){this.suspendedPopups.set(item,popup);item.unbindPopup();}item.eachLayer?.(visit);};
     if(layer)visit(layer);else for(const group of Object.values(this.layers))if(group)visit(group);
@@ -548,6 +548,43 @@ export class ParcelMap{
     this.cancelPointPlacement();this.cancelPolygonDrawing();this.cancelMeasurement();this.map.closePopup();
     this.pointPlacementCancel=onCancel;this.pointPlacementHandler=event=>{this.cancelPointPlacement(false);callback?.({latitude:event.latlng.lat,longitude:event.latlng.lng});};
     this.suspendPopups();this.map.on('click',this.pointPlacementHandler);this.map.getContainer().classList.add('is-point-placement');return true;
+  }
+  // 10.51.2 (phase 4) : épingle provisoire à l'endroit touché, avant « Placer le point ici ». Elle se fait glisser au doigt,
+  // et un nouveau toucher sur la carte la déplace ; onMove reçoit la position. Fiches des parcelles suspendues pendant ce temps.
+  showPendingPoint({latitude,longitude},{label='Point',onMove=null}={}){
+    this.init();if(!this.map)return null;this.clearPendingPoint();
+    // Même dessin que le repère enregistré (disque #824510, bord blanc de 3 px, rayon 11) ; un halo qui pulse le signale.
+    const icon=L.divIcon({className:'pending-pin-icon',iconSize:[56,56],iconAnchor:[28,28],
+      html:`<span class="pending-pin" role="img" aria-label="${escapeHtml(label)} : emplacement choisi"><span class="pending-pin-pulse" aria-hidden="true"></span><span class="pending-pin-dot" aria-hidden="true"></span></span>`});
+    const marker=L.marker([latitude,longitude],{icon,draggable:true,autoPan:true,keyboard:false,zIndexOffset:1000,title:`${label} : faites glisser pour ajuster`}).addTo(this.map);
+    const moved=()=>{const ll=marker.getLatLng();onMove?.({latitude:ll.lat,longitude:ll.lng});};
+    marker.on('dragend',moved);
+    if(!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches)marker.getElement?.()?.querySelector('.pending-pin-pulse')?.animate?.([{transform:'scale(.6)',opacity:.9},{transform:'scale(2)',opacity:0}],{duration:1400,iterations:Infinity,easing:'ease-out'});
+    this.pendingPointClick=event=>{marker.setLatLng(event.latlng);moved();};
+    this.map.on('click',this.pendingPointClick);this.suspendPopups();this.map.closePopup();this.map.getContainer().classList.add('is-point-placement');
+    this.pendingPoint=marker;return marker;
+  }
+  clearPendingPoint(){
+    if(!this.pendingPoint)return;this.pendingPoint.remove();this.pendingPoint=null;
+    if(this.pendingPointClick)this.map?.off('click',this.pendingPointClick);this.pendingPointClick=null;
+    if(!this.pointPlacementHandler){this.map?.getContainer()?.classList.remove('is-point-placement');this.restorePopups();}
+  }
+  // Apparition d'un repère qui vient d'être enregistré : son disque grossit puis revient à sa taille (sauf mouvement réduit).
+  // Le marqueur est recréé au rendu qui suit l'enregistrement : on l'attend quelques images.
+  flashPoint(id,tries=0){
+    const marker=this.pointMarkers?.get(String(id));
+    if(!marker){if(tries<30)requestAnimationFrame(()=>this.flashPoint(id,tries+1));return;}
+    if(globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches||!marker.setRadius)return;
+    const start=performance.now(),step=now=>{const k=Math.min(1,(now-start)/450);marker.setRadius(11+13*(1-k)*(1-k));if(k<1)requestAnimationFrame(step);};
+    requestAnimationFrame(step);
+  }
+  // Recadre l'épingle dans la partie visible de la carte : hors de la barre du haut et du panneau de confirmation
+  // (panel : son rectangle à l'écran, en haut sur téléphone, en bas en paysage).
+  revealPendingPoint(panel=null){
+    if(!this.pendingPoint||!this.map)return;const box=this.map.getContainer().getBoundingClientRect(),bar=document.querySelector('.map-topbar')?.getBoundingClientRect?.();
+    let top=Math.max(90,bar?bar.bottom-box.top+70:90),bottom=40;
+    if(panel&&panel.height){if(panel.top+panel.height/2<box.top+box.height/2)top=Math.max(top,panel.bottom-box.top+70);else bottom=Math.max(bottom,box.bottom-panel.top+40);}
+    this.map.panInside(this.pendingPoint.getLatLng(),{paddingTopLeft:[48,top],paddingBottomRight:[48,bottom]});
   }
   cancelPointPlacement(notify=true){
     const onCancel=this.pointPlacementCancel,wasActive=Boolean(this.pointPlacementHandler);if(this.pointPlacementHandler)this.map?.off('click',this.pointPlacementHandler);

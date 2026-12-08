@@ -91,4 +91,15 @@ html[data-look="epure"] .map-popup-actions{grid-template-columns:repeat(2,minmax
 html[data-look="epure"] .map-popup-actions button{min-height:44px;padding:8px 10px;font-size:15px;white-space:nowrap;border:1px solid var(--border-strong,var(--border-subtle));background:var(--surface-secondary);color:var(--text-primary)}
 html[data-look="epure"] .map-popup-actions button.is-primary{grid-column:1/-1;border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
 html[data-look="epure"] .map-popup-actions button.danger{grid-column:1/-1;border-color:var(--danger);background:transparent;color:var(--danger)}
+
+/* 10.51.2 (phase 4) : épingle provisoire avant « Placer le point ici » (map.js showPendingPoint) et panneau de confirmation. */
+html[data-look="epure"] .pending-pin-icon{background:none;border:0}
+html[data-look="epure"] .pending-pin{position:relative;display:grid;place-items:center;width:56px;height:56px;cursor:grab;touch-action:none}
+html[data-look="epure"] .pending-pin-dot{position:relative;width:19px;height:19px;border-radius:50%;background:#824510;border:3px solid #fff;box-sizing:content-box;box-shadow:0 1px 4px rgba(0,0,0,.45)}
+html[data-look="epure"] .pending-pin-pulse{position:absolute;inset:8px;border-radius:50%;background:color-mix(in srgb,#824510 45%,transparent);border:2px solid #fff;opacity:.5}
+html[data-look="epure"] .leaflet-dragging .pending-pin{cursor:grabbing}
+html[data-look="epure"] #map-point-panel.is-confirm>[data-action="cancel-map-point"]{display:none}
+html[data-look="epure"] .point-confirm-actions{flex:1 1 100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:8px}
+html[data-look="epure"] .point-confirm-actions .button{min-height:50px}
+html[data-look="epure"] #map-point-panel .point-undo:disabled{opacity:.5}
 }

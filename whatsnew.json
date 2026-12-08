@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.51.2",
+      "date": "2026-12-08",
+      "title": "Voir son repère avant de le placer",
+      "items": [
+        "Après un toucher sur la carte, le repère apparaît à l’endroit choisi, avec un halo, avant « Placer le point ici ».",
+        "Faites-le glisser du doigt ou touchez ailleurs pour l’ajuster ; la carte n’est plus assombrie pendant la confirmation.",
+        "En pose en série, « Précédent » retire le dernier point posé, puis le précédent, autant de fois que nécessaire."
+      ]
+    },
+    {
       "version": "10.51.1",
       "date": "2026-12-08",
       "title": "Repères lisibles, partage d’un point, vibrations",
