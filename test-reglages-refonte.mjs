@@ -56,7 +56,8 @@ test('HTML : lignes en boutons data-action, bloc replié en details, texte écha
 
 test('style : Terroir épuré + d’abord, sélection par défaut et Plein champ', () => {
   const def = styleChoices(undefined);
-  assert.deepEqual(def.map(s => s.value), ['terroir', 'champ']);
+  assert.deepEqual(def.map(s => s.value), ['terroir', 'champ', 'epure']);
+  assert.equal(styleChoices('epure')[2].checked, true);
   assert.equal(def[0].checked, true);
   assert.equal(styleChoices('champ')[1].checked, true);
   assert.equal(styleChoices('inconnu')[0].checked, true);
@@ -78,6 +79,8 @@ test('confort : réglage distinct du style, état lisible', () => {
 test('libellé du style courant', () => {
   assert.equal(styleLabel('champ'), 'Plein champ');
   assert.equal(styleLabel(undefined), 'Terroir épuré +');
+  assert.equal(styleLabel('epure'), 'Épuré');
+  assert.equal(themeOptions('epure', 'light').some(o => o.disabled), false, 'Épuré accepte tous les thèmes');
 });
 
 test('Paramètres : style visuel en tête (Terroir épuré + puis Plein champ), sans select ni onchange en ligne', () => {
@@ -90,7 +93,7 @@ test('Paramètres : style visuel en tête (Terroir épuré + puis Plein champ), 
 
 test('Paramètres : l’enregistrement lit toujours visualStyle et theme', () => {
   const src = fs.readFileSync(new URL('./settings-ui.js', import.meta.url), 'utf8');
-  assert.ok(src.includes("visualStyle:(f.elements?.visualStyle?.value??v.visualStyle)==='champ'?'champ':'terroir'"));
+  assert.ok(src.includes("visualStyle:normalizeVisualStyle(f.elements?.visualStyle?.value??v.visualStyle)"));
   assert.ok(src.includes("theme:f.elements?.theme?.value??v.theme"));
 });
 

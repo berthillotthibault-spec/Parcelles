@@ -1,0 +1,39 @@
+/* Style « Épuré » (10.48) : règle 60/30/10 et principes Apple, appliqués à toutes les applis.
+   60 % : fond parchemin et cartes blanches · 30 % : noir (texte, blocs, éléments actifs)
+   · 10 % : l'accent de l'appli (--accent, tokens.css), réservé au bouton d'action, au « + » et aux mises en avant.
+   Mises en page : celles de Terroir (<html data-style="terroir">) ; ce style ne change que l'apparence (<html data-look="epure">).
+   Police système (SF Pro sur iPhone et Mac), corps à 17 px, titres en 600 avec approche serrée, boutons en pilule,
+   aucune ombre sur les cartes (filet de 1 px), barres floutées. Couche overrides : l'emporte sur design-v3.css.
+   Les jetons sont dans tokens.css ; la Cabine de nuit garde les siens et les accents des applis ne sont pas redéfinis. */
+@layer overrides{
+/* Jetons (couleurs, polices, tailles, rayons) : tokens.css, bloc « Épuré ». */
+/* Texte : corps à 17 px, légère approche négative (SF Pro Text). */
+html[data-look="epure"] body{font-size:17px;letter-spacing:-.016em;font-family:var(--font-sans)}
+html[data-look="epure"] :is(input,select,textarea,button){font-family:var(--font-sans)}
+/* Titres et grands chiffres : 600 et approche serrée (tous les sélecteurs qui employaient la police serif). */
+html[data-look="epure"] :is(.bd-h3,.bd-doc-total,.bd-view-lines .is-section,.bd-number,.bh-title,.serif,.view-heading h1,.page-title,.today-welcome h1,.detail-hero h1,.category-hero h1,.preview-stat strong,.summary-card strong,.weather-card .weather-temp,.today-summary .summary-card strong,.grazing-days,#map-measure-panel #measure-value,.cost-card header strong,.story-head h2,.ft-where strong,.quick-parcel-name,.soil-verdict strong,.day-route-step h3,.query-figure strong,.query-figure.is-text,.week-range,.week-col-head b,.chart-total,.why-button,.why-head h2,.qw-title,.qw-field .qw-dose-value input,.ws-a .ws-sentence,.home-animals-n,.herd-page .view-heading h1,.herd-badge b,.herd-date b,#view-parcels .parcel-row .row-surface b,#work-title,.app-header .brand-copy strong,.detail-next h2,.style-card-title,.bh-suivi-head .bh-lead strong,.bh-kpi-value,.bd-sec legend,.bd-h,.gr-big,.herd-action b,.herd-h,.herd-metric b,.mat-title,.boot-identity h1,.pricing-amount,.reglages-farm-title,.reglages-affichage .style-card-title,.map-sheet-head h2,:root){font-family:var(--font-serif);font-weight:600;letter-spacing:-.022em}
+html[data-look="epure"] :is(.view-heading h1,.page-title){font-size:var(--fs-h1);line-height:1.07}
+html[data-look="epure"] .eyebrow{letter-spacing:.02em}
+html[data-look="epure"] #map .leaflet-tooltip.parcel-label,html[data-look="epure"] .map-wind,html[data-look="epure"] #map .leaflet-tooltip.parcel-hover,html[data-look="epure"] .parcel-hover-card button{font-family:var(--font-sans)}
+
+/* Boutons : pilules ; l'action principale a la couleur de l'appli (design-v3.css, tous styles), le reste reste noir et blanc. */
+html[data-look="epure"] :is(.button,.small-button){border-radius:9999px}
+html[data-look="epure"] .button.primary:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
+html[data-look="epure"] .button.secondary{border-color:var(--border-strong);background:var(--surface);color:var(--text-primary)}
+html[data-look="epure"] :is(.button,.small-button,.nav-plus,.choice-chip,.filter-chip):active{transform:scale(var(--press-scale))}
+@media (prefers-reduced-motion:reduce){ html[data-look="epure"] :is(.button,.small-button,.nav-plus,.choice-chip,.filter-chip):active{transform:none} }
+
+/* Barres : verre dépoli (fond à 80 %, saturate + blur), filet de 1 px, aucune ombre. */
+html[data-look="epure"] .app-header{background:color-mix(in srgb,var(--bg) 80%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px)}
+html[data-look="epure"] .primary-nav{background:color-mix(in srgb,var(--surface) 80%,transparent);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:1px solid var(--border-subtle);box-shadow:none}
+html[data-look="epure"] .primary-nav .nav-item.is-active{color:var(--brand)}
+/* Onglet actif des applis sur ordinateur : fond neutre (le texte est déjà noir, design-v3.css), repère à la couleur de l'appli. */
+html[data-look="epure"] .app-desktop-nav .nav-item.is-active{background:var(--brand-soft)}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){ html[data-look="epure"] .app-header{background:var(--bg)} html[data-look="epure"] .primary-nav{background:var(--surface)} }
+
+/* Astuces : fond neutre, sans le filet sombre que donnait le mélange avec --brand (noir dans ce style). */
+html[data-look="epure"] .help-tip{background:var(--brand-soft);border-color:transparent}
+
+/* Cartes : filet de 1 px, pas d'ombre (l'ombre ne sert qu'à ce qui flotte : menus, fenêtres, contrôles de carte). */
+html[data-look="epure"] :is(.panel,.summary-card,.cost-card,.style-card,.settings-hub-section,.list-card){box-shadow:none}
+}

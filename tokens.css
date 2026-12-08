@@ -53,7 +53,7 @@
 /* Palette fixe (n° 153) : couleurs naguère codées en dur dans plusieurs feuilles, mêmes valeurs en clair et en sombre.
    Pour une couleur qui doit changer en mode sombre, utiliser un jeton sémantique (--surface, --brand…). */
 :root{
-  --c-white:#fff;--c-black:#000;--c-brand:#286a4a;--c-brand-deep:#17663f;--c-mint:#8fd1a8;--c-forest:#10261a;
+  --c-white:#fff;--c-black:#000;--c-app-ink:#111;--c-brand:#286a4a;--c-brand-deep:#17663f;--c-mint:#8fd1a8;--c-forest:#10261a;
   --c-ink:#1d2420;--c-sand:#c9c4b9;--c-sand-light:#e4dfd3;--c-chip:#e3dfd7;--c-mist:#edf1ee;--c-amber:#8a5a12;
   --c-umber:#5f4a22;--c-salmon:#f2b8a8;--c-lilac:#b79be0;--c-violet:#8056b3;--c-blue:#2f82b0;--c-green:#2f8054;
   /* n° 153 (jetons de couleur, suite) : couleurs codées en dur en double hors de tokens.css, mêmes valeurs dans tous les thèmes
@@ -120,29 +120,80 @@ html[data-assistant-dock="hidden"]{--assistant-clearance:0px}
   --warning-soft:#211a0b;--danger-soft:#251311;--muted-text:#8a958d;
   --hero:#0f1f16;--hero-2:#16301f;--hero-ink:#c4ccc6;--warning-line:#3d2f12;--map-hatch-1:#161d18;--map-hatch-2:#131915
 }
-/* 10.47 : un accent par appli, complémentaire de sa couleur (2 couleurs d’ambiance : crème + couleur de l’appli ; 1 accent).
-   Champs et Réglages gardent l’ocre blé. Contrastes vérifiés : accent >= 3:1 sur la surface, texte posé dessus et --accent-text >= 4,5:1. */
-:root[data-app="troupeau"]{--accent:#5fa22f;--accent-hover:#6fbe37;--accent-soft:#e9f6df;--accent-text:#457722;--on-accent:#131d0c} /* vert prairie */
-:root[data-app="facturation"]{--accent:#e77123;--accent-hover:#ea8643;--accent-soft:#f9e8dc;--accent-text:#a54d12;--on-accent:#1d130c} /* orange */
-:root[data-app="materiel"]{--accent:#1f9cdb;--accent-hover:#3babe3;--accent-soft:#dceff9;--accent-text:#16709c;--on-accent:#0c171d} /* bleu ciel */
-:root[data-app="gestion"]{--accent:#bd890f;--accent-hover:#dea112;--accent-soft:#f9f0dc;--accent-text:#8e670b;--on-accent:#1d180c} /* or */
-:root[data-app="reglementaire"]{--accent:#29a38b;--accent-hover:#30c0a3;--accent-soft:#def7f2;--accent-text:#1f7a68;--on-accent:#0c1d19} /* menthe */
-:root[data-app="marches"]{--accent:#e76d5a;--accent-hover:#ec8879;--accent-soft:#f9e0dc;--accent-text:#bb301b;--on-accent:#1d0e0c} /* corail */
-:root[data-app="tp"]{--accent:#5e91e8;--accent-hover:#7ea6ed;--accent-soft:#dce7f9;--accent-text:#1d5ecd;--on-accent:#0c121d} /* bleu chantier */
-:root[data-app="troupeau"]:is(.theme-dark,[data-style="champ"]){--accent:#74c639;--accent-hover:#87ce55;--accent-soft:#263b16;--accent-text:#87ce55;--on-accent:#131d0c}
-:root[data-app="facturation"]:is(.theme-dark,[data-style="champ"]){--accent:#e66b19;--accent-hover:#e9803a;--accent-soft:#3b2516;--accent-text:#e9803a;--on-accent:#1d130c}
-:root[data-app="materiel"]:is(.theme-dark,[data-style="champ"]){--accent:#209fdf;--accent-hover:#3fade4;--accent-soft:#162f3b;--accent-text:#3fade4;--on-accent:#0c171d}
-:root[data-app="gestion"]:is(.theme-dark,[data-style="champ"]){--accent:#ecab13;--accent-hover:#efb734;--accent-soft:#3b3016;--accent-text:#efb734;--on-accent:#1d180c}
-:root[data-app="reglementaire"]:is(.theme-dark,[data-style="champ"]){--accent:#33ccad;--accent-hover:#50d3b9;--accent-soft:#163b34;--accent-text:#50d3b9;--on-accent:#0c1d19}
-:root[data-app="marches"]:is(.theme-dark,[data-style="champ"]){--accent:#e76955;--accent-hover:#eb8475;--accent-soft:#3b1b16;--accent-text:#eb8475;--on-accent:#1d0e0c}
-:root[data-app="tp"]:is(.theme-dark,[data-style="champ"]){--accent:#5e91e8;--accent-hover:#7ea6ed;--accent-soft:#16243b;--accent-text:#7ea6ed;--on-accent:#0c121d}
-:root.theme-night[data-app="troupeau"]{--accent:#608844;--accent-hover:#6c994d;--accent-soft:#182112;--accent-text:#6c994d;--on-accent:#0a0e06}
-:root.theme-night[data-app="facturation"]{--accent:#ae6a3d;--accent-hover:#be7646;--accent-soft:#211812;--accent-text:#be7646;--on-accent:#0e0906}
-:root.theme-night[data-app="materiel"]{--accent:#3e81a3;--accent-hover:#4590b5;--accent-soft:#121c21;--accent-text:#4590b5;--on-accent:#060c0e}
-:root.theme-night[data-app="gestion"]{--accent:#967831;--accent-hover:#a98737;--accent-soft:#211d12;--accent-text:#a98737;--on-accent:#0e0c06}
-:root.theme-night[data-app="reglementaire"]{--accent:#408779;--accent-hover:#489988;--accent-soft:#12211e;--accent-text:#489988;--on-accent:#060e0d}
-:root.theme-night[data-app="marches"]{--accent:#bd6051;--accent-hover:#c47164;--accent-soft:#211412;--accent-text:#c47164;--on-accent:#0e0706}
-:root.theme-night[data-app="tp"]{--accent:#557cbe;--accent-hover:#678ac5;--accent-soft:#121721;--accent-text:#678ac5;--on-accent:#06090e}
+/* 10.48.1 : la couleur de chaque appli EST son accent (icône de l’appli, « + », boutons d’action, repère d’onglet) :
+   une couleur vive par appli, identique en clair et en sombre (atténuée en Cabine de nuit), même valeur que `color` dans apps.js
+   (test-theme.mjs le vérifie). Texte et icônes posés dessus : --on-accent, presque noir (contraste ≥ 6:1, ≥ 4,5:1 la nuit).
+   --accent-text (accent en texte) ≥ 4,5:1 sur toutes les surfaces du thème. Champs vaut aussi par défaut (sans data-app). */
+:root:is([data-app="champs"],:not([data-app])){--accent:#34c759;--accent-hover:#52cf72;--accent-soft:#dff6e4;--accent-text:#217d38;--on-accent:#111111}
+:root:is([data-app="champs"],:not([data-app])):is(.theme-dark,[data-style="champ"]){--accent-hover:#52cf72;--accent-soft:#22422c;--accent-text:#34c759}
+:root.theme-night:is([data-app="champs"],:not([data-app])){--accent:#338749;--accent-hover:#439158;--accent-soft:#15291b;--accent-text:#418f56;--on-accent:#050505}
+:root[data-app="troupeau"]{--accent:#ff9f0a;--accent-hover:#ffad2f;--accent-soft:#fff0d8;--accent-text:#995f06;--on-accent:#111111}
+:root[data-app="troupeau"]:is(.theme-dark,[data-style="champ"]){--accent-hover:#ffad2f;--accent-soft:#4f3a1a;--accent-text:#ff9f0a}
+:root.theme-night[data-app="troupeau"]{--accent:#a46d14;--accent-hover:#ab7927;--accent-soft:#2c2411;--accent-text:#a97622;--on-accent:#050505}
+:root[data-app="facturation"]{--accent:#4aa3ff;--accent-hover:#65b1ff;--accent-soft:#e2f0ff;--accent-text:#326fad;--on-accent:#111111}
+:root[data-app="facturation"]:is(.theme-dark,[data-style="champ"]){--accent-hover:#65b1ff;--accent-soft:#273a50;--accent-text:#4aa3ff}
+:root.theme-night[data-app="facturation"]{--accent:#4c7aad;--accent-hover:#5a85b4;--accent-soft:#1a272f;--accent-text:#5983b3;--on-accent:#050505}
+:root[data-app="materiel"]{--accent:#ff5a4f;--accent-hover:#ff7369;--accent-soft:#ffe5e3;--accent-text:#bd433a;--on-accent:#111111}
+:root[data-app="materiel"]:is(.theme-dark,[data-style="champ"]){--accent-hover:#ff7369;--accent-soft:#4f2a2a;--accent-text:#ff645a}
+:root.theme-night[data-app="materiel"]{--accent:#b3635d;--accent-hover:#b96f6a;--accent-soft:#2f221f;--accent-text:#b76b65;--on-accent:#050505}
+:root[data-app="gestion"]{--accent:#b98cff;--accent-hover:#c39dff;--accent-soft:#f4edff;--accent-text:#7c5eab;--on-accent:#111111}
+:root[data-app="gestion"]:is(.theme-dark,[data-style="champ"]){--accent-hover:#c39dff;--accent-soft:#3f3550;--accent-text:#b98cff}
+:root.theme-night[data-app="gestion"]{--accent:#836baa;--accent-hover:#8d77b1;--accent-soft:#25242f;--accent-text:#8c75b0;--on-accent:#050505}
+:root[data-app="reglementaire"]{--accent:#ff6fb1;--accent-hover:#ff85bd;--accent-soft:#ffe8f3;--accent-text:#ad4b78;--on-accent:#111111}
+:root[data-app="reglementaire"]:is(.theme-dark,[data-style="champ"]){--accent-hover:#ff85bd;--accent-soft:#4f2f3f;--accent-text:#ff6fb1}
+:root.theme-night[data-app="reglementaire"]{--accent:#ad5f82;--accent-hover:#b46c8c;--accent-soft:#2e2127;--accent-text:#b2698a;--on-accent:#050505}
+:root[data-app="marches"]{--accent:#2fd0c2;--accent-hover:#4ed7cb;--accent-soft:#def7f5;--accent-text:#1b7971;--on-accent:#111111}
+:root[data-app="marches"]:is(.theme-dark,[data-style="champ"]){--accent-hover:#4ed7cb;--accent-soft:#214443;--accent-text:#2fd0c2}
+:root.theme-night[data-app="marches"]{--accent:#24857c;--accent-hover:#368f86;--accent-soft:#122926;--accent-text:#338e85;--on-accent:#050505}
+:root[data-app="tp"]{--accent:#ffcc00;--accent-hover:#ffd426;--accent-soft:#fff7d6;--accent-text:#826800;--on-accent:#111111}
+:root[data-app="tp"]:is(.theme-dark,[data-style="champ"]){--accent-hover:#ffd426;--accent-soft:#4f4418;--accent-text:#ffcc00}
+:root.theme-night[data-app="tp"]{--accent:#9e7e00;--accent-hover:#a68814;--accent-soft:#2b280d;--accent-text:#9e7e00;--on-accent:#050505}
+:root[data-app="reglages"]{--accent:#a1a1a6;--accent-hover:#afafb3;--accent-soft:#f0f0f1;--accent-text:#6c6c6f;--on-accent:#111111}
+:root[data-app="reglages"]:is(.theme-dark,[data-style="champ"]){--accent-hover:#afafb3;--accent-soft:#3a3a3d;--accent-text:#a1a1a6}
+:root.theme-night[data-app="reglages"]{--accent:#79797c;--accent-hover:#848486;--accent-soft:#232726;--accent-text:#808083;--on-accent:#050505}
 /* Terroir épuré + (style A) : barre basse de 102 px, comme la maquette. */
 html[data-style="terroir"]{--nav-h:102px}
+/* 10.48 · style « Épuré » (<html data-look="epure">, règles dans style-epure.css) : règle 60/30/10 et principes Apple.
+   60 % parchemin #f5f5f7 et cartes blanches, 30 % noir #1d1d1f, 10 % l’accent de l’appli (inchangé, ci-dessus).
+   Placé en fin de couche : sa spécificité l’emporte sur la variante sombre et le contraste renforcé ; la Cabine de nuit garde ses jetons. */
+html[data-look="epure"]{
+  --font-sans:-apple-system,BlinkMacSystemFont,system-ui,'SF Pro Text','Helvetica Neue','Segoe UI',Roboto,Arial,sans-serif;
+  --font-serif:-apple-system,BlinkMacSystemFont,system-ui,'SF Pro Display','Helvetica Neue','Segoe UI',Roboto,Arial,sans-serif;
+  --fs-caption:12px;--fs-meta:14px;--fs-label:15px;--fs-body:17px;--fs-row:17px;--fs-title:21px;--fs-h1:clamp(30px,7vw,40px);
+  --r-sm:8px;--r-control:12px;--r-card:18px;--r-large:18px;--r-sheet:24px;--press-scale:.95
+}
+html[data-look="epure"]:not(.theme-dark){
+  --bg:#f5f5f7;--surface:#fff;--surface-secondary:#f5f5f7;--surface-tertiary:#ececf0;--track:#e8e8ed;
+  --text-primary:#1d1d1f;--text-secondary:#636366;--text-tertiary:#636366;--muted-text:#515154;
+  --brand:#1d1d1f;--brand-hover:#000;--brand-soft:#e8e8ed;--on-brand:#fff;--success:#1a6b32;--info:#0066cc;--info-soft:#e5f0fa;
+  --border-subtle:#e5e5ea;--border-strong:#d2d2d7;--line:#f0f0f0;--line-2:#f0f0f0;--chip-border:#d2d2d7;
+  --tile:#f5f5f7;--tile-hover:#ececf0;--ink:#1d1d1f;--on-ink:#fff;--accent-ink:var(--accent);--accent-ink-text:var(--on-accent);
+  --field-border:#86868b;--focus-ring:var(--accent-text);
+  --hero:#1d1d1f;--hero-2:#2c2c2e;--hero-ink:#f5f5f7;
+  --shadow-float:0 0 0 1px rgba(0,0,0,.06),0 1px 3px rgba(0,0,0,.06);--shadow-pop:0 0 0 1px rgba(0,0,0,.06),0 12px 32px rgba(0,0,0,.12);
+  --shadow-brand:none;--shadow-accent:none;--shadow-sm:none;--shadow-md:var(--shadow-float);--shadow-lg:var(--shadow-pop);
+  --color-bg:#f5f5f7;--color-surface:#fff;--color-surface-2:#f5f5f7;--color-text:#1d1d1f;--color-text-2:#636366;
+  --color-primary:#1d1d1f;--color-primary-pressed:#000;--color-primary-soft:#e8e8ed;--border:#e5e5ea
+}
+html[data-look="epure"].theme-dark:not(.theme-night){
+  --bg:#000;--surface:#1d1d1f;--surface-secondary:#272729;--surface-tertiary:#2a2a2c;--track:#2a2a2c;
+  --text-primary:#f5f5f7;--text-secondary:#a1a1a6;--text-tertiary:#8e8e93;--muted-text:#a1a1a6;
+  --brand:#f5f5f7;--brand-hover:#fff;--brand-soft:#2c2c2e;--on-brand:#1d1d1f;--success:#30d158;--info:#2997ff;--info-soft:#0f2236;
+  --border-subtle:#2c2c2e;--border-strong:#424245;--line:#2c2c2e;--line-2:#2c2c2e;--chip-border:#424245;
+  --tile:#272729;--tile-hover:#2f2f31;--ink:#f5f5f7;--on-ink:#1d1d1f;
+  --accent-ink:color-mix(in srgb,var(--accent) 60%,black);--accent-ink-text:#fff;
+  --field-border:#6e6e73;--focus-ring:var(--accent-text);
+  --hero:#272729;--hero-2:#2c2c2e;--hero-ink:#f5f5f7;
+  --shadow-float:0 0 0 1px rgba(255,255,255,.08);--shadow-pop:0 0 0 1px rgba(255,255,255,.08),0 18px 50px rgba(0,0,0,.5);
+  --shadow-brand:none;--shadow-accent:none;--shadow-sm:none;--shadow-md:var(--shadow-float);--shadow-lg:var(--shadow-pop);
+  --color-bg:#000;--color-surface:#1d1d1f;--color-surface-2:#272729;--color-text:#f5f5f7;--color-text-2:#a1a1a6;
+  --color-primary:#f5f5f7;--color-primary-pressed:#fff;--color-primary-soft:#2c2c2e;--border:#2c2c2e
+}
+/* Contraste renforcé (système, Personnaliser, confort « Grands boutons ») : mêmes intentions que tokens.css, en neutres froids. */
+@media (prefers-contrast:more){
+  html[data-look="epure"]:not(.theme-dark){--text-secondary:#424245;--text-tertiary:#515154;--muted-text:#3a3a3c;--border-subtle:#c7c7cc;--border-strong:#86868b;--chip-border:#86868b;--field-border:#515154}
+  html[data-look="epure"].theme-dark:not(.theme-night){--text-secondary:#d1d1d6;--text-tertiary:#aeaeb2;--muted-text:#d1d1d6;--border-subtle:#48484a;--border-strong:#8e8e93;--chip-border:#8e8e93;--field-border:#98989d}
+}
+html[data-look="epure"]:is(.plein-champ,.high-contrast):not(.theme-dark){--text-secondary:#424245;--text-tertiary:#515154;--muted-text:#3a3a3c;--border-subtle:#c7c7cc;--border-strong:#86868b;--chip-border:#86868b;--field-border:#515154}
+html[data-look="epure"].theme-dark:not(.theme-night):is(.plein-champ,.high-contrast){--text-secondary:#d1d1d6;--text-tertiary:#aeaeb2;--muted-text:#d1d1d6;--border-subtle:#48484a;--border-strong:#8e8e93;--chip-border:#8e8e93;--field-border:#98989d}
 }

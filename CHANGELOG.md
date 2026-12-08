@@ -1,5 +1,27 @@
 # Changelog
 
+## 10.48.1 · couleur d'appli vive, identique à ses boutons — 2026-12-08
+
+- Chaque appli a une couleur vive, et c'est aussi son accent : icône de l'appli (lanceur, barre latérale, en-tête), « + », boutons d'action et repère d'onglet ont la même couleur. Champs vert #34c759, Troupeau orange #ff9f0a, Facturation bleu #4aa3ff, Matériel rouge #ff5a4f, Gestion violet #b98cff, Réglementaire rose #ff6fb1, Marchés turquoise #2fd0c2, Travaux publics jaune #ffcc00, Réglages gris #a1a1a6. Avant : couleurs sourdes pour les icônes et un accent complémentaire différent pour les boutons.
+- Même couleur en clair, en sombre et en Plein champ ; atténuée en Cabine de nuit. Texte et icônes posés dessus en presque noir (contraste de 6,1:1 à 12,5:1, au moins 4,5:1 la nuit) ; l'accent en texte (--accent-text) est assombri ou éclairci pour garder 4,5:1 sur chaque surface.
+- Le bouton principal (« Enregistrer », « Nouvel engin », « Chantier TP », touche « Suivant » de la fin de journée…) prend lui aussi la couleur de l'appli, dans les trois styles, y compris sur les cartes noires (« Maintenant », sélection et tracé sur la carte). Avant : vert du style en Terroir et en Plein champ.
+- Une seule source par appli : `color` dans apps.js = `--accent` dans tokens.css (test-theme.mjs le vérifie). Gestion n'impose plus le vert du style à ses onglets.
+- Onglet actif des applis en couleur de texte (barre du bas et barre latérale, tous styles) : la couleur d'appli en texte passait sous 4,5:1 (Matériel, Travaux publics). Lien « Leaflet » de l'attribution lisible en sombre dans tous les styles (3,3:1 avant).
+- Tuiles « Autres applis » en mode compact : « Réglementaire » débordait de sa case (113 px de texte pour ~100 px). Icône plus petite et titre en 15 px ; quand la grille est étroite (requête de conteneur), l'icône passe au-dessus du titre ; jamais de coupure au milieu d'un mot (contrôlé de 320 à 1280 px).
+- Plein champ : l'heure en cours de la bande météo était illisible (texte clair sur vert vif, 1,38:1) ; texte foncé.
+- Contrôlé avec la sonde CVDS sur les cinq styles (Terroir clair et sombre, Plein champ, Épuré clair et sombre), téléphone et ordinateur : aucun défaut de contraste.
+- tools/captures-refonte.mjs : l'écran « carte » échouait les jours sans travail prévu (il ne trouvait à cliquer que la pastille « travail du jour », les parcelles étant dessinées dans un canvas depuis le n° 52) ; il clique maintenant à l'intérieur d'une parcelle peinte dans le canvas.
+- `tokens.css?v=` n'avait pas été relevé en 10.48.0 : corrigé avec les autres feuilles modifiées.
+
+## 10.48.0 · style « Épuré » (règle 60/30/10, principes Apple), pour toutes les applis — 2026-12-07
+
+- Troisième style au choix dans Réglages › Affichage (et Paramètres) : « Épuré ». Les deux autres styles ne changent pas.
+- Règle 60/30/10 : 60 % de fond parchemin (#f5f5f7) et de cartes blanches, 30 % de noir (#1d1d1f) pour le texte, les blocs et les éléments actifs, 10 % pour l'accent de chaque appli (ocre blé, vert prairie, orange…), réservé au « + », aux boutons d'action et aux mises en avant.
+- Principes Apple : police du système (SF Pro sur iPhone et Mac), texte courant à 17 px, titres en graisse 600 avec une approche serrée, boutons en pilule qui se tassent à l'appui, cartes avec un filet de 1 px et sans ombre, en-tête et barre du bas en verre dépoli.
+- Toutes les applis (Champs, Troupeau, Facturation, Matériel, Gestion, Réglementaire, Marchés, Travaux publics, Réglages) en clair et en sombre (noir pur, cartes #1d1d1f). La Cabine de nuit garde ses couleurs ; le contraste renforcé et « Grands boutons » restent actifs.
+- Contrôlé avec la sonde qualité de CVDS sur 35 écrans × clair/sombre, téléphone et ordinateur : aucun défaut de contraste. Au passage : l'onglet actif des applis passe au noir (avant : couleur de l'appli, sous 4,5:1 pour Matériel et Travaux publics sur ordinateur) ; le libellé des indicateurs de Facturation › Suivi lisait une variable inexistante (`--muted`) et restait gris foncé en sombre, il suit maintenant `--text-secondary` dans tous les styles.
+- Technique : `<html data-style="terroir" data-look="epure">` (mises en page de Terroir, apparence propre) ; jetons dans tokens.css, règles dans style-epure.css (couche overrides). L'outil tools/captures-refonte.mjs connaît les styles epure et epure-sombre et accepte une sonde (CAPTURE_PROBE) lancée sur chaque écran.
+
 ## 10.47.2 · accueil, fiche parcelle et liste rapides sur les grosses exploitations — 2026-12-07
 
 Mesures sur une exploitation de 500 parcelles et 3 000 travaux, mobile simulé ×4 :

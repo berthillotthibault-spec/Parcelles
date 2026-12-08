@@ -87,9 +87,10 @@ function savePref(ctx, patch) {
 export const actions = {
   'reglages-affichage': (el, ctx) => openAffichage(ctx),
   'reglages-style': (el, ctx) => {
-    const champ = el.dataset.value === 'champ';
+    const value = el.dataset.value;
+    const champ = value === 'champ';
     const theme = (ctx.state().preferences || {}).theme;
-    const patch = {visualStyle: champ ? 'champ' : 'terroir'};
+    const patch = {visualStyle: champ || value === 'epure' ? value : 'terroir'};
     // Plein champ est toujours sombre : un thème clair ou automatique passe en sombre.
     if (champ && !['dark', 'night'].includes(theme)) patch.theme = 'dark';
     return savePref(ctx, patch);

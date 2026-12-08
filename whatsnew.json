@@ -1,6 +1,26 @@
 {
   "versions": [
     {
+      "version": "10.48.1",
+      "date": "2026-12-08",
+      "title": "Des applis plus colorées",
+      "items": [
+        "Chaque appli a une couleur vive, la même pour son icône, son « + » et tous ses boutons d’action.",
+        "Champs en vert, Troupeau en orange, Facturation en bleu, Matériel en rouge, Travaux publics en jaune…",
+        "Les noms d’applis tiennent dans leur case, même sur petit écran."
+      ]
+    },
+    {
+      "version": "10.48.0",
+      "date": "2026-12-07",
+      "title": "Nouveau style : Épuré",
+      "items": [
+        "Un troisième style au choix dans Réglages › Affichage : Épuré, en blanc et noir.",
+        "La couleur de chaque appli ne sert plus qu’aux actions importantes : on voit tout de suite où appuyer.",
+        "Texte plus grand et police de votre téléphone, en clair comme en sombre."
+      ]
+    },
+    {
       "version": "10.47.2",
       "date": "2026-12-07",
       "title": "Encore plus réactive",

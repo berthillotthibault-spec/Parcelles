@@ -35,8 +35,7 @@ html[data-style="champ"] .gr-cta .button{width:100%;min-height:56px;border-radiu
 }
 
 @layer overrides{
-/* Gestion · correctifs des écrans secondaires (passe 5) : onglets sur la couleur du style, cibles 56 px dans l'appli. */
-html[data-style="champ"][data-app="gestion"] .app-nav{--app-color:var(--brand)}
+/* Gestion · correctifs des écrans secondaires (passe 5) : onglets à la couleur de l’appli (10.48.1), cibles 56 px dans l'appli. */
 html[data-style="champ"][data-app="gestion"] .modal button:not(.why-button),html[data-style="champ"][data-app="gestion"] .modal a.button{min-height:56px}
 html[data-style="champ"][data-app="gestion"] .modal select,html[data-style="champ"][data-app="gestion"] .modal input:not([type="checkbox"]):not([type="radio"]){min-height:56px}
 html[data-style="champ"][data-app="gestion"] .modal .why-button{position:relative}

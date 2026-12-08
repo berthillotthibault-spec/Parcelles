@@ -21,8 +21,10 @@ export const SETTINGS_HUB_LABELS = {
 /** Styles visuels : valeur stockée et libellés (Terroir épuré + d'abord). */
 export const VISUAL_STYLES = [
   {value: 'terroir', title: 'Terroir épuré +', sub: 'Clair, crème et vert'},
-  {value: 'champ', title: 'Plein champ', sub: 'Sombre, contrastes francs'}
+  {value: 'champ', title: 'Plein champ', sub: 'Sombre, contrastes francs'},
+  {value: 'epure', title: 'Épuré', sub: 'Blanc, noir et une touche de couleur'}
 ];
+const knownStyle = value => VISUAL_STYLES.some(style => style.value === value) ? value : 'terroir';
 
 /**
  * Entrées du groupe « Réglages » rangées dans l'accueil. Toute entrée non listée en section tombe dans le bloc replié,
@@ -83,11 +85,11 @@ export function settingsHubHtml(model) {
 }
 
 /**
- * Cartes « Style visuel » : Terroir épuré + d'abord, puis Plein champ.
- * @param {string} visualStyle valeur enregistrée ('terroir' par défaut, 'champ')
+ * Cartes « Style visuel » : Terroir épuré + d'abord, puis Plein champ et Épuré.
+ * @param {string} visualStyle valeur enregistrée ('terroir' par défaut, 'champ', 'epure')
  */
 export function styleChoices(visualStyle) {
-  const current = visualStyle === 'champ' ? 'champ' : 'terroir';
+  const current = knownStyle(visualStyle);
   return VISUAL_STYLES.map(style => ({...style, checked: style.value === current}));
 }
 
@@ -120,5 +122,5 @@ export function comfortLine(pleinChamp) {
 
 /** Libellé court du style courant, affiché à droite de la ligne « Affichage » de l'accueil. @param {string} visualStyle */
 export function styleLabel(visualStyle) {
-  return (VISUAL_STYLES.find(style => style.value === (visualStyle === 'champ' ? 'champ' : 'terroir')) || VISUAL_STYLES[0]).title;
+  return (VISUAL_STYLES.find(style => style.value === knownStyle(visualStyle)) || VISUAL_STYLES[0]).title;
 }

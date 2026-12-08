@@ -8,7 +8,7 @@
 // Les feuilles restent dans CORE (sw.js) et REQUIRED_ASSETS (runtime.js) pour le hors connexion.
 export const LAZY_SHEETS = Object.freeze({
   'billing-docs.css': '3',
-  'billing-hub.css': '9',
+  'billing-hub.css': '10',
   'markets.css': '1',
   'pricing.css': '1'
 });

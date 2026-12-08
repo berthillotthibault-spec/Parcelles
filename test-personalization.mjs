@@ -73,6 +73,7 @@ test('style visuel : terroir par défaut, champ accepté, valeur inconnue ramen�
   assert.equal(normalizePersonalization({visualStyle: 'champ'}).visualStyle, 'champ');
   assert.equal(normalizePersonalization({visualStyle: 'x'}).visualStyle, 'terroir');
   assert.equal(normalizeVisualStyle(undefined), 'terroir');
+  assert.equal(normalizePersonalization({visualStyle: 'epure'}).visualStyle, 'epure');
   assert.equal(normalizePersonalization({}).assistantDockPhone, false);
   assert.equal(normalizePersonalization({assistantDockPhone: true}).assistantDockPhone, true);
 });

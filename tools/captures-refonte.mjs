@@ -1,9 +1,9 @@
-// Outil de captures de la refonte (styles « Terroir épuré + » et « Plein champ »).
+// Outil de captures de la refonte (styles « Terroir épuré + », « Plein champ » et « Épuré »).
 // Usage :
 //   node tools/captures-refonte.mjs --out <dossier> [--app <cle>] [--screens a,b,c] [--styles terroir,terroir-sombre,champ] [--width 390|1280]
 //   --app   : troupeau, facturation, materiel, gestion, reglementaire, tp, reglages, carte, accueil (tous les écrans de l'appli)
 //   --screens : écrans nommés (voir SCREENS). Si --app et --screens sont donnés, on capture l'union des deux.
-//   Sans --app ni --screens : tous les écrans. Sans --styles : les 3 styles.
+//   Sans --app ni --screens : tous les écrans. Sans --styles : tous les styles (epure et epure-sombre compris).
 // Exemple : node tools/captures-refonte.mjs --out ~/Parcelles-checks/refonte/captures/passe2-avant --app troupeau --styles champ
 // Chaque capture : 390 x 844 par défaut (--width 1280 pour l'écran large), deviceScaleFactor 2.
 // Fraîcheur : profil de navigateur neuf à chaque capture, service worker bloqué, serveur statique sans cache (no-store),
@@ -11,9 +11,11 @@
 // Ferme de DÉMONSTRATION semée dans la page (tools/seed-demo.mjs). Toasts masqués pendant la capture (#toast-root).
 // Un écran qui échoue est signalé avec sa raison et n'empêche pas les autres ; un échec est retenté une fois.
 // Bilan écrit dans <dossier>/bilan-<app ou ecrans>-<pid>.txt (version de build lue dans la page, pour vérifier la fraîcheur).
+// CAPTURE_PROBE=<module.mjs> (facultatif) : module dont l'export par défaut `probe(page)` est appelé après chaque capture ;
+// son résultat est écrit à côté de l'image (<style>-<écran>.probe.json). Sert aux contrôles automatiques (contraste, cibles…).
 import fs from 'node:fs';
 import path from 'node:path';
-import {fileURLToPath} from 'node:url';
+import {fileURLToPath, pathToFileURL} from 'node:url';
 import {chromium} from 'playwright';
 import {startStaticServer} from './static-server.mjs';
 import {seedDemoFarm} from './seed-demo.mjs';
@@ -22,7 +24,9 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STYLES = {
   'terroir': {visualStyle: 'terroir', theme: 'light', label: 'Terroir épuré + (clair)'},
   'terroir-sombre': {visualStyle: 'terroir', theme: 'dark', label: 'Terroir épuré + (sombre)'},
-  'champ': {visualStyle: 'champ', theme: 'dark', label: 'Plein champ (sombre)'}
+  'champ': {visualStyle: 'champ', theme: 'dark', label: 'Plein champ (sombre)'},
+  'epure': {visualStyle: 'epure', theme: 'light', label: 'Épuré (clair)'},
+  'epure-sombre': {visualStyle: 'epure', theme: 'dark', label: 'Épuré (sombre)'}
 };
 
 // Écrans regroupés par appli (--app). L'ordre sert au bilan.
@@ -125,9 +129,26 @@ const SCENES = {
     // Leaflet ignore le click synthétique sur un tracé SVG : clic souris réel aux coordonnées du tracé interactif.
     const trace = await page.evaluate(() => {
       const el = document.querySelector('#map path.leaflet-interactive') || document.querySelector('#map .parcel-today-ring');
-      if (!el) return null;
-      const r = el.getBoundingClientRect();
-      return {x: r.left + r.width / 2, y: r.top + r.height / 2};
+      if (el) {
+        const r = el.getBoundingClientRect();
+        return {x: r.left + r.width / 2, y: r.top + r.height / 2};
+      }
+      // Parcelles dessinées dans le canvas partagé (n° 52) et pas de pastille « travail du jour » (aucun travail prévu
+      // à la date du jour) : pixel intérieur d'une parcelle (entouré de pixels peints) le plus proche du centre de la carte.
+      const cv = document.querySelector('#map .leaflet-parcel-pane canvas');
+      if (!cv || !cv.width) return null;
+      const box = cv.getBoundingClientRect(), mapBox = document.querySelector('#map').getBoundingClientRect();
+      const data = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data;
+      const sx = box.width / cv.width, sy = box.height / cv.height;
+      const cx = (mapBox.left + mapBox.width / 2 - box.left) / sx, cy = (mapBox.top + mapBox.height / 3 - box.top) / sy;
+      let best = null;
+      for (let y = 0; y < cv.height; y += 4) for (let x = 0; x < cv.width; x += 4) {
+        const painted = (px, py) => px >= 0 && py >= 0 && px < cv.width && py < cv.height && data[(py * cv.width + px) * 4 + 3] >= 20;
+        if (![[0, 0], [10, 0], [-10, 0], [0, 10], [0, -10]].every(([dx, dy]) => painted(x + dx, y + dy))) continue;
+        const d = (x - cx) ** 2 + (y - cy) ** 2;
+        if (!best || d < best.d) best = {x, y, d};
+      }
+      return best ? {x: box.left + best.x * sx, y: box.top + best.y * sy} : null;
     });
     if (!trace) {
       const etat = await page.evaluate(() => ({paths: document.querySelectorAll('#map path').length, overlay: !!document.querySelector('#map .leaflet-overlay-pane'), map: !!document.querySelector('#map .leaflet-container'), vue: document.documentElement.dataset.view || '', fiche: !!document.querySelector('#map-parcel-sheet')}));
@@ -258,6 +279,8 @@ async function newPage(browser, origin, style, screen, width) {
   return {context, page, errors};
 }
 
+const probe = process.env.CAPTURE_PROBE ? (await import(pathToFileURL(path.resolve(process.env.CAPTURE_PROBE)).href)).default : null;
+
 async function capture(browser, origin, style, screen, outDir, width) {
   const file = path.join(outDir, `${style}-${screen}.png`);
   let lastError = null;
@@ -269,6 +292,7 @@ async function capture(browser, origin, style, screen, outDir, width) {
       await SCENES[screen](ctx.page);
       await freeze(ctx.page);
       await ctx.page.screenshot({path: file, fullPage: false});
+      if (probe) fs.writeFileSync(file.replace(/\.png$/, '.probe.json'), JSON.stringify(await probe(ctx.page), null, 1));
       return {ok: true, file, build};
     } catch (e) {
       lastError = `${e.message.split('\n')[0]}${ctx?.errors?.length ? ` [erreurs page : ${ctx.errors.slice(0, 2).join(' | ')}]` : ''}`;

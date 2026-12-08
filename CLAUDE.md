@@ -70,6 +70,7 @@ Service-worker caching makes stale files likely in a normal browser: use a priva
 - **Dates of work**: `workDate()` returns the due date (`plannedDate||date`) for pending work and the completion date (`date`) for closed work; `finish-work` keeps the due date in `plannedDate`. Campaigns use the `2026/27` format (`campaignFor()`).
 - **Map**: `map.js` (`ParcelMap`, Leaflet) and `rpg.js` (PAC/RPG parcel layer).
 - **Imports**: `import-export.js`, with `shapefile-fallback.js` and `zip-lite.js` as internal fallbacks when `shp.min.js` is unavailable.
+- **Visual styles**: `preferences.visualStyle` is `terroir` (default), `champ` (Plein champ, always dark) or `epure` (10.48, 60/30/10 + Apple principles). Épuré keeps Terroir layouts: `<html data-style="terroir" data-look="epure">`, so JS that tests `dataset.style==='champ'` needs no change; its tokens live at the end of `tokens.css`, its rules in `style-epure.css` (layer overrides), and per-app `--accent` is never redefined. Capture all styles with `node tools/captures-refonte.mjs --out <dir> --styles epure,epure-sombre` (add `CAPTURE_PROBE=<module>` to run a probe, e.g. CVDS `qualityProbe`, on each screen).
 - **CSS**: the stylesheets load in a fixed order, with `design-v3.css` last. It is the current visual layer (Instrument Sans/Serif, cream background) and overrides the earlier sheets without changing logic.
 
 ## Releasing a change (cache busting)

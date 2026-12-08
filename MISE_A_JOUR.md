@@ -1,16 +1,16 @@
-# Mettre à jour Parcelles 10.44.1
+# Mettre à jour Parcelles 10.48.1
 
-Build attendu : `2026.12.06-v10.44.1`. Format de données inchangé : aucune
+Build attendu : `2026.12.08-v10.48.1`. Format de données inchangé : aucune
 migration, aucune réimportation.
 
 Après mise en ligne, choisir le style dans **Réglages › Affichage › Style visuel** :
-« Terroir épuré + » (par défaut) ou « Plein champ ». Le choix est mémorisé sur
-l’appareil et n’affecte pas les données.
+« Terroir épuré + » (par défaut), « Plein champ » ou le nouveau « Épuré » (blanc, noir et la
+couleur de chaque appli, en clair ou en sombre). Le choix est mémorisé sur l’appareil et
+n’affecte pas les données. Chaque appli a maintenant une couleur vive, la même pour son icône et ses boutons.
 
 Fichiers à téléverser ensemble : tout le contenu du dossier
-`Parcelles-a-uploader-2026.12.06-v10.44.1` (fichiers modifiés et nouveaux
-depuis la 10.43.2 : scripts, feuilles de style, `sw.js`,
-`index.html`, `utils.js`, `whatsnew.json`, `CHANGELOG.md` et ce fichier).
+`Parcelles-a-uploader-2026.12.08-v10.48.1` (fichiers modifiés et nouveaux depuis la 10.47.2, 10.48.0 compris,
+dont le nouveau `style-epure.css`, avec `sw.js`, `index.html` et `utils.js`, qui portent le même build).
 
 ## Nouveautés 10.44.0 : ce qui demande une action de votre part
 

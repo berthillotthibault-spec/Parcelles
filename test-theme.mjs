@@ -39,3 +39,53 @@ test('le fond de carte est assombri en thème sombre et en cabine de nuit', () =
   assert.match(css, /\.theme-night \.leaflet-tile-pane\{filter:brightness/);
   assert.match(fs.readFileSync(new URL('./tokens.css', import.meta.url), 'utf8'), /:root\.theme-night\{/, 'variables de la cabine de nuit dans tokens.css (n° 153)');
 });
+
+// 10.48 : style Épuré = mises en page de Terroir (data-style) + apparence propre (data-look="epure").
+test('Épuré : data-style terroir, data-look epure, couleur de barre parchemin ou noire', async () => {
+  const {createThemeUI} = await import('./theme-ui.js');
+  const meta = {value: '', setAttribute(_, v) { this.value = v; }};
+  const root = {dataset: {}, style: {}, classList: {set: new Set(), toggle(c, on) { on ? this.set.add(c) : this.set.delete(c); }}};
+  const doc = {documentElement: root, querySelector: () => meta};
+  const ui = createThemeUI({doc, win: {matchMedia: () => ({matches: false, addEventListener() {}})}});
+  ui.apply('light', 'epure');
+  assert.equal(root.dataset.style, 'terroir');
+  assert.equal(root.dataset.look, 'epure');
+  assert.equal(meta.value, '#f5f5f7');
+  ui.apply('dark');
+  assert.equal(root.dataset.look, 'epure', 'le style est gardé quand seul le thème change');
+  assert.equal(meta.value, '#000000');
+  ui.apply('night');
+  assert.equal(meta.value, '#0a0d0b', 'la cabine de nuit garde sa couleur');
+  ui.apply('light', 'terroir');
+  assert.equal('look' in root.dataset, false);
+  ui.apply('light', 'champ');
+  assert.equal(root.dataset.style, 'champ');
+  assert.equal('look' in root.dataset, false);
+});
+
+test('Épuré : feuille chargée, toutes ses règles scopées, accents des applis non redéfinis', () => {
+  const css = fs.readFileSync(new URL('./style-epure.css', import.meta.url), 'utf8');
+  const html = fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  assert.match(html, /href="\.\/style-epure\.css\?v=\d+"/);
+  assert.ok(html.indexOf('style-epure.css') < html.indexOf('design-v3.css'));
+  assert.doesNotMatch(css, /--accent(-hover|-soft|-text)?:/, 'les accents restent ceux de chaque appli (tokens.css)');
+  const body = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const m of body.matchAll(/(?:^|[{}])\s*([^{}@]+)\{/g)) {
+    for (const sel of m[1].split(/,(?![^(]*\))/)) assert.match(sel.trim(), /^html\[data-look="epure"\]/, sel.trim());
+  }
+});
+
+// 10.48.1 : la couleur d'une appli (apps.js) est aussi son accent (« + », boutons d'action), en clair comme en sombre.
+test('couleur d’appli = accent : apps.js et tokens.css identiques, encre sombre sur l’icône', async () => {
+  const {APPS} = await import('./apps.js');
+  const tokens = fs.readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
+  for (const app of APPS) {
+    const sel = app.id === 'champs' ? ':root:is([data-app="champs"],:not([data-app])){' : `:root[data-app="${app.id}"]{`;
+    const i = tokens.indexOf(sel);
+    assert.ok(i >= 0, `règle d’accent de ${app.id}`);
+    const accent = tokens.slice(i).match(/--accent:(#[0-9a-f]{6})/)[1];
+    assert.equal(accent, app.color.toLowerCase(), `${app.id} : accent ${accent} ≠ couleur ${app.color}`);
+  }
+  const css = fs.readFileSync(new URL('./design-v3.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(css, /background:var\(--app-color\);color:var\(--c-white\)/, 'pas de blanc sur une couleur vive');
+});
