@@ -1,5 +1,16 @@
 # Changelog
 
+## 10.50.0 · sélection multiple par appui long, partage de lieux — 2026-12-08
+
+- Sélection multiple : un appui long (ou un clic droit, la touche Menu, Maj+F10) sur une parcelle, un travail du Planning, un client (Clients et Facturation), un article de stock ou un point démarre la sélection ; chaque appui suivant coche ou décoche une ligne du même genre au lieu de l’ouvrir. La barre du bas affiche le nombre sélectionné, « Tout / Aucun » et les actions du genre : Partager, Favori et Corbeille (parcelles) ; Terminer, Partager et Corbeille (travaux) ; Copier et Corbeille (clients, stocks) ; Partager, Carte et Corbeille (points). Échap, ✕ ou un changement d’onglet referment la sélection. La corbeille demande un second appui (« Confirmer (3) ») et propose Annuler. Un lecteur (viewer) ne voit que les actions sans écriture.
+- Terminer en série : les traitements sans produit restent à compléter un par un (même règle qu’à l’unité) ; une parcelle avec des animaux au pré n’est pas mise à la corbeille.
+- Nouvelle liste « Mes points » (Carte › Outils) : points repérés par type, recherche au-delà de 8 points, bouton « Sélectionner », appui sur une ligne = centrer la carte.
+- Partager des lieux avec quelqu’un qui n’a pas l’appli : message avec un lien GPS par lieu (partage du téléphone, SMS, e-mail ou copie). Une parcelle est partagée par son entrée de champ, sinon par le centre de son contour ; un travail par sa parcelle.
+- Page web en lecture seule (partage.html) : avec un compte cloud, « Créer le lien » publie une carte des lieux (photo ou plan IGN, itinéraire Google ou Plans) pour 1, 7 ou 30 jours ; « Pages en cours » permet de l’arrêter avant. Seuls les noms, le détail et les coordonnées sont publiés. Collection Firestore `publicShares` : lecture d’un document par son identifiant (24 caractères aléatoires) jusqu’à `expiresAt`, liste et suppression par l’auteur, 31 jours au plus, aucune modification (firestore.rules, 2 tests d’émulateur de plus : 84/84). **Les règles doivent être déployées pour que la page fonctionne.**
+- Service worker : une navigation vers une page autonome (partage.html, cgu.html, confidentialite.html) n’est plus remplacée par l’appli installée.
+- Démarrage : seul le déclencheur (selection-hold.js, ~3 Ko) est chargé au lancement ; la barre (selection-ui.js) et le partage (places-share-ui.js) sont différés.
+- Contrôlé avec la sonde CVDS (parcelles sélectionnées, corbeille à confirmer, points, feuille de partage) en clair, sombre et Cabine de nuit, téléphone et ordinateur : aucun défaut de contraste, aucune erreur dans la page ; la page publique contrôlée en clair et en sombre (lien incomplet, expiré, valide, noms échappés).
+
 ## 10.49.0 · un seul style (Épuré), onglet Planning, recherche partout, points en série — 2026-12-08
 
 - Un seul style : Épuré, avec ses quatre thèmes (Auto, Clair, Sombre, Cabine de nuit), tous actifs. Terroir épuré + et Plein champ sont retirés : une préférence enregistrée « terroir » ou « champ » s'affiche en Épuré sans rien perdre. Réglages › Affichage et Paramètres n'ont plus de cartes de style ; la ligne « Affichage » indique le thème choisi. Les huit feuilles CSS propres à Plein champ ne sont plus chargées au lancement (elles ne visaient que `data-style="champ"`). Le réglage de confort « Grands boutons et texte plus lisible » reste disponible.

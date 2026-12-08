@@ -2,7 +2,7 @@ import {BUILD_ID,localIso} from './utils.js';
 import {WRITER_LOCK} from './tab-coordinator.js';
 
 const REQUIRED_ASSETS = [
- /* n° 161 */'./apps.js','./apps-ui.js','./app-refonte.js','./gestion-refonte-model.js','./reglementaire-refonte-registre.js','./reglementaire-refonte-space.js','./plus-hold.js',
+ /* n° 161 */'./apps.js','./apps-ui.js','./app-refonte.js','./gestion-refonte-model.js','./reglementaire-refonte-registre.js','./reglementaire-refonte-space.js','./plus-hold.js','./selection-hold.js',
  /* n° 160 */'./selectors.js','./assistant-summary.js','./ndvi-peers.js','./soil-water.js','./templates.js','./templates-ui.js','./nav-model.js','./profile-menu.js','./profile-menu-ui.js','./quick-work.js','./quick-work-ui.js','./quick-grazing.js','./quick-grazing-ui.js','./home-view.js','./home-model.js','./home-agenda-ui.js','./home-more-ui.js', './header-model.js', './quick-start.js','./herd-home.js','./herd-home-ui.js','./sheet-swipe.js',
  /* n° 147 */'./app-context.js','./actions.js','./work-actions.js','./parcel-actions.js','./today-actions.js','./map-actions.js','./field-actions.js','./farm-actions.js','./modules-actions.js','./data-actions.js','./work-form-ui.js','./account-ui.js','./diagnostic-ui.js',
  /* n° 20 */'./public-works-day.js','./public-works-day-ui.js','./tp-refonte-home.js',

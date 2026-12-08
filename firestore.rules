@@ -435,5 +435,27 @@ service cloud.firestore {
       allow read: if signedIn() && request.auth.uid == uid;
       allow write: if false;
     }
+
+    // Phase 2 (11) : lieux partagés par lien (partage.html). Lecture d'un document précis par quiconque connaît
+    // son identifiant (24 caractères aléatoires) tant qu'il n'a pas expiré ; liste et suppression par son auteur.
+    // Durée : 31 jours au plus. Aucune modification : on arrête un partage puis on en crée un autre.
+    match /publicShares/{shareId} {
+      allow get: if resource.data.expiresAt > request.time;
+      allow list: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if signedIn()
+        && shareId.matches('^[A-Za-z0-9]{24}$')
+        && request.resource.data.keys().hasOnly(['v', 'title', 'places', 'ownerUid', 'createdAt', 'expiresAt'])
+        && request.resource.data.keys().hasAll(['v', 'title', 'places', 'ownerUid', 'createdAt', 'expiresAt'])
+        && request.resource.data.v == 1
+        && request.resource.data.ownerUid == request.auth.uid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt is timestamp
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(31, 'd')
+        && request.resource.data.title is string && request.resource.data.title.size() <= 120
+        && request.resource.data.places is list && request.resource.data.places.size() >= 1 && request.resource.data.places.size() <= 200;
+      allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
+      allow update: if false;
+    }
   }
 }

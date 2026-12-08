@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="description" content="Lieux partagés depuis Parcelles, en lecture seule.">
+  <link rel="icon" href="./parcelles.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./leaflet.min.css?v=1">
+  <title>Lieux partagés · Parcelles</title>
+  <style>
+    @font-face{font-family:"Instrument Sans";src:url(./instrument-sans-latin.woff2) format("woff2");font-display:swap}
+    @font-face{font-family:"Instrument Sans";src:url(./instrument-sans-latin-ext.woff2) format("woff2");font-display:swap;unicode-range:U+0100-02AF,U+1E00-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF}
+    :root{--bg:#f5f5f7;--card:#fff;--ink:#1d1d1f;--muted:#5c5c61;--line:#d9d9de;--accent:#34c759;--on-accent:#0b1f10;--link:#1f7a3a}
+    @media (prefers-color-scheme:dark){:root{--bg:#000;--card:#1c1c1e;--ink:#f5f5f7;--muted:#a1a1a6;--line:#38383a;--link:#5fdd7f}}
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Instrument Sans",system-ui,-apple-system,sans-serif}
+    header{padding:calc(16px + env(safe-area-inset-top)) 18px 10px;max-width:980px;margin:0 auto}
+    .brand{display:inline-flex;align-items:center;gap:8px;font-weight:600;color:var(--muted);font-size:14px;text-decoration:none}
+    .brand img{width:22px;height:22px}
+    h1{font-size:clamp(1.6rem,5vw,2.2rem);line-height:1.15;margin:.4rem 0 .2rem;letter-spacing:-.01em}
+    .meta{margin:0;color:var(--muted)}
+    main{max-width:980px;margin:0 auto;padding:0 18px calc(24px + env(safe-area-inset-bottom));display:grid;gap:14px}
+    @media(min-width:860px){main{grid-template-columns:1.4fr 1fr;align-items:start}}
+    #map{height:min(58vh,520px);border-radius:18px;border:1px solid var(--line);background:var(--card)}
+    .layers{display:flex;gap:6px;margin-top:8px}
+    .layers button{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:inherit;font-weight:600;cursor:pointer}
+    .layers button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+    ol{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+    li{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;display:grid;gap:6px}
+    li .n{display:inline-grid;place-items:center;min-width:26px;height:26px;border-radius:13px;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:14px;margin-right:8px}
+    li strong{font-size:17px}
+    li small{color:var(--muted)}
+    .go{display:flex;flex-wrap:wrap;gap:8px}
+    .go a{display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:12px;background:var(--accent);color:var(--on-accent);font-weight:600;text-decoration:none}
+    .go a.alt{background:transparent;color:var(--link);border:1px solid var(--line)}
+    .state{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;grid-column:1/-1}
+    .state h2{margin:0 0 6px;font-size:1.2rem}
+    .state p{margin:0;color:var(--muted)}
+    footer{max-width:980px;margin:0 auto;padding:0 18px 28px;color:var(--muted);font-size:14px}
+    footer a{color:var(--link)}
+    .leaflet-container{font:inherit}
+    .pin{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:13px;border:2px solid #fff;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="./"><img src="./parcelles.svg" alt="" width="22" height="22">Parcelles</a>
+    <h1 id="title">Lieux partagés</h1>
+    <p class="meta" id="meta" aria-live="polite">Chargement…</p>
+  </header>
+  <main id="main"></main>
+  <footer>Page en lecture seule, créée avec Parcelles. Les lieux s’ouvrent dans votre application de navigation. <a href="./confidentialite.html">Confidentialité</a></footer>
+  <script src="./config.js"></script>
+  <script src="./leaflet.min.js"></script>
+  <script type="module" src="./partage.js"></script>
+</body>
+</html>

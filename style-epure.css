@@ -42,3 +42,41 @@ html[data-look="epure"] :is(.panel,.summary-card,.cost-card,.style-card,.setting
 @layer overrides{
 html[data-look="epure"] .is-spotlit{outline:3px solid var(--accent);outline-offset:4px;border-radius:12px;box-shadow:0 0 0 9px color-mix(in srgb,var(--accent) 22%,transparent)}
 }
+
+/* Phase 2 : sélection multiple par appui long (selection-ui.js) et partage de lieux (places-share-ui.js). */
+@layer overrides{
+html[data-look="epure"] [data-select]{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+html[data-look="epure"][data-selecting] [data-select]{position:relative;padding-right:48px}
+html[data-look="epure"][data-selecting] [data-select]::after{content:"";position:absolute;top:50%;right:12px;margin-top:-11px;width:22px;height:22px;border-radius:50%;border:2px solid var(--border-strong);background:var(--surface);pointer-events:none}
+html[data-look="epure"][data-selecting] [data-select].is-selected{background:var(--accent-soft);box-shadow:inset 0 0 0 2px var(--accent)}
+html[data-look="epure"][data-selecting] [data-select].is-selected :is(small,.row-context){color:var(--text-primary)}
+html[data-look="epure"][data-selecting] [data-select].is-selected::after{border-color:var(--accent);background:var(--accent) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231d1d1f' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/14px no-repeat}
+html[data-look="epure"][data-selecting] :is(.primary-nav,.nav-plus,#modal-root .modal-footer){visibility:hidden}
+html[data-look="epure"][data-selecting] main{padding-bottom:calc(150px + var(--safe-bottom))}
+html[data-look="epure"][data-selecting] #modal-root .modal-body{padding-bottom:150px}
+html[data-look="epure"] .selection-bar{position:fixed;z-index:calc(var(--z-modal) + 5);left:10px;right:10px;bottom:max(10px,var(--safe-bottom));display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:8px 10px 10px;border-radius:22px;background:var(--ink);color:var(--on-ink);box-shadow:var(--shadow-float,0 12px 32px rgba(0,0,0,.28))}
+@media(min-width:1024px){html[data-look="epure"] .selection-bar{left:calc(var(--sidebar-w) + 24px);right:24px;max-width:760px;margin-inline:auto;bottom:20px}}
+html[data-look="epure"] .selection-bar :is(button){min-height:44px;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;border-radius:14px}
+html[data-look="epure"] .selection-bar button:focus-visible{outline:2px solid var(--on-ink);outline-offset:2px}
+html[data-look="epure"] .selection-close{width:44px;display:grid;place-items:center}
+html[data-look="epure"] .selection-count{flex:1;margin:0;font-weight:600;font-size:15px;min-width:0}
+html[data-look="epure"] .selection-all{padding:0 12px;font-weight:600;text-decoration:underline;text-underline-offset:3px}
+html[data-look="epure"] .selection-actions{flex-basis:100%;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:6px}
+html[data-look="epure"] .selection-action{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;padding:6px 4px;font-size:13px;font-weight:600;background:color-mix(in srgb,var(--on-ink) 10%,transparent)!important}
+html[data-look="epure"] .selection-action:disabled{opacity:.45;cursor:default}
+html[data-look="epure"] .selection-action.is-armed{background:var(--danger)!important;color:var(--on-ink)}
+html[data-look="epure"].theme-night .selection-action.is-armed{color:#000}
+html[data-look="epure"] .share-places{margin:0;padding-left:1.4em;display:grid;gap:6px;max-height:30vh;overflow:auto}
+html[data-look="epure"] .share-places small{display:block;color:var(--text-secondary)}
+html[data-look="epure"] .share-block{border:1px solid var(--border-subtle);border-radius:var(--radius-md,14px);padding:10px 12px 12px;display:grid;gap:8px;min-width:0}
+html[data-look="epure"] .share-block legend{font-weight:600;padding:0 4px}
+html[data-look="epure"] .share-buttons{display:flex;flex-wrap:wrap;gap:8px}
+html[data-look="epure"] .share-buttons .button{display:inline-flex;align-items:center;gap:6px;text-decoration:none}
+html[data-look="epure"] .share-web-row{display:flex;flex-wrap:wrap;align-items:end;gap:8px}
+html[data-look="epure"] .share-web-result:empty{display:none}
+html[data-look="epure"] .share-web-result{display:grid;gap:8px}
+html[data-look="epure"] .share-active-rows{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:8px}
+html[data-look="epure"] .share-active-rows li{display:flex;align-items:center;justify-content:space-between;gap:8px}
+html[data-look="epure"] .share-active-rows small{display:block;color:var(--text-secondary)}
+html[data-look="epure"] .points-search{display:grid;gap:4px;margin-bottom:10px}
+}

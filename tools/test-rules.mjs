@@ -942,3 +942,36 @@ test('forum : signalements écrits par tous, lus et classés par les modérateur
   await assertSucceeds(getDoc(doc(as('modo'), 'forumModerators', 'modo')));
   await assertFails(getDoc(doc(as('carol'), 'forumModerators', 'modo')));
 });
+
+// Phase 2 (11) : lieux partagés par lien (places-share-ui.js createPublicShare, partage.html en lecture REST anonyme).
+const SHARE_ID = 'AbCdEfGhIjKlMnOpQrStUvWx';
+const share = (uid, extra = {}) => ({v: 1, title: 'Clôtures', places: [{name: 'Portail', detail: '', lat: 46.1, lng: 4.2}], ownerUid: uid,
+  createdAt: serverTimestamp(), expiresAt: Timestamp.fromMillis(Date.now() + 7 * DAY), ...extra});
+test('partages publics : création par l’auteur, forme et durée contrôlées', async () => {
+  await assertSucceeds(setDoc(doc(as('alice'), 'publicShares', SHARE_ID), share('alice')));
+  await assertFails(setDoc(doc(env.unauthenticatedContext().firestore(), 'publicShares', 'ZZCdEfGhIjKlMnOpQrStUvWx'), share('alice')), 'anonyme');
+  await assertFails(setDoc(doc(as('bob'), 'publicShares', 'BbCdEfGhIjKlMnOpQrStUvWx'), share('alice')), 'auteur forgé');
+  await assertFails(setDoc(doc(as('bob'), 'publicShares', 'court'), share('bob')), 'identifiant devinable');
+  await assertFails(setDoc(doc(as('bob'), 'publicShares', 'CbCdEfGhIjKlMnOpQrStUvWx'), share('bob', {expiresAt: Timestamp.fromMillis(Date.now() + 40 * DAY)})), 'plus de 31 jours');
+  await assertFails(setDoc(doc(as('bob'), 'publicShares', 'DbCdEfGhIjKlMnOpQrStUvWx'), share('bob', {expiresAt: Timestamp.fromMillis(Date.now() - DAY)})), 'déjà expiré');
+  await assertFails(setDoc(doc(as('bob'), 'publicShares', 'EbCdEfGhIjKlMnOpQrStUvWx'), share('bob', {workspaceId: WS})), 'champ en plus');
+  await assertFails(setDoc(doc(as('bob'), 'publicShares', 'FbCdEfGhIjKlMnOpQrStUvWx'), share('bob', {places: []})), 'aucun lieu');
+  await assertFails(setDoc(doc(as('bob'), 'publicShares', 'GbCdEfGhIjKlMnOpQrStUvWx'), share('bob', {createdAt: Timestamp.fromMillis(1)})), 'date client');
+  await assertFails(updateDoc(doc(as('alice'), 'publicShares', SHARE_ID), {title: 'Autre'}), 'pas de modification');
+});
+test('partages publics : lecture par lien jusqu’à expiration, liste et arrêt par l’auteur seulement', async () => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'publicShares', SHARE_ID), {...share('alice'), createdAt: Timestamp.now()});
+    await setDoc(doc(db, 'publicShares', 'OldOldOldOldOldOldOldOld'), {...share('alice'), createdAt: Timestamp.now(), expiresAt: Timestamp.fromMillis(Date.now() - DAY)});
+  });
+  const anon = env.unauthenticatedContext().firestore();
+  await assertSucceeds(getDoc(doc(anon, 'publicShares', SHARE_ID)));
+  await assertFails(getDoc(doc(anon, 'publicShares', 'OldOldOldOldOldOldOldOld')), 'expiré');
+  await assertFails(getDocs(collection(anon, 'publicShares')), 'pas d’énumération anonyme');
+  await assertFails(getDocs(query(collection(as('bob'), 'publicShares'), where('ownerUid', '==', 'alice'))), 'liste d’autrui');
+  await assertSucceeds(getDocs(query(collection(as('alice'), 'publicShares'), where('ownerUid', '==', 'alice'))));
+  await assertFails(deleteDoc(doc(as('bob'), 'publicShares', SHARE_ID)));
+  await assertSucceeds(deleteDoc(doc(as('alice'), 'publicShares', 'OldOldOldOldOldOldOldOld')), 'ménage d’un partage expiré');
+  await assertSucceeds(deleteDoc(doc(as('alice'), 'publicShares', SHARE_ID)));
+});

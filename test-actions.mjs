@@ -29,7 +29,6 @@ const EXCEPTIONS = {};
 // qui ne change aucun comportement ; à supprimer avec leur gestionnaire lors d'un nettoyage dédié.
 const UNRENDERED = {
   'equipment-filter': 'remplacé par materiel-filter dans la page Engins (refonte matériel, passe 2) ; à supprimer avec son gestionnaire lors d’un nettoyage dédié',
-  'show-point': 'branche d’app.js reprise par le n° 147 ; aucun bouton ne la porte',
   'resolve-sync-conflict': 'branche d’app.js reprise par le n° 147 ; sync-conflict-ui.js résout par ses propres boutons'
 };
 

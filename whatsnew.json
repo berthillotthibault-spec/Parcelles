@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "10.50.0",
+      "date": "2026-12-08",
+      "title": "Sélectionner plusieurs lignes, partager des lieux",
+      "items": [
+        "Appui long sur une parcelle, un travail du Planning, un client, un stock ou un point : la sélection démarre, touchez les autres lignes à ajouter.",
+        "Avec la sélection : terminer plusieurs travaux, mettre des parcelles en favori, copier, ou tout placer dans la corbeille d’un coup.",
+        "Partager des points, des parcelles ou des travaux avec quelqu’un qui n’a pas l’appli : un message avec un lien GPS par lieu.",
+        "Avec un compte cloud, une page web en lecture seule montre les lieux sur une carte, jusqu’à la date choisie."
+      ]
+    },
+    {
       "version": "10.49.0",
       "date": "2026-12-08",
       "title": "Un seul style, et une recherche qui trouve tout",

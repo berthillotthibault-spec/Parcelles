@@ -66,7 +66,7 @@ const servedText=fs.readdirSync(root).filter(f=>/\.(html|js|css|json|webmanifest
 const orphans=fs.readdirSync(root).filter(f=>MEDIA_EXT.has(path.extname(f).toLowerCase())&&!new RegExp(`(^|[^\\w.-])${f.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')}`).test(servedText));
 assert.deepEqual(orphans,[],`image ou police non référencée à la racine publiée : ${orphans.join(', ')}`);
 // 10.45.3 : pas de lien cassé dans les pages statiques (href/src locaux ; /Parcelles/ = racine du site publié).
-for(const page of ['index.html','cgu.html','confidentialite.html','404.html']){
+for(const page of ['index.html','cgu.html','confidentialite.html','404.html','partage.html']){
   const src=read(page);
   for(const [,url] of src.matchAll(/\b(?:href|src)="([^"#]+)"/g)){
     if(/^(?:[a-z]+:|\/\/|data:|\$\{)/i.test(url))continue;
