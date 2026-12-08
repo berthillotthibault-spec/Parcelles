@@ -8,6 +8,8 @@ import {placesFor, shareText, publicShareDoc, shareId, shareUrl, SHARE_DAYS} fro
 import {escapeHtml as e, localDate, normalize} from './utils.js';
 import {icon} from './ui.js';
 import {html} from './safe-html.js';
+import {pointColor, dueLabel, todoPoints} from './map-points.js'; // phase 4
+import {haptic} from './motion.js';
 
 const TITLES = {point: 'Points repérés', parcel: 'Parcelles', work: 'Travaux à faire'};
 const live = (data, type) => (data?.[type] || []).filter(x => !x.deletedAt);
@@ -140,13 +142,32 @@ export function showPointsOnMap(ids) {
   }, 80);
 }
 
+// Phase 4 : « Supprimer les points à faire » (Outils de la carte), tous d'un coup, vers la corbeille, avec Annuler.
+export function clearTodoPoints() {
+  const store = ctx.store, ids = todoPoints(ctx.state().points).map(point => point.id), n = ids.length;
+  if (!n) { ctx.toast('Aucun point « à faire » sur la carte.', 'info'); return; }
+  ctx.modal('Supprimer les points à faire ?', `${n} point${n > 1 ? 's' : ''} « à faire »`, `<p>${n > 1 ? 'Ils passent' : 'Il passe'} à la corbeille : vous pourrez ${n > 1 ? 'les' : 'le'} restaurer.</p>`,
+    `<button class="button secondary" data-action="close-modal">Annuler</button><button class="button danger" id="confirm-clear-todo">Supprimer ${n > 1 ? `les ${n} points` : 'le point'}</button>`, 'small');
+  const button = document.getElementById('confirm-clear-todo');
+  button.onclick = async () => {
+    if (button.disabled) return; button.disabled = true; const done = [];
+    try { for (const id of ids) if (store.get('points', id)) { await store.remove('points', id); done.push(id); } } catch (error) { ctx.toast(error.message, 'error'); }
+    ctx.closeModal(); if (!done.length) return;
+    haptic('tick', {enabled: ctx.state().preferences.nativeHaptics !== false});
+    ctx.toast(`${done.length} point${done.length > 1 ? 's' : ''} « à faire » supprimé${done.length > 1 ? 's' : ''}.`, 'success', {label: 'Annuler', run: async () => {
+      for (const id of done) if (store.get('points', id, {includeDeleted: true})?.deletedAt) await store.restore('points', id);
+      ctx.toast('Points restaurés.', 'success');
+    }});
+  };
+}
+
 // Liste des points repérés : appui long pour en sélectionner plusieurs, puis Partager, Carte ou Corbeille.
 export function openPointsList() {
   const data = ctx.state(), parcels = new Map(live(data, 'parcelles').map(p => [p.id, p.nom]));
   const pts = live(data, 'points').sort((a, b) => String(a.type || '').localeCompare(String(b.type || ''), 'fr') || String(a.nom || a.name || '').localeCompare(String(b.nom || b.name || ''), 'fr'));
   const row = p => {
-    const name = p.nom || p.name || p.type || 'Point', meta = [p.type && p.type !== name ? p.type : '', parcels.get(p.parcelId) || '', p.note || p.notes || ''].filter(Boolean).join(' · ');
-    return `<button type="button" class="menu-row point-row" data-select="point" data-action="show-point" data-id="${e(p.id)}" data-search="${e(normalize(`${name} ${meta}`))}"><span>${icon('flag', {size: 19})}</span><span><strong>${e(name)}</strong>${meta ? `<small>${e(meta)}</small>` : ''}</span></button>`;
+    const name = p.nom || p.name || p.type || 'Point', meta = [p.type && p.type !== name ? p.type : '', dueLabel(p), parcels.get(p.parcelId) || '', p.note || p.notes || ''].filter(Boolean).join(' · ');
+    return `<button type="button" class="menu-row point-row" data-select="point" data-action="show-point" data-id="${e(p.id)}" data-search="${e(normalize(`${name} ${meta}`))}"><span class="point-row-icon" style="--point-color:${pointColor(p.type)}">${icon('flag', {size: 19})}</span><span><strong>${e(name)}</strong>${meta ? `<small>${e(meta)}</small>` : ''}</span></button>`;
   };
   ctx.modal('Points repérés', `${pts.length} point${pts.length > 1 ? 's' : ''} · appui long pour en sélectionner plusieurs, puis les partager.`, pts.length ? `
     ${pts.length > 8 ? '<label class="points-search">Rechercher<input type="search" id="points-search" autocomplete="off" placeholder="Nom, type, parcelle"></label>' : ''}

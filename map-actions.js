@@ -76,6 +76,8 @@ export const mapActions = {
   // Phase 2 : liste des points repérés, sélection multiple et partage (places-share-ui.js, chargé à la demande).
   'open-points'() { ctx.openPointsList(); },
   'select-points'() { ctx.selectionUI?.enter('point'); },
+  // Phase 4 : supprime d'un coup tous les points « à faire » (corbeille, avec Annuler).
+  'clear-todo-points'() { ctx.clearTodoPoints(); },
   'toggle-legend'() { ctx.$('#map-legend')?.classList.toggle('is-open'); },
   'finish-parcel-draw'() { try{ctx.parcelMap.finishPolygonDrawing();}catch(error){ctx.toast(error.message,'error');} },
   'cancel-parcel-draw'() {

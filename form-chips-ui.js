@@ -217,4 +217,7 @@ export function enhanceMapFilter(root) {
   const field = control?.closest('.map-menu-filter');
   if (!control || !field) return;
   chipify(control, {options: [...control.options].map(o => ({value: o.value, label: o.textContent})), other: null, field});
+  // Phase 4 : filtre des repères, chaque type précédé de sa couleur sur la carte.
+  const points = root.querySelector('#map-point-filter'), pointField = points?.closest('.map-menu-filter');
+  if (points && pointField) chipify(points, {options: [...points.options].map(o => ({value: o.value, label: o.textContent, glyph: o.dataset.color ? `<i class="point-dot" style="--point-color:${escapeHtml(o.dataset.color)}" aria-hidden="true"></i>` : ''})), other: null, field: pointField});
 }

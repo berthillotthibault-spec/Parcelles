@@ -4,7 +4,7 @@ import {rpgFeatureId,rpgFeatureToParcel} from './rpg.js';
 import {cadastreInfoToParcel} from './basemaps.js';
 
 const OWNERSHIP_TYPES=new Set(['own','client','service']);
-const POINT_FIELDS=new Set(['nom','type','note','parcelId','latitude','longitude']);
+const POINT_FIELDS=new Set(['nom','type','note','parcelId','latitude','longitude','dueDate']);
 const CURRENT_RPG_ID=/^rpg:\d{4}:(?:parcel|feature):/;
 
 function requireWrite(store,entity,action,entityId){
@@ -122,6 +122,9 @@ export function updateMapPoint(store,id,changes){
         if(typeof value!=='string')throw new Error('Le nom, le type et la note doivent être du texte.');
         patch[field]=field==='note'?value:value.trim();
         if(field==='type'&&!patch.type)throw new Error('Le type du point est obligatoire.');
+      }else if(field==='dueDate'){ // phase 4 : échéance facultative d'un point « à faire » (AAAA-MM-JJ ou vide)
+        if(value!==null&&value!==''&&!(typeof value==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(value)))throw new Error('L’échéance du point est invalide.');
+        patch.dueDate=value||null;
       }else if(field==='parcelId'){
         if(value!==null&&typeof value!=='string')throw new Error('La parcelle associée est invalide.');
         patch.parcelId=value?.trim()||null;

@@ -45,7 +45,7 @@ test('propriétaire particulier : aucune donnée personnelle, démarche officiel
 test('câblage : interrupteur Couches, type de repère, actions', () => {
   const read=f=>fs.readFileSync(new URL(`./${f}`,import.meta.url),'utf8');
   assert.match(read('map-layers-ui.js'),/sw\('buildings',Boolean\(prefs\.mapCadastreBuildings\)/);
-  assert.match(read('app.js'),/POINT_TYPES=\[[^\]]*'Bâtiment'/);
+  assert.match(read('map-points.js'),/POINT_TYPES = \[[^\]]*'Bâtiment'/);
   assert.match(read('app.js'),/setMapBuildings\(Boolean\(state\(\)\.preferences\.mapCadastreBuildings\)\)/);
   assert.match(read('lazy-modules.js'),/mapBuildings: \(\) => import\('\.\/map-buildings\.js'\)/);
   assert.match(read('map-actions.js'),/'buildings-save'/);assert.match(read('map-actions.js'),/'buildings-clear'/);

@@ -1,5 +1,13 @@
 # Changelog
 
+## 10.52.0 · repères en couleur, points à faire datés (phase 4) — 2026-12-08
+
+- Couleur par type de repère sur la carte, sur la fiche, dans « Mes points » et sur le repère provisoire avant « Placer le point ici » : à faire en rouge, entrée de champ en vert, bâtiment en gris, fossé en cyan, eau en bleus, arbre, regard, habitation, rucher, établissement sensible… Un type inconnu (import, ancienne version) garde l’ancien brun. Nouveau type « Fossé ».
+- Point « à faire » : échéance facultative (champ visible seulement pour ce type, à la création et à la modification ; date inconnue = laisser vide). Le point disparaît de la carte et de la liste le lendemain de cette date ; au lancement suivant, il passe à la corbeille (restaurable). L’échéance figure sur la fiche et dans « Mes points ».
+- Outils de la carte › « Repères affichés » : Tous, chaque type présent (avec sa couleur) ou Aucun. Poser un point d’un type masqué remet « Tous » pour qu’il reste visible.
+- « Supprimer les points à faire (n) » dans les Outils de la carte : tous d’un coup après confirmation, vers la corbeille, avec Annuler.
+- Nouveau module pur `map-points.js` (types, couleurs, échéance, filtre) et ses tests `test-map-points.mjs`.
+
 ## 10.51.2 · voir son repère avant de le placer (phase 4) — 2026-12-08
 
 - Placer ou déplacer un repère : après le toucher, un repère provisoire (même dessin que le repère enregistré, avec un halo qui pulse) marque l’endroit choisi. Avant, une fenêtre assombrissait la carte et ne montrait que des coordonnées.

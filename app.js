@@ -115,6 +115,7 @@ import {createDossierUI} from './dossier-ui.js';
 import {createRenderScheduler, viewsForEvent} from './render-scheduler.js';
 import {createInstallUI} from './install-ui.js';
 import {enhanceTaskForm, enhanceMapFilter, validateForm} from './form-chips-ui.js';
+import {POINT_TYPES,TODO_POINT_TYPE,isTodoPoint,pointDueDate,pointColor,pointTypesInUse,todoPoints,expiredPoints} from './map-points.js'; // phase 4 : repères
 import {createWorkSubviewsUI} from './work-subviews-ui.js';
 import {createQueryEngineUI} from './query-engine-ui.js';
 import {createWeekPlannerUI} from './week-planner-ui.js';
@@ -204,7 +205,7 @@ async function init(){
     openDataCenter,openDayRoute,openDiagnostic,openDocumentCenter,openDocumentMetadataForm,openEncryptedBackup,openEquipment,openEquipmentDetail,openMaterielHub,equipmentFilter,reportBreakdown,reportBreakdownFor,
     openEquipmentForm,openFieldMode,openFieldSessionStart,openGlobalSearch,openGrazing,openGrazingForm,openHelp,openDiscovery,openImportHistory,openLog,
     openMachineMissionForm,openMaintenanceForm,openMapPointEditor,openMapTools,openNotifications,openObservationForm,openObservations,
-    openPointCreator,openPointsList,sharePoints,openPrivacy,openQuality,openQualityIssue,openReports,openRotationForm,openRotations,openRpgParcelForm,openStatistics,openStock,
+    openPointCreator,openPointsList,sharePoints,clearTodoPoints,openPrivacy,openQuality,openQualityIssue,openReports,openRotationForm,openRotations,openRpgParcelForm,openStatistics,openStock,
     openStockForm,openStockMovementForm,openSync,openSyncConflict,openTraceability,openTrash,openVoiceJournal,openWeather,parcelCheck,parcelSplitUI,templates,itinerary,
     prepareNextCampaign,refreshWeather,regulatedOps,regulatory,rememberRecent,renderGlobalSearch,renderMapSheet,renderMoreCategory,renderMoreModules,
     requestGps,resolveSyncConflict,restoreAutoBackup,rollbackImport,runAssistantRemoteAction,runAutomationCycle,showIntegrationTrack,snapUI,
@@ -291,6 +292,7 @@ async function init(){
   {let ephyKey=null,zvKey=autoUpdater.get(ZV_SOURCE_ID)?.okAt||null;const onReferences=()=>{applyReferenceValues();const ephy=autoUpdater.get('ephy'),ek=ephy?.value?`${ephy.version}|${ephy.okAt||''}`:null;if(ek&&ek!==ephyKey&&!store.tabReadOnly&&phytoCatalogUI){ephyKey=ek;idleTask(async()=>{try{const res=await phytoCatalogUI.autoUpdate();if(res?.status==='updated')toast(`Catalogue phyto mis à jour (E-Phy) : ${res.kept} produit${res.kept>1?'s':''}.`);}catch(error){console.warn('[Parcelles] E-Phy',error);}});}const zv=autoUpdater.get(ZV_SOURCE_ID),zk=zv?.okAt||null;if(zk&&zk!==zvKey){zvKey=zk;if(zv.value?.checked)renderAll();}};autoUpdater.subscribe(onReferences);onReferences();}
   idleTask(maybeSystemNotificationDigest,{timeout:1700});
   idleTask(checkStoragePressure,{timeout:2300});
+  idleTask(()=>retireExpiredPoints().catch(()=>{}),{timeout:2600}); // phase 4 : points « à faire » échus
   idleTask(()=>{try{offlineMap().maybeAutoRenew().catch(()=>{});}catch{}},{timeout:20000});
 
   idleTask(backgroundSync,{timeout:2800});
@@ -968,6 +970,14 @@ function confirmDelete(type,id,label='cet élément'){
 }
 
 
+// Phase 4 : filtre des repères (Tous, chaque type présent avec sa couleur, Aucun) et suppression des points « à faire ».
+function mapPointFilterHtml(){
+  const data=state(),today=localDay(),current=parcelMap.pointFilter||'all',types=pointTypesInUse(data.points,today),todo=todoPoints(data.points).length;
+  if(!types.length&&current==='all'&&!todo)return '';
+  const kinds=[...types];if(!['all','none',...kinds].includes(current))kinds.push(current);
+  const options=[['all','Tous',''],...kinds.map(type=>[type,type,pointColor(type)]),['none','Aucun','']];
+  return `<div class="map-menu-filter map-point-filter"><label for="map-point-filter">Repères affichés</label><select id="map-point-filter" aria-label="Filtrer les repères sur la carte">${options.map(([value,label,color])=>`<option value="${escapeHtml(value)}"${color?` data-color="${color}"`:''} ${value===current?'selected':''}>${escapeHtml(label)}</option>`).join('')}</select>${todo?`<button type="button" class="button secondary small-button map-clear-todo" data-action="clear-todo-points">${icon('trash',{size:16})}Supprimer les points à faire (${todo})</button>`:''}</div>`;
+}
 function openMapTools(){
   const tools=[
     ['open-field-mode','locate','Terrain'],['new-observation','alert','Observation'],
@@ -978,6 +988,7 @@ function openMapTools(){
   modal('Outils de carte','Choisissez une action, puis retrouvez toute la carte.',`
     <nav class="map-quick-tools" aria-label="Actions sur la carte">${tools.map(([action,glyph,label])=>`<button class="map-quick-tool" data-action="${action}">${icon(glyph,{size:22})}<span>${label}</span></button>`).join('')}</nav>
     <div class="map-menu-filter"><label for="map-parcel-filter">Parcelles affichées</label><select id="map-parcel-filter" aria-label="Filtrer les parcelles sur la carte">${Object.entries(MAP_FILTER_LABELS).map(([value,label])=>`<option value="${value}" ${value===mapParcelFilter?'selected':''}>${label}</option>`).join('')}</select><p id="map-filter-count" role="status"></p></div>
+    ${mapPointFilterHtml()}
     <button class="map-follow-button small-button" data-action="track-position">${icon('locate',{size:18})}Suivre ma position</button>`,
     '<button class="button primary" data-action="close-modal">Revenir à la carte</button>','small map-tools-menu');enhanceMapFilter(document);
   mapRenderState(state());
@@ -1034,18 +1045,28 @@ function openCadastreParcelForm(idu){
   };
 }
 
-const POINT_TYPES=['À faire','Entrée de champ','Bâtiment','Zone humide','Point d’eau','Cours d’eau','Arbre','Regard / équipement','Habitation','Rucher (contact apiculteur)','Établissement sensible','Autre'];
+// Phase 4 : échéance facultative des points « à faire » (le point disparaît le lendemain), visible seulement pour ce type.
+function pointDueFieldHtml(point={},{min=''}={}){return `<label class="span-2 point-due-field"${isTodoPoint(point)?'':' hidden'}>Échéance (facultative)<input type="date" name="dueDate"${min?` min="${min}"`:''} value="${escapeHtml(pointDueDate(point)||'')}"><small class="form-note">Le point disparaît de la carte le lendemain de cette date. Laissez vide si elle est inconnue.</small></label>`;}
+function bindPointDueField(form){const type=form?.elements.type,field=form?.querySelector('.point-due-field');if(!type||!field)return;const sync=()=>{field.hidden=type.value!==TODO_POINT_TYPE;};type.addEventListener('change',sync);sync();}
+function withPointDue(values){const dueDate=values.type===TODO_POINT_TYPE?pointDueDate(values):null;return {...values,dueDate};}
+async function clearTodoPoints(){(await lazy.load('placesShare')).clearTodoPoints();} // phase 4 : « Supprimer les points à faire » (différé)
+// Phase 4 : au lancement, les points « à faire » dont l’échéance est passée vont à la corbeille (restaurables).
+async function retireExpiredPoints(){
+  if(store.tabReadOnly)return;
+  for(const point of expiredPoints(state().points,localDay())){try{await store.remove('points',point.id);}catch{return;}}
+}
 async function openPointsList(){(await lazy.load('placesShare')).openPointsList();} // phase 2 : liste des points, sélection et partage
 async function sharePoints(ids){(await lazy.load('placesShare')).openPlacesShare({kind:'point',ids});} // 10.51.1 : « Partager » de la fiche d’un point sur la carte
 function openPointCreator(){
-  modal('Ajouter un point','Choisissez le type puis touchez son emplacement sur la carte.',`<form id="point-form" class="form-grid"><label>Type<select name="type">${POINT_TYPES.map(type=>`<option>${escapeHtml(type)}</option>`).join('')}</select></label><label>Nom<input name="nom" placeholder="Nom facultatif"></label>${neighbors().contactFieldsHtml()}<label class="span-2">Note<textarea name="note"></textarea></label><label class="check-row span-2"><input type="checkbox" name="multi"><span><strong>Placer plusieurs points à la suite</strong><small>Chaque toucher sur la carte ajoute un point de ce type, jusqu’à « Terminer ».</small></span></label></form>`,`<button class="button secondary" data-action="close-modal">Annuler</button><button class="button primary" id="place-point">Choisir sur la carte</button>`,'small');neighbors().bindPointForm($('#point-form'));
-  $('#place-point').onclick=()=>{const read=neighbors().readContact($('#point-form'));if(!read)return;const {multi,...values}=read.values;startMapPointPlacement({draft:{...values,...(read.contact.contactConsent?read.contact:{})},multi:multi==='on'});};
+  modal('Ajouter un point','Choisissez le type puis touchez son emplacement sur la carte.',`<form id="point-form" class="form-grid"><label>Type<select name="type">${POINT_TYPES.map(type=>`<option>${escapeHtml(type)}</option>`).join('')}</select></label><label>Nom<input name="nom" placeholder="Nom facultatif"></label>${pointDueFieldHtml({type:POINT_TYPES[0]},{min:localDay()})}${neighbors().contactFieldsHtml()}<label class="span-2">Note<textarea name="note"></textarea></label><label class="check-row span-2"><input type="checkbox" name="multi"><span><strong>Placer plusieurs points à la suite</strong><small>Chaque toucher sur la carte ajoute un point de ce type, jusqu’à « Terminer ».</small></span></label></form>`,`<button class="button secondary" data-action="close-modal">Annuler</button><button class="button primary" id="place-point">Choisir sur la carte</button>`,'small');neighbors().bindPointForm($('#point-form'));bindPointDueField($('#point-form'));
+  $('#place-point').onclick=()=>{const form=$('#point-form');if(!validateForm(form))return;const read=neighbors().readContact(form);if(!read)return;const {multi,...values}=read.values;startMapPointPlacement({draft:{...withPointDue(values),...(read.contact.contactConsent?read.contact:{})},multi:multi==='on'});};
 }
 
 // 10.49 : multi = pose en série (chaque toucher enregistre un point du même type, sans confirmation, jusqu’à « Terminer »).
 // 10.51.2 : placed = identifiants des points posés pendant la série (le même tableau d’un toucher au suivant), pour « Précédent ».
 function startMapPointPlacement({id=null,draft=null,multi=false,count=0,placed=[]}={}){
   if(id&&!store.get('points',id))return toast('Ce point n’est plus disponible.','error');
+  {const kind=id?store.get('points',id)?.type:draft?.type;if(!['all',kind].includes(parcelMap.pointFilter)){parcelMap.setPointFilter('all');renderMapData(state());}} // phase 4 : le point posé doit rester visible
   if(mapModes.current){mapModes.leave(()=>startMapPointPlacement({id,draft,multi,count,placed}),{reason:'switch'});return;}
   $('#map-point-panel .point-undo')?.remove();
   closeModal();switchView('map');parcelMap.map?.closePopup();
@@ -1075,7 +1096,7 @@ function confirmPointOnMap({id=null,draft=null,coords}){
   const panel=$('#map-point-panel'),label=point.nom||point.name||point.type||'Point',vibrate=()=>hapticTick('tick',{enabled:state().preferences.nativeHaptics!==false});
   let chosen=coords,busy=false;
   const close=()=>{parcelMap.clearPendingPoint();panel.classList.remove('is-confirm');panel.querySelector('.point-confirm-actions')?.remove();panel.classList.add('hidden');};
-  if(!parcelMap.showPendingPoint(coords,{label,onMove:next=>{chosen=next;vibrate();}}))return;
+  if(!parcelMap.showPendingPoint(coords,{label,color:pointColor(point.type),onMove:next=>{chosen=next;vibrate();}}))return;
   vibrate();
   mapModes.enter('point',{cleanup:close});
   $('#point-placement-title').textContent=id?`Déplacer « ${label} » ici ?`:`Placer « ${label} » ici ?`;
@@ -1100,11 +1121,11 @@ function openMapPointEditor(id){
   const point=store.get('points',id);if(!point)return toast('Ce point n’est plus disponible.','error');
   parcelMap.cancelPointPlacement();parcelMap.map?.closePopup();
   const types=[...new Set([...POINT_TYPES,point.type].filter(Boolean))];
-  modal('Modifier le point','Le déplacement se fait directement sur la carte.',`<form id="map-point-form" class="form-grid"><label>Nom<input name="nom" value="${escapeHtml(point.nom||point.name||'')}"></label><label>Type<select name="type">${types.map(type=>`<option ${point.type===type?'selected':''}>${escapeHtml(type)}</option>`).join('')}</select></label><label class="span-2">Parcelle associée<select name="parcelId"><option value="">Aucune</option>${active('parcelles').map(parcel=>`<option value="${escapeHtml(parcel.id)}" ${point.parcelId===parcel.id?'selected':''}>${escapeHtml(parcel.nom)}</option>`).join('')}</select></label>${neighbors().contactFieldsHtml(point)}<label class="span-2">Note<textarea name="note">${escapeHtml(point.note??point.notes??'')}</textarea></label></form>`,`<button class="button secondary" data-action="close-modal">Annuler</button><button class="button secondary" data-action="point-qr" data-id="${escapeHtml(id)}">Étiquette QR</button><button class="button danger" data-action="delete-map-point" data-id="${escapeHtml(id)}">Supprimer</button><button class="button primary" id="save-map-point">Enregistrer</button>`,'small');
-  const form=$('#map-point-form'),button=$('#save-map-point');neighbors().bindPointForm(form);button.onclick=async()=>{
+  modal('Modifier le point','Le déplacement se fait directement sur la carte.',`<form id="map-point-form" class="form-grid"><label>Nom<input name="nom" value="${escapeHtml(point.nom||point.name||'')}"></label><label>Type<select name="type">${types.map(type=>`<option ${point.type===type?'selected':''}>${escapeHtml(type)}</option>`).join('')}</select></label>${pointDueFieldHtml(point)}<label class="span-2">Parcelle associée<select name="parcelId"><option value="">Aucune</option>${active('parcelles').map(parcel=>`<option value="${escapeHtml(parcel.id)}" ${point.parcelId===parcel.id?'selected':''}>${escapeHtml(parcel.nom)}</option>`).join('')}</select></label>${neighbors().contactFieldsHtml(point)}<label class="span-2">Note<textarea name="note">${escapeHtml(point.note??point.notes??'')}</textarea></label></form>`,`<button class="button secondary" data-action="close-modal">Annuler</button><button class="button secondary" data-action="point-qr" data-id="${escapeHtml(id)}">Étiquette QR</button><button class="button danger" data-action="delete-map-point" data-id="${escapeHtml(id)}">Supprimer</button><button class="button primary" id="save-map-point">Enregistrer</button>`,'small');
+  const form=$('#map-point-form'),button=$('#save-map-point');neighbors().bindPointForm(form);bindPointDueField(form);button.onclick=async()=>{
     if(button.disabled||!validateForm(form))return;button.disabled=true;
     const read=neighbors().readContact(form);if(!read){button.disabled=false;return;}
-    try{await (await lazy.load('mapRecords')).updateMapPoint(store,id,read.values);const saved=store.get('points',id);if(read.contact.contactConsent||saved?.contactConsent||saved?.phone||saved?.email)await store.upsert('points',{...saved,...read.contact},{label:`Contact du point modifié : ${saved.nom||saved.type}`});if(form.isConnected){closeModal();parcelMap.focusPoint(id);}toast('Point modifié.');}
+    try{await (await lazy.load('mapRecords')).updateMapPoint(store,id,withPointDue(read.values));const saved=store.get('points',id);if(read.contact.contactConsent||saved?.contactConsent||saved?.phone||saved?.email)await store.upsert('points',{...saved,...read.contact},{label:`Contact du point modifié : ${saved.nom||saved.type}`});if(form.isConnected){closeModal();parcelMap.focusPoint(id);}toast('Point modifié.');}
     catch(error){toast(error.message,'error');button.disabled=false;}
   };
 }
@@ -1718,6 +1739,7 @@ function bindEvents(){
   const toolIcons={'open-field-mode':'locate','new-observation':'alert','add-point':'plus','measure-distance':'route','measure-area':'parcels','open-day-route':'route','open-weather':'weather','fit-parcels':'map','choose-import':'entry','open-rotations':'production','open-grazing':'sun','open-documents':'files','open-calendar':'calendar','open-tasks':'work','open-chantiers':'plan','open-equipment':'tractor','batch-work':'layers'};
   $$('.context-tools [data-action]').forEach(button=>{const label=button.textContent;button.innerHTML=`${icon(toolIcons[button.dataset.action]||'tools',{size:18})}<span>${escapeHtml(label)}</span>`;});
   document.addEventListener('change',event=>{
+    if(event.target.matches('#map-point-filter')){parcelMap.setPointFilter(event.target.value);parcelMap.map?.closePopup();renderMapData(state());return;} // phase 4
     if(!event.target.matches('#map-parcel-filter'))return;
     mapParcelFilter=Object.hasOwn(MAP_FILTER_LABELS,event.target.value)?event.target.value:'all';
     selectedParcelId=null;parcelMap.selectedId=null;parcelMap.map?.closePopup();

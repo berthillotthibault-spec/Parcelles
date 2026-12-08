@@ -7,7 +7,7 @@ const read = file => fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf
 
 test('épingle provisoire : glissable, déplacée par un nouveau toucher, retirée proprement', () => {
   const map = read('map.js');
-  assert.match(map, /showPendingPoint\(\{latitude,longitude\},\{label='Point',onMove=null\}=\{\}\)/);
+  assert.match(map, /showPendingPoint\(\{latitude,longitude\},\{label='Point',color=null,onMove=null\}=\{\}\)/);
   assert.match(map, /L\.marker\(\[latitude,longitude\],\{icon,draggable:true/);
   assert.match(map, /marker\.on\('dragend',moved\)/);
   assert.match(map, /this\.pendingPointClick=event=>\{marker\.setLatLng\(event\.latlng\);moved\(\);\}/);
@@ -29,6 +29,6 @@ test('confirmation dans le panneau de la carte, plus de fenêtre « Confirmer le
   assert.match(app, /parcelMap\.flashPoint\(saved\.id\)/);
   const css = read('style-epure.css');
   assert.match(css, /#map-point-panel\.is-confirm>\[data-action="cancel-map-point"\]\{display:none\}/);
-  assert.match(css, /\.pending-pin-dot\{[^}]*background:#824510;border:3px solid #fff/, 'même dessin que le repère enregistré');
+  assert.match(css, /\.pending-pin-dot\{[^}]*background:var\(--point-color,#824510\);border:3px solid #fff/, 'même dessin que le repère enregistré (couleur du type, phase 4)');
   assert.match(read('map.js'), /prefers-reduced-motion: reduce\)'\)\?\.matches\)marker\.getElement/, 'halo sans animation si mouvement réduit');
 });

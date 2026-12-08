@@ -95,9 +95,16 @@ html[data-look="epure"] .map-popup-actions button.danger{grid-column:1/-1;border
 /* 10.51.2 (phase 4) : épingle provisoire avant « Placer le point ici » (map.js showPendingPoint) et panneau de confirmation. */
 html[data-look="epure"] .pending-pin-icon{background:none;border:0}
 html[data-look="epure"] .pending-pin{position:relative;display:grid;place-items:center;width:56px;height:56px;cursor:grab;touch-action:none}
-html[data-look="epure"] .pending-pin-dot{position:relative;width:19px;height:19px;border-radius:50%;background:#824510;border:3px solid #fff;box-sizing:content-box;box-shadow:0 1px 4px rgba(0,0,0,.45)}
-html[data-look="epure"] .pending-pin-pulse{position:absolute;inset:8px;border-radius:50%;background:color-mix(in srgb,#824510 45%,transparent);border:2px solid #fff;opacity:.5}
+html[data-look="epure"] .pending-pin-dot{position:relative;width:19px;height:19px;border-radius:50%;background:var(--point-color,#824510);border:3px solid #fff;box-sizing:content-box;box-shadow:0 1px 4px rgba(0,0,0,.45)}
+html[data-look="epure"] .pending-pin-pulse{position:absolute;inset:8px;border-radius:50%;background:color-mix(in srgb,var(--point-color,#824510) 45%,transparent);border:2px solid #fff;opacity:.5}
 html[data-look="epure"] .leaflet-dragging .pending-pin{cursor:grabbing}
+/* Phase 4 : couleur par type de repère (fiche, liste, filtre), échéance des points « à faire ». */
+html[data-look="epure"] .point-dot{display:inline-block;flex:none;width:12px;height:12px;border-radius:50%;background:var(--point-color,#824510);box-shadow:0 0 0 2px #fff,0 0 0 3px rgba(0,0,0,.2)}
+html[data-look="epure"] .map-point-type::before{content:"";display:inline-block;width:10px;height:10px;margin-right:6px;border-radius:50%;vertical-align:-1px;background:var(--point-color,#824510);box-shadow:0 0 0 1.5px #fff,0 0 0 2.5px rgba(0,0,0,.2)}
+html[data-look="epure"] .point-row-icon{color:var(--point-color,currentColor)}
+html[data-look="epure"] .map-point-filter .fc-chip{gap:7px}
+html[data-look="epure"] .map-clear-todo{justify-self:start;margin-top:4px}
+html[data-look="epure"] .point-due-field[hidden]{display:none}
 html[data-look="epure"] #map-point-panel.is-confirm>[data-action="cancel-map-point"]{display:none}
 html[data-look="epure"] .point-confirm-actions{flex:1 1 100%;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:8px}
 html[data-look="epure"] .point-confirm-actions .button{min-height:50px}

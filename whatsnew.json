@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.52.0",
+      "date": "2026-12-08",
+      "title": "Repères en couleur, à faire datés",
+      "items": [
+        "Chaque type de repère a sa couleur sur la carte : à faire en rouge, entrée de champ en vert, bâtiment en gris, fossé en cyan…",
+        "Un point « à faire » peut recevoir une date (facultative) : il disparaît de la carte le lendemain et va dans la corbeille.",
+        "Outils de la carte › Repères affichés : tous, un seul type ou aucun. Et « Supprimer les points à faire » en un toucher, avec Annuler."
+      ]
+    },
+    {
       "version": "10.51.2",
       "date": "2026-12-08",
       "title": "Voir son repère avant de le placer",

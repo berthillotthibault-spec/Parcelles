@@ -13,6 +13,7 @@ import {parcelIft,iftColor} from './ift.js';
 import {windToward,windTowardWater,compass,forecastAge} from './spray-window.js';
 import {baseLayerDefinition,CADASTRE_OVERLAY,normalizeCadastreOpacity,cadastreQueryUrl,parseCadastreResponse,cadastreReference,cadastreProcedureHtml} from './basemaps.js';
 import {ownerColorInfo} from './land.js'; // v7b n° 93
+import {visiblePoints,pointColor,normalizePointFilter,dueLabel} from './map-points.js'; // phase 4 : repères colorés, filtrés, échéance
 import {soilColorInfo} from './soil-analysis.js'; // v8b n° 68
 import {INFRA_KIND,infraType} from './hedges.js'; // v8b n° 70
 import {NDVI_MODES,NDVI_CLASSES,NDVI_NO_DATA,ndviColorInfo,legendRank,ageRange,curtainPercent} from './ndvi-map.js'; // v9 n° 43
@@ -43,7 +44,7 @@ export class ParcelMap{
   constructor({onSelect=null,onToast=null,onPointPlaced=null}={}){
     this.multiple=false;this.selectedIds=new Set();this.situations=new Map();this.onSelect=onSelect;this.onToast=onToast;this.onPointPlaced=onPointPlaced;
     this.map=null;this.layers={};this.baseLayer=null;this.baseLayerName=null;this.lastState={parcelles:[],points:[]};this.selectedId=null;this.watchId=null;this.gpsMarker=null;this.colorMode='culture';this.portance=new Map();this.rpgVisible=false;this.rpgData=null;this.pointPlacementHandler=null;this.polygonDraw=null;this.measure=null;this.followGps=false;this.unavailable=false;
-    this.suspendedPopups=new Map();this.pointMarkers=new Map();this.pointPlacementCancel=null;this.rpgFeatures=new Map();this.rpgLoadController=null;this.rpgLoadSequence=0;this.rpgProgress=null;
+    this.suspendedPopups=new Map();this.pointMarkers=new Map();this.pointFilter='all';this.pointPlacementCancel=null;this.rpgFeatures=new Map();this.rpgLoadController=null;this.rpgLoadSequence=0;this.rpgProgress=null;
   }
 
   init(){
@@ -258,12 +259,12 @@ export class ParcelMap{
     this.today=today;this.dayFlags=new Map([...grouped].map(([id,group])=>[id,parcelDayFlags(group,id,today)]));this.animateDay=animateHighlights(grouped.size);this.hideHover?.();
     for(const id of this.selectedIds)if(!grouped.has(id))this.selectedIds.delete(id);
     this.init();if(!this.map)return;
-    const parcels=this.colorMode==='none'?[]:(state.parcelles||[]).filter(item=>!item.deletedAt),points=(state.points||[]).filter(item=>!item.deletedAt);const forget=layer=>{this.suspendedPopups.delete(layer);layer.eachLayer?.(forget);};forget(this.layers.points);this.layers.points.clearLayers();this.pointMarkers.clear();
+    const parcels=this.colorMode==='none'?[]:(state.parcelles||[]).filter(item=>!item.deletedAt),points=visiblePoints(state.points,{filter:this.pointFilter,today});const forget=layer=>{this.suspendedPopups.delete(layer);layer.eachLayer?.(forget);};forget(this.layers.points);this.layers.points.clearLayers();this.pointMarkers.clear();
     this.labelEntries=[];this.renderParcels(parcels);this.scheduleLabels();
     points.filter(point=>point.latitude!==null&&point.latitude!==undefined&&point.latitude!==''&&point.longitude!==null&&point.longitude!==undefined&&point.longitude!==''&&Number.isFinite(Number(point.latitude))&&Number.isFinite(Number(point.longitude))).forEach(point=>{
       if(point.geometry&&['Polygon','MultiPolygon'].includes(point.geometry.type))L.geoJSON(point.geometry,{pane:'parcelPane',renderer:this.vectorRenderer,interactive:false,style:()=>({color:'#824510',weight:2,dashArray:'5 4',fillColor:'#c98a4b',fillOpacity:.14})}).addTo(this.layers.points); // v6a n° 50 : zone mesurée
-      const marker=L.circleMarker([Number(point.latitude),Number(point.longitude)],{pane:'mapPointPane',radius:11,color:'#fff',weight:3,fillColor:'#824510',fillOpacity:1}).addTo(this.layers.points),id=escapeHtml(point.id),note=point.note??point.notes;
-      this.bindMapPopup(marker,`<div class="map-point-popup"><strong>${escapeHtml(point.nom||point.name||point.type||'Point')}</strong><small>${escapeHtml(point.type||'Point repéré')}</small>${note?`<p>${escapeHtml(note)}</p>`:''}<div class="map-popup-actions"><button type="button" class="is-primary" data-action="share-map-point" data-id="${id}">Partager</button><button type="button" data-action="edit-map-point" data-id="${id}">Modifier</button><button type="button" data-action="move-map-point" data-id="${id}">Déplacer</button><button type="button" class="danger" data-action="delete-map-point" data-id="${id}">Supprimer</button></div></div>`,{maxWidth:320});
+      const color=pointColor(point.type),due=dueLabel(point),marker=L.circleMarker([Number(point.latitude),Number(point.longitude)],{pane:'mapPointPane',radius:11,color:'#fff',weight:3,fillColor:color,fillOpacity:1}).addTo(this.layers.points),id=escapeHtml(point.id),note=point.note??point.notes;
+      this.bindMapPopup(marker,`<div class="map-point-popup" style="--point-color:${color}"><strong>${escapeHtml(point.nom||point.name||point.type||'Point')}</strong><small class="map-point-type">${escapeHtml(point.type||'Point repéré')}${due?` · ${escapeHtml(due)}`:''}</small>${note?`<p>${escapeHtml(note)}</p>`:''}<div class="map-popup-actions"><button type="button" class="is-primary" data-action="share-map-point" data-id="${id}">Partager</button><button type="button" data-action="edit-map-point" data-id="${id}">Modifier</button><button type="button" data-action="move-map-point" data-id="${id}">Déplacer</button><button type="button" class="danger" data-action="delete-map-point" data-id="${id}">Supprimer</button></div></div>`,{maxWidth:320});
       this.pointMarkers.set(String(point.id),marker);
     });
     this.setLegend();this.drawWind();this.drawAgroInfra(state);this.drawNdviAlerts(parcels);this.orderVectorLayers();
@@ -284,6 +285,8 @@ export class ParcelMap{
 
   // Leaflet's native popup click handler stops propagation. Unbinding during a
   // map tool keeps parcel/RPG/point clicks available to the placement handler.
+  // Phase 4 : filtre des repères ('all', 'none' ou un type) ; le rendu suivant l'applique.
+  setPointFilter(value){this.pointFilter=normalizePointFilter(value);}
   mapToolActive(){return Boolean(this.pointPlacementHandler||this.pendingPoint||this.polygonDraw||this.measure||this.editing);}
   suspendPopups(layer){
     const visit=item=>{const popup=item.getPopup?.();if(popup){this.suspendedPopups.set(item,popup);item.unbindPopup();}item.eachLayer?.(visit);};
@@ -551,11 +554,11 @@ export class ParcelMap{
   }
   // 10.51.2 (phase 4) : épingle provisoire à l'endroit touché, avant « Placer le point ici ». Elle se fait glisser au doigt,
   // et un nouveau toucher sur la carte la déplace ; onMove reçoit la position. Fiches des parcelles suspendues pendant ce temps.
-  showPendingPoint({latitude,longitude},{label='Point',onMove=null}={}){
+  showPendingPoint({latitude,longitude},{label='Point',color=null,onMove=null}={}){
     this.init();if(!this.map)return null;this.clearPendingPoint();
     // Même dessin que le repère enregistré (disque #824510, bord blanc de 3 px, rayon 11) ; un halo qui pulse le signale.
     const icon=L.divIcon({className:'pending-pin-icon',iconSize:[56,56],iconAnchor:[28,28],
-      html:`<span class="pending-pin" role="img" aria-label="${escapeHtml(label)} : emplacement choisi"><span class="pending-pin-pulse" aria-hidden="true"></span><span class="pending-pin-dot" aria-hidden="true"></span></span>`});
+      html:`<span class="pending-pin" style="--point-color:${escapeHtml(color||pointColor(''))}" role="img" aria-label="${escapeHtml(label)} : emplacement choisi"><span class="pending-pin-pulse" aria-hidden="true"></span><span class="pending-pin-dot" aria-hidden="true"></span></span>`});
     const marker=L.marker([latitude,longitude],{icon,draggable:true,autoPan:true,keyboard:false,zIndexOffset:1000,title:`${label} : faites glisser pour ajuster`}).addTo(this.map);
     const moved=()=>{const ll=marker.getLatLng();onMove?.({latitude:ll.lat,longitude:ll.lng});};
     marker.on('dragend',moved);
