@@ -1,5 +1,16 @@
 # Changelog
 
+## 10.54.0 · forfaits et essai de 3 mois (phase 6) — 2026-12-08
+
+- Trois forfaits payants remplacent Gratuit / Exploitation / Groupe : Solo 12 €/mois (1 utilisateur), Équipe 29 €/mois (5 utilisateurs, mis en avant), ETA 59 €/mois (utilisateurs sans limite, plusieurs exploitations et clients, travaux publics, assistance prioritaire). Annuel = 10 mois payés. Prix toujours provisoires : aucun paiement n’est branché (Stripe plus tard).
+- Essai de 3 mois offerts : la carte bancaire est demandée au début (page Stripe Checkout, carte seulement ; jamais de champ de carte dans Parcelles), aucun débit avant la fin de l’essai, résiliation possible jusque-là depuis « Mon forfait » (« Résilier l’essai avant le … », confirmation, rien n’est débité, accès gardé jusqu’à la fin de l’essai). Sans résiliation : premier débit à la fin de l’essai et engagement d’un an compté depuis le début de l’essai. Avant de commencer : récapitulatif daté. Changer de forfait ou de périodicité garde les dates.
+- Stripe n’est pas encore branché (`PAYMENT_READY = false` dans `pricing.js`) : le parcours s’affiche mais « Renseigner ma carte bancaire » reste désactivé (« Paiement par carte bientôt disponible ») ; personne ne peut commencer l’essai d’ici là. Reste à faire : compte Stripe, Worker de création de session Checkout (essai 90 jours, `payment_method_collection: always`) et webhook qui inscrit le forfait, puis `startCheckout` à fournir à `createPricingUI`.
+- « Mon forfait » (ancien « Offres et tarifs ») : encart du forfait en cours avec l’avancement de l’essai et le nombre d’utilisateurs de l’exploitation cloud (conseil du forfait adapté au-delà de la limite). Seul le propriétaire choisit ; les autres membres voient le forfait sans pouvoir le changer.
+- L’écran des forfaits s’ouvre après la création d’une exploitation (fin de l’accueil « Terminer », création d’une exploitation cloud), après l’adhésion à une exploitation sans forfait, et une fois au lancement pour les exploitations existantes.
+- Bulle « Améliorer mon forfait » sous la pastille d’initiales (propriétaire) : aucun forfait (seulement une fois le paiement ouvert), fin d’essai dans 7 jours, ou plus d’utilisateurs que prévu ; « × » la masque 7 jours. Rappel persistant 7 jours avant la fin de l’essai, une fois par essai : montant qui sera débité et invitation à résilier si besoin.
+- Où vit le forfait : exploitation locale → préférences de l’espace ; exploitation cloud → champ `subscription` du document `workspaces/{id}` (lu par la future interface admin), recopié localement pour le hors-ligne. `firestore.rules` vérifie sa forme et qu’il est déclaré par le propriétaire lui-même : **déployer les règles avec le client**.
+- Tests : `test-pricing.mjs` réécrit (dates d’essai, rappel, bulle, recopie cloud), 2 tests de règles (`tools/test-rules.mjs`).
+
 ## 10.53.0 · connexion : Google, lien par e-mail, mot de passe, clés d’accès (phase 5) — 2026-12-08
 
 - Lien de connexion par e-mail (« Recevoir un lien par e-mail », sans mot de passe ; crée le compte au besoin) : ouvert sur l’appareil, il connecte seul (`?connexion=lien`, adresse retenue sur l’appareil) ; ouvert ailleurs, l’adresse est redemandée ; sur l’appli installée d’un iPhone (le lien s’ouvre dans Safari), on peut coller le lien dans l’écran de connexion. Lien expiré ou déjà utilisé : message clair.

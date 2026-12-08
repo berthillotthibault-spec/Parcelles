@@ -21,7 +21,7 @@ export const HUB_ITEMS = [
   {id: 'open-regulated-ops', title: 'Opérateurs et échéances', desc: 'Certiphyto, contrôle pulvérisateur, assurances, conseil stratégique', action: 'open-regulated-ops', icon: 'users'},
   {id: 'open-log', title: 'Activité', desc: 'Qui a modifié quoi, quand et sur quel appareil', action: 'open-log', icon: 'history'},
   {id: 'gloves', title: 'Mode gants', desc: 'Boutons encore plus grands · dans Personnaliser', action: 'personalize', icon: 'settings'},
-  {id: 'open-pricing', title: 'Offres et tarifs', desc: 'Gratuit, Exploitation ou Groupe', action: 'open-pricing', icon: 'wallet'},
+  {id: 'open-pricing', title: 'Mon forfait', desc: 'Solo, Équipe ou ETA · 3 mois offerts', action: 'open-pricing', icon: 'wallet'},
   {id: 'open-privacy', title: 'Confidentialité', desc: 'Ce qui reste, ce qui part et vers qui', action: 'open-privacy', icon: 'account'},
   {id: 'open-app-lock', title: 'Verrouillage', desc: 'Code et Face ID après inactivité', action: 'open-app-lock', icon: 'shield'},
   {id: 'open-help', title: 'Aide', desc: 'Guides illustrés, questions fréquentes et communauté', action: 'open-help', icon: 'help'},

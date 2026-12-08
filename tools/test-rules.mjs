@@ -1043,3 +1043,24 @@ test('support : message d’un compte connecté, forme contrôlée, anti-spam, l
   await assertFails(updateDoc(doc(as('alice'), 'supportMessages', list.docs[0].id), {status: 'resolu'}), 'auteur ne change pas le statut');
   await assertSucceeds(updateDoc(doc(as('modo'), 'supportMessages', list.docs[0].id), {status: 'resolu'}));
 });
+
+// Phase 6 : forfait déclaré sur le document de l'exploitation (pricing.js isSubscription, sync.js setSubscription).
+const subscription = (uid, extra = {}) => ({plan: 'team', cycle: 'monthly', startedAt: 1000, trialEndsAt: 2000, commitmentEndsAt: 3000, declaredAt: 1000, declaredBy: uid, ...extra});
+test('forfait : le propriétaire le déclare, les autres non, forme contrôlée', async () => {
+  await assertSucceeds(updateDoc(doc(as('owner', 'owner@ex.fr'), 'workspaces', WS), {subscription: subscription('owner'), updatedAt: 5}));
+  await assertFails(updateDoc(doc(as('ed', 'ed@ex.fr'), 'workspaces', WS), {subscription: subscription('ed', {plan: 'pro'})}), 'éditeur');
+  await assertFails(updateDoc(doc(as('owner', 'owner@ex.fr'), 'workspaces', WS), {subscription: subscription('owner', {plan: 'gratuit'})}), 'forfait inconnu');
+  await assertFails(updateDoc(doc(as('owner', 'owner@ex.fr'), 'workspaces', WS), {subscription: subscription('owner', {paid: true})}), 'clé en trop');
+  await assertFails(updateDoc(doc(as('owner', 'owner@ex.fr'), 'workspaces', WS), {subscription: subscription('owner', {trialEndsAt: 500})}), 'essai incohérent');
+  await assertFails(updateDoc(doc(as('owner', 'owner@ex.fr'), 'workspaces', WS), {subscription: subscription('ed')}), 'déclaré au nom d’un autre');
+  await assertSucceeds(updateDoc(doc(as('owner', 'owner@ex.fr'), 'workspaces', WS), {subscription: subscription('owner', {canceledAt: 1500}), updatedAt: 7}), 'résiliation de l’essai');
+  await assertFails(updateDoc(doc(as('owner', 'owner@ex.fr'), 'workspaces', WS), {subscription: subscription('owner', {canceledAt: 'oui'})}), 'résiliation mal formée');
+  // Forfait inchangé : une autre modification passe même si declaredBy n'est plus la personne qui écrit.
+  await env.withSecurityRulesDisabled(ctx => updateDoc(doc(ctx.firestore(), 'workspaces', WS), {subscription: subscription('ancien')}));
+  await assertSucceeds(updateDoc(doc(as('owner', 'owner@ex.fr'), 'workspaces', WS), {name: 'Ferme renommée', updatedAt: 6}));
+});
+test('forfait : une exploitation peut être créée avec un forfait valide, pas avec un faux', async () => {
+  const db = as('carol', 'carol@ex.fr'), b = writeBatch(db);
+  b.set(doc(db, 'workspaces', 'wsSub'), {name: 'Neuve', ownerUid: 'carol', createdAt: 1, updatedAt: 1, subscription: subscription('carol', {plan: 'free'})});
+  await assertFails(b.commit());
+});

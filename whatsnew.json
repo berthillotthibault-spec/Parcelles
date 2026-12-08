@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.54.0",
+      "date": "2026-12-08",
+      "title": "Forfaits : 3 mois offerts",
+      "items": [
+        "Trois forfaits : Solo (1 utilisateur), Équipe (jusqu’à 5) et ETA (sans limite, pour les ETA et grandes exploitations).",
+        "Après la création d’une exploitation, Parcelles vous propose de choisir votre forfait. Retrouvez-le dans le menu de vos initiales › Mon forfait.",
+        "3 mois offerts, carte demandée au début, résiliable avant la fin. Le paiement par carte ouvrira bientôt : rien n’est facturé."
+      ]
+    },
+    {
       "version": "10.53.0",
       "date": "2026-12-08",
       "title": "Connexion plus simple",

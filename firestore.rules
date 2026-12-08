@@ -118,12 +118,28 @@ service cloud.firestore {
       }
     }
 
+    // Phase 6 : forfait déclaré (aucun paiement) ; mêmes contrôles que isSubscription de pricing.js.
+    function validSubscription(s) {
+      return s is map && s.keys().hasOnly(['plan','cycle','startedAt','trialEndsAt','commitmentEndsAt','declaredAt','declaredBy','canceledAt'])
+        && s.plan in ['solo','team','pro'] && s.cycle in ['monthly','annual']
+        && s.startedAt is number && s.trialEndsAt is number && s.commitmentEndsAt is number
+        && s.trialEndsAt > s.startedAt && s.commitmentEndsAt >= s.trialEndsAt
+        && (!('canceledAt' in s) || s.canceledAt is number)
+        && s.declaredBy == request.auth.uid;
+    }
+    // Contrôlé seulement quand le forfait change : un nouveau propriétaire peut renommer l'exploitation sans redéclarer.
+    function subscriptionOk() {
+      return !('subscription' in request.resource.data)
+        || (resource != null && resource.data.get('subscription', null) == request.resource.data.subscription)
+        || validSubscription(request.resource.data.subscription);
+    }
+
     match /workspaces/{workspaceId} {
-      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid;
+      allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid && subscriptionOk();
       allow read: if isMember(workspaceId);
       // Propriété transférée uniquement dans le lot de transferOwnership (sync.js) : le nouveau propriétaire
       // était déjà membre et devient owner, l'ancien devient responsable. Jamais d'exploitation sans propriétaire.
-      allow update: if isOwner(workspaceId) && (
+      allow update: if isOwner(workspaceId) && subscriptionOk() && (
         request.resource.data.get('ownerUid', null) == resource.data.get('ownerUid', null)
         || (request.resource.data.ownerUid is string
             && request.resource.data.ownerUid != request.auth.uid

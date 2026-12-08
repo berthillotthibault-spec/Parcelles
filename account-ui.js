@@ -15,7 +15,9 @@ export function createAccountUI(ctx) {
   const {$, $$} = ctx;
   // Après chaque étape (connexion, choix de l'espace…), l'écran est redessiné pour montrer la suivante.
   const refresh = () => { ctx.closeModal(); ctx.renderNetwork(); openAccountTeam(); };
-  const attempt = run => async () => { try { await run(); refresh(); } catch (error) { ctx.toast(error.message, 'error'); } };
+  const attempt = (run, after) => async () => { try { await run(); refresh(); after?.(); } catch (error) { ctx.toast(error.message, 'error'); } };
+  // Phase 6 : après la création ou l'adhésion d'une exploitation sans forfait, l'écran des forfaits s'ouvre (pricing-ui.js).
+  const planCheck = reason => () => ctx.lazy.run('pricing', () => ctx.pricingUI.check({reason}));
   const signOut = async () => { await ctx.sync.signOut(); refresh(); };
 
   function localOnly() {
@@ -62,12 +64,12 @@ export function createAccountUI(ctx) {
       + '<button class="button secondary" id="open-security">Connexion et sécurité</button>'
       + '<button class="button primary" data-action="close-modal">Fermer</button>',
       'large');
-    $$('[data-workspace-id]').forEach(b => b.onclick = async () => { await sync.selectWorkspace(b.dataset.workspaceId); refresh(); });
-    $('#create-workspace').onclick = attempt(() => sync.createWorkspace(new FormData($('#create-workspace-form')).get('name')));
+    $$('[data-workspace-id]').forEach(b => b.onclick = async () => { await sync.selectWorkspace(b.dataset.workspaceId); refresh(); planCheck('')(); });
+    $('#create-workspace').onclick = attempt(() => sync.createWorkspace(new FormData($('#create-workspace-form')).get('name')), planCheck('created'));
     $('#join-workspace').onclick = attempt(async () => {
       await sync.acceptInvite(new FormData($('#join-workspace-form')).get('token'));
       ctx.pendingInviteToken = '';
-    });
+    }, planCheck('joined'));
     $('#cloud-signout').onclick = signOut;
     $('#open-security').onclick = () => openSecurity(sync);
   }
