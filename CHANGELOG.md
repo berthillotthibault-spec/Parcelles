@@ -1,5 +1,13 @@
 # Changelog
 
+## 10.51.1 · repères lisibles, partage d’un point, vibrations — 2026-12-08
+
+- Fiches de la carte (repères, parcelles, RPG) aux couleurs du thème : en sombre et en Cabine de nuit, la fiche restait blanche et « Modifier » / « Déplacer » étaient blanc sur blanc. Fond, texte, croix et boutons suivent maintenant les jetons ; « Supprimer » en contour rouge. Vérifié avec la sonde CVDS en clair, sombre et Cabine de nuit : aucun défaut de contraste.
+- Bouton « Partager » (couleur de l’appli) sur la fiche d’un repère : ouvre le partage de lieux (message avec lien GPS, ou page web avec un compte). Avant, le partage n’existait que par l’appui long dans « Mes points ».
+- Vibrations sur iPhone : Safari n’a pas navigator.vibrate ; depuis iOS 18, un interrupteur invisible (input switch) basculé au toucher donne un tic du moteur haptique. Utilisé partout où l’appli vibrait déjà (Android inchangé).
+- Plus de retours au toucher : bouton principal, « + », onglets, pastilles de choix, cases et interrupteurs, actions des fiches de la carte, bulles de l’aide, soutien d’une idée, Découverte ; une erreur vibre partout (trois temps) et une confirmation sans enregistrement d’un tic. Rien sur « Supprimer ». Réglage « Vibrations » dans Personnaliser (actif par défaut).
+- Outils : écran `carte-point` dans `tools/captures-refonte.mjs` (fiche d’un repère de la ferme d’exemple).
+
 ## 10.51.0 · aide illustrée, Découverte, suggestions et support — 2026-12-08
 
 - Centre d’aide (Réglages › Aide, « Toute l’aide » des « ? ») : recherche sans accents dans les guides et les questions fréquentes, 15 guides par thème (bien commencer, au quotidien, carte et parcelles, applis métier, données et équipe), chacun en trois étapes avec une capture réelle de la ferme d’exemple et/ou une infographie, et un bouton pour passer à la pratique.

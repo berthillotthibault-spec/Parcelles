@@ -25,6 +25,7 @@ export const mapActions = {
   // 10.44 : bâtiments du cadastre sélectionnés -> repères « Bâtiment » ; propriétaire personne morale (modules différés).
   async 'buildings-save'() { await ctx.mapBuildingsAction('save'); },
   async 'buildings-clear'() { await ctx.mapBuildingsAction('clear'); },
+  'share-map-point'({id}) { ctx.parcelMap.map?.closePopup(); ctx.sharePoints([id]); }, // 10.51.1 : partager un repère depuis sa fiche
   'edit-map-point'({id}) { ctx.openMapPointEditor(id); },
   'move-map-point'({id}) { ctx.startMapPointPlacement({id}); },
   'delete-map-point'({id}) {

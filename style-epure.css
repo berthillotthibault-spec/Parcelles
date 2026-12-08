@@ -79,4 +79,16 @@ html[data-look="epure"] .share-active-rows{list-style:none;margin:8px 0 0;paddin
 html[data-look="epure"] .share-active-rows li{display:flex;align-items:center;justify-content:space-between;gap:8px}
 html[data-look="epure"] .share-active-rows small{display:block;color:var(--text-secondary)}
 html[data-look="epure"] .points-search{display:grid;gap:4px;margin-bottom:10px}
+
+/* 10.51.1 : fiches de la carte (points, parcelles, RPG) aux couleurs du thème. Le blanc de Leaflet restait en sombre et
+   en Cabine de nuit, avec des boutons blancs sur blanc (Modifier, Déplacer) : fond, texte et boutons par jetons. */
+html[data-look="epure"] .leaflet-popup-content-wrapper,html[data-look="epure"] .leaflet-popup-tip{background:var(--surface);color:var(--text-primary);border:1px solid var(--border-subtle)}
+html[data-look="epure"] :is(.parcel-popup,.rpg-popup,.map-point-popup){color:var(--text-primary)}
+html[data-look="epure"] :is(.parcel-popup,.rpg-popup,.map-point-popup) small{color:var(--text-secondary)}
+html[data-look="epure"] .leaflet-container a.leaflet-popup-close-button{width:32px;height:32px;font:24px/30px var(--font-sans);color:var(--text-secondary)}
+html[data-look="epure"] :is(.parcel-popup,.rpg-popup) button{background:var(--accent);color:var(--on-accent)}
+html[data-look="epure"] .map-popup-actions{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+html[data-look="epure"] .map-popup-actions button{min-height:44px;padding:8px 10px;font-size:15px;white-space:nowrap;border:1px solid var(--border-strong,var(--border-subtle));background:var(--surface-secondary);color:var(--text-primary)}
+html[data-look="epure"] .map-popup-actions button.is-primary{grid-column:1/-1;border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
+html[data-look="epure"] .map-popup-actions button.danger{grid-column:1/-1;border-color:var(--danger);background:transparent;color:var(--danger)}
 }

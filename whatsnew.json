@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.51.1",
+      "date": "2026-12-08",
+      "title": "Repères lisibles, partage d’un point, vibrations",
+      "items": [
+        "La fiche d’un repère sur la carte est lisible en thème sombre et Cabine de nuit (boutons qui étaient blancs sur blanc).",
+        "Nouveau bouton « Partager » sur la fiche d’un repère (à faire, bâtiment, entrée…) : message avec lien GPS ou page web.",
+        "Vibrations, aussi sur iPhone (iOS 18 ou plus) : un léger tic quand une action est prise en compte, trois en cas d’erreur. À couper dans Personnaliser."
+      ]
+    },
+    {
       "version": "10.51.0",
       "date": "2026-12-08",
       "title": "Une aide illustrée, la Découverte et vos suggestions",

@@ -2,6 +2,7 @@
 // Sommets déplaçables, poignées fantômes au milieu des segments, appui long pour
 // supprimer, bandeau de surface avant/après, pile d'annulation.
 import {escapeHtml,geometryAreaHa} from './utils.js';
+import {haptic} from './motion.js'; // 10.51.1 : vibration aussi sur iPhone
 import {createContourEdit,currentRing,applyRingChange,undoEdit,nextRing,isEditDirty,editError,editAreas,areaChangeLabel,nextSurfaceHa,midpoints,moveVertex} from './contour-edit.js';
 import {ringSelfIntersects} from './geometry-ops.js';
 
@@ -66,7 +67,7 @@ export function createContourEditUI({getMap,store,toast,mapModes,parcelById,show
       const remove=()=>{clear();if(!session||Date.now()-session.lastRemoval<800)return;session.lastRemoval=Date.now();if(commit('remove',index))toast?.('Sommet supprimé.','info');};
       marker.on('dragstart',clear);
       marker.on('drag',e=>{const s=snapLonLat(e.target.getLatLng());e.target.getElement()?.classList.toggle('is-snapped',s.snapped);setLive(moveVertex(pts,index,s.lonlat));});
-      marker.on('dragend',e=>{const s=snapLonLat(e.target.getLatLng());if(s.snapped)try{navigator.vibrate?.(10);}catch{}commit('move',index,s.lonlat);});
+      marker.on('dragend',e=>{const s=snapLonLat(e.target.getLatLng());if(s.snapped)haptic('tick');commit('move',index,s.lonlat);});
       marker.on('contextmenu',e=>{L.DomEvent.preventDefault(e.originalEvent||e);remove();});
       const el=marker.getElement();
       if(el){el.dataset.vertex=String(index);el.addEventListener('pointerdown',()=>{clear();timer=setTimeout(remove,LONG_PRESS_MS);});['pointerup','pointercancel','pointerleave'].forEach(t=>el.addEventListener(t,clear));}
@@ -75,7 +76,7 @@ export function createContourEditUI({getMap,store,toast,mapModes,parcelById,show
       const ghost=L.marker([lat,lng],{draggable:true,icon:icon(true),keyboard:false,zIndexOffset:900,title:'Ajouter un sommet'}).addTo(session.layer);
       ghost.getElement()?.setAttribute('data-ghost',String(index));
       ghost.on('drag',e=>{const s=snapLonLat(e.target.getLatLng());const live=pts.map(p=>[...p]);live.splice(index+1,0,s.lonlat);setLive(live);});
-      ghost.on('dragend',e=>{const s=snapLonLat(e.target.getLatLng());if(s.snapped)try{navigator.vibrate?.(10);}catch{}commit('insert',index,s.lonlat);});
+      ghost.on('dragend',e=>{const s=snapLonLat(e.target.getLatLng());if(s.snapped)haptic('tick');commit('insert',index,s.lonlat);});
       ghost.on('click',()=>commit('insert',index,[lng,lat]));
     });
   }

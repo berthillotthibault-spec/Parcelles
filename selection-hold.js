@@ -2,6 +2,7 @@
 // Appui long (ou clic droit, touche Menu, Maj+F10) sur une ligne [data-select] : selection-ui.js est chargé à la
 // demande et la sélection démarre. Pendant la sélection, chaque appui sur une ligne du même genre la coche ou la
 // décoche au lieu de l'ouvrir ; Échap la referme. Le click qui suit un appui long au doigt est avalé.
+import {haptic} from './motion.js'; // 10.51.1 : vibration aussi sur iPhone (déjà chargé au démarrage)
 const HOLD_MS = 450, MOVE_PX = 10;
 
 export function bindSelectionHold({doc = globalThis.document, create} = {}) {
@@ -11,7 +12,7 @@ export function bindSelectionHold({doc = globalThis.document, create} = {}) {
   const idOf = row => row?.dataset.selectId || row?.dataset.id || row?.querySelector?.('[data-id]')?.dataset.id || '';
   const cancel = () => { clearTimeout(timer); timer = null; start = null; held = null; };
   const enter = (kind, id) => get().then(u => u.enter(kind, id)).catch(() => {});
-  function hold(row) { cancel(); swallow = true; navigator.vibrate?.(12); enter(row.dataset.select, idOf(row)); }
+  function hold(row) { cancel(); swallow = true; haptic('tick'); enter(row.dataset.select, idOf(row)); }
 
   doc.addEventListener('pointerdown', event => {
     swallow = false; cancel(); touching = event.pointerType === 'touch' || event.pointerType === 'pen';

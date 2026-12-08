@@ -3,6 +3,7 @@
 // Aucune écriture sans validation explicite ; l'audio reste sur l'appareil (sauf synchro des pièces jointes).
 import {escapeHtml, formatNumber, toNullableNumber, uid} from './utils.js';
 import {icon} from './ui.js';
+import {haptic as hapticTick} from './motion.js'; // 10.51.1 : vibration aussi sur iPhone
 import {attachmentBlob} from './storage-care.js';
 import {locateParcels} from './field-ops.js';
 import {ugbTable} from './grazing.js';
@@ -23,7 +24,7 @@ export function createVoiceNotesUI(host){
   const SR=()=>window.SpeechRecognition||window.webkitSpeechRecognition||null;
   const canRecord=()=>Boolean(prefs().voiceEnabled!==false&&navigator.mediaDevices?.getUserMedia&&window.MediaRecorder);
   const canRecognize=()=>Boolean(SR()&&prefs().voiceEnabled!==false&&navigator.onLine!==false);
-  const haptic=()=>{try{navigator.vibrate?.(18);}catch{}};
+  const haptic=()=>{hapticTick('tick');};
   // Même notice que les brouillons de voice-intents-ui.js : le rôle lecteur est annoncé avant le clic.
   const readOnlyNotice=entity=>(!store.writeGuard||store.writeGuard({entity,action:'create'}))?'':'<div class="notice warning">Votre rôle est en lecture seule : ce brouillon ne peut pas être enregistré.</div>';
   let rec=null,draft=null,player=null,closeWatch=null;

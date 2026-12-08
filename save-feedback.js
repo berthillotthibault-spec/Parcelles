@@ -13,8 +13,10 @@ export function isSaveMessage(message) {
 // 10.46 : `sounds` = réglage « Sons d’interface » (partout, désactivé par défaut) ; `beep` reste le bip terrain.
 export function feedbackPlan({type = 'success', message = '', fieldMode = false, pleinChamp = false, reducedMotion = false, haptics = true, beep = false, sounds = false} = {}) {
   const field = Boolean(fieldMode || pleinChamp);
-  if (type === 'error') return {haptic: field && haptics ? 'error' : null, overlay: false, beep: (field && beep) || sounds ? 'error' : null};
-  if (type !== 'success' || !isSaveMessage(message)) return {haptic: null, overlay: false, beep: null};
+  // 10.51.1 : une erreur vibre partout (trois temps), une confirmation qui n'enregistre rien (« Copié »…) d'un tic.
+  if (type === 'error') return {haptic: haptics ? 'error' : null, overlay: false, beep: (field && beep) || sounds ? 'error' : null};
+  if (type !== 'success') return {haptic: null, overlay: false, beep: null};
+  if (!isSaveMessage(message)) return {haptic: haptics ? 'tick' : null, overlay: false, beep: null};
   return {
     haptic: haptics ? 'saved' : null,
     // La grande coche n'apparaît qu'en mode terrain ; mouvement réduit : affichée sans animation.
@@ -29,6 +31,16 @@ export function feedbackPlan({type = 'success', message = '', fieldMode = false,
 export function beepNotes(kind = 'saved') {
   if (kind === 'toggle') return [{freq: 1320, ms: 28, gain: 0.06, type: 'triangle'}];
   return kind === 'error' ? [{freq: 330, ms: 120}, {freq: 247, ms: 160}] : [{freq: 880, ms: 90}];
+}
+
+// 10.51.1 : touchers qui vibrent d'un tic, pour sentir que l'action est prise en compte : bouton principal, « + »,
+// onglets, pastilles de choix, actions des fiches de la carte, bulles de l'aide, soutien d'une idée, Découverte.
+// Pas sur chaque bouton : un tic partout ne voudrait plus rien dire. Rien sur un contrôle désactivé.
+export const TAP_HAPTIC_SELECTOR = '.button.primary,.nav-plus,.nav-item,[role="tab"],.choice-chip,.chip,.filter-chip,.map-popup-actions button,.hc-bubble,.fo-vote,[data-dc],[data-action="finish-work"],[data-action="quick-work"]';
+export function tapHaptic(target) {
+  const control = target?.closest?.(TAP_HAPTIC_SELECTOR);
+  if (!control || control.disabled || control.getAttribute?.('aria-disabled') === 'true') return null;
+  return control.classList?.contains('danger') ? null : 'tick';
 }
 
 // Contrôles qui sonnent à la bascule : cases à cocher, interrupteurs et boutons radio, jamais un champ texte.

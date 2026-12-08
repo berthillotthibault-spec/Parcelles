@@ -25,12 +25,14 @@ test('hors terrain : vibration sans coche ; plein champ : bip possible sans coch
   const plein = feedbackPlan({type: 'success', message: 'Travail enregistré.', pleinChamp: true, beep: true});
   assert.deepEqual([plein.overlay, plein.beep], [false, 'saved']);
   assert.equal(feedbackPlan({type: 'success', message: 'Travail enregistré.', haptics: false}).haptic, null);
-  assert.equal(feedbackPlan({type: 'success', message: 'Copié.'}).haptic, null);
+  assert.equal(feedbackPlan({type: 'success', message: 'Copié.'}).haptic, 'tick', '10.51.1 : un tic pour une confirmation sans enregistrement');
 });
 
 test('erreur : vibration longue en contexte terrain uniquement', () => {
   assert.equal(feedbackPlan({type: 'error', message: 'Échec', fieldMode: true}).haptic, 'error');
-  assert.equal(feedbackPlan({type: 'error', message: 'Échec'}).haptic, null);
+  assert.equal(feedbackPlan({type: 'error', message: 'Échec'}).haptic, 'error', '10.51.1 : une erreur vibre partout');
+  assert.equal(feedbackPlan({type: 'error', message: 'Échec', haptics: false}).haptic, null);
+  assert.equal(feedbackPlan({type: 'info', message: 'Chargement'}).haptic, null);
   assert.equal(beepNotes('error').length, 2);
   assert.equal(SAVED_OVERLAY_MS, 600);
 });
@@ -64,4 +66,33 @@ test('sons d’interface : enregistré et erreur partout, tic doux à la bascule
   assert.equal(isToggleControl({tagName: 'INPUT', type: 'radio'}), true);
   assert.equal(isToggleControl({tagName: 'INPUT', type: 'text'}), false);
   assert.equal(isToggleControl({tagName: 'INPUT', type: 'checkbox', disabled: true}), false);
+});
+
+test('10.51.1 : vibration sur iPhone (interrupteur iOS 18), au toucher des contrôles d’action', async () => {
+  const {iosHaptic, isIOS, IOS_TICKS} = await import('./motion.js');
+  const {tapHaptic} = await import('./save-feedback.js');
+  assert.equal(isIOS({userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)'}), true);
+  assert.equal(isIOS({userAgent: 'Mozilla/5.0 (Macintosh)', platform: 'MacIntel', maxTouchPoints: 5}), true, 'iPad en mode bureau');
+  assert.equal(isIOS({userAgent: 'Mozilla/5.0 (Linux; Android 14)'}), false);
+  // Document minimal : un interrupteur caché, basculé une fois par tic, sans remonter jusqu'à l'application.
+  const made = [];
+  const el = tag => { const node = {tag, attrs: {}, style: {}, children: [], listeners: {}, clicks: 0, ownerDocument: doc, parentNode: null,
+    setAttribute(k, v) { this.attrs[k] = v; }, append(c) { this.children.push(c); c.parentNode = this; },
+    addEventListener(t, f) { (this.listeners[t] ||= []).push(f); }, click() { this.clicks++; }}; made.push(node); return node; };
+  const doc = {createElement: el, querySelector: () => null};
+  doc.body = el('body');
+  assert.equal(iosHaptic('tick', {doc}), true);
+  const label = made.find(n => n.tag === 'label'), input = made.find(n => n.tag === 'input');
+  assert.equal(input.type, 'checkbox'); assert.equal(input.attrs.switch, ''); assert.equal(label.attrs['aria-hidden'], 'true');
+  assert.ok(['click', 'change', 'input'].every(t => label.listeners[t]?.length), 'événements arrêtés');
+  assert.equal(label.parentNode, doc.body); assert.equal(label.clicks, 1);
+  iosHaptic('error', {doc}); assert.equal(label.clicks, 2, 'premier tic tout de suite');
+  await new Promise(r => setTimeout(r, 250)); assert.equal(label.clicks, 1 + IOS_TICKS.error);
+  // Contrôles qui vibrent au toucher.
+  const at = (match, extra = {}) => ({closest: sel => (match ? {disabled: false, getAttribute: () => null, classList: {contains: c => c === extra.cls}, ...extra} : null)});
+  assert.equal(tapHaptic(at(true)), 'tick');
+  assert.equal(tapHaptic(at(false)), null);
+  assert.equal(tapHaptic(at(true, {disabled: true})), null);
+  assert.equal(tapHaptic(at(true, {cls: 'danger'})), null, 'pas de tic qui encourage une suppression');
+  assert.match(readFileSync(new URL('./app.js', import.meta.url), 'utf8'), /document\.addEventListener\('click',event=>\{try\{saveFeedback\(\)\.onTap\(event\);\}catch\{\}\},true\)/);
 });

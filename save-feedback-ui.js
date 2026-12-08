@@ -2,7 +2,7 @@
 // Réutilise haptic() de motion.js (plugin natif sinon navigator.vibrate ; iOS Safari l'ignore sans effet).
 import {haptic} from './motion.js';
 import {overlayHost} from './utils.js';
-import {SAVED_OVERLAY_MS, beepNotes, feedbackPlan, isToggleControl} from './save-feedback.js';
+import {SAVED_OVERLAY_MS, beepNotes, feedbackPlan, isToggleControl, tapHaptic} from './save-feedback.js';
 
 const CHECK = '<svg viewBox="0 0 24 24" width="96" height="96" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5 10 17.5 19 7"/></svg>';
 
@@ -52,10 +52,23 @@ export function createSaveFeedbackUI({preferences = () => ({}), native = () => n
   }
 
   // 10.46 : tic doux à la bascule d’une case ou d’un interrupteur, seulement avec « Sons d’interface ».
+  // 10.51.1 : la bascule vibre aussi d'un tic (réglage « Vibration », actif par défaut).
   function onToggle(event) {
-    if (!isToggleControl(event?.target) || (preferences() || {}).uiSounds !== true) return false;
+    if (!isToggleControl(event?.target)) return false;
+    const prefs = preferences() || {};
+    if (prefs.nativeHaptics !== false) haptic('tick', {native: native()});
+    if (prefs.uiSounds !== true) return false;
     beep('toggle'); return true;
   }
 
-  return {onToast, onToggle, showCheck, beep};
+  // 10.51.1 : tic au toucher des contrôles qui engagent une action (tapHaptic), pendant le geste lui-même :
+  // c'est la seule fenêtre où l'iPhone accepte le retour haptique.
+  function onTap(event) {
+    const kind = tapHaptic(event?.target);
+    if (!kind || (preferences() || {}).nativeHaptics === false) return null;
+    haptic(kind, {native: native()});
+    return kind;
+  }
+
+  return {onToast, onToggle, onTap, showCheck, beep};
 }

@@ -3,6 +3,7 @@
 // (snap.js) est reconstruit seulement quand la vue ou les données changent.
 import {buildSnapIndex,snapPoint,followBoundary,SNAP_TOLERANCE_PX} from './snap.js';
 import {geometryBbox} from './utils.js';
+import {haptic} from './motion.js'; // 10.51.1 : vibration aussi sur iPhone
 
 function polygonsOf(geometry){
   if(geometry?.type==='Polygon')return[geometry.coordinates];
@@ -51,7 +52,7 @@ export function createSnapUI({getMap,getState,store,toast=null}){
   // Anneau vert bref à l'endroit accroché, avec une vibration si disponible.
   function indicate(latlng){
     const map=getMap()?.map;if(!map||!window.L)return;
-    try{navigator.vibrate?.(10);}catch{}
+    haptic('tick');
     indicator?.remove();clearTimeout(indicatorTimer);
     indicator=L.circleMarker(latlng,{pane:'editingPane',radius:12,color:'#1f9d55',weight:3,fill:false,interactive:false,className:'snap-indicator'}).addTo(map);
     indicatorTimer=setTimeout(()=>{indicator?.remove();indicator=null;},900);

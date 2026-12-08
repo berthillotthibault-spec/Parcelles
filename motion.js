@@ -260,11 +260,41 @@ export async function withProgress(label, operation, {button, ...options} = {}) 
 // Jamais bloquant : un appareil sans vibration renvoie simplement false.
 // n° 18 : « saved » (30 ms) perceptible avec des gants, « error » en trois temps.
 export const HAPTIC_PATTERNS = {tick: 12, success: [12, 70, 24], saved: 30, error: [80, 60, 80]};
-export async function haptic(kind = 'tick', {enabled = true, native = null, nav = globalThis.navigator} = {}) {
+// 10.51.1 : iPhone. Safari n'a pas navigator.vibrate, mais depuis iOS 18 la bascule d'un interrupteur
+// <input type="checkbox" switch> produit un « tic » du moteur haptique. Un interrupteur invisible, hors de l'arbre
+// d'accessibilité, est basculé à chaque retour ; ses clics et changements ne remontent pas jusqu'à l'application.
+// Un seul tic court par bascule : « saved » = 1 tic, « success » = 2, « error » = 3 (rapprochés). Sans effet ailleurs.
+export const IOS_TICKS = {tick: 1, saved: 1, success: 2, error: 3};
+export const isIOS = (nav = globalThis.navigator) => /iPhone|iPad|iPod/.test(String(nav?.userAgent || ''))
+  || (nav?.platform === 'MacIntel' && Number(nav?.maxTouchPoints) > 1);
+let iosSwitch = null;
+export function iosHaptic(kind = 'tick', {doc = globalThis.document, host = null} = {}) {
+  if (!doc?.createElement || !doc.body) return false;
+  if (!iosSwitch || iosSwitch.ownerDocument !== doc) {
+    const label = doc.createElement('label'), input = doc.createElement('input');
+    label.className = 'haptic-switch'; label.setAttribute('aria-hidden', 'true');
+    label.style.cssText = 'position:fixed;left:0;top:0;width:1px;height:1px;overflow:hidden;opacity:0;pointer-events:none;clip-path:inset(50%)';
+    input.type = 'checkbox'; input.setAttribute('switch', ''); input.tabIndex = -1;
+    label.append(input);
+    for (const type of ['click', 'change', 'input']) label.addEventListener(type, event => event.stopPropagation());
+    iosSwitch = label;
+  }
+  // Au-dessus d'une fenêtre <dialog> ouverte (le reste de la page est inerte), sinon dans la page.
+  const parent = host || doc.querySelector('dialog[open]') || doc.body;
+  if (iosSwitch.parentNode !== parent) parent.append(iosSwitch);
+  const ticks = IOS_TICKS[kind] ?? 1;
+  iosSwitch.click();
+  for (let i = 1; i < ticks; i++) setTimeout(() => iosSwitch?.click(), i * 90);
+  return true;
+}
+export async function haptic(kind = 'tick', {enabled = true, native = null, nav = globalThis.navigator, doc = globalThis.document} = {}) {
   if (!enabled) return false;
   try {
     if (native?.capabilities?.haptics && await native.haptic(kind === 'error' ? 'heavy' : kind === 'success' || kind === 'saved' ? 'medium' : 'light')) return true;
   } catch {}
-  try {return Boolean(nav?.vibrate?.(HAPTIC_PATTERNS[kind] ?? HAPTIC_PATTERNS.tick));}
-  catch {return false;}
+  try {
+    if (typeof nav?.vibrate === 'function') return Boolean(nav.vibrate(HAPTIC_PATTERNS[kind] ?? HAPTIC_PATTERNS.tick));
+    if (isIOS(nav)) return iosHaptic(kind, {doc});
+    return false;
+  } catch {return false;}
 }

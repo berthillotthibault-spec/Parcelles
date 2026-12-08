@@ -31,7 +31,7 @@ const STYLES = {
 // Écrans regroupés par appli (--app). L'ordre sert au bilan.
 const APP_SCREENS = {
   accueil: ['accueil', 'saisie', 'fiche', 'carte'],
-  carte: ['carte'],
+  carte: ['carte', 'carte-point'],
   troupeau: ['troupeau-accueil', 'troupeau-pature', 'troupeau-sante', 'troupeau-outils', 'troupeau-animal'],
   facturation: ['facturation-accueil', 'facturation-suivi', 'facturation-afaire', 'facturation-clients', 'facturation-nouvelle'],
   materiel: ['materiel-accueil', 'materiel-engins', 'materiel-carburant', 'materiel-couts'],
@@ -230,6 +230,30 @@ const SCENES = {
   decouverte: page => act(page, 'open-discovery', 1200),
   'decouverte-fin': async page => { await act(page, 'open-discovery', 1200); await tap(page, '[data-dc-go="5"]'); await wait(500); },
   suggestions: page => act(page, 'open-suggestions', 1500),
+  // Fiche d'un repère sur la carte (premier point de la ferme d'exemple, créé s'il n'y en a pas).
+  'carte-point': async page => {
+    const id = await page.evaluate(async () => {
+      const {Store} = await import('./state.js'); const {StorageService} = await import('./storage.js');
+      const s = new Store(new StorageService()); await s.init();
+      const live = (s.snapshot().points || []).filter(p => !p.deletedAt && Number.isFinite(Number(p.latitude)));
+      if (live[0]) return live[0].id;
+      const parcel = (s.snapshot().parcelles || []).find(p => p.geometry?.coordinates);
+      const ring = parcel.geometry.type === 'MultiPolygon' ? parcel.geometry.coordinates[0][0] : parcel.geometry.coordinates[0];
+      const [lng, lat] = ring[0];
+      const point = await s.upsert('points', {type: 'Entrée de champ', nom: 'Entrée nord', latitude: lat, longitude: lng, note: 'Portail à refermer derrière soi. Fossé à gauche en entrant.'}, {label: 'Point ajouté.'});
+      return point?.id || (s.snapshot().points || []).find(p => !p.deletedAt)?.id || '';
+    });
+    await page.reload({waitUntil: 'load'});
+    await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 20000});
+    await freeze(page);
+    if (!id) throw new Error('aucun point dans la ferme d’exemple');
+    // La carte se construit après le premier rendu : nouvel essai tant que la fiche n'est pas ouverte.
+    for (let i = 0; i < 4 && !(await page.$('.leaflet-popup .map-point-popup')); i++) {
+      await page.evaluate(pointId => { const b = document.createElement('button'); b.type = 'button'; b.dataset.action = 'show-point'; b.dataset.id = pointId; b.hidden = true; document.body.append(b); b.click(); b.remove(); }, id);
+      await wait(1500);
+    }
+    if (!(await page.$('.leaflet-popup .map-point-popup'))) throw new Error('fiche du point non ouverte');
+  },
   'reglages-affichage': async page => {
     // Affichage est une ligne de l'accueil Réglages (action reglages-affichage), pas l'onglet « Paramètres ».
     await appScene('reglages')(page);
