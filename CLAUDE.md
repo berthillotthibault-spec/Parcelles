@@ -63,6 +63,8 @@ Help center (10.51, phase 3): `help-center.js` (guides, search, support form rul
 
 Haptics (10.51.1): always call `haptic()` from `motion.js`, never `navigator.vibrate` (absent on iPhone; `haptic()` falls back to toggling a hidden `<input type="checkbox" switch>`, iOS 18+, one tick, only inside a user gesture). Tap ticks are chosen by `TAP_HAPTIC_SELECTOR` in `save-feedback.js`; preference `nativeHaptics`. Leaflet popups take theme colours from `style-epure.css` (Leaflet's white default broke dark themes).
 
+Sign-in (10.53): logic lives in `sync-auth.js` + `account-auth-ui.js` (lazy, outside the startup budget; keep `sync.js` lean). Passkeys = `passkeys.js` + Cloudflare Worker `tools/worker-passkeys.example.js` (setup and current state in `PASSKEYS_SETUP.md`; redeploy after changing it). Firebase enforces the password policy server-side: the client rules in `sync-auth.js` (`PASSWORD_RULES`, `SPECIAL_CHARACTERS` = Firebase's exact list, no `-`) must stay identical. WebAuthn calls need the user gesture on Safari: fetch options before the click. The common form validation empties `.form-error` on input, and `.form-error:empty` hides it: set its text when showing it.
+
 Service-worker caching makes stale files likely in a normal browser: use a private window or `Plus › Mes données › Diagnostic` (Mise à jour / Nettoyer cache).
 
 ## Architecture
