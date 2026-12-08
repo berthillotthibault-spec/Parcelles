@@ -6,7 +6,8 @@ import {icon} from './ui.js';
 import {roleLabel} from './permissions.js';
 import {queueStats} from './security.js';
 import {withProgress} from './motion.js';
-import {validateForm} from './form-chips-ui.js';
+import {authenticatorLabel} from './passkeys.js';
+import {createAccountAuthUI} from './account-auth-ui.js';
 
 const plural = (n, one, many) => (n > 1 ? many : one);
 
@@ -39,32 +40,14 @@ export function createAccountUI(ctx) {
       'small');
   }
 
-  function signIn(sync) {
-    ctx.modal('Se connecter', 'Un compte permet la synchronisation multi-appareils.',
-      '<form id="cloud-auth-form" class="form-grid"><label class="span-2">Email<input name="email" type="email" autocomplete="email" required></label>'
-      + '<label class="span-2">Mot de passe<input name="password" type="password" autocomplete="current-password" minlength="8" required></label></form>'
-      + '<div class="notice info">Le premier compte d’une exploitation peut ensuite créer son espace cloud et inviter des collaborateurs.</div>'
-      + '<p class="muted">En créant un compte, vous acceptez les '
-      + '<a href="./cgu.html" target="_blank" rel="noopener">conditions d’utilisation</a> et la '
-      + '<a href="./confidentialite.html" target="_blank" rel="noopener">politique de confidentialité</a>. '
-      + 'Un e-mail de confirmation est envoyé à l’adresse saisie.</p>',
-      '<button class="button secondary" id="cloud-signup">Créer un compte</button><button class="button primary" id="cloud-login">Se connecter</button>',
-      'small');
-    const auth = async mode => {
-      const f = $('#cloud-auth-form');
-      if (!validateForm(f)) return;
-      const v = Object.fromEntries(new FormData(f));
-      await attempt(() => (mode === 'signup' ? sync.signUp(v.email, v.password) : sync.signIn(v.email, v.password)))();
-      if (mode === 'signup' && sync.verificationSent) ctx.toast('Compte créé : confirmez l’adresse avec le lien reçu par e-mail.', 'success');
-    };
-    $('#cloud-login').onclick = () => auth('login');
-    $('#cloud-signup').onclick = () => auth('signup');
-  }
+  // Connexion et « Connexion et sécurité » (10.53) : account-auth-ui.js.
+  const {signIn, openSecurity, completeLinkFromUrl} = createAccountAuthUI(ctx, {refresh, back: () => openAccountTeam()});
 
   function chooseWorkspace(sync, workspaces) {
     const token = ctx.pendingInviteToken;
     const list = workspaces.length ? workspaces.map(w => `<button class="menu-row" data-workspace-id="${w.id}"><span>${icon('weather',{size:19})}</span><span>`
-      + `<strong>${escapeHtml(w.name || 'Exploitation')}</strong><small>${escapeHtml(roleLabel(w.role || 'viewer'))}</small></span><b>›</b></button>`).join('')
+      + `<strong>${escapeHtml(w.name || 'Exploitation')}</strong><small>${escapeHtml(roleLabel(w.role || 'viewer'))}</small></span>`
+      + '<b>›</b></button>').join('')
       : '<div class="empty-state">Aucune exploitation cloud liée à ce compte.</div>';
     const body = [`<div class="stack-list">${list}</div><hr>`,
       '<form id="create-workspace-form" class="form-grid">',
@@ -75,7 +58,9 @@ export function createAccountUI(ctx) {
       `<label class="span-2">Code d’invitation<input name="token" autocomplete="off" placeholder="Code reçu" value="${escapeHtml(token)}"></label></form>`,
       '<button class="button secondary" id="join-workspace">Rejoindre</button>'].join('');
     ctx.modal('Choisir une exploitation cloud', `Connecté : ${sync.user.email || sync.user.uid}`, body,
-      '<button class="button secondary" id="cloud-signout">Se déconnecter</button><button class="button primary" data-action="close-modal">Fermer</button>',
+      '<button class="button secondary" id="cloud-signout">Se déconnecter</button>'
+      + '<button class="button secondary" id="open-security">Connexion et sécurité</button>'
+      + '<button class="button primary" data-action="close-modal">Fermer</button>',
       'large');
     $$('[data-workspace-id]').forEach(b => b.onclick = async () => { await sync.selectWorkspace(b.dataset.workspaceId); refresh(); });
     $('#create-workspace').onclick = attempt(() => sync.createWorkspace(new FormData($('#create-workspace-form')).get('name')));
@@ -84,6 +69,7 @@ export function createAccountUI(ctx) {
       ctx.pendingInviteToken = '';
     });
     $('#cloud-signout').onclick = signOut;
+    $('#open-security').onclick = () => openSecurity(sync);
   }
 
   async function team(sync) {
@@ -97,10 +83,13 @@ export function createAccountUI(ctx) {
       : '<div class="empty-state">Aucun appareil enregistré.</div>';
     const activityRows = activity.map(a => `<div class="list-row"><div><strong>${escapeHtml(a.action || 'Action')}</strong>`
       + `<small>${escapeHtml(a.email || '')} · ${a.createdAt ? localDateTime(a.createdAt) : '—'}</small></div></div>`).join('');
-    const body = [`<div class="preview-summary">${stat(members.length, 'membres')}${stat(devices.length, 'appareils')}${stat(pending, 'à synchroniser')}</div>`,
+    const summary = `${stat(members.length, 'membres')}${stat(devices.length, 'appareils')}${stat(pending, 'à synchroniser')}`;
+    const body = [`<div class="preview-summary">${summary}</div>`,
       `<h3>Équipe</h3><div class="stack-list"><button class="menu-row" data-action="open-team-roles"><span>${icon('users', {size: 19})}</span>`,
       `<span><strong>Équipe et autorisations</strong><small>${members.length} membre${members.length > 1 ? 's' : ''} · `,
-      `vous êtes ${escapeHtml(sync.roleName.toLocaleLowerCase('fr'))} · grades, invitations, qui peut faire quoi</small></span><b>›</b></button></div>`,
+      `vous êtes ${escapeHtml(sync.roleName.toLocaleLowerCase('fr'))} · grades, invitations, qui peut faire quoi</small></span><b>›</b></button>`
+      + `<button class="menu-row" id="open-security"><span>${icon('shield', {size: 19})}</span><span><strong>Connexion et sécurité</strong>`
+      + `<small>${escapeHtml(sync.user?.email || '')} · Google, ${escapeHtml(authenticatorLabel())}, clés d’accès</small></span><b>›</b></button></div>`,
       `<h3>Appareils</h3><div class="stack-list">${deviceRows}</div>`,
       '<form id="device-name-form" class="form-grid"><label class="span-2">Nom de cet appareil',
       `<input name="name" value="${escapeHtml(ctx.readLocalText('parcelles:device-name')) }" placeholder="iPhone de Thibault"></label></form>`,
@@ -120,6 +109,7 @@ export function createAccountUI(ctx) {
       ctx.closeModal(); ctx.renderAll(); ctx.renderNetwork(); openAccountTeam();
     };
     $('#cloud-signout').onclick = signOut;
+    $('#open-security').onclick = () => openSecurity(sync);
   }
 
   // Parcours : cloud désactivé → configuration absente → connexion → choix de l'exploitation → équipe et appareils.
@@ -208,5 +198,13 @@ export function createAccountUI(ctx) {
     });
   }
 
-  return {openAccountTeam, openSync};
+  // Ouverture de l'appli par un lien de connexion reçu par e-mail (app.js) : cloud activé si besoin, puis connexion.
+  async function completeEmailLink() {
+    if (!ctx.state().preferences.syncEnabled) await ctx.store.setPreferences({syncEnabled: true});
+    await ctx.sync.init();
+    if (!ctx.sync.status.configured) { notConfigured(ctx.sync); return; }
+    await completeLinkFromUrl(ctx.sync);
+  }
+
+  return {openAccountTeam, openSync, completeEmailLink};
 }

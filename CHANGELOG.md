@@ -1,5 +1,17 @@
 # Changelog
 
+## 10.53.0 · connexion : Google, lien par e-mail, mot de passe, clés d’accès (phase 5) — 2026-12-08
+
+- Lien de connexion par e-mail (« Recevoir un lien par e-mail », sans mot de passe ; crée le compte au besoin) : ouvert sur l’appareil, il connecte seul (`?connexion=lien`, adresse retenue sur l’appareil) ; ouvert ailleurs, l’adresse est redemandée ; sur l’appli installée d’un iPhone (le lien s’ouvre dans Safari), on peut coller le lien dans l’écran de connexion. Lien expiré ou déjà utilisé : message clair.
+- « Continuer avec Microsoft » (comptes personnels et Microsoft 365) codé, masqué tant que `PARCELLES_AUTH_MICROSOFT` est faux (application Microsoft Entra à créer, cf. `PASSKEYS_SETUP.md`). Liaison Google / Microsoft / Apple depuis Connexion et sécurité.
+- Firebase : domaine GitHub Pages ajouté aux domaines autorisés (il manquait : Google échouait sur le site publié), lien par e-mail activé, règle de mot de passe imposée côté serveur (mêmes conditions que les pastilles ; liste exacte des caractères spéciaux acceptés par Firebase, le tiret n’en fait pas partie). Worker des clés d’accès déployé et renseigné dans `config.js` : Face ID est disponible.
+
+- Écran « Se connecter » refait : « Continuer avec Google » (fenêtre surgissante, redirection si elle est bloquée ; association au compte e-mail de même adresse), séparateur « ou avec votre e-mail », « Mot de passe oublié ? » (lien Firebase en français, même réponse que l’adresse soit inscrite ou non). « Continuer avec Apple » est codé mais masqué (`PARCELLES_AUTH_APPLE`, compte Apple Developer requis).
+- Création de compte : conditions du mot de passe en pastilles vertes (remplie) ou grises sous le champ (8 caractères minimum, un chiffre, une majuscule, un caractère spécial) ; « Créer un compte » refuse un mot de passe qui ne les remplit pas toutes. La connexion d’un compte existant n’est pas concernée.
+- Messages d’erreur de connexion traduits (mot de passe incorrect, compte existant, trop de tentatives, pas de réseau…) ; une annulation (fenêtre fermée, Face ID refusé) n’affiche plus d’erreur.
+- Clés d’accès (Face ID, Touch ID, Windows Hello, empreinte) : connexion sans e-mail ni mot de passe, vérifiée par un Worker (`tools/worker-passkeys.example.js` : signatures ES256/RS256, défis signés de 5 minutes, jeton personnalisé Firebase du même compte). Ajout depuis Compte › Connexion et sécurité ou proposé après une connexion ; liste et suppression des clés. Bouton masqué tant que `PARCELLES_PASSKEY_ENDPOINT` est vide (mise en place : `PASSKEYS_SETUP.md`).
+- Nouveaux modules : `passkeys.js`, `account-auth-ui.js`, `sync-auth.js` (chargés avec l’écran de compte, hors démarrage). Tests : `test-passkeys.mjs` (authentificateur simulé, parcours complet et refus).
+
 ## 10.52.0 · repères en couleur, points à faire datés (phase 4) — 2026-12-08
 
 - Couleur par type de repère sur la carte, sur la fiche, dans « Mes points » et sur le repère provisoire avant « Placer le point ici » : à faire en rouge, entrée de champ en vert, bâtiment en gris, fossé en cyan, eau en bleus, arbre, regard, habitation, rucher, établissement sensible… Un type inconnu (import, ancienne version) garde l’ancien brun. Nouveau type « Fossé ».

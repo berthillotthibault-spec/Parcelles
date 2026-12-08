@@ -20,7 +20,7 @@ const ACTION_MODULES = {'work-actions.js': 'workActions', 'parcel-actions.js': '
   'map-actions.js': 'mapActions', 'field-actions.js': 'fieldActions', 'farm-actions.js': 'farmActions', 'modules-actions.js': 'modulesActions',
   'data-actions.js': 'dataActions'};
 // Modules créés ou déplacés par le n° 147 : taille et largeur contrôlées.
-const NEW_MODULES = ['app-context.js', 'actions.js', ...Object.keys(ACTION_MODULES), 'work-form-ui.js', 'account-ui.js', 'diagnostic-ui.js'];
+const NEW_MODULES = ['app-context.js', 'actions.js', ...Object.keys(ACTION_MODULES), 'work-form-ui.js', 'account-ui.js', 'account-auth-ui.js', 'diagnostic-ui.js'];
 
 // Exceptions légitimes : data-action affiché sans gestionnaire détectable (action: raison). Aucune aujourd'hui ;
 // toute entrée ajoutée ici doit rester exacte (le test vérifie qu'elle est toujours affichée et toujours non gérée).

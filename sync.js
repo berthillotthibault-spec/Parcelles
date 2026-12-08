@@ -136,6 +136,8 @@ export class SyncService{
     try{
       const firebase=await ensureFirebase();this.firebase=firebase;if(!firebase.apps?.length)firebase.initializeApp(config);
       this.auth=firebase.auth();this.db=firebase.firestore();this.storage=firebase.storage();try{this.db.settings({ignoreUndefinedProperties:true});}catch{}
+      try{this.auth.languageCode='fr';}catch{}
+      if(safeLocalGet('parcelles:auth-redirect'))await import('./sync-auth.js').then(m=>m.completeRedirect(this)).catch(()=>{});/* 10.53 : retour Google/Apple */
       this.user=this.auth.currentUser||await new Promise(resolve=>{let done=false;const stop=this.auth.onAuthStateChanged(user=>{if(done)return;done=true;stop();resolve(user);});setTimeout(()=>{if(!done){done=true;stop();resolve(this.auth.currentUser);}},2500);});
       if(!this.user){this.status={configured:true,connected:false,message:'Firebase configuré. Connectez-vous pour synchroniser.'};return this.status;}
       this.deviceId=localDeviceId();await this.refreshMembership();await this.heartbeat().catch(()=>{});
@@ -144,7 +146,9 @@ export class SyncService{
   }
   reset(message,configured=false){this.user=null;this.db=null;this.auth=null;this.storage=null;this.member=null;this.workspace=null;this.status={configured,connected:false,message};}
 
-  async signIn(email,password){this.requireNotDemo();if(!this.auth)await this.init();if(!this.auth)throw new Error('Firebase non configuré.');const result=await this.auth.signInWithEmailAndPassword(String(email).trim(),String(password));this.user=result.user;this.deviceId=localDeviceId();await this.refreshMembership();await this.heartbeat().catch(()=>{});await this.audit('sign-in','security',this.deviceId);return this.init();}
+  // 10.53 : toute connexion finit ici (e-mail ci-dessous ; Google, Apple, clé d’accès : sync-auth.js, chargé à la demande).
+  async afterSignIn(user,method){this.user=user;this.deviceId=localDeviceId();await this.refreshMembership();await this.heartbeat().catch(()=>{});await this.audit('sign-in','security',this.deviceId,{method});return this.init();}
+  async signIn(email,password){this.requireNotDemo();if(!this.auth)await this.init();if(!this.auth)throw new Error('Firebase non configuré.');const result=await this.auth.signInWithEmailAndPassword(String(email).trim(),String(password));return this.afterSignIn(result.user,'e-mail');}
   async signUp(email,password){this.requireNotDemo();if(!this.auth)await this.init();if(!this.auth)throw new Error('Firebase non configuré.');if(String(password||'').length<8)throw new Error('Utilisez un mot de passe d’au moins 8 caractères.');const result=await this.auth.createUserWithEmailAndPassword(String(email).trim(),String(password));this.user=result.user;this.deviceId=localDeviceId();try{await result.user?.sendEmailVerification?.();this.verificationSent=true;}catch{this.verificationSent=false;}return this.init();}
   async signOut(){if(this.auth&&this.user)await this.audit('sign-out','security',this.deviceId||'');if(this.auth)await this.auth.signOut();this.user=null;this.member=null;this.workspace=null;await this.store.switchWorkspace?.('local');await this.store.setPreferences({workspaceId:'',cloudRole:null});this.status={configured:true,connected:false,message:'Déconnecté · espace local actif.'};return this.status;}
 

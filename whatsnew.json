@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "10.53.0",
+      "date": "2026-12-08",
+      "title": "Connexion plus simple",
+      "items": [
+        "Compte & équipe : « Continuer avec Google », ou « Recevoir un lien par e-mail » pour se connecter sans mot de passe. Et « Mot de passe oublié ? ».",
+        "En créant un compte, des pastilles vertes montrent les conditions remplies du mot de passe : 8 caractères, un chiffre, une majuscule, un caractère spécial.",
+        "Face ID, Touch ID ou l’empreinte à la place du mot de passe : activez-le après une connexion, puis « Se connecter avec Face ID ».",
+        "Compte › Connexion et sécurité : vos moyens de connexion et vos clés d’accès, à ajouter ou supprimer."
+      ]
+    },
+    {
       "version": "10.52.0",
       "date": "2026-12-08",
       "title": "Repères en couleur, à faire datés",

@@ -40,7 +40,9 @@ const APP_SCREENS = {
   tp: ['tp-accueil', 'tp-chantiers', 'tp-fin-journee'],
   reglages: ['reglages-accueil', 'reglages-parametres', 'reglages-donnees', 'reglages-aide', 'reglages-affichage'],
   // Phase 3 : centre d'aide, guide illustré, support, Découverte (premier et dernier écran), onglet Suggestions.
-  aide: ['aide-centre', 'aide-guide', 'aide-recherche', 'aide-support', 'decouverte', 'decouverte-fin', 'suggestions']
+  aide: ['aide-centre', 'aide-guide', 'aide-recherche', 'aide-support', 'decouverte', 'decouverte-fin', 'suggestions'],
+  // Phase 5 : écran de connexion, conditions du mot de passe, Connexion et sécurité (serveur des clés simulé).
+  compte: ['connexion', 'connexion-mdp', 'connexion-lien', 'connexion-securite']
 };
 // Écrans hors applis (Champs historique) et ancien écran « reglages » (réglages par le menu Plus).
 const LEGACY_SCREENS = ['saisie', 'fiche', 'reglages'];
@@ -106,7 +108,45 @@ const appScene = (id, tab) => async page => {
   else if (tab) await tabOf(page, tab);
 };
 
+// Écrans de connexion (10.53) ouverts par le vrai module, sans Firebase : compte factice, clé d'accès disponible,
+// serveur des clés simulé (route Playwright).
+async function openAuthScreen(page, which) {
+  // Les fenêtres du lancement (Nouveautés de la version…) s'ouvrent avec un délai : les laisser passer, puis les fermer.
+  await page.waitForTimeout(3000);
+  await page.evaluate(async () => (await import('./app-context.js')).ctx.closeModal?.());
+  await page.route('https://passkeys.test/**', route => route.fulfill({status: 200, contentType: 'application/json', headers: {'access-control-allow-origin': '*'},
+    body: JSON.stringify(route.request().url().endsWith('/credentials/list')
+      ? {items: [{id: 'k1', name: 'iPhone', createdAt: Date.now() - 864e5 * 12, lastUsedAt: Date.now() - 36e5}, {id: 'k2', name: 'Mac', createdAt: Date.now() - 864e5 * 40, lastUsedAt: 0}]}
+      : {challenge: 'AAAA', rp: {id: 'localhost', name: 'Parcelles'}, user: {id: 'dTE', name: 'anne@exemple.fr', displayName: 'anne@exemple.fr'}, rpId: 'localhost'})}));
+  await page.evaluate(async screen => {
+    window.PARCELLES_PASSKEY_ENDPOINT = 'https://passkeys.test';
+    if (window.PublicKeyCredential) window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable = async () => true;
+    const {ctx} = await import('./app-context.js');
+    const {createAccountAuthUI} = await import('./account-auth-ui.js');
+    const ui = createAccountAuthUI(ctx, {refresh() {}, back() {}});
+    const user = {uid: 'u1', email: 'anne@exemple.fr', providerData: [{providerId: 'password'}, {providerId: 'google.com'}], getIdToken: async () => 'jeton'};
+    const sync = {user, redirectError: '', requireNotDemo() {}, auth: {sendSignInLinkToEmail: async () => {}}};
+    if (screen === 'securite') await ui.openSecurity(sync); else ui.signIn(sync);
+  }, which);
+  await page.waitForSelector(which === 'securite' ? '#add-passkey, [data-delete-passkey]' : '#auth-passkey:not([hidden])');
+}
+
 const SCENES = {
+  'connexion': page => openAuthScreen(page, 'connexion'),
+  'connexion-mdp': async page => {
+    await openAuthScreen(page, 'connexion');
+    await page.fill('#cloud-auth-form [name=email]', 'anne@exemple.fr');
+    await page.fill('#cloud-auth-form [name=password]', 'paturage2026');
+    await page.click('#cloud-signup');
+    await page.waitForSelector('#pw-error:not([hidden])');
+  },
+  'connexion-lien': async page => {
+    await openAuthScreen(page, 'connexion');
+    await page.fill('#cloud-auth-form [name=email]', 'anne@exemple.fr');
+    await page.click('#auth-link');
+    await page.waitForSelector('#auth-link-sent:not([hidden])');
+  },
+  'connexion-securite': page => openAuthScreen(page, 'securite'),
   accueil: async page => {
     await tap(page, 'button[data-view="today"]');
     await wait(2500);

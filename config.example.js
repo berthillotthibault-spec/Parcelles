@@ -15,3 +15,12 @@ window.PARCELLES_FIREBASE_CONFIG = {
 // Catalogue phyto E-Phy (n° 59) : URL publique d’un service (Worker) qui renvoie l’export E-Phy
 // en CSV ou JSON. Vide : import manuel d’un fichier. Aucune clé ici.
 window.PARCELLES_EPHY_ENDPOINT = "";
+
+// Connexion (10.53) : serveur des clés d’accès (Face ID, Touch ID, empreinte), tools/worker-passkeys.example.js et
+// PASSKEYS_SETUP.md. Vide : bouton Face ID masqué, connexion par e-mail et Google seulement. Aucune clé ici.
+window.PARCELLES_PASSKEY_ENDPOINT = "";
+// « Continuer avec Apple » : codé mais masqué tant qu’aucun compte Apple Developer n’est configuré dans Firebase.
+window.PARCELLES_AUTH_APPLE = false;
+// « Continuer avec Microsoft » (Outlook, Hotmail, Microsoft 365) : à passer à true une fois le fournisseur Microsoft activé dans
+// Firebase avec une application Microsoft Entra (identifiant et secret client), cf. PASSKEYS_SETUP.md.
+window.PARCELLES_AUTH_MICROSOFT = false;
