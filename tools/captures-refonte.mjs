@@ -1,7 +1,7 @@
 // Outil de captures de la refonte (style Épuré, seul style depuis 10.49 : clair, sombre et Cabine de nuit).
 // Usage :
 //   node tools/captures-refonte.mjs --out <dossier> [--app <cle>] [--screens a,b,c] [--styles epure,epure-sombre,epure-nuit] [--width 390|1280]
-//   --app   : troupeau, facturation, materiel, gestion, reglementaire, tp, reglages, carte, accueil (tous les écrans de l'appli)
+//   --app   : troupeau, facturation, materiel, gestion, reglementaire, tp, reglages, aide, carte, accueil (tous les écrans de l'appli)
 //   --screens : écrans nommés (voir SCREENS). Si --app et --screens sont donnés, on capture l'union des deux.
 //   Sans --app ni --screens : tous les écrans. Sans --styles : tous les styles (epure et epure-sombre compris).
 // Exemple : node tools/captures-refonte.mjs --out ~/Parcelles-checks/refonte/captures/passe2-avant --app troupeau --styles epure-nuit
@@ -38,7 +38,9 @@ const APP_SCREENS = {
   gestion: ['gestion-accueil', 'gestion-tresorerie', 'gestion-marges', 'gestion-stocks'],
   reglementaire: ['reglementaire-accueil', 'reglementaire-phyto', 'reglementaire-azote', 'reglementaire-pac'],
   tp: ['tp-accueil', 'tp-chantiers', 'tp-fin-journee'],
-  reglages: ['reglages-accueil', 'reglages-parametres', 'reglages-donnees', 'reglages-aide', 'reglages-affichage']
+  reglages: ['reglages-accueil', 'reglages-parametres', 'reglages-donnees', 'reglages-aide', 'reglages-affichage'],
+  // Phase 3 : centre d'aide, guide illustré, support, Découverte (premier et dernier écran), onglet Suggestions.
+  aide: ['aide-centre', 'aide-guide', 'aide-recherche', 'aide-support', 'decouverte', 'decouverte-fin', 'suggestions']
 };
 // Écrans hors applis (Champs historique) et ancien écran « reglages » (réglages par le menu Plus).
 const LEGACY_SCREENS = ['saisie', 'fiche', 'reglages'];
@@ -79,6 +81,11 @@ const tap = (page, selector) => page.evaluate(sel => {
   return true;
 }, selector);
 
+// Déclenche une action du délégué de clics (data-action) par un bouton temporaire, comme un vrai toucher.
+const act = async (page, action, ms = 1200) => {
+  await page.evaluate(a => { const b = document.createElement('button'); b.type = 'button'; b.dataset.action = a; b.hidden = true; document.body.append(b); b.click(); b.remove(); }, action);
+  await wait(ms);
+};
 // Ouvre une appli par son adresse (#app/<id>) : attend que la page le confirme (data-app sur <html>).
 const openApp = async (page, id) => {
   await page.evaluate(h => { location.hash = h; }, `#app/${id}`);
@@ -216,6 +223,13 @@ const SCENES = {
   'reglages-parametres': appScene('reglages', '[data-action="open-settings"]'),
   'reglages-donnees': appScene('reglages', '[data-action="open-data-center"]'),
   'reglages-aide': appScene('reglages', '[data-action="open-help"]'),
+  'aide-centre': page => act(page, 'open-help', 1500),
+  'aide-guide': async page => { await act(page, 'open-help', 1500); await tap(page, '[data-hc="guide"][data-id="saisie"]'); await wait(900); },
+  'aide-recherche': async page => { await act(page, 'open-help', 1500); await page.fill('[data-hc-search]', 'sauvegarde téléphone'); await wait(500); },
+  'aide-support': async page => { await act(page, 'open-help', 1500); await tap(page, '.hc-bubble[data-hc="support"]'); await wait(600); },
+  decouverte: page => act(page, 'open-discovery', 1200),
+  'decouverte-fin': async page => { await act(page, 'open-discovery', 1200); await tap(page, '[data-dc-go="5"]'); await wait(500); },
+  suggestions: page => act(page, 'open-suggestions', 1500),
   'reglages-affichage': async page => {
     // Affichage est une ligne de l'accueil Réglages (action reglages-affichage), pas l'onglet « Paramètres ».
     await appScene('reglages')(page);

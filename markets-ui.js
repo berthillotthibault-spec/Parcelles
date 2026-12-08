@@ -14,7 +14,7 @@ import {createForumUI} from './forum-ui.js';
 
 await loadSheet('markets.css');
 
-export const TABS = Object.freeze([['cours', 'Cours'], ['actus', 'Actus'], ['calendrier', 'Calendrier'], ['forum', 'Forum']]);
+export const TABS = Object.freeze([['cours', 'Cours'], ['actus', 'Actus'], ['calendrier', 'Calendrier'], ['forum', 'Forum'], ['suggestions', 'Suggestions']]);
 const GROUPS = [['intrants', 'Intrants · achat'], ['produits', 'Produits · vente'], ['cereales', 'Céréales €/t'], ['engrais', 'Engrais UE €/t']];
 const nf = (v, d = 1) => Number(v).toLocaleString('fr-FR', {maximumFractionDigits: d, minimumFractionDigits: d});
 const monthLabel = period => { const [y, m] = period.split('-'); return `${MONTHS[Number(m) - 1]} ${y}`; };
@@ -28,6 +28,8 @@ export function createMarketsUI(host = {}) {
   const family = {intrants: SERIES_FAMILIES.intrants[0][0], produits: SERIES_FAMILIES.produits[0][0]};
   const charts = new Map();
   const forum = createForumUI({store, toast, getSync: host.getSync});
+  const ideas = createForumUI({store, toast, getSync: host.getSync, scope: 'suggestions'}); // phase 3 : onglet Suggestions
+  const board = () => (tab === 'suggestions' ? ideas : forum);
   const panel = () => doc.getElementById('mk-panel');
 
   // Données : markets-data.js (réseau à la première lecture après le lancement de l'application, puis cache).
@@ -38,24 +40,28 @@ export function createMarketsUI(host = {}) {
     loadSheet('markets.css');
     tab = TABS.some(([k]) => k === name) ? name : 'cours';
     install();
-    modal('Marchés et veille', 'Cours, actualités, échéances et forum. Sources officielles.', String(html`<div class="mk" data-mk-root>
+    modal('Marchés et veille', 'Cours, actualités, échéances, forum et suggestions. Sources officielles.', String(html`<div class="mk" data-mk-root>
       <div class="mk-tabs" role="tablist" aria-label="Sections">${TABS.map(([k, label]) => html`<button type="button" role="tab" class="mk-tab${k === tab ? ' is-on' : ''}" id="mk-tab-${k}" aria-selected="${k === tab}" aria-controls="mk-panel" data-mk="tab" data-value="${k}">${label}</button>`)}</div>
       <div id="mk-panel" class="mk-panel" role="tabpanel" aria-labelledby="mk-tab-${tab}" tabindex="-1"></div></div>`), '', 'page');
+    showTab();
     paint();
   }
   function setTab(name) {
     tab = name;
     doc.querySelectorAll('[data-mk="tab"]').forEach(b => { const on = b.dataset.value === name; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); });
     panel()?.setAttribute('aria-labelledby', `mk-tab-${name}`);
+    showTab();
     paint();
   }
+  // Onglet actif visible dans la barre défilante (Suggestions est le dernier, hors écran sur téléphone).
+  const showTab = () => doc.querySelector('.mk-tab.is-on')?.scrollIntoView?.({block: 'nearest', inline: 'nearest'});
   function paint() {
     const el = panel();
     if (!el) return;
     if (tab === 'cours') return paintPrices(el);
     if (tab === 'actus') return paintNews(el);
     if (tab === 'calendrier') return paintCalendar(el);
-    return forum.render(el);
+    return board().render(el);
   }
 
   // ——— Cours ———
@@ -208,13 +214,17 @@ export function createMarketsUI(host = {}) {
         return;
       }
       const fo = event.target.closest?.('[data-fo]');
-      if (fo && fo.closest('[data-mk-root]')) forum.act(fo);
+      if (fo && fo.closest('[data-mk-root]')) board().act(fo);
     });
     doc.addEventListener('submit', event => {
       const form = event.target.closest?.('[data-fo-form]');
       if (!form || !form.closest('[data-mk-root]')) return;
       event.preventDefault();
-      forum.submit(form);
+      board().submit(form);
+    });
+    doc.addEventListener('change', event => {
+      const select = event.target.closest?.('[data-fo-status]');
+      if (select && select.closest('[data-mk-root]')) board().setStatus(select);
     });
     doc.addEventListener('pointermove', onPointer);
     doc.addEventListener('pointerdown', onPointer);

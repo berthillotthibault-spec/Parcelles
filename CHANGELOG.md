@@ -1,5 +1,16 @@
 # Changelog
 
+## 10.51.0 · aide illustrée, Découverte, suggestions et support — 2026-12-08
+
+- Centre d’aide (Réglages › Aide, « Toute l’aide » des « ? ») : recherche sans accents dans les guides et les questions fréquentes, 15 guides par thème (bien commencer, au quotidien, carte et parcelles, applis métier, données et équipe), chacun en trois étapes avec une capture réelle de la ferme d’exemple et/ou une infographie, et un bouton pour passer à la pratique.
+- Deux bulles fixes en bas de l’aide : « Communauté » (forum de Marchés) et « Support » : message à l’équipe (sujet, texte, adresse de réponse facultative), envoyé avec la version de l’appli et le type d’appareil, jamais les données d’exploitation ; « Mes messages » montre leur suivi. Réservé aux comptes connectés, même délai anti-spam de 30 s que le forum.
+- Découverte : six écrans illustrés au premier lancement, avant la configuration de l’exploitation (Passer ou « Configurer mon exploitation »), balayage, flèches du clavier et pastilles ; mouvement réduit respecté. À revoir dans Réglages › Découverte ou depuis l’Aide.
+- Marchés › Suggestions : nouvel onglet pour proposer une idée et la soutenir (+1, un soutien par compte) ; les idées les plus soutenues d’abord, statut posé par un modérateur (À l’étude, Prévu, Disponible, Pas retenu). Aussi dans Gestion du menu et du lanceur.
+- Règles Firestore à déployer avec cette version : rubrique « suggestions », soutiens forum/{sujet}/votes/{uid} liés au compteur dans le même lot, statut réservé aux modérateurs, nouvelle collection supportMessages (lecture par l’auteur et les modérateurs). 87 tests de l’émulateur passent.
+- Démarrage : seules les entrées des menus sont chargées au lancement ; aide, Découverte, infographies (help-art.js) et captures (aide-*.jpg, hors du cache de démarrage) sont chargées à la demande.
+- Contrôlé avec la sonde CVDS (centre d’aide, guide, recherche, support, Découverte premier et dernier écran, onglet Suggestions) en clair, sombre et Cabine de nuit : aucun défaut de contraste, de cible recouverte, d’ordre des titres ni d’identifiant en double. Premier lancement vérifié dans Chromium : Découverte, puis configuration, non remontrée au lancement suivant.
+- Outils : `node tools/make-help-captures.mjs` régénère les captures des guides ; `tools/captures-refonte.mjs --app aide` capture les nouveaux écrans.
+
 ## 10.50.0 · sélection multiple par appui long, partage de lieux — 2026-12-08
 
 - Sélection multiple : un appui long (ou un clic droit, la touche Menu, Maj+F10) sur une parcelle, un travail du Planning, un client (Clients et Facturation), un article de stock ou un point démarre la sélection ; chaque appui suivant coche ou décoche une ligne du même genre au lieu de l’ouvrir. La barre du bas affiche le nombre sélectionné, « Tout / Aucun » et les actions du genre : Partager, Favori et Corbeille (parcelles) ; Terminer, Partager et Corbeille (travaux) ; Copier et Corbeille (clients, stocks) ; Partager, Carte et Corbeille (points). Échap, ✕ ou un changement d’onglet referment la sélection. La corbeille demande un second appui (« Confirmer (3) ») et propose Annuler. Un lecteur (viewer) ne voit que les actions sans écriture.

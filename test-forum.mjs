@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import fs from 'node:fs';
-import {FORUM_CATEGORIES, FORUM_LIMITS, FORUM_COOLDOWN_S, cooldownLeft, CHARTER, CHARTER_VERSION, validateName, validatePost, topicDoc, replyDoc, reportDoc, categoryLabel, relativeTime} from './forum.js';
+import {FORUM_CATEGORIES, FORUM_LIMITS, FORUM_COOLDOWN_S, cooldownLeft, CHARTER, CHARTER_VERSION, validateName, validatePost, topicDoc, replyDoc, reportDoc, categoryLabel, relativeTime, SUGGESTION_CATEGORY, SUGGESTION_STATUSES, statusLabel, voteCount, sortSuggestions} from './forum.js';
 
 const rules = fs.readFileSync(new URL('./firestore.rules', import.meta.url), 'utf8');
 
@@ -38,7 +38,7 @@ test('documents Firestore : champs exacts des règles, date serveur, compteur à
 
 test('mêmes rubriques, longueurs et champs que firestore.rules', () => {
   const cats = /function forumCategory\(c\) \{ return c in \[([^\]]+)\]/.exec(rules)[1].match(/'([a-z]+)'/g).map(s => s.slice(1, -1));
-  assert.deepEqual(cats, FORUM_CATEGORIES.map(c => c.id));
+  assert.deepEqual(cats, [...FORUM_CATEGORIES.map(c => c.id), SUGGESTION_CATEGORY]);
   assert.match(rules, new RegExp(`forumText\\(request\\.resource\\.data\\.title, ${FORUM_LIMITS.title[0]}, ${FORUM_LIMITS.title[1]}\\)`));
   assert.match(rules, new RegExp(`forumText\\(request\\.resource\\.data\\.authorName, ${FORUM_LIMITS.name[0]}, ${FORUM_LIMITS.name[1]}\\)`));
   assert.match(rules, /forumText\(request\.resource\.data\.reason, 1, 500\)/);
@@ -72,7 +72,33 @@ test('10.45.3 anti-spam : délai entre deux messages, aligné sur firestore.rule
   assert.equal(cooldownLeft(1000,31000),0);
   const rules=fs.readFileSync(new URL('./firestore.rules',import.meta.url),'utf8');
   assert.match(rules,new RegExp(`duration\\.value\\(${FORUM_COOLDOWN_S}, 's'\\)`));
-  assert.equal((rules.match(/&& forumThrottled\(\)/g)||[]).length,2,'sujet et réponse');
+  assert.equal((rules.match(/&& forumThrottled\(\)/g)||[]).length,3,'sujet, réponse et message au support (phase 3)');
   const src=fs.readFileSync(new URL('./forum-ui.js',import.meta.url),'utf8');
   assert.match(src,/batch\.set\(db\(\)\.doc\(`forumThrottle\/\$\{user\(\)\.uid\}`\), \{lastPostAt: now\(\)\}\)/);
+});
+
+test('phase 3 : suggestions (rubrique, statuts alignés sur les règles, tri par soutiens)', () => {
+  assert.equal(validatePost({title: 'Rappel la veille', body: 'Idée', category: SUGGESTION_CATEGORY}).ok, true);
+  assert.equal(categoryLabel(SUGGESTION_CATEGORY), 'Suggestions');
+  assert.ok(!FORUM_CATEGORIES.some(c => c.id === SUGGESTION_CATEGORY), 'pas dans les rubriques du forum');
+  const statuses = /request\.resource\.data\.status in \[([^\]]+)\]\)\)/.exec(rules)[1].match(/'([a-z]+)'/g).map(x => x.slice(1, -1));
+  assert.deepEqual(statuses, SUGGESTION_STATUSES.map(x => x.id));
+  assert.equal(statusLabel('prevu'), 'Prévu');
+  assert.equal(statusLabel(''), '');
+  assert.equal(voteCount({}), 0);
+  assert.equal(voteCount({votes: -2}), 0);
+  const at = ms => ({toMillis: () => ms});
+  const list = sortSuggestions([
+    {id: 'a', votes: 2, lastReplyAt: at(1)}, {id: 'b', votes: 9, status: 'fait', lastReplyAt: at(5)},
+    {id: 'c', lastReplyAt: at(9)}, {id: 'd', votes: 2, lastReplyAt: at(3)}, {id: 'e', votes: 5, status: 'prevu', lastReplyAt: at(0)}
+  ]).map(t => t.id);
+  assert.deepEqual(list, ['e', 'd', 'a', 'c', 'b']);
+});
+test('phase 3 : onglet Suggestions de Marchés, soutien et compteur dans le même lot', () => {
+  const ui = fs.readFileSync(new URL('./forum-ui.js', import.meta.url), 'utf8');
+  const markets = fs.readFileSync(new URL('./markets-ui.js', import.meta.url), 'utf8');
+  assert.match(markets, /\['suggestions', 'Suggestions'\]/);
+  assert.match(markets, /scope: 'suggestions'/);
+  assert.match(ui, /batch\.set\(topicRef\.collection\('votes'\)\.doc\(user\(\)\.uid\)/);
+  assert.match(ui, /batch\.update\(topicRef, \{votes: fs\(\)\.FieldValue\.increment/);
 });

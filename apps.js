@@ -48,7 +48,7 @@ export const APPS = [
     tabs: [{label: 'Accueil', icon: 'home', view: 'space'}, {label: 'Cours', icon: 'chart', action: 'open-markets'},
       {label: 'Actus', icon: 'files', action: 'open-market-news'}, {label: 'Forum', icon: 'message', action: 'open-forum'}],
     plus: null,
-    tools: ['open-markets', 'open-market-news', 'open-market-calendar', 'open-forum']},
+    tools: ['open-markets', 'open-market-news', 'open-market-calendar', 'open-forum', 'open-suggestions']},
   {id: 'tp', title: 'Travaux publics', icon: 'tools', color: '#ffcc00', desc: 'Chantiers, engins, heures et quantités', home: 'space',
     tabs: [{label: 'Accueil', icon: 'home', view: 'space'}, {label: 'Chantiers', icon: 'work', action: 'open-public-works'}],
     plus: null,

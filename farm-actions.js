@@ -47,6 +47,7 @@ export const farmActions = {
   'open-market-news'() { ctx.marketsUI?.open('actus'); },
   'open-market-calendar'() { ctx.marketsUI?.open('calendrier'); },
   'open-forum'() { ctx.marketsUI?.open('forum'); },
+  'open-suggestions'() { ctx.marketsUI?.open('suggestions'); }, // phase 3 : idées pour améliorer Parcelles
   'open-messages'() { ctx.messagingUI?.openMessagesCenter(); },
   'new-invoice'({id}) { ctx.billingHubUI?.newInvoice(id||''); },
   // Idée 13 (fil « À décider ») : relance préremplie (rien n'est envoyé sans confirmation) et brouillon de facture prérempli.

@@ -24,7 +24,9 @@ export const HUB_ITEMS = [
   {id: 'open-pricing', title: 'Offres et tarifs', desc: 'Gratuit, Exploitation ou Groupe', action: 'open-pricing', icon: 'wallet'},
   {id: 'open-privacy', title: 'Confidentialité', desc: 'Ce qui reste, ce qui part et vers qui', action: 'open-privacy', icon: 'account'},
   {id: 'open-app-lock', title: 'Verrouillage', desc: 'Code et Face ID après inactivité', action: 'open-app-lock', icon: 'shield'},
-  {id: 'open-help', title: 'Aide', desc: 'Guide rapide et fonctionnement hors connexion', action: 'open-help', icon: 'help'}
+  {id: 'open-help', title: 'Aide', desc: 'Guides illustrés, questions fréquentes et communauté', action: 'open-help', icon: 'help'},
+  {id: 'open-discovery', title: 'Découverte', desc: 'Revoir la présentation de Parcelles', action: 'open-discovery', icon: 'sparkles'},
+  {id: 'open-support', title: 'Support', desc: 'Écrire à l’équipe de Parcelles', action: 'open-support', icon: 'message'}
 ];
 
 /** Carte « Mon exploitation » : nom de l'exploitation et sauvegarde (action existante backup-now). */

@@ -353,7 +353,7 @@ service cloud.firestore {
     // aucun message d'autrui modifiable ; le compteur de réponses n'avance que de 1, avec la réponse (même lot).
     function isModerator() { return signedIn() && exists(/databases/$(database)/documents/forumModerators/$(request.auth.uid)); }
     function forumText(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
-    function forumCategory(c) { return c in ['cultures', 'elevage', 'materiel', 'marches', 'reglementation', 'entraide', 'divers']; }
+    function forumCategory(c) { return c in ['cultures', 'elevage', 'materiel', 'marches', 'reglementation', 'entraide', 'divers', 'suggestions']; }
     function forumReadable(d) { return signedIn() && (d.hidden == false || isModerator() || d.authorUid == request.auth.uid); }
     function onlyHiddenChanged() {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hidden']) && request.resource.data.hidden is bool;
@@ -386,6 +386,19 @@ service cloud.firestore {
           && request.resource.data.lastReplyAt == request.time
           && resource.data.hidden == false)
         || (isModerator() && onlyHiddenChanged())
+        // Phase 3 (suggestions) : le compteur de soutiens suit, dans le même lot, l'existence du soutien de l'auteur
+        // de la requête (votes/{uid}) ; le statut n'est posé que par un modérateur.
+        || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes'])
+          && resource.data.category == 'suggestions' && resource.data.hidden == false
+          && ((request.resource.data.votes == resource.data.get('votes', 0) + 1
+                && !exists(/databases/$(database)/documents/forum/$(topicId)/votes/$(request.auth.uid))
+                && existsAfter(/databases/$(database)/documents/forum/$(topicId)/votes/$(request.auth.uid)))
+            || (request.resource.data.votes == resource.data.get('votes', 0) - 1
+                && exists(/databases/$(database)/documents/forum/$(topicId)/votes/$(request.auth.uid))
+                && !existsAfter(/databases/$(database)/documents/forum/$(topicId)/votes/$(request.auth.uid)))))
+        || (isModerator() && resource.data.category == 'suggestions'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          && (!('status' in request.resource.data) || request.resource.data.status in ['etude', 'prevu', 'fait', 'refuse']))
       );
       // L'auteur supprime son sujet tant qu'il n'a pas de réponse ; ensuite, seul un modérateur.
       allow delete: if signedIn() && ((resource.data.authorUid == request.auth.uid && resource.data.replyCount == 0) || isModerator());
@@ -407,6 +420,44 @@ service cloud.firestore {
         allow update: if isModerator() && onlyHiddenChanged();
         allow delete: if signedIn() && (resource.data.authorUid == request.auth.uid || isModerator());
       }
+
+      // Phase 3 : un soutien par compte et par suggestion, lu seulement par son auteur ; compteur du sujet dans le même lot.
+      match /votes/{voterId} {
+        allow read: if signedIn() && request.auth.uid == voterId;
+        allow create: if signedIn() && request.auth.uid == voterId
+          && request.resource.data.keys().hasOnly(['createdAt'])
+          && request.resource.data.createdAt == request.time
+          && get(/databases/$(database)/documents/forum/$(topicId)).data.category == 'suggestions'
+          && getAfter(/databases/$(database)/documents/forum/$(topicId)).data.votes
+            == get(/databases/$(database)/documents/forum/$(topicId)).data.get('votes', 0) + 1;
+        allow delete: if signedIn() && request.auth.uid == voterId
+          && getAfter(/databases/$(database)/documents/forum/$(topicId)).data.votes
+            == get(/databases/$(database)/documents/forum/$(topicId)).data.get('votes', 0) - 1;
+        allow update: if false;
+      }
+    }
+
+    // ——— Phase 3 : messages au support (bulle « Support » de l'aide, help-contact.js) ———
+    // Création par un compte connecté, champs et longueurs contrôlés, date serveur, même délai anti-spam que le forum
+    // (forumThrottle dans le même lot). Lecture par l'auteur ou un modérateur (interface admin, phase 8).
+    match /supportMessages/{messageId} {
+      allow create: if signedIn()
+        && request.resource.data.keys().hasOnly(['uid', 'topic', 'body', 'contactEmail', 'appVersion', 'device', 'createdAt', 'status'])
+        && request.resource.data.keys().hasAll(['uid', 'topic', 'body', 'appVersion', 'createdAt', 'status'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.topic in ['question', 'probleme', 'idee', 'compte', 'abonnement', 'autre']
+        && forumText(request.resource.data.body, 10, 4000)
+        && (!('contactEmail' in request.resource.data) || forumText(request.resource.data.contactEmail, 3, 120))
+        && forumText(request.resource.data.appVersion, 1, 40)
+        && (!('device' in request.resource.data) || forumText(request.resource.data.device, 0, 200))
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.status == 'nouveau'
+        && forumThrottled();
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isModerator());
+      allow update: if isModerator()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+        && request.resource.data.status in ['nouveau', 'en-cours', 'resolu'];
+      allow delete: if isModerator();
     }
 
     match /forumReports/{reportId} {

@@ -975,3 +975,71 @@ test('partages publics : lecture par lien jusqu’à expiration, liste et arrêt
   await assertSucceeds(deleteDoc(doc(as('alice'), 'publicShares', 'OldOldOldOldOldOldOldOld')), 'ménage d’un partage expiré');
   await assertSucceeds(deleteDoc(doc(as('alice'), 'publicShares', SHARE_ID)));
 });
+
+// --- Phase 3 : suggestions (soutiens, statut) et messages au support ---
+async function seedIdea({hidden = false, votes} = {}) {
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore();
+    const data = {...topic('alice', {category: 'suggestions'}), createdAt: Timestamp.now(), lastReplyAt: Timestamp.now(), hidden};
+    if (votes !== undefined) data.votes = votes;
+    await setDoc(doc(db, 'forum', 'i1'), data);
+    await setDoc(doc(db, 'forum', 't1'), {...topic('alice'), createdAt: Timestamp.now(), lastReplyAt: Timestamp.now()});
+    await setDoc(doc(db, 'forumModerators', 'modo'), {since: 1});
+  });
+}
+const voteBatch = (db, uid, {on = true, delta = on ? 1 : -1, topicId = 'i1', withVote = true} = {}) => {
+  const b = writeBatch(db);
+  if (withVote) { if (on) b.set(doc(db, 'forum', topicId, 'votes', uid), {createdAt: serverTimestamp()}); else b.delete(doc(db, 'forum', topicId, 'votes', uid)); }
+  b.update(doc(db, 'forum', topicId), {votes: fs.increment(delta)});
+  return b.commit();
+};
+test('suggestions : sujet créé dans la rubrique, un soutien par compte, compteur lié au soutien', async () => {
+  await assertSucceeds(topicBatch(as('carol'), 'carol', topic('carol', {category: 'suggestions'})), 'idée proposée');
+  await seedIdea();
+  await assertSucceeds(voteBatch(as('bob'), 'bob'), 'premier soutien (champ absent)');
+  await assertFails(voteBatch(as('bob'), 'bob'), 'deuxième soutien du même compte');
+  await assertFails(voteBatch(as('carol'), 'carol', {delta: 2}), 'compteur +2');
+  await assertFails(voteBatch(as('carol'), 'carol', {withVote: false}), 'compteur sans soutien');
+  await assertFails(setDoc(doc(as('carol'), 'forum', 'i1', 'votes', 'bob'), {createdAt: serverTimestamp()}), 'soutien au nom d’autrui');
+  await assertSucceeds(getDoc(doc(as('bob'), 'forum', 'i1', 'votes', 'bob')));
+  await assertFails(getDoc(doc(as('carol'), 'forum', 'i1', 'votes', 'bob')), 'soutien d’autrui illisible');
+  await assertSucceeds(voteBatch(as('bob'), 'bob', {on: false}), 'retrait du soutien');
+  await assertFails(voteBatch(as('carol'), 'carol', {on: false}), 'retrait sans soutien');
+  await assertFails(voteBatch(as('bob'), 'bob', {topicId: 't1'}), 'soutien hors rubrique Suggestions');
+});
+test('suggestions : sujet masqué non soutenable ; statut posé par un modérateur seulement', async () => {
+  await seedIdea({hidden: true, votes: 3});
+  await assertFails(voteBatch(as('bob'), 'bob'), 'idée masquée');
+  await seedIdea({votes: 3});
+  await assertFails(updateDoc(doc(as('alice'), 'forum', 'i1'), {status: 'prevu'}), 'auteur');
+  await assertFails(updateDoc(doc(as('modo'), 'forum', 'i1'), {status: 'urgent'}), 'statut inconnu');
+  await assertFails(updateDoc(doc(as('modo'), 'forum', 'i1'), {status: 'prevu', title: 'Autre titre'}), 'autre champ');
+  await assertSucceeds(updateDoc(doc(as('modo'), 'forum', 'i1'), {status: 'prevu'}));
+  await assertSucceeds(updateDoc(doc(as('modo'), 'forum', 'i1'), {status: fs.deleteField()}), 'statut retiré');
+  await assertFails(updateDoc(doc(as('modo'), 'forum', 't1'), {status: 'prevu'}), 'statut hors Suggestions');
+});
+const support = (uid, extra = {}) => ({uid, topic: 'question', body: 'Comment importer mes parcelles ?', appVersion: '10.51.0',
+  createdAt: serverTimestamp(), status: 'nouveau', ...extra});
+const supportBatch = (db, uid, data = support(uid), {withThrottle = true} = {}) => {
+  const b = writeBatch(db);
+  if (withThrottle) throttle(b, db, uid);
+  b.set(doc(collection(db, 'supportMessages')), data);
+  return b.commit();
+};
+test('support : message d’un compte connecté, forme contrôlée, anti-spam, lecture par l’auteur et les modérateurs', async () => {
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'forumModerators', 'modo'), {since: 1}));
+  await assertFails(addDoc(collection(env.unauthenticatedContext().firestore(), 'supportMessages'), support('x')), 'anonyme');
+  await assertFails(supportBatch(as('alice'), 'alice', support('alice'), {withThrottle: false}), 'sans délai anti-spam');
+  await assertFails(supportBatch(as('alice'), 'alice', support('bob')), 'auteur forgé');
+  await assertFails(supportBatch(as('alice'), 'alice', support('alice', {topic: 'pub'})), 'sujet inconnu');
+  await assertFails(supportBatch(as('alice'), 'alice', support('alice', {body: 'court'})), 'message trop court');
+  await assertFails(supportBatch(as('alice'), 'alice', support('alice', {status: 'resolu'})), 'statut imposé');
+  await assertFails(supportBatch(as('alice'), 'alice', support('alice', {admin: true})), 'champ en plus');
+  await assertSucceeds(supportBatch(as('alice'), 'alice', support('alice', {contactEmail: 'a@b.fr', device: 'iPhone'})));
+  await assertFails(supportBatch(as('alice'), 'alice'), 'deuxième message dans les 30 s');
+  await assertSucceeds(getDocs(query(collection(as('alice'), 'supportMessages'), where('uid', '==', 'alice'))));
+  await assertFails(getDocs(query(collection(as('bob'), 'supportMessages'), where('uid', '==', 'alice'))), 'messages d’autrui');
+  const list = await getDocs(collection(as('modo'), 'supportMessages'));
+  await assertFails(updateDoc(doc(as('alice'), 'supportMessages', list.docs[0].id), {status: 'resolu'}), 'auteur ne change pas le statut');
+  await assertSucceeds(updateDoc(doc(as('modo'), 'supportMessages', list.docs[0].id), {status: 'resolu'}));
+});

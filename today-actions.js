@@ -158,6 +158,8 @@ export const todayActions = {
   'voice-assistant'() { ctx.startVoiceAssistant(); },
   'open-settings'() { ctx.settingsUI.open(); },
   'open-help'() { ctx.openHelp(); },
+  'open-support'() { ctx.openHelp('support'); }, // phase 3 : bulle Support du centre d’aide
+  'open-discovery'() { ctx.openDiscovery(); }, // phase 3 : Découverte
   'search-hint'({control}) {
     const input=ctx.$('#global-search-input');
     if(input){input.value=control.dataset.query||'';ctx.renderGlobalSearch(input.value);input.focus();}

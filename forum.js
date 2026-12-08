@@ -8,6 +8,12 @@ export const FORUM_CATEGORIES = Object.freeze([
   {id: 'marches', label: 'Marchés et prix'}, {id: 'reglementation', label: 'Réglementation et PAC'},
   {id: 'entraide', label: 'Entraide'}, {id: 'divers', label: 'Divers'}
 ]);
+/** Phase 3 : rubrique « Suggestions » (onglet à part de Marchés), soutiens (+1) et statut posé par un modérateur. */
+export const SUGGESTION_CATEGORY = 'suggestions';
+export const SUGGESTION_STATUSES = Object.freeze([
+  {id: 'etude', label: 'À l’étude'}, {id: 'prevu', label: 'Prévu'}, {id: 'fait', label: 'Disponible'}, {id: 'refuse', label: 'Pas retenu'}
+]);
+const isCategory = id => id === SUGGESTION_CATEGORY || FORUM_CATEGORIES.some(c => c.id === id);
 export const FORUM_LIMITS = Object.freeze({name: [2, 40], title: [5, 120], body: [1, 4000], reason: [1, 500]});
 export const CHARTER_VERSION = 1;
 /** 10.45.3 (anti-spam) : délai minimal entre deux messages d'un même compte, imposé par firestore.rules (forumThrottle). */
@@ -44,7 +50,7 @@ export function validatePost({title, body, category} = {}, {reply = false} = {})
   const t = clean(title).replace(/\s+/g, ' '), b = clean(body);
   if (!reply && !within(t, FORUM_LIMITS.title)) errors.push('Le titre doit faire de 5 à 120 caractères.');
   if (!within(b, FORUM_LIMITS.body)) errors.push('Le message doit faire de 1 à 4 000 caractères.');
-  if (!reply && !FORUM_CATEGORIES.some(c => c.id === category)) errors.push('Choisissez une rubrique.');
+  if (!reply && !isCategory(category)) errors.push('Choisissez une rubrique.');
   if (PHONE.test(`${t} ${b}`) || EMAIL.test(`${t} ${b}`)) warnings.push('Votre message semble contenir un numéro de téléphone ou une adresse e-mail : ils seront visibles par tous.');
   return {ok: !errors.length, errors, warnings, title: t, body: b};
 }
@@ -64,7 +70,16 @@ export function reportDoc({path, reason}, {uid, now}) {
   if (!within(r, FORUM_LIMITS.reason)) throw new Error('Indiquez la raison du signalement (500 caractères au plus).');
   return {path: p, reason: r, reporterUid: uid, createdAt: now};
 }
-export const categoryLabel = id => FORUM_CATEGORIES.find(c => c.id === id)?.label || 'Divers';
+export const categoryLabel = id => id === SUGGESTION_CATEGORY ? 'Suggestions' : FORUM_CATEGORIES.find(c => c.id === id)?.label || 'Divers';
+export const statusLabel = id => SUGGESTION_STATUSES.find(s => s.id === id)?.label || '';
+/** Nombre de soutiens d'une suggestion (champ absent : aucun). */
+export const voteCount = topic => Math.max(0, Number(topic?.votes) || 0);
+/** Suggestions les plus soutenues d'abord, puis les plus récemment actives ; « Disponible » et « Pas retenu » en fin de liste. */
+export function sortSuggestions(topics = []) {
+  const closed = t => (t.status === 'fait' || t.status === 'refuse' ? 1 : 0);
+  const time = t => t.lastReplyAt?.toMillis?.() ?? (t.lastReplyAt ? new Date(t.lastReplyAt).getTime() : 0);
+  return [...topics].sort((a, b) => closed(a) - closed(b) || voteCount(b) - voteCount(a) || time(b) - time(a));
+}
 
 /** Date relative courte : « à l’instant », « il y a 5 min », « il y a 3 h », sinon la date. */
 export function relativeTime(date, now = new Date()) {

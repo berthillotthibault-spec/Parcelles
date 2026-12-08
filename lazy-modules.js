@@ -86,6 +86,8 @@ export const LAZY_MODULES = Object.freeze({
   mapBuildings: () => import('./map-buildings.js'), // 10.44 : bâtiments du cadastre sur la carte
   markets: () => import('./markets-ui.js'), // 10.44 : appli Marchés (cours, actus, calendrier, forum)
   pricing: () => import('./pricing-ui.js'), // 10.46 : offres et tarifs (Plus › Compte & application)
+  helpCenter: () => import('./help-center-ui.js'), // phase 3 : centre d’aide (guides, FAQ, communauté, support)
+  discovery: () => import('./discovery-ui.js'), // phase 3 : Découverte (premier lancement, Réglages, Aide)
   integrations: () => import('./integrations.js'),
   measureLib: () => import('./walk-measure.js'), // périmètre de l’outil Mesurer de la carte
   treasuryLogic: () => import('./treasury.js'), // n° 88 : point bas de trésorerie de la carte « Ma campagne »
@@ -155,7 +157,7 @@ export const LAZY_ACTIONS = Object.freeze(Object.fromEntries([
   ...actions('fieldCoverage', 'field-track-map', 'field-track-gpx'),
   ...actions('importExport', 'export-work-csv', 'export-geojson', 'export-parcels-csv'),
   ...actions('billingHub', 'open-invoices', 'new-invoice', 'billing-remind', 'billing-prepare-invoice'),
-  ...actions('markets', 'open-markets', 'open-market-news', 'open-market-calendar', 'open-forum'),
+  ...actions('markets', 'open-markets', 'open-market-news', 'open-market-calendar', 'open-forum', 'open-suggestions'),
   ...actions('pricing', 'open-pricing')
 ]));
 

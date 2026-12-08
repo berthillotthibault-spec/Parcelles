@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "10.51.0",
+      "date": "2026-12-08",
+      "title": "Une aide illustrée, la Découverte et vos suggestions",
+      "items": [
+        "Nouvelle aide : recherche, guides illustrés de captures et de schémas, questions fréquentes, avec deux bulles en bas : Communauté et Support.",
+        "Écrire au support depuis l’appli (avec un compte) et retrouver vos messages et leur suivi dans « Mes messages ».",
+        "La Découverte présente Parcelles en six écrans au premier lancement ; revoyez-la quand vous voulez dans Réglages ou l’Aide.",
+        "Marchés › Suggestions : proposez vos idées pour améliorer Parcelles et soutenez celles des autres."
+      ]
+    },
+    {
       "version": "10.50.0",
       "date": "2026-12-08",
       "title": "Sélectionner plusieurs lignes, partager des lieux",
