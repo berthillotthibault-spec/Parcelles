@@ -8,6 +8,35 @@ import {recordAdviceDismissal, undoAdviceDismissal} from './learning.js';
 import {calendarDue} from './habits.js';
 import {templateToWork} from './templates.js';
 
+// 10.49 : résultat « partout » de la recherche (search-deep.js). Couche : carte + feuille Couches, élément mis en
+// évidence ; réglage : Paramètres filtrés sur la section. Repli sans data-value si la puce n'existe pas (NDVI…).
+function spotlightElement(el) {
+  if (!el) return;
+  if (el.tagName === 'DETAILS') el.open = true;
+  const details = el.closest('details'); if (details) details.open = true;
+  const reduce = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  el.scrollIntoView?.({block: 'center', behavior: reduce ? 'auto' : 'smooth'});
+  el.classList.add('is-spotlit');
+  el.focus?.({preventScroll: true});
+  setTimeout(() => el.classList.remove('is-spotlit'), 2600);
+}
+function goToDeepTarget(goto) {
+  const match = /^(layer|settings):(.+)$/.exec(String(goto || '')); if (!match) return; // même format que parseGoto (search-deep.js)
+  const target = {kind: match[1], value: match[2]};
+  ctx.closeModal();
+  if (target.kind === 'layer') {
+    ctx.switchView('map');
+    ctx.mapLayersUI.open();
+    const root = ctx.$('#map-layer-form');
+    const el = root?.querySelector(target.value) || root?.querySelector(target.value.replace(/\[data-value="[^"]*"\]$/, ''));
+    requestAnimationFrame(() => spotlightElement(el));
+    return;
+  }
+  ctx.settingsUI.open();
+  const input = ctx.$('#settings-search');
+  if (input) { input.value = target.value; input.dispatchEvent(new Event('input')); }
+}
+
 const networkDetailsBody = () => `<div class="notice ${navigator.onLine?'info':'warning'}">${navigator.onLine?'Les fonctions réseau sont disponibles.'
   :'Les données locales restent accessibles et modifiables.'}</div>`;
 
@@ -77,9 +106,7 @@ export const todayActions = {
   async 'getting-started-hide'() { await ctx.gettingStartedUI?.hide(); },
   async 'toggle-theme'() {
     ctx.closeModal();
-    const style=ctx.state().preferences.visualStyle==='champ'?'champ':'terroir';
-    // Plein champ est toujours sombre : rien à basculer (le réglage « Style visuel » reste la référence).
-    if(style==='champ'){ctx.toast('Plein champ est toujours sombre. Changez le style visuel dans Réglages.','info');return;}
+    const style='terroir'; // 10.49 : style unique Épuré (mises en page Terroir), une ancienne préférence « champ » bascule aussi
     const previous=ctx.state().preferences.theme||'system',next=toggledTheme(previous,ctx.themeUI?.systemDark(),style);
     await ctx.store.setPreferences({theme:next});
     ctx.applyTheme();
@@ -135,6 +162,7 @@ export const todayActions = {
     const input=ctx.$('#global-search-input');
     if(input){input.value=control.dataset.query||'';ctx.renderGlobalSearch(input.value);input.focus();}
   },
+  'search-goto'({control}) { goToDeepTarget(control.dataset.goto); },
   async 'global-open'({id, control}) {
     const type=control.dataset.resultType;
     ctx.closeModal();

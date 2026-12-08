@@ -47,10 +47,11 @@ test('le mode page est accepté par modal() et fermé par close-modal', () => {
   assert.match(read('modal-page.css'), /\.modal\.page\{/);
 });
 
-test('feuilles par appli : présentes, liées avant design-v3.css, dans CORE', () => {
+test('feuilles par appli : présentes, liées avant design-v3.css, dans CORE ; plus aucune feuille Plein champ (10.49)', () => {
   const html = read('index.html');
   const sw = read('sw.js');
-  const files = ['facturation-terroir.css', 'reglages-terroir.css', ...APP_IDS.filter(id => id !== 'tp').map(id => `${id}-champ.css`), 'tp-champ.css', 'modal-page.css'];
+  assert.ok(!/href="\.\/[a-z-]*champ\.css/.test(html), 'style Plein champ retiré : ses feuilles ne sont plus chargées');
+  const files = ['facturation-terroir.css', 'reglages-terroir.css', 'modal-page.css'];
   const design = html.indexOf('href="./design-v3.css');
   for (const f of files) {
     assert.ok(fs.existsSync(new URL(`./${f}`, import.meta.url)), `${f} absent`);

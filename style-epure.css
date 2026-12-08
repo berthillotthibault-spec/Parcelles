@@ -37,3 +37,8 @@ html[data-look="epure"] .help-tip{background:var(--brand-soft);border-color:tran
 /* Cartes : filet de 1 px, pas d'ombre (l'ombre ne sert qu'à ce qui flotte : menus, fenêtres, contrôles de carte). */
 html[data-look="epure"] :is(.panel,.summary-card,.cost-card,.style-card,.settings-hub-section,.list-card){box-shadow:none}
 }
+
+/* 10.49 : élément atteint depuis la recherche (couche du cadastre, réglage…) : anneau à l'accent (retiré après 2,6 s par today-actions.js). */
+@layer overrides{
+html[data-look="epure"] .is-spotlit{outline:3px solid var(--accent);outline-offset:4px;border-radius:12px;box-shadow:0 0 0 9px color-mix(in srgb,var(--accent) 22%,transparent)}
+}

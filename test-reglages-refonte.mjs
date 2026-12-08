@@ -54,20 +54,19 @@ test('HTML : lignes en boutons data-action, bloc replié en details, texte écha
   for (const section of model.sections) assert.ok(html.includes(`id="hub-${section.id}"`));
 });
 
-test('style : Terroir épuré + d’abord, sélection par défaut et Plein champ', () => {
-  const def = styleChoices(undefined);
-  assert.deepEqual(def.map(s => s.value), ['terroir', 'champ', 'epure']);
-  assert.equal(styleChoices('epure')[2].checked, true);
-  assert.equal(def[0].checked, true);
-  assert.equal(styleChoices('champ')[1].checked, true);
-  assert.equal(styleChoices('inconnu')[0].checked, true);
+test('style : un seul style, Épuré, toujours sélectionné', () => {
+  for (const value of [undefined, 'terroir', 'champ', 'epure', 'inconnu']) {
+    const choices = styleChoices(value);
+    assert.deepEqual(choices.map(s => s.value), ['epure']);
+    assert.equal(choices[0].checked, true);
+  }
 });
 
-test('thème : Auto et Clair grisés en Plein champ, Sombre et Cabine de nuit actifs', () => {
-  const champ = themeOptions('champ', 'light');
-  assert.deepEqual(champ.filter(o => o.disabled).map(o => o.id), ['system', 'light']);
-  assert.equal(champ.find(o => o.id === 'light').selected, true);
-  assert.equal(themeOptions('terroir', 'system').some(o => o.disabled), false);
+test('thème : les quatre thèmes d’Épuré restent actifs, anciennes valeurs comprises', () => {
+  const options = themeOptions('champ', 'light');
+  assert.deepEqual(options.map(o => o.id), ['system', 'light', 'dark', 'night']);
+  assert.equal(options.some(o => o.disabled), false);
+  assert.equal(options.find(o => o.id === 'light').selected, true);
 });
 
 test('confort : réglage distinct du style, état lisible', () => {
@@ -77,18 +76,19 @@ test('confort : réglage distinct du style, état lisible', () => {
 });
 
 test('libellé du style courant', () => {
-  assert.equal(styleLabel('champ'), 'Plein champ');
-  assert.equal(styleLabel(undefined), 'Terroir épuré +');
+  assert.equal(styleLabel('champ'), 'Épuré');
+  assert.equal(styleLabel(undefined), 'Épuré');
   assert.equal(styleLabel('epure'), 'Épuré');
   assert.equal(themeOptions('epure', 'light').some(o => o.disabled), false, 'Épuré accepte tous les thèmes');
 });
 
-test('Paramètres : style visuel en tête (Terroir épuré + puis Plein champ), sans select ni onchange en ligne', () => {
+test('Paramètres : Affichage en tête, sans choix de style ni onchange en ligne', () => {
   const src = fs.readFileSync(new URL('./settings-ui.js', import.meta.url), 'utf8');
   assert.ok(src.includes('affichageHtml(p)'));
   assert.ok(src.indexOf('affichageHtml(p)') < src.indexOf('Exploitation</h3>'));
   assert.ok(!src.includes('onchange="for(const o of this.form'));
-  assert.ok(src.includes('styleChoices(p.visualStyle)'));
+  assert.ok(!src.includes('styleChoices('));
+  assert.ok(!src.includes('name="visualStyle"'));
 });
 
 test('Paramètres : l’enregistrement lit toujours visualStyle et theme', () => {
@@ -111,12 +111,13 @@ const reglagesCtx = (preferences = {}) => {
 };
 
 test('Réglages : accueil avec Mon exploitation, sections et Affichage en action propre', () => {
-  const {ctx} = reglagesCtx({visualStyle: 'champ'});
+  const {ctx} = reglagesCtx({visualStyle: 'champ', theme: 'night'});
   const out = reglagesHook.homeHtml(ctx);
   assert.match(out, /Mon exploitation/);
   assert.match(out, /data-action="backup-now"/);
   assert.match(out, /data-action="reglages-affichage"/);
-  assert.match(out, /Plein champ/, 'valeur du style courant affichée');
+  assert.match(out, /settings-hub-value">Cabine de nuit</, 'thème courant affiché');
+  assert.ok(!out.includes('Plein champ'));
   assert.match(out, /Autres réglages · \d+ repliés?/);
 });
 
@@ -127,14 +128,16 @@ test('Réglages : Affichage ouvre une page entière avec retour « Réglages »'
   assert.equal(title, 'Affichage');
   assert.equal(size, 'page');
   assert.deepEqual(opts, {back: 'Réglages'});
-  assert.match(body, /data-action="reglages-style" data-value="champ"/);
+  assert.ok(!body.includes('reglages-style'), 'plus de choix de style');
+  for (const id of ['system', 'light', 'dark', 'night']) assert.match(body, new RegExp(`data-action="reglages-theme" data-value="${id}"`));
   assert.match(body, /role="switch" aria-checked="false" data-action="reglages-confort"/);
 });
 
-test('Réglages : passer en Plein champ rend le thème sombre ; le confort bascule', async () => {
-  const {ctx, calls} = reglagesCtx({theme: 'light'});
-  await reglagesHook.actions['reglages-style']({dataset: {value: 'champ'}}, ctx);
-  assert.deepEqual(calls.saved[0], {visualStyle: 'champ', theme: 'dark'});
+test('Réglages : choisir un thème enregistre Épuré ; le confort bascule', async () => {
+  const {ctx, calls} = reglagesCtx({theme: 'light', visualStyle: 'champ'});
+  assert.equal(reglagesHook.actions['reglages-style'], undefined);
+  await reglagesHook.actions['reglages-theme']({dataset: {value: 'night'}}, ctx);
+  assert.deepEqual(calls.saved[0], {theme: 'night', visualStyle: 'epure'});
   await reglagesHook.actions['reglages-confort']({}, ctx);
   assert.deepEqual(calls.saved[1], {pleinChamp: true});
   assert.equal(calls.rerender, 2);

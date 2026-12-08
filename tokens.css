@@ -111,13 +111,13 @@
 /* Plein champ : cibles de 52 px. */
 :root.plein-champ{--a11y-hit:52px}
 html[data-assistant-dock="hidden"]{--assistant-clearance:0px}
-/* Cabine de nuit : surfaces plus sombres, texte moins lumineux, rouges et ambres atténués. */
+/* Cabine de nuit : surfaces plus sombres, texte moins lumineux, rouges et ambres atténués (10.49 : --brand, --danger et --text-tertiary relevés juste au-dessus de 4,5:1, contrôle CVDS). */
 :root.theme-night{
   --bg:#080a09;--surface:#0e1210;--surface-secondary:#131815;--surface-tertiary:#19201b;--text-primary:#c4ccc6;
-  --text-secondary:#8a958d;--text-tertiary:#6b756e;--brand:#4f9471;--brand-hover:#5ea380;--brand-soft:#11281d;--success:#56996f;
+  --text-secondary:#8a958d;--text-tertiary:#7e8a82;--brand:#529a76;--brand-hover:#61a985;--brand-soft:#11281d;--success:#56996f;
   --accent:#b8823a;--accent-hover:#c6914a;--accent-soft:#2a1f10;--accent-text:#c6914a;--on-accent:#0f0a03;
-  --warning:#a8823f;--danger:#a8615b;--border-subtle:#1c241f;--border-strong:#2a342e;--chip-border:#252e28;--ink:#c4ccc6;
-  --warning-soft:#211a0b;--danger-soft:#251311;--muted-text:#8a958d;
+  --warning:#a8823f;--danger:#bc6d66;--border-subtle:#1c241f;--border-strong:#2a342e;--chip-border:#252e28;--ink:#c4ccc6;
+  --warning-soft:#211a0b;--danger-soft:#251311;--muted-text:#8a958d;--color-primary-soft:var(--brand-soft);
   --hero:#0f1f16;--hero-2:#16301f;--hero-ink:#c4ccc6;--warning-line:#3d2f12;--map-hatch-1:#161d18;--map-hatch-2:#131915
 }
 /* 10.48.1 : la couleur de chaque appli EST son accent (icône de l’appli, « + », boutons d’action, repère d’onglet) :

@@ -79,6 +79,7 @@ export const LAZY_MODULES = Object.freeze({
   diagnostic: () => import('./diagnostic-ui.js'), // écran Santé de l’application
   // n° 147 : logique servie seulement à l’enregistrement ou à l’import (le graphe de démarrage ne grossit pas)
   mapRecords: () => import('./map-records.js'),
+  searchDeep: () => import('./search-deep.js'), // 10.49 : recherche « partout » (couches, réglages), chargée à l’ouverture de la recherche
   cadastreOwners: () => import('./cadastre-owners.js'), // 10.44 : propriétaires personnes morales (DGFiP)
   mapBuildings: () => import('./map-buildings.js'), // 10.44 : bâtiments du cadastre sur la carte
   markets: () => import('./markets-ui.js'), // 10.44 : appli Marchés (cours, actus, calendrier, forum)
@@ -141,6 +142,7 @@ export const LAZY_ACTIONS = Object.freeze(Object.fromEntries([
   ...actions('backupVault', 'open-backup-vault'),
   ...actions('historyImport', 'open-history-import'),
   ...actions('mapLayers', 'open-map-layers'),
+  ...actions(['mapLayers', 'settings'], 'search-goto'),
   ...actions('contourEdit', 'edit-contour'),
   ...actions('walkMeasure', 'walk-measure'),
   ...actions('parcelSplit', 'split-parcel', 'map-multiple-merge'),

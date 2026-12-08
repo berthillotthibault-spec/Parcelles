@@ -14,17 +14,16 @@ export const SETTINGS_HUB_SECTIONS = [
 
 /** Libellés propres à l'accueil (l'action reste la même). */
 export const SETTINGS_HUB_LABELS = {
-  'open-settings': ['Affichage', 'Style visuel, thème et confort'],
+  'open-settings': ['Affichage', 'Thème et confort'],
   'personalize': ['Personnaliser', 'Accueil, raccourcis et activités']
 };
 
 /** Styles visuels : valeur stockée et libellés (Terroir épuré + d'abord). */
+// 10.49 : un seul style, Épuré ; Terroir et Plein champ ont été retirés (anciennes valeurs lues comme Épuré).
 export const VISUAL_STYLES = [
-  {value: 'terroir', title: 'Terroir épuré +', sub: 'Clair, crème et vert'},
-  {value: 'champ', title: 'Plein champ', sub: 'Sombre, contrastes francs'},
   {value: 'epure', title: 'Épuré', sub: 'Blanc, noir et une touche de couleur'}
 ];
-const knownStyle = value => VISUAL_STYLES.some(style => style.value === value) ? value : 'terroir';
+const knownStyle = () => 'epure';
 
 /**
  * Entrées du groupe « Réglages » rangées dans l'accueil. Toute entrée non listée en section tombe dans le bloc replié,
@@ -85,8 +84,8 @@ export function settingsHubHtml(model) {
 }
 
 /**
- * Cartes « Style visuel » : Terroir épuré + d'abord, puis Plein champ et Épuré.
- * @param {string} visualStyle valeur enregistrée ('terroir' par défaut, 'champ', 'epure')
+ * Cartes « Style visuel » : une seule depuis 10.49 (Épuré).
+ * @param {string} visualStyle valeur enregistrée (toujours lue comme 'epure')
  */
 export function styleChoices(visualStyle) {
   const current = knownStyle(visualStyle);
@@ -94,29 +93,28 @@ export function styleChoices(visualStyle) {
 }
 
 /**
- * Choix de thème selon le style : en Plein champ (toujours sombre), Auto et Clair sont grisés ; Sombre et Cabine de nuit restent actifs.
+ * Choix de thème : Auto, Clair, Sombre et Cabine de nuit, tous actifs (style unique Épuré).
  * @param {string} visualStyle
  * @param {string} theme thème enregistré
  */
 export function themeOptions(visualStyle, theme) {
-  const champ = visualStyle === 'champ';
   return THEMES.map(option => ({
     id: option.id,
     label: option.label,
-    disabled: champ && !['dark', 'night'].includes(option.id),
+    disabled: false,
     selected: (theme || 'system') === option.id
   }));
 }
 
 /**
- * Ligne de confort « Grands boutons et texte plus lisible » : réglage distinct du style, réglé dans Personnaliser.
+ * Ligne de confort « Grands boutons et texte plus lisible » : réglé dans Personnaliser, indépendant du thème.
  * @param {boolean} pleinChamp
  */
 export function comfortLine(pleinChamp) {
   return {
     label: 'Grands boutons et texte plus lisible',
     state: pleinChamp === true ? 'Activé' : 'Désactivé',
-    note: 'Réglé dans Personnaliser. Le style visuel ne change pas ce réglage.'
+    note: 'Réglé dans Personnaliser. Indépendant du thème choisi.'
   };
 }
 

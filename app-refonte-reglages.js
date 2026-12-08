@@ -1,7 +1,7 @@
 // Refonte, appli Réglages (passe 2). Accueil « Mon exploitation » et sections, page entière « Affichage ».
 // Contrat : voir app-refonte.js. Modèle pur : reglages-refonte-model.js. Toutes les entrées gardent leur action.
 import {escapeHtml} from './utils.js';
-import {settingsHubModel, settingsHubHtml, styleLabel, styleChoices, themeOptions, comfortLine} from './reglages-refonte-model.js';
+import {settingsHubModel, settingsHubHtml, themeOptions, comfortLine} from './reglages-refonte-model.js';
 
 /** Entrées du groupe « Réglages » rangées dans l'accueil (libellés et actions de app.js / profile-menu.js). */
 export const HUB_ITEMS = [
@@ -9,7 +9,7 @@ export const HUB_ITEMS = [
   {id: 'open-team-roles', title: 'Équipe et autorisations', desc: 'Grades, invitations et qui peut faire quoi', action: 'open-team-roles', icon: 'users'},
   {id: 'open-data-center', title: 'Mes données', desc: 'Import, sauvegardes et corbeille', action: 'open-data-center', icon: 'database'},
   {id: 'open-advanced-tools', title: 'Avancé & diagnostic', desc: 'Plateforme, iPhone et santé de l’application', action: 'open-advanced-tools', icon: 'tools'},
-  {id: 'open-settings', title: 'Affichage', desc: 'Style visuel, thème et confort', action: 'reglages-affichage', icon: 'settings'},
+  {id: 'open-settings', title: 'Affichage', desc: 'Thème et confort', action: 'reglages-affichage', icon: 'settings'},
   {id: 'personalize', title: 'Personnaliser', desc: 'Accueil, raccourcis et activités', action: 'personalize', icon: 'settings'},
   {id: 'notifications', title: 'Notifications', desc: 'Alertes à surveiller', action: 'open-notifications', icon: 'bell'},
   {id: 'open-assistant', title: 'Assistant IA', desc: 'Analyse locale, actions et voix', action: 'open-assistant', icon: 'sparkles'},
@@ -41,19 +41,15 @@ function farmCardHtml(state) {
 export function homeHtml(ctx) {if (typeof ctx?.state !== 'function') return null;
   const state = ctx.state();
   const prefs = state.preferences || {};
-  const model = settingsHubModel(HUB_ITEMS, {values: {'reglages-affichage': styleLabel(prefs.visualStyle)}});
+  const model = settingsHubModel(HUB_ITEMS, {values: {'reglages-affichage': (themeOptions('epure', prefs.theme).find(option => option.selected) || {label: 'Auto'}).label}});
   return `<div class="reglages-home"><header class="reglages-head"><h1 class="page-title">Réglages</h1>` +
     `<p class="lead">Compte, équipe, données et aide</p></header>${farmCardHtml(state)}${settingsHubHtml(model)}</div>`;
 }
 
-const THEME_HINT = 'Le style change seulement l’apparence. Plein champ est toujours sombre : Auto et Clair sont inactifs dans ce style.';
 
-/** Page entière « Affichage » : style en cartes, thème, confort (réglage distinct du style), autres options. */
+/** Page entière « Affichage » : thème (style unique Épuré), confort, autres options. */
 function openAffichage(ctx) {
   const prefs = ctx.state().preferences || {};
-  const cards = styleChoices(prefs.visualStyle).map(style =>
-    `<button type="button" class="style-card" data-action="reglages-style" data-value="${style.value}" aria-pressed="${style.checked}">` +
-    `<span class="style-card-title">${escapeHtml(style.title)}</span><span class="style-card-sub">${escapeHtml(style.sub)}</span></button>`).join('');
   const themes = themeOptions(prefs.visualStyle, prefs.theme).map(option =>
     `<button type="button" class="theme-choice" data-action="reglages-theme" data-value="${option.id}" aria-pressed="${option.selected}"${option.disabled ? ' disabled' : ''}>${escapeHtml(option.label)}</button>`).join('');
   const comfort = comfortLine(prefs.pleinChamp);
@@ -62,8 +58,6 @@ function openAffichage(ctx) {
     {action: 'personalize', title: 'Personnaliser l’accueil', desc: 'Blocs, raccourcis et activités', icon: 'settings', value: ''}
   ]}], folded: []});
   const body = `<div class="reglages-affichage">` +
-    `<section class="reglages-block" aria-labelledby="affichage-style"><h2 id="affichage-style" class="reglages-kicker">Style visuel</h2>` +
-    `<div class="style-choice-grid">${cards}</div><p class="form-note">${escapeHtml(THEME_HINT)}</p></section>` +
     `<section class="reglages-block" aria-labelledby="affichage-theme"><h2 id="affichage-theme" class="reglages-kicker">Thème</h2>` +
     `<div class="theme-grid">${themes}</div></section>` +
     `<section class="reglages-block" aria-labelledby="affichage-confort"><h2 id="affichage-confort" class="reglages-kicker">Confort</h2>` +
@@ -72,7 +66,7 @@ function openAffichage(ctx) {
     `<span class="comfort-switch" aria-hidden="true"></span></button></section>` +
     `<section class="reglages-block" aria-labelledby="affichage-more">${more}</section>` +
     `</div>`;
-  ctx.modal('Affichage', 'Style visuel et confort d’utilisation', body, '', 'page', {back: 'Réglages'});
+  ctx.modal('Affichage', 'Thème et confort d’utilisation', body, '', 'page', {back: 'Réglages'});
 }
 
 /** Enregistre une préférence puis redessine l'appli et la page Affichage. */
@@ -86,20 +80,6 @@ function savePref(ctx, patch) {
 /** Actions propres à Réglages (appelées seulement si l'action n'est gérée nulle part ailleurs). */
 export const actions = {
   'reglages-affichage': (el, ctx) => openAffichage(ctx),
-  'reglages-style': (el, ctx) => {
-    const value = el.dataset.value;
-    const champ = value === 'champ';
-    const theme = (ctx.state().preferences || {}).theme;
-    const patch = {visualStyle: champ || value === 'epure' ? value : 'terroir'};
-    // Plein champ est toujours sombre : un thème clair ou automatique passe en sombre.
-    if (champ && !['dark', 'night'].includes(theme)) patch.theme = 'dark';
-    return savePref(ctx, patch);
-  },
-  'reglages-theme': (el, ctx) => {
-    const prefs = ctx.state().preferences || {};
-    const value = el.dataset.value;
-    if (prefs.visualStyle === 'champ' && !['dark', 'night'].includes(value)) return undefined;
-    return savePref(ctx, {theme: value});
-  },
+  'reglages-theme': (el, ctx) => savePref(ctx, {theme: el.dataset.value, visualStyle: 'epure'}),
   'reglages-confort': (el, ctx) => savePref(ctx, {pleinChamp: ctx.state().preferences?.pleinChamp !== true})
 };

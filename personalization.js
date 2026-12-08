@@ -6,11 +6,11 @@ import {normalizeActiveModules} from './activity-modules.js';
 // logique (gloves.js) et l’interface (gloves-ui.js) ne sont chargés que si le mode gants est actif.
 export const GLOVES_MODES = Object.freeze(['off', 'on', 'field']);
 export const GLOVES_MODE_LABELS = Object.freeze({off: 'Désactivé', on: 'Toujours', field: 'Automatique en mode terrain'});
-// Style visuel (refonte) : 'terroir' = Terroir épuré + (défaut, clair), 'champ' = Plein champ (toujours sombre),
-// 'epure' = Épuré (10.48 : règle 60/30/10, blanc, noir et l'accent de l'appli ; mises en page de Terroir).
-export const VISUAL_STYLES = Object.freeze(['terroir', 'champ', 'epure']);
+// Style visuel : depuis 10.49 un seul style, Épuré (règle 60/30/10, blanc, noir et l'accent de l'appli ;
+// mises en page de Terroir), avec ses quatre thèmes. Les anciennes valeurs 'terroir' et 'champ' deviennent 'epure'.
+export const VISUAL_STYLES = Object.freeze(['epure']);
 export function normalizeVisualStyle(value) {
-  return VISUAL_STYLES.includes(value) ? value : 'terroir';
+  return 'epure';
 }
 export function normalizeGlovesMode(value) {
   if (value === true) return 'on';

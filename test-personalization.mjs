@@ -67,12 +67,12 @@ test('personalization resources are included in the offline release',()=>{
   assert.match(read('index.html'),/href="\.\/personalization\.css(\?v=[\d.]+)?"/);
 });
 
-// Refonte : style visuel (terroir par défaut, champ = Plein champ) et micro/assistant flottants sur téléphone.
-test('style visuel : terroir par défaut, champ accepté, valeur inconnue ramenée à terroir', () => {
-  assert.equal(normalizePersonalization({}).visualStyle, 'terroir');
-  assert.equal(normalizePersonalization({visualStyle: 'champ'}).visualStyle, 'champ');
-  assert.equal(normalizePersonalization({visualStyle: 'x'}).visualStyle, 'terroir');
-  assert.equal(normalizeVisualStyle(undefined), 'terroir');
+// 10.49 : style unique Épuré (anciennes valeurs terroir et champ ramenées à epure) et micro/assistant flottants sur téléphone.
+test('style visuel : toujours Épuré, anciennes valeurs comprises', () => {
+  assert.equal(normalizePersonalization({}).visualStyle, 'epure');
+  assert.equal(normalizePersonalization({visualStyle: 'champ'}).visualStyle, 'epure');
+  assert.equal(normalizePersonalization({visualStyle: 'terroir'}).visualStyle, 'epure');
+  assert.equal(normalizeVisualStyle(undefined), 'epure');
   assert.equal(normalizePersonalization({visualStyle: 'epure'}).visualStyle, 'epure');
   assert.equal(normalizePersonalization({}).assistantDockPhone, false);
   assert.equal(normalizePersonalization({assistantDockPhone: true}).assistantDockPhone, true);

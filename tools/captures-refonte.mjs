@@ -1,10 +1,10 @@
-// Outil de captures de la refonte (styles « Terroir épuré + », « Plein champ » et « Épuré »).
+// Outil de captures de la refonte (style Épuré, seul style depuis 10.49 : clair, sombre et Cabine de nuit).
 // Usage :
-//   node tools/captures-refonte.mjs --out <dossier> [--app <cle>] [--screens a,b,c] [--styles terroir,terroir-sombre,champ] [--width 390|1280]
+//   node tools/captures-refonte.mjs --out <dossier> [--app <cle>] [--screens a,b,c] [--styles epure,epure-sombre,epure-nuit] [--width 390|1280]
 //   --app   : troupeau, facturation, materiel, gestion, reglementaire, tp, reglages, carte, accueil (tous les écrans de l'appli)
 //   --screens : écrans nommés (voir SCREENS). Si --app et --screens sont donnés, on capture l'union des deux.
 //   Sans --app ni --screens : tous les écrans. Sans --styles : tous les styles (epure et epure-sombre compris).
-// Exemple : node tools/captures-refonte.mjs --out ~/Parcelles-checks/refonte/captures/passe2-avant --app troupeau --styles champ
+// Exemple : node tools/captures-refonte.mjs --out ~/Parcelles-checks/refonte/captures/passe2-avant --app troupeau --styles epure-nuit
 // Chaque capture : 390 x 844 par défaut (--width 1280 pour l'écran large), deviceScaleFactor 2.
 // Fraîcheur : profil de navigateur neuf à chaque capture, service worker bloqué, serveur statique sans cache (no-store),
 // un serveur sur port libre par lancement (PORT pour imposer un port) : des lancements simultanés peuvent coexister.
@@ -22,11 +22,10 @@ import {seedDemoFarm} from './seed-demo.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const STYLES = {
-  'terroir': {visualStyle: 'terroir', theme: 'light', label: 'Terroir épuré + (clair)'},
-  'terroir-sombre': {visualStyle: 'terroir', theme: 'dark', label: 'Terroir épuré + (sombre)'},
-  'champ': {visualStyle: 'champ', theme: 'dark', label: 'Plein champ (sombre)'},
+  // 10.49 : Épuré est le seul style ; ses thèmes clair, sombre et Cabine de nuit.
   'epure': {visualStyle: 'epure', theme: 'light', label: 'Épuré (clair)'},
-  'epure-sombre': {visualStyle: 'epure', theme: 'dark', label: 'Épuré (sombre)'}
+  'epure-sombre': {visualStyle: 'epure', theme: 'dark', label: 'Épuré (sombre)'},
+  'epure-nuit': {visualStyle: 'epure', theme: 'night', label: 'Épuré (Cabine de nuit)'}
 };
 
 // Écrans regroupés par appli (--app). L'ordre sert au bilan.

@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "10.49.0",
+      "date": "2026-12-08",
+      "title": "Un seul style, et une recherche qui trouve tout",
+      "items": [
+        "Un seul style, Épuré, avec ses quatre thèmes : Auto, Clair, Sombre et Cabine de nuit.",
+        "Dans Champs, l’onglet Planning remplace Troupeau, qui garde son appli.",
+        "La recherche trouve aussi les couches de la carte et les réglages : tapez « cadastre » et l’interrupteur s’affiche.",
+        "Ajouter un point : cochez « Placer plusieurs points à la suite » pour en poser autant qu’il faut d’un coup."
+      ]
+    },
+    {
       "version": "10.48.1",
       "date": "2026-12-08",
       "title": "Des applis plus colorées",
