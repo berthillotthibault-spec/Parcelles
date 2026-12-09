@@ -268,7 +268,7 @@ if (recit) {
     source.preload = 'auto';
     const ctx = canvas.getContext('2d');
     let shown = -1, want = 0, busy = false;
-    const cache = frameCache(source, i => { if (i === want || shown < 0) drawWant(); });
+    const cache = frameCache(source, i => { if (i === want) drawWant(); });
     async function drawWant() {
       if (busy || !cache.NF) return;
       const i = cache.nearest(want);
@@ -285,6 +285,9 @@ if (recit) {
       if (cache.nearest(want) !== shown) drawWant();
     }
 
+    // Passage utile de video-carte : la carte chargée (1,5 s) jusqu'à la fiche de la parcelle ouverte (4,3 s).
+    // Avant, la vidéo montre l'accueil puis une carte grise en cours de chargement.
+    const CLIP = [1.5, 4.3];
     let sp = 0, last = performance.now(), mx = 0, my = 0, sx = 0, sy = 0, playing = false;
     addEventListener('pointermove', e => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; }, {passive: true});
     const show = (el, on) => { el.style.visibility = on ? 'visible' : 'hidden'; };
@@ -299,18 +302,22 @@ if (recit) {
       if (rect.bottom < -50) return; // récit sorti de l'écran : rien à redessiner
 
       // Téléphone : caméra qui avance jusqu'à le faire tenir sur toute la hauteur.
-      const z = ease(seg(sp, 0.04, 0.4)), s = 1 + (geo.s1 - 1) * z;
+      const z = 1 - (1 - seg(sp, 0.02, 0.3)) ** 3, s = 1 + (geo.s1 - 1) * z;
       phone.style.transform = `translate3d(${-sx * 18 * (1 - z * 0.6)}px, ${geo.yEnd * z - sy * 12}px, 0) scale(${s})`;
       // Écran : de la saisie (vidéo en boucle) à la carte déroulée par le défilement.
-      const swap = seg(sp, 0.08, 0.14);
+      const first = Math.round(CLIP[0] * 24), lastFrame = Math.min(cache.NF - 1, Math.round(CLIP[1] * 24));
+      const ready = cache.NF > 0 && cache.frames[first];
+      // Bascule vers la carte seulement quand sa première image utile est prête (sinon la saisie continue).
+      // Bascule franche (fondu CSS de 0,25 s) : un fondu lié au défilement laisserait deux écrans superposés à l'arrêt.
+      const swap = ready && sp > 0.08 ? 1 : 0;
       map.style.opacity = swap;
       if (swap < 1 && rect.top < innerHeight && !playing) { playing = true; screenVideo.play().catch(() => {}); }
       if (swap >= 1 && playing) { playing = false; screenVideo.pause(); }
-      want = Math.round(ease(seg(sp, 0.12, 0.7)) * Math.max(0, cache.NF - 1));
-      drawWant();
+      want = ready ? Math.round(first + ease(seg(sp, 0.1, 0.66)) * (lastFrame - first)) : first;
+      if (ready) drawWant();
 
       // Héros.
-      const h = seg(sp, 0.02, 0.1);
+      const h = seg(sp, 0.03, 0.13);
       title.style.transform = `translate3d(${-sx * 10}px, ${-h * 80 - sy * 6}px, 0) scale(${1 + h * 0.12})`;
       title.style.filter = h ? `blur(${h * 14}px)` : '';
       title.style.opacity = 1 - h;
@@ -320,7 +327,7 @@ if (recit) {
       show(l0, h < 1); show(l1, h < 1);
 
       // Tuiles d'applis qui frôlent la caméra.
-      const fp = seg(sp, 0.02, 0.22), fe = fp * fp;
+      const fp = seg(sp, 0.02, 0.16), fe = fp * fp;
       for (const fly of flies) {
         const {fx, fy, depth} = fly.dataset, d = Number(depth);
         fly.style.transform = `translate3d(${fx * fp * 70 + sx * -24 * d}vw, ${fy * fp * 60 + sy * -16 * d}vh, 0) scale(${1 + fe * 1.6 * d})`;
