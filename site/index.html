@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0c0c0c">
+  <title>Parcelles · La ferme dans la poche, même sans réseau</title>
+  <meta name="description" content="Parcelles est l’application de gestion agricole qui marche au champ, même sans réseau : parcelles, carte, travaux, troupeau, matériel, facturation, gestion et réglementaire.">
+  <link rel="canonical" href="https://berthillotthibault-spec.github.io/Parcelles/site/">
+  <link rel="icon" href="../parcelles.svg" type="image/svg+xml">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:title" content="Parcelles · La ferme dans la poche">
+  <meta property="og:description" content="Parcelles, carte, travaux, troupeau, matériel et facturation, au champ et sans réseau.">
+  <meta property="og:url" content="https://berthillotthibault-spec.github.io/Parcelles/site/">
+  <meta property="og:image" content="https://berthillotthibault-spec.github.io/Parcelles/og-image.png">
+  <link rel="preload" href="./fonts/kanit-900-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./site.css">
+  <script type="module" src="./site.js"></script>
+</head>
+<body>
+<a class="skip" href="#contenu">Aller au contenu</a>
+<div class="page">
+
+  <!-- 1. Héros -->
+  <header class="hero" id="haut">
+    <nav class="nav" aria-label="Sections du site" data-fade data-y="-20">
+      <a href="#appli">L’appli</a>
+      <a href="#tarifs">Tarifs</a>
+      <a href="#usages">Usages</a>
+      <a href="#contact">Contact</a>
+    </nav>
+    <div class="hero-title-wrap">
+      <h1 class="hero-heading hero-title" data-fade data-delay="0.15" data-y="40">Parcelles</h1>
+    </div>
+    <div class="hero-bottom" id="contenu">
+      <p class="hero-pitch" data-fade data-delay="0.35" data-y="20">la ferme dans la poche, au champ et même sans réseau</p>
+      <div data-fade data-delay="0.5" data-y="20"><a class="pill" href="../">Ouvrir l’appli</a></div>
+    </div>
+    <div class="hero-phone" data-fade data-delay="0.6" data-y="30">
+      <div class="magnet" data-magnet data-padding="150" data-strength="3">
+        <figure class="phone">
+          <video class="phone-screen" src="./media/video-saisie.webm" poster="./media/video-saisie.jpg" muted loop playsinline preload="metadata" data-autoplay
+            aria-label="Vidéo : saisir un semis en quelques touchers, du bouton + jusqu’à Enregistrer"></video>
+        </figure>
+      </div>
+    </div>
+  </header>
+
+  <!-- 2. Bandeaux de captures, qui glissent avec la page -->
+  <section class="marquee" aria-label="Écrans de l’application">
+    <div class="marquee-row" data-marquee="1"></div>
+    <div class="marquee-row" data-marquee="-1"></div>
+  </section>
+
+  <!-- 3. L'appli -->
+  <section class="about" id="appli" aria-labelledby="appli-titre">
+    <span class="deco deco-tl" data-fade data-delay="0.1" data-x="-80" data-y="0" data-duration="0.9" data-app-tile="champs"></span>
+    <span class="deco deco-bl" data-fade data-delay="0.25" data-x="-80" data-y="0" data-duration="0.9" data-app-tile="troupeau"></span>
+    <span class="deco deco-tr" data-fade data-delay="0.15" data-x="80" data-y="0" data-duration="0.9" data-app-tile="materiel"></span>
+    <span class="deco deco-br" data-fade data-delay="0.3" data-x="80" data-y="0" data-duration="0.9" data-app-tile="facturation"></span>
+    <div class="about-inner">
+      <h2 class="hero-heading section-title" id="appli-titre" data-fade data-y="40">L’appli</h2>
+      <p class="reveal" data-reveal>Pensée au champ, pas au bureau : vous notez un travail en trois touchers, la carte montre vos parcelles et ce qui reste à faire, et tout est gardé dans le téléphone quand le réseau manque. Seul ou en équipe, vos données restent à vous.</p>
+      <a class="pill" href="../" data-fade data-delay="0.2" data-y="20">Essayer Parcelles</a>
+    </div>
+  </section>
+
+  <!-- 4. Les applis (section claire, liste numérotée) -->
+  <section class="services" id="applis" aria-labelledby="applis-titre">
+    <h2 class="section-title dark" id="applis-titre">Les applis</h2>
+    <ol class="service-list">
+      <li data-fade data-app="champs"><span class="num">01</span><div><h3>Champs</h3><p>Carte des parcelles, import PAC, telepac, SHP ou Excel, fiche de chaque parcelle avec son historique, travaux à faire et faits, repères sur le terrain.</p></div></li>
+      <li data-fade data-delay="0.1" data-app="troupeau"><span class="num">02</span><div><h3>Troupeau</h3><p>Lots et animaux, pâturage parcelle par parcelle, carnet sanitaire avec délais d’attente, vêlages et pesées.</p></div></li>
+      <li data-fade data-delay="0.2" data-app="facturation"><span class="num">03</span><div><h3>Facturation</h3><p>Devis, factures et relances, clients, prestations facturées à partir des travaux réalisés.</p></div></li>
+      <li data-fade data-delay="0.3" data-app="materiel"><span class="num">04</span><div><h3>Matériel</h3><p>Engins, entretien, carburant, coûts d’utilisation et missions.</p></div></li>
+      <li data-fade data-delay="0.4" data-app="gestion"><span class="num">05</span><div><h3>Gestion</h3><p>Trésorerie, marges par culture, stocks d’intrants et préparation de la comptabilité.</p></div></li>
+      <li data-fade data-delay="0.5" data-app="reglementaire"><span class="num">06</span><div><h3>Réglementaire</h3><p>Registre phytosanitaire, plan azote, PAC et registres prêts pour un contrôle.</p></div></li>
+      <li data-fade data-delay="0.6" data-app="marches"><span class="num">07</span><div><h3>Marchés</h3><p>Cours agricoles, actualités, échéances, forum entre agriculteurs et suggestions pour Parcelles.</p></div></li>
+      <li data-fade data-delay="0.7" data-app="tp"><span class="num">08</span><div><h3>Travaux publics</h3><p>Chantiers, engins, heures et quantités, fin de journée saisie sur place.</p></div></li>
+    </ol>
+  </section>
+
+  <!-- 5. Usages : cartes empilées -->
+  <section class="projects" id="usages" aria-labelledby="usages-titre">
+    <h2 class="hero-heading section-title" id="usages-titre" data-fade data-y="40">Usages</h2>
+    <div class="stack" data-stack>
+      <div class="stack-slot">
+        <article class="card" style="--i:0">
+          <div class="card-top">
+            <span class="num light">01</span>
+            <div class="card-name"><p class="card-cat">Grandes cultures</p><h3>Au champ, la carte en main</h3></div>
+            <a class="ghost" href="../">Ouvrir la carte</a>
+          </div>
+          <div class="card-stage" style="--tint:#34c759">
+              <img class="screen" src="./media/fiche.jpg" alt="Fiche d’une parcelle : culture, surface, historique des travaux" loading="lazy" width="600" height="1300">
+              <video class="screen main" src="./media/video-carte.webm" poster="./media/video-carte.jpg" muted loop playsinline preload="none" data-autoplay
+                aria-label="Vidéo : la carte des parcelles, puis la fiche d’une parcelle touchée"></video>
+              <img class="screen" src="./media/reglementaire-phyto.jpg" alt="Registre phytosanitaire de l’appli Réglementaire" loading="lazy" width="600" height="1300">
+            </div>
+        </article>
+      </div>
+      <div class="stack-slot">
+        <article class="card" style="--i:1">
+          <div class="card-top">
+            <span class="num light">02</span>
+            <div class="card-name"><p class="card-cat">Élevage</p><h3>Le troupeau et ses prés</h3></div>
+            <a class="ghost" href="../">Voir le Planning</a>
+          </div>
+          <div class="card-stage" style="--tint:#ff9f0a">
+              <img class="screen" src="./media/troupeau-pature.jpg" alt="Pâturage : les lots et les parcelles pâturées" loading="lazy" width="600" height="1300">
+              <video class="screen main" src="./media/video-planning.webm" poster="./media/video-planning.jpg" muted loop playsinline preload="none" data-autoplay
+                aria-label="Vidéo : le Planning, avec les travaux du jour et ceux en retard"></video>
+              <img class="screen" src="./media/troupeau-sante.jpg" alt="Carnet sanitaire du troupeau" loading="lazy" width="600" height="1300">
+            </div>
+        </article>
+      </div>
+      <div class="stack-slot">
+        <article class="card" style="--i:2">
+          <div class="card-top">
+            <span class="num light">03</span>
+            <div class="card-name"><p class="card-cat">ETA, CUMA et travaux publics</p><h3>Chantiers, heures et factures</h3></div>
+            <a class="ghost" href="../?ouvrir=forfaits">Voir l’offre ETA</a>
+          </div>
+          <div class="card-stage" style="--tint:#ffcc00">
+              <img class="screen" src="./media/tp-chantiers.jpg" alt="Liste des chantiers de travaux publics" loading="lazy" width="600" height="1300">
+              <img class="screen main" src="./media/materiel-accueil.jpg" alt="Accueil de l’appli Matériel : engins, carburant et coûts" loading="lazy" width="600" height="1300">
+              <img class="screen" src="./media/facturation-accueil.jpg" alt="Accueil de l’appli Facturation : à facturer, envoyées, en retard" loading="lazy" width="600" height="1300">
+            </div>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <!-- 6. Tarifs (section claire) -->
+  <section class="services pricing" id="tarifs" aria-labelledby="tarifs-titre">
+    <h2 class="section-title dark" id="tarifs-titre">Tarifs</h2>
+    <p class="pricing-lead" data-fade>3 mois offerts pour essayer. Prix provisoires : le paiement n’est pas encore ouvert, rien n’est prélevé aujourd’hui.</p>
+    <div class="plans">
+      <article class="plan" data-fade data-plan="solo">
+        <h3>Solo</h3>
+        <p class="price"><span data-price="solo">12 €</span> par mois</p>
+        <p class="plan-pitch">Pour l’exploitant qui travaille seul, sur tous ses appareils.</p>
+        <ul><li>Parcelles, carte et travaux sans limite</li><li>Synchronisation sur vos appareils</li><li>Hors connexion, import PAC, SHP et Excel</li><li>Export et sauvegardes complètes</li></ul>
+      </article>
+      <article class="plan popular" data-fade data-delay="0.1" data-plan="team">
+        <p class="badge">Le plus choisi</p>
+        <h3>Équipe</h3>
+        <p class="price"><span data-price="team">29 €</span> par mois</p>
+        <p class="plan-pitch">Pour travailler à plusieurs sur une exploitation.</p>
+        <ul><li>Tout Solo</li><li>Jusqu’à 5 utilisateurs</li><li>Grades, consignes et journal d’activité</li><li>Devis, factures et relances</li></ul>
+      </article>
+      <article class="plan" data-fade data-delay="0.2" data-plan="pro">
+        <h3>ETA</h3>
+        <p class="price"><span data-price="pro">59 €</span> par mois</p>
+        <p class="plan-pitch">Pour les ETA, les CUMA et les très grandes exploitations.</p>
+        <ul><li>Tout Équipe</li><li>Utilisateurs sans limite</li><li>Plusieurs exploitations et clients</li><li>Demandes de vos clients en temps réel</li><li>Travaux publics et facturation des prestations</li><li>Assistance prioritaire</li></ul>
+      </article>
+    </div>
+    <ul class="reassure" data-fade>
+      <li>En paiement annuel, 10 mois payés pour 12.</li>
+      <li>Résiliable sans frais avant la fin de l’essai, avec un rappel 7 jours avant.</li>
+      <li>Sans résiliation, engagement d’un an à partir du début de l’essai.</li>
+      <li>Vos données restent à vous : export complet à tout moment.</li>
+    </ul>
+    <p class="center" data-fade><a class="pill" href="../?ouvrir=forfaits">Voir les forfaits dans l’appli</a></p>
+  </section>
+
+  <!-- 7. Aide et découverte -->
+  <section class="help" id="aide" aria-labelledby="aide-titre">
+    <h2 class="hero-heading section-title" id="aide-titre" data-fade data-y="40">Aide</h2>
+    <p class="help-lead" data-fade>Six dessins pour faire le tour de l’appli, puis des guides pas à pas. Les mêmes sont dans l’appli, sous la pastille d’initiales, rubrique Aide.</p>
+    <div class="arts" data-arts></div>
+    <div class="guides" data-guides></div>
+    <p class="center" data-fade><a class="ghost" href="../?ouvrir=decouverte">Revoir la Découverte</a> <a class="ghost" href="../?ouvrir=aide">Ouvrir le centre d’aide</a></p>
+  </section>
+
+  <!-- 8. Confiance -->
+  <section class="trust" id="confiance" aria-labelledby="confiance-titre">
+    <h2 class="section-title dark" id="confiance-titre">Vos données</h2>
+    <ol class="service-list">
+      <li data-fade><span class="num">01</span><div><h3>Sans compte, rien ne sort</h3><p>Vos parcelles et vos travaux restent dans le téléphone. Le compte sert à synchroniser vos appareils, à travailler en équipe et à écrire au support.</p></div></li>
+      <li data-fade data-delay="0.1"><span class="num">02</span><div><h3>Hors connexion</h3><p>Au champ sans réseau, vous saisissez normalement. Tout part vers les autres appareils au retour du réseau.</p></div></li>
+      <li data-fade data-delay="0.2"><span class="num">03</span><div><h3>Export à tout moment</h3><p>Une sauvegarde complète dans un format ouvert, quand vous voulez, sans rien demander à personne.</p></div></li>
+      <li data-fade data-delay="0.3"><span class="num">04</span><div><h3>Aide à distance avec votre accord</h3><p>L’équipe ne voit vos données que si vous ouvrez vous-même un accès, pour 24 heures au plus, et chaque action est notée.</p></div></li>
+    </ol>
+    <p class="center legal" data-fade><a href="../confidentialite.html">Confidentialité et RGPD</a> · <a href="../cgu.html">Conditions d’utilisation</a></p>
+  </section>
+
+  <!-- 9. Contact -->
+  <section class="contact" id="contact" aria-labelledby="contact-titre">
+    <h2 class="hero-heading section-title" id="contact-titre" data-fade data-y="40">Contact</h2>
+    <p class="reveal" data-reveal>Une question, un problème, une idée ? Écrivez-nous depuis l’appli : le message arrive directement à l’équipe et la réponse s’affiche dans vos messages. Les idées se proposent et se soutiennent dans Suggestions.</p>
+    <div class="contact-actions">
+      <a class="pill" href="../?ouvrir=support" data-fade data-delay="0.1" data-y="20">Écrire au support</a>
+      <a class="ghost" href="../?ouvrir=suggestions" data-fade data-delay="0.2" data-y="20">Proposer une idée</a>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <p><img src="../parcelles.svg" alt="" width="28" height="28"> Parcelles</p>
+    <nav aria-label="Liens utiles"><a href="../">Ouvrir l’appli</a><a href="../confidentialite.html">Confidentialité</a><a href="../cgu.html">Conditions</a><a href="#haut">Haut de page</a></nav>
+  </footer>
+</div>
+<noscript><style>[data-fade]{opacity:1!important;transform:none!important}</style></noscript>
+</body>
+</html>

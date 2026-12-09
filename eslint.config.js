@@ -55,7 +55,7 @@ export default [
   },
   // Modules ES servis au navigateur (racine du dépôt).
   {
-    files: ['*.js'],
+    files: ['*.js', 'site/**/*.js'],
     languageOptions: {ecmaVersion: 'latest', sourceType: 'module', globals: {...globals.browser, ...appGlobals}},
     rules: {
       // Globales du navigateur qui masquent une variable oubliée (« name », « status », « event »…) :

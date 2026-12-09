@@ -51,7 +51,7 @@ assert.match(sheets.at(-1),/^\.\/design-v3\.css/);
 // Le dépôt EST le site publié : seules des extensions de site sont admises à la racine.
 // Un export de parcellaire (.shp, .dbf, .zip…) ou un tableur ne doit jamais y réapparaître.
 const SERVED_EXT=new Set(['.html','.js','.mjs','.css','.json','.webmanifest','.md','.txt','.xml','.rules','.png','.svg','.ico','.jpg','.jpeg','.webp','.woff','.woff2']);
-const ROOT_DIRS=new Set(['tools','fixtures','tests-visual','node_modules','audit','dist-github-root','graphify-out']); // graphify-out : index local de l'outil graphify, ignoré par git, jamais publié
+const ROOT_DIRS=new Set(['site','tools','fixtures','tests-visual','node_modules','audit','dist-github-root','graphify-out']); // graphify-out : index local de l'outil graphify, ignoré par git, jamais publié
 for(const entry of fs.readdirSync(root,{withFileTypes:true})){
   if(entry.name.startsWith('.'))continue;
   const isDir=entry.isDirectory()||(entry.isSymbolicLink()&&fs.statSync(path.join(root,entry.name)).isDirectory());
@@ -59,6 +59,10 @@ for(const entry of fs.readdirSync(root,{withFileTypes:true})){
   const ext=path.extname(entry.name).toLowerCase();
   assert.ok(SERVED_EXT.has(ext),`${entry.name} : extension ${ext||'(aucune)'} interdite à la racine publiée (données réelles ou fichier non servi ?)`);
 }
+// 10.59 : site vitrine (site/) : extensions de site, vidéos WebM comprises, et rien d'autre (ni données ni sources des médias).
+const SITE_EXT=new Set(['.html','.js','.css','.jpg','.webm','.woff2','.txt']);
+const siteFiles=fs.readdirSync(path.join(root,'site'),{recursive:true,withFileTypes:true}).filter(e=>e.isFile()).map(e=>path.relative(path.join(root,'site'),path.join(e.parentPath??e.path,e.name)));
+for(const f of siteFiles)assert.ok(SITE_EXT.has(path.extname(f).toLowerCase()),`site/${f} : extension interdite dans le site vitrine`);
 // Une image ou une police à la racine doit être citée par un fichier servi : une capture d'écran oubliée
 // (s.png, publié avec la 10.26.0) partirait sinon en ligne au téléversement.
 const MEDIA_EXT=new Set(['.png','.svg','.ico','.jpg','.jpeg','.webp','.woff','.woff2']);

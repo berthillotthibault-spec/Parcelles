@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.59.0",
+      "date": "2026-12-09",
+      "title": "Le site de Parcelles",
+      "items": [
+        "Parcelles a son site : les applis, les usages en vidéo, les tarifs et l’aide, à partager autour de vous.",
+        "Depuis le site, « Écrire au support » ou « Proposer une idée » ouvre directement le bon écran de l’appli.",
+        "Le site n’a ni cookie ni mesure d’audience, et ne charge rien chez des tiers."
+      ]
+    },
+    {
       "version": "10.58.3",
       "date": "2026-12-09",
       "title": "Aide à distance plus fiable",

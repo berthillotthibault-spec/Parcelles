@@ -1,5 +1,12 @@
 # Changelog
 
+## 10.59.0 · site vitrine (phase 10) — 2026-12-09
+
+- Nouveau site vitrine, servi à `/Parcelles/site/` (dossier `site/`, hors de l’appli et de son cache hors connexion) : héros « Parcelles » avec un téléphone qui suit la souris et montre une saisie en vidéo, bandeaux de 20 captures qui glissent avec la page, texte révélé lettre par lettre, les 8 applis, trois usages en cartes empilées (grandes cultures, élevage, ETA et travaux publics) avec vidéos, tarifs, aide (infographies de la Découverte et guides, tirés de l’appli), vos données et RGPD, contact. Mouvements inspirés d’un modèle « portfolio 3D » (fond noir, police Kanit, titres géants en dégradé), écrits sans bibliothèque et coupés si l’on réduit les animations.
+- Images et vidéos produites par `node tools/make-site-media.mjs` à partir de la ferme d’exemple (captures Épuré clair, vidéos WebM VP9 de 7 à 10 s avec leur affiche JPEG, enregistrées image par image puis encodées par le ffmpeg livré avec Playwright). Police Kanit servie depuis `site/fonts/` (licence OFL jointe) : aucune ressource chargée chez un tiers.
+- Liens d’ouverture de l’appli : `?ouvrir=support`, `suggestions`, `aide`, `forfaits` ou `decouverte` ouvre directement l’écran voulu, puis le paramètre est retiré de l’adresse. Le contact du site passe par le support de l’appli (aucun formulaire public, aucune adresse personnelle affichée).
+- Service worker : les adresses sous `site/` passent toujours par le réseau ; avant, une personne ayant installé l’appli aurait vu l’appli à la place du site. `sitemap.xml` cite le site. Tests : `test-site.mjs` (liens, médias, prix identiques à `pricing.js`, liens `?ouvrir=`, passage du service worker, aucune ressource tierce), `test-static.mjs` admet le dossier `site/` et ses seules extensions de site.
+
 ## 10.58.3 · aide à distance sans stockage de fichiers, suppression complète des réponses du forum — 2026-12-09
 
 - Aide à distance d’une exploitation locale : si la copie des données ne peut pas partir (Firebase Storage pas activé sur le projet, ou copie de plus de 50 Mo), l’accès s’ouvre quand même avec le seul diagnostic, et l’utilisateur en est prévenu (avant : l’accord échouait).

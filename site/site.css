@@ -1,0 +1,181 @@
+/* Site vitrine de Parcelles (phase 10). Motion design inspiré d'un modèle « portfolio 3D » (fond #0C0C0C, Kanit,
+   titres géants en dégradé), transposé sans framework : effets dans site.js, tous coupés si l'on réduit les animations.
+   Kanit est servie depuis ce dossier (licence OFL, fonts/OFL.txt) : aucune police chargée chez un tiers. */
+@font-face{font-family:"Kanit";src:url(./fonts/kanit-300-latin.woff2) format("woff2");font-weight:300;font-display:swap}
+@font-face{font-family:"Kanit";src:url(./fonts/kanit-500-latin.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"Kanit";src:url(./fonts/kanit-900-latin.woff2) format("woff2");font-weight:900;font-display:swap}
+
+:root{
+  --bg:#0c0c0c;--ink:#d7e2ea;--paper:#fff;--dark:#0c0c0c;--line:rgba(12,12,12,.15);
+  /* Bouton pilule : terre et blé (le modèle d'origine allait du violet à l'orange). */
+  --pill:linear-gradient(123deg,#0b1f12 7%,#1f8a44 37%,#2f9e57 62%,#c27812 100%);
+  --ease:cubic-bezier(.25,.1,.25,1);
+  --r-xl:clamp(40px,5vw,60px);
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg)}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{font-family:"Kanit",system-ui,sans-serif;color:var(--ink);line-height:1.5;-webkit-font-smoothing:antialiased}
+.page{overflow-x:clip}
+a{color:inherit}
+img,video{display:block;max-width:100%}
+:focus-visible{outline:3px solid #8fd1a8;outline-offset:3px;border-radius:6px}
+.skip{position:absolute;left:-999px;top:8px;z-index:100;background:#fff;color:#0c0c0c;padding:.6rem 1rem;border-radius:999px;font-weight:500}
+.skip:focus{left:8px}
+.center{text-align:center;display:flex;flex-wrap:wrap;gap:.75rem;justify-content:center}
+
+/* Titres en dégradé */
+.hero-heading{background:linear-gradient(180deg,#646973 0%,#bbccd7 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:#bbccd7}
+.section-title{font-weight:900;text-transform:uppercase;line-height:1;letter-spacing:-.02em;text-align:center;font-size:clamp(3rem,12vw,160px)}
+.section-title.dark{color:var(--dark)}
+
+/* Boutons */
+.pill{display:inline-block;border-radius:999px;background:var(--pill);color:#fff;font-weight:500;text-transform:uppercase;letter-spacing:.1em;text-decoration:none;
+  padding:.75rem 2rem;font-size:.75rem;box-shadow:0 4px 4px rgba(31,138,68,.25),inset 4px 4px 12px #1f6b3a;outline:2px solid #fff;outline-offset:-3px;transition:transform .2s var(--ease),filter .2s}
+.pill:hover{transform:translateY(-2px);filter:brightness(1.08)}
+.pill:focus-visible{outline:3px solid #8fd1a8;outline-offset:3px}
+.ghost{display:inline-block;border-radius:999px;border:2px solid var(--ink);color:var(--ink);font-weight:500;text-transform:uppercase;letter-spacing:.1em;text-decoration:none;
+  padding:.75rem 2rem;font-size:.875rem;transition:background .2s;white-space:nowrap}
+.ghost:hover{background:rgba(215,226,234,.1)}
+@media (min-width:640px){.pill{padding:.875rem 2.5rem;font-size:.875rem}.ghost{padding:.875rem 2.5rem;font-size:1rem}}
+@media (min-width:768px){.pill{padding:1rem 3rem;font-size:1rem}}
+
+/* 1. Héros */
+.hero{position:relative;height:100vh;height:100svh;min-height:560px;display:flex;flex-direction:column;overflow-x:clip}
+.nav{display:flex;justify-content:space-between;padding:1.5rem 1.5rem 0;font-weight:500;text-transform:uppercase;letter-spacing:.05em;font-size:.875rem}
+.nav a{text-decoration:none;transition:opacity .2s}
+.nav a:hover{opacity:.7}
+.hero-title-wrap{overflow:hidden}
+.hero-title{font-weight:900;text-transform:uppercase;letter-spacing:-.025em;line-height:1;white-space:nowrap;width:100%;text-align:center;font-size:16.2vw;margin-top:1.5rem}
+.hero-bottom{margin-top:auto;display:flex;justify-content:space-between;align-items:flex-end;gap:1rem;padding:0 1.5rem 1.75rem;position:relative;z-index:20}
+.hero-pitch{font-weight:300;text-transform:uppercase;letter-spacing:.03em;line-height:1.3;font-size:clamp(.75rem,1.4vw,1.5rem);max-width:160px}
+.hero-phone{position:absolute;left:50%;top:50%;transform:translate(-50%,-42%);z-index:10;width:190px}
+.magnet{will-change:transform}
+.phone{border-radius:34px;padding:7px;background:linear-gradient(160deg,#3a3d42,#141518 60%);box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.12)}
+.phone-screen{width:100%;aspect-ratio:390/844;object-fit:cover;border-radius:28px;background:#f5f5f7}
+@media (min-width:640px){
+  .nav{padding:2rem 2.5rem 0;font-size:1.125rem}
+  .hero-title{font-size:16.5vw;margin-top:1rem}
+  .hero-bottom{padding:0 2.5rem 2.5rem}
+  .hero-pitch{max-width:220px}
+  .hero-phone{top:auto;bottom:0;transform:translate(-50%,18%);width:230px}
+}
+@media (min-width:768px){.hero-title{margin-top:-1.25rem}.hero-pitch{max-width:260px}.hero-phone{width:260px}}
+@media (min-width:1024px){.nav{font-size:1.4rem}.hero-phone{width:300px}}
+
+/* 2. Bandeaux */
+.marquee{padding:6rem 0 2.5rem;display:flex;flex-direction:column;gap:.75rem}
+.marquee-row{display:flex;gap:.75rem;width:max-content;will-change:transform}
+.marquee-row img{width:200px;height:433px;object-fit:cover;object-position:top;border-radius:1rem;flex:none;background:#1b1c1e}
+@media (min-width:640px){.marquee{padding-top:8rem}}
+@media (min-width:768px){.marquee{padding-top:10rem}.marquee-row img{width:230px;height:498px}}
+
+/* 3. L'appli */
+.about{position:relative;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:5rem 1.25rem}
+.about-inner,.contact{display:flex;flex-direction:column;align-items:center;gap:2.5rem;text-align:center}
+.about-inner .pill{margin-top:1.5rem}
+.reveal{color:var(--ink);font-weight:500;line-height:1.65;max-width:560px;font-size:clamp(1rem,2vw,1.35rem)}
+.reveal .ch{opacity:.2;transition:opacity .15s linear}
+.deco{position:absolute;display:grid;place-items:center;border-radius:28%;color:#111;aspect-ratio:1;
+  background:radial-gradient(120% 120% at 30% 20%,rgba(255,255,255,.55),transparent 45%),var(--tile,#34c759);
+  box-shadow:inset -10px -14px 24px rgba(0,0,0,.25),inset 8px 10px 18px rgba(255,255,255,.35),0 30px 60px rgba(0,0,0,.45);animation:float 7s ease-in-out infinite}
+.deco svg{width:46%;height:46%;stroke-width:1.7}
+.deco-tl{top:4%;left:1%;width:84px;transform:rotate(-12deg)}
+.deco-bl{bottom:8%;left:3%;width:70px;animation-delay:-2s}
+.deco-tr{top:4%;right:1%;width:84px;animation-delay:-4s}
+.deco-br{bottom:8%;right:3%;width:92px;animation-delay:-1s}
+@keyframes float{0%,100%{translate:0 0;rotate:-6deg}50%{translate:0 -14px;rotate:4deg}}
+@media (min-width:640px){.about{padding:5rem 2rem}.about-inner,.contact{gap:3.5rem}.deco-tl{left:2%;width:120px}.deco-bl{left:6%;width:100px}.deco-tr{right:2%;width:120px}.deco-br{right:6%;width:124px}}
+@media (min-width:768px){.about{padding:5rem 2.5rem}.about-inner,.contact{gap:4rem}.deco-tl{left:4%;width:150px}.deco-bl{left:10%;width:128px}.deco-tr{right:4%;width:150px}.deco-br{right:10%;width:156px}}
+
+/* 4. Section claire numérotée (Applis, Tarifs, Données) */
+.services,.trust{background:var(--paper);color:var(--dark);border-radius:var(--r-xl) var(--r-xl) 0 0;padding:5rem 1.25rem;position:relative}
+.services .section-title,.trust .section-title{margin-bottom:4rem}
+.service-list{list-style:none;max-width:64rem;margin:0 auto}
+.service-list li{display:flex;gap:1.25rem;align-items:flex-start;padding:2rem 0;border-top:1px solid var(--line)}
+.service-list li:last-child{border-bottom:1px solid var(--line)}
+.num{font-weight:900;line-height:.9;font-size:clamp(3rem,10vw,140px);color:var(--dark);flex:none;width:1.42em;transition:color .3s}
+.num.light{color:var(--ink)}
+.service-list h3{font-weight:500;text-transform:uppercase;font-size:clamp(1rem,2.2vw,2.1rem);line-height:1.15}
+.service-list p{font-weight:300;line-height:1.6;max-width:42rem;font-size:clamp(.9rem,1.6vw,1.25rem);color:#4d4f53;margin-top:.35rem}
+.service-list li[data-app]:hover .num{color:var(--app)}
+@media (min-width:640px){.services,.trust{padding:6rem 2rem}.services .section-title,.trust .section-title{margin-bottom:5rem}.service-list li{padding:2.5rem 0;gap:2rem}}
+@media (min-width:768px){.services,.trust{padding:8rem 2.5rem}.services .section-title,.trust .section-title{margin-bottom:7rem}.service-list li{padding:3rem 0}}
+
+/* 5. Usages : cartes empilées */
+.projects{background:var(--bg);border-radius:var(--r-xl) var(--r-xl) 0 0;margin-top:-2.5rem;position:relative;z-index:10;padding:5rem 1rem 2rem}
+.projects .section-title{margin-bottom:2rem}
+.stack-slot{height:85vh;min-height:620px;position:sticky;top:6rem}
+.card{position:relative;top:calc(var(--i) * 28px);border-radius:var(--r-xl);border:2px solid var(--ink);background:var(--bg);padding:1rem;transform-origin:top center;will-change:transform}
+.card-top{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1rem;margin-bottom:1rem}
+.card-top .num{font-size:clamp(2.6rem,7vw,96px);width:auto}
+.card-name{flex:1;min-width:12rem}
+.card-cat{font-weight:300;text-transform:uppercase;letter-spacing:.1em;font-size:.8rem;opacity:.75}
+.card-name h3{font-weight:500;text-transform:uppercase;font-size:clamp(1rem,2.2vw,1.9rem);line-height:1.15}
+/* Trois téléphones qui sortent d'un panneau teinté de la couleur de l'appli ; celui du milieu, plus grand, porte la vidéo. */
+.card-stage{display:flex;justify-content:center;align-items:flex-start;gap:clamp(.5rem,2.4vw,2.5rem);overflow:hidden;
+  height:clamp(230px,50vh,540px);padding-top:clamp(1rem,3vw,2.5rem);border-radius:clamp(24px,3.6vw,60px);
+  background:radial-gradient(90% 120% at 50% 0%,color-mix(in srgb,var(--tint) 55%,#0c0c0c) 0%,color-mix(in srgb,var(--tint) 18%,#0c0c0c) 70%)}
+.screen{height:112%;width:auto;aspect-ratio:390/844;object-fit:cover;object-position:top;border-radius:clamp(14px,2.4vw,34px);
+  border:clamp(3px,.5vw,7px) solid #18191b;background:#f5f5f7;box-shadow:0 20px 50px rgba(0,0,0,.45);transform:translateY(9%) scale(.92)}
+.screen.main{transform:none;height:118%}
+@media (min-width:640px){.projects{margin-top:-3rem;padding:6rem 2rem 2rem}.card{padding:1.5rem}}
+@media (min-width:768px){.projects{margin-top:-3.5rem;padding:8rem 2.5rem 2rem}.stack-slot{top:8rem}.card{padding:2rem}}
+
+/* 6. Tarifs */
+.pricing{margin-top:4rem}
+.pricing-lead{text-align:center;max-width:40rem;margin:-2.5rem auto 3rem;font-weight:300;font-size:clamp(1rem,1.8vw,1.3rem);color:#3a3c40}
+.plans{display:grid;gap:1rem;max-width:64rem;margin:0 auto}
+.plan{border:2px solid var(--line);border-radius:36px;padding:2rem 1.75rem;position:relative}
+.plan.popular{border-color:var(--dark);background:#0c0c0c;color:var(--ink)}
+.plan h3{font-weight:900;text-transform:uppercase;font-size:2rem;line-height:1}
+.price{margin:.75rem 0 .5rem;font-weight:300}
+.price span{font-weight:900;font-size:2.6rem;line-height:1}
+.plan-pitch{font-weight:300;opacity:.8;margin-bottom:1rem}
+.plan ul{list-style:none;display:grid;gap:.45rem}
+.plan li{padding-left:1.4rem;position:relative;font-weight:300}
+.plan li::before{content:"";position:absolute;left:0;top:.62em;width:.6rem;height:.6rem;border-radius:50%;background:#2f9e57}
+.badge{position:absolute;top:-.8rem;left:1.5rem;background:var(--pill);color:#fff;border-radius:999px;font-size:.75rem;text-transform:uppercase;letter-spacing:.1em;padding:.25rem .8rem;font-weight:500}
+.reassure{list-style:none;max-width:44rem;margin:2.5rem auto;display:grid;gap:.4rem;text-align:center;font-weight:300;color:#3a3c40}
+@media (min-width:860px){.plans{grid-template-columns:repeat(3,1fr)}}
+
+/* 7. Aide */
+.help{padding:6rem 1.25rem;background:var(--bg);border-radius:var(--r-xl) var(--r-xl) 0 0;margin-top:-3rem;position:relative}
+.help .section-title{margin-bottom:1.5rem}
+.help-lead{text-align:center;max-width:40rem;margin:0 auto 3rem;font-weight:300;font-size:clamp(1rem,1.8vw,1.25rem)}
+.arts{display:grid;gap:1rem;max-width:72rem;margin:0 auto;grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+.art{background:#f5f5f7;color:#1d1d1f;border-radius:32px;padding:1rem 1rem 1.25rem;
+  --accent:#34c759;--brand:#1d1d1f;--brand-soft:#e8e8ed;--surface:#fff;--text-primary:#1d1d1f;--text-secondary:#636366;--border-strong:#d2d2d7;--border-subtle:#e5e5ea;--on-accent:#111}
+.art svg{width:100%;height:auto;font-family:"Kanit",system-ui,sans-serif}
+.art figcaption{font-weight:500;text-align:center;margin-top:.5rem}
+.guides{max-width:72rem;margin:3rem auto;display:grid;gap:2rem;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.guides h3{text-transform:uppercase;letter-spacing:.08em;font-weight:500;font-size:.9rem;opacity:.7;margin-bottom:.6rem}
+.guides ul{list-style:none;display:grid;gap:.6rem}
+.guides strong{display:block;font-weight:500}
+.guides span{font-weight:300;font-size:.92rem;opacity:.8}
+@media (min-width:768px){.help{padding:8rem 2.5rem}}
+
+/* 8. Données */
+.trust{margin-top:2rem}
+.legal{margin-top:3rem;font-weight:500}
+
+/* 9. Contact */
+.contact{padding:7rem 1.25rem 6rem;background:var(--bg);border-radius:var(--r-xl) var(--r-xl) 0 0;margin-top:-3rem;position:relative}
+.contact-actions{display:flex;flex-wrap:wrap;gap:1rem;justify-content:center}
+.footer{border-top:1px solid rgba(215,226,234,.15);padding:2rem 1.5rem 3rem;display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:1rem;font-weight:300}
+.footer p{display:flex;align-items:center;gap:.6rem;font-weight:900;text-transform:uppercase;letter-spacing:.05em}
+.footer nav{display:flex;flex-wrap:wrap;gap:1.25rem}
+.footer a{text-decoration:none;opacity:.85}
+.footer a:hover{opacity:1;text-decoration:underline}
+
+/* Apparitions : masquées seulement si le script tourne (html.js) et que l'on ne réduit pas les animations. */
+html.js [data-fade]{opacity:0}
+html.js [data-fade].in{opacity:1}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  html.js [data-fade]{opacity:1}
+  .deco{animation:none}
+  .reveal .ch{opacity:1}
+  .stack-slot{position:static;height:auto;min-height:0;margin-bottom:1.5rem}
+  .card{top:0}
+}
