@@ -191,9 +191,10 @@ export function createHelpCenterUI({store, modal, toast, getSync, doc = globalTh
       if (view.name !== 'mine' || !el.isConnected) return;
       el.innerHTML = String(html`${head}${list.length ? html`<ul class="hc-mine">${list.map(m => html`<li class="hc-msg">
         <p class="hc-msg-head"><strong>${topic(m.topic)}</strong><em class="hc-status" data-status="${m.status}">${SUPPORT_STATUS[m.status] || m.status}</em></p>
-        <p class="hc-msg-body">${m.body}</p><p class="hc-note">${relativeTime(m.createdAt)}</p></li>`)}</ul>`
+        <p class="hc-msg-body">${m.body}</p><p class="hc-note">${relativeTime(m.createdAt)}</p>
+        ${m.reply ? html`<div class="hc-reply"><p class="hc-note"><strong>Réponse de l’équipe</strong>${m.repliedAt ? html` · ${relativeTime(m.repliedAt)}` : ''}</p><p class="hc-msg-body">${m.reply}</p></div>` : ''}</li>`)}</ul>`
         : html`<p class="hc-empty">Aucun message envoyé pour l’instant.</p>`}
-        <p class="hc-note">La réponse arrive à l’adresse indiquée dans le message.</p>`);
+        <p class="hc-note">La réponse s’affiche ici, ou arrive à l’adresse indiquée dans le message.</p>`);
     } catch (error) {
       if (el.isConnected) el.innerHTML = String(html`${head}<p class="hc-empty">Messages indisponibles pour le moment (${error?.message || 'erreur'}).</p>`);
     }

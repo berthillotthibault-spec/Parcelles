@@ -1,5 +1,16 @@
 # Changelog
 
+## 10.57.0 · espace gérant admin.html (phase 9) — 2026-12-09
+
+- Nouvelle page `admin.html`, hors de l’appli (aucun lien, pas dans le cache hors connexion, non indexée) : Tableau de bord, Clients, Contacts, Support. Connexion Google ou e-mail (même session que l’appli sur ce navigateur), puis vérification du document `admins/{uid}` ; sans lui, « Accès réservé » avec l’identifiant du compte à ajouter.
+- Tableau de bord : revenu mensuel récurrent, sur un an, encaissé ce mois-ci et depuis le début, essais en cours (et ce qu’ils rapporteraient), exploitations sans forfait et résiliations, taux de transformation des essais, histogramme des encaissements des 12 derniers mois et prévision des 6 suivants (avec tableau), répartition par forfait, essais qui se terminent dans les 30 jours, dépassements du nombre d’utilisateurs. Montants **calculés** sur les forfaits déclarés et les prix provisoires : aucun paiement n’est branché.
+- Clients : une ligne par exploitation cloud (propriétaire, utilisateurs, forfait, état, fin d’essai, montant mensuel), recherche sans accents, filtres par état, fiche détaillée (dates, membres et rôles, autres exploitations du même propriétaire), export CSV pour Excel.
+- Contacts : propriétaires et membres uniques par adresse, plus les adresses laissées au support ; filtre « Propriétaires seulement », « Copier les adresses », export CSV.
+- Support : messages Nouveaux / En cours / Résolus, auteur retrouvé, changement de statut, « Écrire par e-mail » prérempli, « Répondre dans l’appli » : la réponse s’affiche dans Aide › Support › « Mes messages » de l’auteur et le message passe « Résolu ».
+- `admin.html#demo` : démonstration sur données fictives, sans Firebase.
+- Firestore : `admins/{uid}` (aucune écriture depuis un client ; à créer dans la console), lecture des fiches `workspaces/{id}` et de tous les `members` par le gérant (jamais `data/`, `settings/`…), réponse au support (`reply`, `repliedAt` = date serveur, `repliedBy` = le gérant). **Déployer `firestore.rules` avec cette version.** La page Confidentialité le mentionne.
+- Nouveaux fichiers : `admin.html`, `admin.js`, `admin-stats.js` (logique pure). Tests : `test-admin.mjs`, 2 tests de règles (`tools/test-rules.mjs`).
+
 ## 10.56.0 · piloter Parcelles avec une IA, serveur MCP (phase 8) — 2026-12-09
 
 - Nouvel écran « Piloter avec une IA » (Réglages, menu des initiales › Réglages, outils de Champs) : ce que l’IA peut faire et ne pas faire, installation en 4 étapes, code d’appairage, options, journal des 20 derniers appels, état de la connexion (Déconnectée, Recherche du serveur, Connectée, Code refusé, En pause dans un autre onglet).

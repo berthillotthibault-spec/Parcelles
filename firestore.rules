@@ -111,6 +111,18 @@ service cloud.firestore {
         && get(invitePath(token)).data.expiresAt > request.time.toMillis();
     }
 
+    // Phase 9 (10.57) : gérant de Parcelles (admin.html). Document admins/{uid} créé à la main dans la console :
+    // aucune écriture depuis un client. Il lit les fiches d'exploitation et leurs membres (jamais data/, settings/…)
+    // et gère les messages du support.
+    function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    match /admins/{uid} {
+      allow read: if signedIn() && request.auth.uid == uid;
+      allow write: if false;
+    }
+    match /{path=**}/members/{uid} {
+      allow read: if isAdmin();
+    }
+
     match /users/{uid} {
       allow read, write: if signedIn() && request.auth.uid == uid;
       match /workspaces/{workspaceId} {
@@ -136,7 +148,7 @@ service cloud.firestore {
 
     match /workspaces/{workspaceId} {
       allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid && subscriptionOk();
-      allow read: if isMember(workspaceId);
+      allow read: if isMember(workspaceId) || isAdmin();
       // Propriété transférée uniquement dans le lot de transferOwnership (sync.js) : le nouveau propriétaire
       // était déjà membre et devient owner, l'ancien devient responsable. Jamais d'exploitation sans propriétaire.
       allow update: if isOwner(workspaceId) && subscriptionOk() && (
@@ -516,11 +528,17 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time
         && request.resource.data.status == 'nouveau'
         && forumThrottled();
-      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isModerator());
-      allow update: if isModerator()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
-        && request.resource.data.status in ['nouveau', 'en-cours', 'resolu'];
-      allow delete: if isModerator();
+      allow read: if signedIn() && (resource.data.uid == request.auth.uid || isModerator() || isAdmin());
+      // Statut, et pour le gérant la réponse lue par l'auteur dans « Mes messages » (date serveur, auteur = lui).
+      allow update: if (isModerator() || isAdmin())
+        && request.resource.data.status in ['nouveau', 'en-cours', 'resolu']
+        && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
+          || (isAdmin()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reply', 'repliedAt', 'repliedBy'])
+            && forumText(request.resource.data.reply, 1, 4000)
+            && request.resource.data.repliedAt == request.time
+            && request.resource.data.repliedBy == request.auth.uid));
+      allow delete: if isModerator() || isAdmin();
     }
 
     match /forumReports/{reportId} {

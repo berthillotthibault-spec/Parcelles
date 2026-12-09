@@ -1160,3 +1160,55 @@ test('demandes clients : le lot REST de la page publique passe, puis l’annulat
   const cancelled = await post(cr.cancelCommit('demo-parcelles', {workspaceId: WS, id}));
   assert.equal(cancelled.status, 200, await cancelled.text());
 });
+
+// --- Phase 9 (10.57) : espace gérant (admin.html, admins/{uid} créé à la main) ---
+test('gérant : lit les exploitations et leurs membres, jamais leurs données ; personne ne se nomme gérant', async () => {
+  const {collectionGroup} = fs;
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'admins', 'boss'), {since: 1});
+    await setDoc(doc(db, 'workspaces', 'ws2'), {name: 'Autre', ownerUid: 'zed', createdAt: 1, updatedAt: 1});
+    await setDoc(doc(db, 'workspaces', 'ws2', 'members', 'zed'), {uid: 'zed', email: 'zed@ex.fr', role: 'owner', joinedAt: 1});
+    await setDoc(doc(db, 'workspaces', WS, 'data', 'p1'), {entityType: 'parcel', payload: {}});
+  });
+  await assertSucceeds(getDoc(doc(as('boss'), 'admins', 'boss')));
+  await assertFails(getDoc(doc(as('carol'), 'admins', 'boss')), 'liste des gérants illisible');
+  await assertFails(setDoc(doc(as('carol'), 'admins', 'carol'), {since: 1}), 'se nommer gérant');
+  await assertFails(setDoc(doc(as('boss'), 'admins', 'carol'), {since: 1}), 'un gérant n’en nomme pas d’autre');
+  await assertSucceeds(getDocs(collection(as('boss'), 'workspaces')));
+  await assertSucceeds(getDocs(collectionGroup(as('boss'), 'members')));
+  await assertFails(getDocs(collection(as('carol'), 'workspaces')), 'non-gérant : pas de liste');
+  await assertFails(getDocs(collectionGroup(as('owner'), 'members')), 'propriétaire : pas les membres des autres');
+  await assertFails(getDoc(doc(as('boss'), 'workspaces', WS, 'data', 'p1')), 'données agricoles fermées au gérant');
+  await assertFails(getDocs(collection(as('boss'), 'workspaces', WS, 'data')), 'idem en liste');
+  await assertFails(updateDoc(doc(as('boss'), 'workspaces', WS), {name: 'Piraté'}), 'gérant : lecture seule');
+  await assertFails(updateDoc(doc(as('boss'), 'workspaces', WS, 'members', 'ed'), {role: 'owner'}), 'gérant : pas de changement de rôle');
+  // Membre d'une exploitation : sa propre lecture reste permise par la règle de l'exploitation.
+  await assertSucceeds(getDoc(doc(as('ed', 'ed@ex.fr'), 'workspaces', WS, 'members', 'owner')));
+});
+
+test('gérant : messages du support lus, statut changé et réponse enregistrée (date serveur, auteur = lui)', async () => {
+  const {orderBy, limit} = fs;
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'admins', 'boss'), {since: 1});
+    await setDoc(doc(db, 'forumModerators', 'modo'), {since: 1});
+    await setDoc(doc(db, 'supportMessages', 'msg1'), {uid: 'alice', topic: 'question', body: 'Comment importer mes parcelles ?', appVersion: '10.56.0', createdAt: Timestamp.now(), status: 'nouveau'});
+  });
+  await assertSucceeds(getDocs(query(collection(as('boss'), 'supportMessages'), orderBy('createdAt', 'desc'), limit(500))));
+  await assertFails(getDocs(collection(as('carol'), 'supportMessages')), 'autre compte');
+  const reply = (uid, extra = {}) => ({status: 'resolu', reply: 'Menu Parcelles › Importer.', repliedAt: serverTimestamp(), repliedBy: uid, ...extra});
+  await assertFails(updateDoc(doc(as('boss'), 'supportMessages', 'msg1'), reply('alice')), 'auteur de la réponse usurpé');
+  await assertFails(updateDoc(doc(as('boss'), 'supportMessages', 'msg1'), reply('boss', {repliedAt: Timestamp.fromMillis(1)})), 'date client');
+  await assertFails(updateDoc(doc(as('boss'), 'supportMessages', 'msg1'), reply('boss', {reply: ''})), 'réponse vide');
+  await assertFails(updateDoc(doc(as('boss'), 'supportMessages', 'msg1'), reply('boss', {reply: 'x'.repeat(4001)})), 'réponse trop longue');
+  await assertFails(updateDoc(doc(as('boss'), 'supportMessages', 'msg1'), reply('boss', {body: 'réécrit'})), 'message de l’auteur intouchable');
+  await assertFails(updateDoc(doc(as('boss'), 'supportMessages', 'msg1'), reply('boss', {status: 'ferme'})), 'statut inconnu');
+  await assertFails(updateDoc(doc(as('modo'), 'supportMessages', 'msg1'), reply('modo')), 'modérateur : statut seulement');
+  await assertFails(updateDoc(doc(as('alice'), 'supportMessages', 'msg1'), reply('alice')), 'auteur : pas de réponse à soi-même');
+  await assertSucceeds(updateDoc(doc(as('boss'), 'supportMessages', 'msg1'), {status: 'en-cours'}));
+  await assertSucceeds(updateDoc(doc(as('boss'), 'supportMessages', 'msg1'), reply('boss')));
+  const mine = await assertSucceeds(getDoc(doc(as('alice'), 'supportMessages', 'msg1')));
+  assert.equal(mine.data().reply, 'Menu Parcelles › Importer.');
+  await assertSucceeds(updateDoc(doc(as('modo'), 'supportMessages', 'msg1'), {status: 'en-cours'}), 'modérateur : statut toujours possible');
+});
