@@ -13,7 +13,7 @@ import {LINK_TARGETS, readLink, openFromLink} from './site-links.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
-const html = read('site/index.html');
+const html = read('site/accueil.html');
 const js = read('site/site.js');
 const css = read('site/site.css');
 const site = path.join(root, 'site');
@@ -75,6 +75,14 @@ test('openFromLink : ouvre l’écran, nettoie l’adresse, action par le délé
   win.location.href = 'https://x.test/Parcelles/?ouvrir=support';
   openFromLink({openHelp: g => calls.push(`help:${g}`), openDiscovery: () => {}, doc, win});
   assert.deepEqual(calls.slice(-1), ['help:support']);
+});
+
+test('site/index.html redirige vers accueil.html (page servie même par un ancien service worker de l’appli)', () => {
+  const index = read('site/index.html');
+  assert.match(index, /http-equiv="refresh" content="0; url=\.\/accueil\.html"/);
+  assert.match(index, /location\.replace\('\.\/accueil\.html'/);
+  assert.match(html, /<link rel="canonical" href="https:\/\/berthillotthibault-spec\.github\.io\/Parcelles\/site\/accueil\.html">/);
+  assert.match(read('sitemap.xml'), /Parcelles\/site\/accueil\.html<\/loc>/);
 });
 
 test('le service worker de l’appli laisse passer site/ (sinon l’appli s’afficherait à sa place)', () => {
