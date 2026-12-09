@@ -1,4 +1,4 @@
-const BUILD='2026.12.08-v10.55.0';
+const BUILD='2026.12.09-v10.56.0';
 // Separate installations on the same host must not evict each other's files.
 const SCOPE=new URL(self.registration.scope).pathname;
 const PREFIX=`parcelles-${encodeURIComponent(SCOPE)}-`;
@@ -31,6 +31,7 @@ const CORE=[
  ,'./billing-docs-ui.js','./billing-docs-view.js','./company-lookup.js','./billing-docs-editor.js','./billing-docs-actions.js','./billing-docs.css' // v13 : documents de facturation (chantier A)
  ,'./auto-update.js','./reference-status-ui.js','./rpg-culture-labels.js','./phyto-catalog-auto.js','./weather-freshness.js','./zv-detect.js','./reference-age.js','./fuel-price-ref.js','./doc-text.js','./conseils.js','./input-needs.js','./decision-feed.js','./decision-feedback.js','./grass-growth.js','./entry-guard.js','./margin-gap.js','./herd-watch.js','./cost-drift.js','./grazing-rotation.js','./smart-defaults.js','./gesture-rules.js','./weather-race.js','./gps-rates.js','./disease-window.js','./ndvi-peers.js','./billing-actions.js' // mises à jour automatiques et conseils (A0-A9, I1-I7)
  ,'./billing-hub.js','./billing-hub-ui.js','./billing-hub-catalog-ui.js','./billing-hub-settings-ui.js','./billing-hub.css','./billing-refonte-model.js','./lazy-styles.js' // v13 : centre Facturation, feuilles des écrans différés
+ ,/* release */'./mcp-bridge.css','./mcp-bridge-ui.js','./mcp-tools.js'
 ];
 
 async function fetchWithTimeout(request,ms=4500){

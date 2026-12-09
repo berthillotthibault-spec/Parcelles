@@ -98,6 +98,7 @@ export const LAZY_MODULES = Object.freeze({
   shareTarget: () => import('./share-target-ui.js'),
   demoFarm: () => import('./demo-farm.js'),
   remoteAi: () => import('./remote-ai.js'),
+  mcpBridge: () => import('./mcp-bridge-ui.js'), // 10.56 (phase 8) : piloter Parcelles avec une IA (serveur MCP local)
   assistantRemote: () => import('./assistant-remote-ui.js'), // n° 104 : fiches de confirmation et aperçu « Ce que j’envoie »
   billingDocs: () => import('./billing-docs-ui.js'), // v13 : devis, factures, acomptes, avoirs, pro forma (éditeur et actions)
   intelligence: () => import('./intelligence.js'),

@@ -17,30 +17,33 @@ export function draftRowsHtml(draft) {
 
 export function requestJson(request) { return JSON.stringify(request.body, null, 2); }
 
-export function createAssistantRemoteUI({store, state, modal, closeModal, toast, role = () => 'owner', today, saveMessage = async () => {}, onCancel = null} = {}) {
-  async function write(action, draft) {
-    if (action.type === 'create_observation') {
-      const saved = await store.upsert('observations', {...draft.writes[0].after, observedAt: new Date().toISOString()}, {label: `Observation : ${draft.writes[0].after.title}`});
-      return () => store.remove('observations', saved.id);
-    }
-    if (action.type === 'stock_movement') {
-      const m = draft.movement, item = draft.writes[1].before;
-      await store.recordStockMovement(m);
-      const back = m.type === 'Entrée' ? {type: 'Sortie', quantity: m.quantity} : m.type === 'Sortie' ? {type: 'Entrée', quantity: m.quantity} : {type: 'Ajustement', quantity: Number(item.quantity) || 0};
-      return () => store.recordStockMovement({stockItemId: m.stockItemId, ...back, date: m.date, note: 'Annulation d’un mouvement proposé par l’assistant'});
-    }
-    if (action.type === 'grazing_exit') {
-      const id = draft.session.id, previous = draft.session.endDate ?? null;
-      await endGrazingSession(store, id, {date: draft.date});
-      return () => store.upsert('grazingSessions', {id, endDate: previous}, {label: 'Sortie du pré annulée.'});
-    }
-    if (action.type === 'plan_works') {
-      const saved = [];
-      for (const w of draft.writes) saved.push(await store.upsert('interventions', w.after, {label: `Travail planifié : ${w.after.type}`}));
-      return async () => { for (const w of saved) await store.remove('interventions', w.id); };
-    }
-    throw new Error('Action non prise en charge.');
+// Écrit un brouillon confirmé (assistant-actions.js) et rend la fonction « Annuler ». Partagé avec mcp-bridge-ui.js (phase 8).
+export async function applyActionDraft(store, action, draft) {
+  if (action.type === 'create_observation') {
+    const saved = await store.upsert('observations', {...draft.writes[0].after, observedAt: new Date().toISOString()}, {label: `Observation : ${draft.writes[0].after.title}`});
+    return () => store.remove('observations', saved.id);
   }
+  if (action.type === 'stock_movement') {
+    const m = draft.movement, item = draft.writes[1].before;
+    await store.recordStockMovement(m);
+    const back = m.type === 'Entrée' ? {type: 'Sortie', quantity: m.quantity} : m.type === 'Sortie' ? {type: 'Entrée', quantity: m.quantity} : {type: 'Ajustement', quantity: Number(item.quantity) || 0};
+    return () => store.recordStockMovement({stockItemId: m.stockItemId, ...back, date: m.date, note: 'Annulation d’un mouvement proposé par l’assistant'});
+  }
+  if (action.type === 'grazing_exit') {
+    const id = draft.session.id, previous = draft.session.endDate ?? null;
+    await endGrazingSession(store, id, {date: draft.date});
+    return () => store.upsert('grazingSessions', {id, endDate: previous}, {label: 'Sortie du pré annulée.'});
+  }
+  if (action.type === 'plan_works') {
+    const saved = [];
+    for (const w of draft.writes) saved.push(await store.upsert('interventions', w.after, {label: `Travail planifié : ${w.after.type}`}));
+    return async () => { for (const w of saved) await store.remove('interventions', w.id); };
+  }
+  throw new Error('Action non prise en charge.');
+}
+
+export function createAssistantRemoteUI({store, state, modal, closeModal, toast, role = () => 'owner', today, saveMessage = async () => {}, onCancel = null} = {}) {
+  const write = (action, draft) => applyActionDraft(store, action, draft);
 
   // Fiche de confirmation : rien n'est écrit avant « Confirmer ».
   function confirm(action) {

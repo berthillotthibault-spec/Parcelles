@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.56.0",
+      "date": "2026-12-09",
+      "title": "Pilotez Parcelles avec une IA",
+      "items": [
+        "Réglages › Piloter avec une IA : reliez Claude (ou un autre assistant compatible MCP) à Parcelles sur votre ordinateur.",
+        "Demandez-lui « qu’est-ce qui est en retard ? » ou « montre-moi mes parcelles de blé » : il lit vos données et ouvre les écrans.",
+        "Il peut proposer une observation, un mouvement de stock, une sortie du pré ou des travaux : rien n’est enregistré sans votre « Confirmer »."
+      ]
+    },
+    {
       "version": "10.55.0",
       "date": "2026-12-08",
       "title": "Les demandes de vos clients en direct",

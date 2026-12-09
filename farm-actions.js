@@ -56,6 +56,7 @@ export const farmActions = {
   'open-client-detail'({id}) { ctx.openClientDetail(id); },
   'open-client-requests'() { ctx.closeModal(); ctx.openClientRequests(); }, // 10.55 : demandes des clients (phase 7)
   'open-providers'() { ctx.closeModal(); ctx.openProviders(); }, // 10.55 : côté agriculteur, liens de ses ETA
+  'open-mcp'() { ctx.openMcp(); }, // 10.56 : piloter Parcelles avec une IA, serveur MCP (phase 8)
   'ask-provider'({id}) { ctx.closeModal(); ctx.askProvider(id); },
   'new-client'() { ctx.closeModal(); ctx.openClientForm(); },
   'edit-client'({id}) { ctx.closeModal(); ctx.openClientForm(ctx.store.get('clients',id)); },

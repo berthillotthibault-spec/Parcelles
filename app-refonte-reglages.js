@@ -13,6 +13,7 @@ export const HUB_ITEMS = [
   {id: 'personalize', title: 'Personnaliser', desc: 'Accueil, raccourcis et activités', action: 'personalize', icon: 'settings'},
   {id: 'notifications', title: 'Notifications', desc: 'Alertes à surveiller', action: 'open-notifications', icon: 'bell'},
   {id: 'open-assistant', title: 'Assistant IA', desc: 'Analyse locale, actions et voix', action: 'open-assistant', icon: 'sparkles'},
+  {id: 'open-mcp', title: 'Piloter avec une IA', desc: 'Claude ou un autre assistant, par le protocole MCP', action: 'open-mcp', icon: 'sparkles'},
   {id: 'open-automations', title: 'Automatisations', desc: 'Règles Si → Alors', action: 'open-automations', icon: 'automation'},
   {id: 'open-integrations', title: 'Intégrations agricoles', desc: 'GPX, KML, traces machine et météo', action: 'open-integrations', icon: 'tools'},
   {id: 'open-farm', title: 'Pilotage avancé', desc: 'Campagnes, précision, missions et connexions', action: 'open-farm', icon: 'plan'},

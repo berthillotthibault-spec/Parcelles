@@ -1,0 +1,31 @@
+/* 10.56 (phase 8) : « Piloter avec une IA » (mcp-bridge-ui.js), feuille liée au chargement du module (lazy-styles.js).
+   Couche theme, insérée avant design-v3.css. Jetons de tokens.css. */
+@layer theme{
+.mcp-page{display:grid;gap:16px}
+.mcp-status{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 14px;border:1px solid var(--border-subtle,var(--line));border-radius:14px}
+.mcp-status>div{display:grid;gap:2px;flex:1 1 220px;min-width:0}
+.mcp-dot{width:12px;height:12px;border-radius:50%;flex:0 0 auto;background:var(--text-tertiary,var(--muted))}
+.mcp-status.is-searching .mcp-dot{background:var(--warning)}
+.mcp-status.is-connected .mcp-dot{background:var(--success,var(--accent))}
+.mcp-status.is-badcode .mcp-dot{background:var(--danger,var(--warning))}
+.mcp-section{display:grid;gap:8px}
+.mcp-section h3{margin:0;font-size:1rem}
+.mcp-can,.mcp-steps{display:grid;gap:10px;margin:0;padding-left:1.4em}
+.mcp-can{list-style:disc}
+.mcp-steps{list-style:decimal}
+.mcp-steps>li::marker{font-weight:700}
+.mcp-steps>li>span{display:block}
+.mcp-steps>li>*+*{margin-top:8px}
+.mcp-copy{display:flex;gap:8px;align-items:flex-start}
+.mcp-copy pre{flex:1 1 auto;min-width:0;margin:0;padding:10px 12px;overflow:auto;border-radius:10px;background:var(--tile,var(--line));font-size:.82rem;white-space:pre-wrap;word-break:break-all}
+.mcp-field{display:grid;gap:4px;font-weight:600}
+.mcp-field input{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--border-subtle,var(--line));border-radius:12px;background:transparent;color:inherit;font:inherit;font-weight:400}
+.mcp-port{max-width:12rem}
+.mcp-check{display:flex;gap:10px;align-items:center;min-height:44px}
+.mcp-code{font-family:var(--font-mono,ui-monospace,monospace);letter-spacing:.04em}
+.mcp-log{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.mcp-log li{display:grid;grid-template-columns:auto 1fr;gap:2px 10px}
+.mcp-log li>small{grid-column:2}
+.mcp-log li.is-failed>small{color:var(--text-secondary)}
+.mcp-log li.is-waiting strong{color:var(--accent)}
+}

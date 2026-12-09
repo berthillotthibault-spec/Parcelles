@@ -35,7 +35,7 @@ export const PROFILE_GROUPS = [
     'open-documents', 'open-accounting-export', 'open-reports', 'open-messages', 'open-green-indicators']},
   {id: 'rules', title: 'Réglementaire', ids: ['open-traceability', 'open-phyto-register', 'open-phyto-catalog', 'open-nitrogen', 'open-covers',
     'open-pac', 'open-parcel-check', 'open-compliance']},
-  {id: 'settings', title: 'Réglages', ids: ['notifications', 'network', 'open-assistant', 'open-automations', 'open-integrations', 'open-farm', 'new-machine-mission',
+  {id: 'settings', title: 'Réglages', ids: ['notifications', 'network', 'open-assistant', 'open-mcp', 'open-automations', 'open-integrations', 'open-farm', 'new-machine-mission',
     'open-telepac-import', 'open-regulated-ops', 'open-team-roles', 'open-account', 'open-data-center', 'open-log', 'gloves', 'personalize',
     'open-settings', 'open-pricing', 'open-privacy', 'open-app-lock', 'open-advanced-tools', 'open-help']}
 ];

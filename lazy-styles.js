@@ -12,7 +12,8 @@ export const LAZY_SHEETS = Object.freeze({
   'markets.css': '2',
   'pricing.css': '1',
   'help-center.css': '1',
-  'client-requests.css': '1'
+  'client-requests.css': '1',
+  'mcp-bridge.css': '1'
 });
 export const LOAD_TIMEOUT = 2500;
 // Feuille chargée au démarrage avant laquelle les feuilles différées s'insèrent (la dernière d'index.html).
