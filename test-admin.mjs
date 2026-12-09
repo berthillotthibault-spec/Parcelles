@@ -3,7 +3,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {adminState, paymentSchedule, monthlyRevenue, buildClients, summarize, filterClients, buildContacts, filterContacts,
-  buildMessages, supportCounts, validateReply, toCsv, demoData} from './admin-stats.js';
+  buildMessages, supportCounts, validateReply, toCsv, demoData, accountStats, isInactive} from './admin-stats.js';
+import {usageOf, profileFields, presenceDue, newReplies, farmKey} from './account-presence.js';
 import {declareSubscription, cancelTrial, addMonths} from './pricing.js';
 
 const DAY = 86400000;
@@ -135,9 +136,106 @@ test('admin.html et admin.js : hors du cache de l’appli, même SDK Firebase qu
   const version = file => readFileSync(file, 'utf8').match(/FIREBASE_VERSION\s*=\s*'([^']+)'/)[1];
   assert.equal(version('admin.js'), version('sync.js'));
   const sw = readFileSync('sw.js', 'utf8');
-  assert.ok(!sw.includes('./admin.js') && !sw.includes('./admin.html'), 'pas dans CORE : page du gérant seulement');
+  assert.ok(!sw.includes('./admin.js') && !sw.includes('./admin.html') && !sw.includes('admin-sw'), 'pas dans CORE : page du gérant seulement');
+  assert.ok(sw.includes("'./account-presence.js'"), 'fiche de compte disponible hors connexion');
+  assert.doesNotMatch(readFileSync('admin-sw.js', 'utf8'), /addEventListener\('fetch'/, 'aucun cache pour la page gérant');
   assert.ok(!readFileSync('index.html', 'utf8').includes('admin.html'), 'aucun lien depuis l’appli');
   assert.ok(!/innerHTML\s*=\s*`/.test(js), 'tout passe par safe-html');
   const rules = readFileSync('firestore.rules', 'utf8');
   assert.match(rules, /match \/admins\/\{uid\} \{\s*allow read: if signedIn\(\) && request\.auth\.uid == uid;\s*allow write: if false;/);
+});
+
+// --- 10.57.1 : fiches de compte, forfaits locaux, activité, notifications ---
+test('fiche de compte : parcelles actives et surface, forfait local seulement hors cloud, écrite au plus toutes les 6 h', () => {
+  const data = {parcelles: [{surfaceHa: 12.34}, {surfaceHa: '7.7'}, {surfaceHa: 3, deletedAt: 1}], preferences: {subscription: {...sub('solo', 'monthly', -5), extra: 1}}};
+  assert.deepEqual(usageOf(data), {parcels: 2, hectares: 20});
+  assert.equal(farmKey({status: {connected: true}, workspaceId: 'ws9'}), 'ws9');
+  assert.equal(farmKey({status: {connected: false}, workspaceId: 'ws9'}), 'local');
+  const user = {uid: 'u', email: ' Jean@Ex.FR ', displayName: 'Jean', metadata: {creationTime: 'Tue, 01 Dec 2026 10:00:00 GMT'}};
+  const local = profileFields({user, data, key: 'local', now: NOW});
+  assert.equal(local.email, 'jean@ex.fr');
+  assert.equal(local.createdAt, Date.parse('2026-12-01T10:00:00Z'));
+  assert.deepEqual(local.usage, {local: {parcels: 2, hectares: 20, at: NOW}});
+  assert.equal(local.localSubscription.plan, 'solo');
+  assert.equal('extra' in local.localSubscription, false, 'clés inconnues retirées (règles)');
+  const cloud = profileFields({user: {uid: 'u'}, data, key: 'ws9', now: NOW});
+  assert.equal('localSubscription' in cloud, false, 'forfait cloud : déjà sur l’exploitation, jamais recopié');
+  assert.equal('email' in cloud, false);
+  assert.equal(profileFields({user, data: {parcelles: []}, key: 'local'}).localSubscription, null);
+  const last = {uid: 'u', key: 'local', signature: 's', at: NOW};
+  assert.equal(presenceDue(null, {uid: 'u', key: 'local', signature: 's', now: NOW}), true);
+  assert.equal(presenceDue(last, {uid: 'u', key: 'local', signature: 's', now: NOW + 3600000}), false);
+  assert.equal(presenceDue(last, {uid: 'u', key: 'local', signature: 's2', now: NOW + 60000}), true, 'chiffres changés');
+  assert.equal(presenceDue(last, {uid: 'u', key: 'ws9', signature: 's', now: NOW + 60000}), true, 'autre exploitation');
+  assert.equal(presenceDue(last, {uid: 'u', key: 'local', signature: 's', now: NOW + 6 * 3600000}), true);
+});
+
+test('réponses du support : nouvelles depuis la dernière lecture, messages encore en attente', () => {
+  const msgs = [{reply: 'ok', repliedAt: {toMillis: () => 500}, status: 'resolu'}, {reply: 'vu', repliedAt: 100}, {status: 'nouveau'}];
+  assert.deepEqual(newReplies(msgs, 200), {count: 1, pending: true});
+  assert.deepEqual(newReplies(msgs.slice(0, 2), 600), {count: 0, pending: false});
+});
+
+test('gérant : forfaits locaux comptés, dernière visite et surface par exploitation, comptes sans cloud', () => {
+  const {workspaces, members} = fixture();
+  const localStart = NOW - 200 * DAY;
+  const profiles = [
+    {uid: 'o1', email: 'jean@ex.fr', lastSeenAt: {toMillis: () => NOW - 20 * DAY}, usage: {a: {parcels: 3, hectares: 10, at: 5}}},
+    {uid: 'm1', lastSeenAt: NOW - DAY, usage: {a: {parcels: 4, hectares: 12.5, at: 9}}},
+    {uid: 'solo', email: 'solo@ex.fr', displayName: 'Solo Local', lastSeenAt: NOW - 2 * DAY,
+      localSubscription: declareSubscription('solo', 'monthly', {now: localStart}), usage: {local: {parcels: 5, hectares: 30, at: 1}}},
+    {uid: 'free', email: 'free@ex.fr', lastSeenAt: NOW - 40 * DAY, localSubscription: null}
+  ];
+  const rows = buildClients(workspaces, members, {now: NOW, profiles});
+  const a = rows.find(r => r.id === 'a');
+  assert.equal(a.lastSeenAt, NOW - DAY, 'visite la plus récente d’un membre');
+  assert.deepEqual(a.usage, {parcels: 4, hectares: 12.5}, 'chiffres les plus récents');
+  const local = rows.find(r => r.local);
+  assert.equal(local.name, 'Exploitation locale de Solo Local');
+  assert.equal(local.state, 'active');
+  assert.equal(local.mrr, 12);
+  assert.deepEqual(local.usage, {parcels: 5, hectares: 30});
+  assert.equal(rows.length, 5, 'compte sans forfait local : pas de ligne client');
+  const s = summarize(rows, {now: NOW});
+  assert.equal(s.mrr, 29 + 12, 'forfait local dans le revenu');
+  assert.equal(s.local, 1);
+  assert.equal(isInactive(rows.find(r => r.id === 'd'), {now: NOW}), true, 'propriétaire vu il y a 20 jours');
+  assert.equal(isInactive(rows.find(r => r.id === 'c'), {now: NOW}), false, 'sans fiche : inconnu, pas inactif');
+  assert.deepEqual(filterClients(rows, {state: 'inactive', now: NOW}).map(r => r.id).sort(), ['b', 'd']);
+  assert.deepEqual(filterClients(rows, {state: 'local'}).map(r => r.id), ['local-solo']);
+  assert.deepEqual(accountStats(members, profiles, {now: NOW}), {total: 11, withoutCloud: 2, activeMonth: 3, withProfile: 4});
+  const contacts = buildContacts(rows, [], profiles);
+  assert.equal(contacts.find(c => c.email === 'free@ex.fr').lastSeenAt, NOW - 40 * DAY, 'compte sans exploitation dans les contacts');
+  assert.deepEqual(contacts.find(c => c.email === 'solo@ex.fr').plans, ['Solo']);
+  const demo = demoData({now: NOW});
+  const demoRows = buildClients(demo.workspaces, demo.members, {now: NOW, profiles: demo.profiles});
+  assert.equal(demoRows.filter(r => r.local).length, 1);
+  assert.ok(summarize(demoRows, {now: NOW}).inactiveTrials.length >= 1);
+});
+
+test('Worker : notifications du gérant (admins/{uid} vérifié) et annonce d’un message au support, une seule fois', async () => {
+  const {adminSubscribe, supportNotify} = await import('./tools/worker-passkeys.example.js');
+  const kv = new Map();
+  const PASSKEYS = {get: async k => kv.get(k) ?? null, put: async (k, v) => { kv.set(k, v); }, delete: async k => { kv.delete(k); }};
+  const {privateKey} = await crypto.subtle.generateKey({name: 'ECDSA', namedCurve: 'P-256'}, true, ['sign', 'verify']);
+  const env = {PASSKEYS, __accessToken: 'tok', FIREBASE_PROJECT_ID: 'p', VAPID_PUBLIC: 'BPub', VAPID_PRIVATE_JWK: JSON.stringify(await crypto.subtle.exportKey('jwk', privateKey))};
+  const ua = await crypto.subtle.generateKey({name: 'ECDH', namedCurve: 'P-256'}, true, ['deriveBits']);
+  const p256dh = Buffer.from(await crypto.subtle.exportKey('raw', ua.publicKey)).toString('base64url'), auth = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString('base64url');
+  kv.set('push:admin', JSON.stringify([{endpoint: 'https://push.example/admin', keys: {p256dh, auth}, uid: 'boss'}, {endpoint: 'https://push.example/gone', keys: {p256dh, auth}, uid: 'boss'}]));
+  const now = Date.now(), id = 'MsgMsgMsgMsgMsgMsgMs', calls = [];
+  const fields = {status: {stringValue: 'nouveau'}, topic: {stringValue: 'probleme'}, body: {stringValue: 'L’import\u0007 s’arrête.'}, createdAt: {timestampValue: new Date(now - 30000).toISOString()}};
+  const fetchImpl = async (url, init = {}) => {
+    calls.push({url, init});
+    if (url.startsWith('https://firestore.googleapis.com/')) return url.endsWith(`/supportMessages/${id}`) ? new Response(JSON.stringify({fields})) : new Response('{}', {status: 404});
+    return new Response('', {status: url.endsWith('/gone') ? 410 : 201});
+  };
+  assert.deepEqual(await supportNotify(env, {messageId: id}, {fetchImpl, now}), {ok: true, sent: 1});
+  assert.equal(calls.filter(c => c.url.startsWith('https://push.example/')).length, 2);
+  assert.deepEqual(JSON.parse(kv.get('push:admin')).map(s => s.endpoint), ['https://push.example/admin'], 'abonnement périmé retiré');
+  assert.deepEqual(await supportNotify(env, {messageId: id}, {fetchImpl, now}), {ok: true, sent: 0}, 'une seule annonce');
+  kv.delete(`push:sent:support:${id}`);
+  await assert.rejects(supportNotify(env, {messageId: id}, {fetchImpl, now: now + 3600000}), /Message inconnu/, 'trop ancien');
+  await assert.rejects(supportNotify(env, {messageId: 'AutreAutreAutreAutre'}, {fetchImpl, now}), /Message inconnu/);
+  await assert.rejects(supportNotify(env, {messageId: '../admins/x'}, {fetchImpl, now}), /Message inconnu/);
+  await assert.rejects(adminSubscribe(env, {idToken: 'pas-un-jeton', subscription: {}}, {fetchImpl}), /Session/);
 });

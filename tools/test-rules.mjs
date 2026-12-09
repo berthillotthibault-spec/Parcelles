@@ -1212,3 +1212,24 @@ test('gérant : messages du support lus, statut changé et réponse enregistrée
   assert.equal(mine.data().reply, 'Menu Parcelles › Importer.');
   await assertSucceeds(updateDoc(doc(as('modo'), 'supportMessages', 'msg1'), {status: 'en-cours'}), 'modérateur : statut toujours possible');
 });
+
+// --- 10.57.1 : fiche de compte profiles/{uid} (account-presence.js) ---
+test('fiche de compte : écrite par son titulaire (forme contrôlée, date serveur, sa propre adresse), lue par lui et le gérant', async () => {
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'admins', 'boss'), {since: 1}));
+  const alice = () => as('alice', 'Alice@Ex.fr');
+  const profile = (extra = {}) => ({email: 'alice@ex.fr', displayName: 'Alice', createdAt: 1, lastSeenAt: serverTimestamp(), appVersion: '2026.12.09-v10.57.1',
+    usage: {local: {parcels: 3, hectares: 12.5, at: 1}}, localSubscription: {plan: 'solo', cycle: 'monthly', startedAt: 1000, trialEndsAt: 2000, commitmentEndsAt: 3000, declaredAt: 1000}, ...extra});
+  await assertSucceeds(setDoc(doc(alice(), 'profiles', 'alice'), profile(), {merge: true}));
+  await assertSucceeds(setDoc(doc(alice(), 'profiles', 'alice'), {lastSeenAt: serverTimestamp(), appVersion: 'x', usage: {ws1: {parcels: 1, hectares: 2, at: 3}}}, {merge: true}), 'mise à jour fusionnée');
+  await assertFails(setDoc(doc(alice(), 'profiles', 'bob'), profile()), 'fiche d’un autre');
+  await assertFails(setDoc(doc(alice(), 'profiles', 'alice'), profile({email: 'boss@ex.fr'})), 'adresse d’un autre');
+  await assertFails(setDoc(doc(alice(), 'profiles', 'alice'), profile({lastSeenAt: Timestamp.fromMillis(1)})), 'date client');
+  await assertFails(setDoc(doc(alice(), 'profiles', 'alice'), profile({admin: true})), 'champ en plus');
+  await assertFails(setDoc(doc(alice(), 'profiles', 'alice'), profile({localSubscription: {plan: 'gratuit', cycle: 'monthly', startedAt: 1, trialEndsAt: 2, commitmentEndsAt: 3}})), 'forfait inconnu');
+  await assertSucceeds(setDoc(doc(alice(), 'profiles', 'alice'), profile({localSubscription: null})), 'pas de forfait local');
+  await assertSucceeds(getDoc(doc(alice(), 'profiles', 'alice')));
+  await assertFails(getDoc(doc(as('carol'), 'profiles', 'alice')), 'autre compte');
+  await assertSucceeds(getDocs(collection(as('boss'), 'profiles')), 'le gérant liste les fiches');
+  await assertFails(getDocs(collection(as('carol'), 'profiles')));
+  await assertFails(setDoc(doc(as('boss'), 'profiles', 'alice'), profile()), 'le gérant n’écrit pas la fiche d’un autre');
+});

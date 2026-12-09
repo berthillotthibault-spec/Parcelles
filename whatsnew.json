@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.57.1",
+      "date": "2026-12-09",
+      "title": "Le support vous prévient",
+      "items": [
+        "Quand l’équipe répond à votre message, l’appli vous le dit au lancement suivant : touchez « Voir ».",
+        "Toutes vos réponses restent dans Aide › Support › « Mes messages ».",
+        "Confidentialité : l’équipe voit votre dernière visite et la taille de vos exploitations, jamais leur contenu."
+      ]
+    },
+    {
       "version": "10.57.0",
       "date": "2026-12-09",
       "title": "Réponses du support dans l’appli",

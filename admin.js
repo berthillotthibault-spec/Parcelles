@@ -8,21 +8,30 @@ import {html, raw} from './safe-html.js';
 import {TRIAL_MONTHS} from './pricing.js';
 import {SUPPORT_TOPICS} from './help-center.js';
 import {STATE_LABELS, SUPPORT_LABELS, buildClients, summarize, monthlyRevenue, filterClients, buildContacts, filterContacts,
-  buildMessages, supportCounts, validateReply, toCsv, dateFr, demoData} from './admin-stats.js';
+  buildMessages, supportCounts, validateReply, toCsv, dateFr, demoData, profilesByUid, accountStats, isInactive} from './admin-stats.js';
 
 const FIREBASE_VERSION = '10.14.1';
 const main = document.getElementById('main');
 const tabsNav = document.getElementById('tabs');
 const who = document.getElementById('who');
 const DEMO = location.hash === '#demo';
-const view = {tab: 'dashboard', clientQuery: '', clientState: 'all', contactQuery: '', contactOwners: false, supportFilter: 'nouveau'};
-let data = {workspaces: [], members: [], messages: []};
-let rows = [], contacts = [], messages = [];
+const TABS = ['dashboard', 'clients', 'contacts', 'support'];
+const view = {tab: TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dashboard', clientQuery: '', clientState: 'all', contactQuery: '', contactOwners: false, supportFilter: 'nouveau'};
+let data = {workspaces: [], members: [], messages: [], profiles: []};
+let rows = [], contacts = [], messages = [], accounts = {total: 0, withoutCloud: 0, activeMonth: 0, withProfile: 0};
 let fb = null, auth = null, db = null, me = null;
 
 const isEmail = value => /^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(String(value || ''));
 const euroFormat = digits => new Intl.NumberFormat('fr-FR', {style: 'currency', currency: 'EUR', minimumFractionDigits: digits, maximumFractionDigits: digits});
 const euros0 = euroFormat(0), euros2 = euroFormat(2);
+const DAY = 86400000;
+/** Dernière visite en clair : aujourd'hui, hier, il y a 5 j, il y a 3 mois. */
+const ago = time => {
+  if (!time) return '—';
+  const days = Math.floor((Date.now() - time) / DAY);
+  return days <= 0 ? 'aujourd’hui' : days === 1 ? 'hier' : days < 60 ? `il y a ${days} j` : `il y a ${Math.round(days / 30)} mois`;
+};
+const surface = u => u ? `${String(u.hectares).replace('.', ',')} ha` : '—';
 const money = value => { const n = Math.round(value * 100) / 100; return (Number.isInteger(n) ? euros0 : euros2).format(n); };
 const topicLabel = id => SUPPORT_TOPICS.find(t => t.id === id)?.label || 'Message';
 const roleLabel = role => ({owner: 'Propriétaire', manager: 'Responsable', editor: 'Collaborateur', operator: 'Opérateur', accountant: 'Comptabilité', advisor: 'Conseiller', viewer: 'Lecteur'})[role] || role || '';
@@ -102,21 +111,26 @@ async function signInGoogle() {
 // ——— Données ———
 async function loadData() {
   if (DEMO) { data = demoData(); return; }
-  const [ws, mem, sup] = await Promise.all([
+  const [ws, mem, sup, prof] = await Promise.all([
     db.collection('workspaces').get(),
     db.collectionGroup('members').get(),
-    db.collection('supportMessages').orderBy('createdAt', 'desc').limit(500).get()
+    db.collection('supportMessages').orderBy('createdAt', 'desc').limit(500).get(),
+    // Fiches de compte (10.57.1) : sans elles, la page marche encore (dernières visites et forfaits locaux inconnus).
+    db.collection('profiles').get().catch(error => { console.warn('[Parcelles] fiches de compte', error); return null; })
   ]);
   data = {
     workspaces: ws.docs.map(d => ({id: d.id, ...d.data()})),
     members: mem.docs.filter(d => d.ref.parent.parent?.parent?.id === 'workspaces').map(d => ({workspaceId: d.ref.parent.parent.id, uid: d.id, ...d.data()})),
-    messages: sup.docs.map(d => ({id: d.id, ...d.data()}))
+    messages: sup.docs.map(d => ({id: d.id, ...d.data()})),
+    profiles: prof ? prof.docs.map(d => ({uid: d.id, ...d.data()})) : []
   };
 }
 
 function compute() {
-  rows = buildClients(data.workspaces, data.members);
-  contacts = buildContacts(rows, data.messages);
+  const prof = profilesByUid(data.profiles);
+  rows = buildClients(data.workspaces, data.members, {profiles: prof});
+  contacts = buildContacts(rows, data.messages, prof);
+  accounts = accountStats(data.members, prof);
   messages = buildMessages(data.messages, contacts);
   const counts = supportCounts(messages), badge = document.getElementById('support-count');
   badge.hidden = !counts.nouveau;
@@ -145,6 +159,7 @@ function render() {
   const body = {dashboard: renderDashboard, clients: renderClients, contacts: renderContacts, support: renderSupport}[view.tab]();
   paint(html`${banner}${body}`);
   if (view.tab === 'dashboard') bindChart();
+  if (view.tab === 'support' && !DEMO) paintNotify();
 }
 
 function renderDashboard() {
@@ -159,8 +174,8 @@ function renderDashboard() {
       ${tile('Sur un an', money(s.arr), 'revenu mensuel × 12')}
       ${tile('Encaissé ce mois-ci', money(s.collectedThisMonth), `${money(s.collected)} depuis le début`)}
       ${tile('Essais en cours', String(s.trial), s.pipeline ? `${money(s.pipeline)} par mois s’ils continuent` : 'aucun')}
-      ${tile('Exploitations', String(s.total), `${s.none} sans forfait · ${s.canceled + s.ended} résiliation${s.canceled + s.ended > 1 ? 's' : ''}`)}
-      ${tile('Transformation', s.conversion == null ? '—' : `${s.conversion} %`, 'essais terminés devenus payants')}
+      ${tile('Exploitations', String(s.total), `${s.local ? `${s.local} locale${s.local > 1 ? 's' : ''} · ` : ''}${s.none} sans forfait · ${s.canceled + s.ended} résiliation${s.canceled + s.ended > 1 ? 's' : ''}`)}
+      ${tile('Comptes', String(accounts.total), `${accounts.activeMonth} venu${accounts.activeMonth > 1 ? 's' : ''} ce mois-ci · ${accounts.withoutCloud} sans exploitation cloud`)}
     </div>
     <div class="grid2">
       <section class="card" aria-labelledby="chart-title">
@@ -179,14 +194,22 @@ function renderDashboard() {
       <section class="card"><h2>Par forfait</h2>
         <div class="table-wrap"><table><thead><tr><th>Forfait</th><th class="num">Essais</th><th class="num">Abonnés</th><th class="num">Mensuel</th></tr></thead>
         <tbody>${s.byPlan.map(p => html`<tr><td>${p.name}</td><td class="num">${p.trial}</td><td class="num">${p.active}</td><td class="num">${money(p.mrr)}</td></tr>`)}</tbody></table></div>
+        <p class="muted" style="margin:10px 0 0">Transformation des essais : <strong>${s.conversion == null ? '—' : `${s.conversion} %`}</strong> des essais terminés sont devenus payants.</p>
         ${s.overLimit ? html`<p class="note demo" style="margin-top:10px">${s.overLimit} exploitation${s.overLimit > 1 ? 's dépassent' : ' dépasse'} le nombre d’utilisateurs de son forfait.</p>` : ''}
       </section>
     </div>
-    <section class="card"><h2>Essais qui se terminent dans les 30 jours</h2>
-      ${s.trialsEndingSoon.length ? html`<div class="table-wrap"><table><thead><tr><th>Exploitation</th><th>Propriétaire</th><th>Forfait</th><th>Fin de l’essai</th></tr></thead><tbody>
-        ${s.trialsEndingSoon.map(r => html`<tr data-open="${r.id}"><td>${r.name}</td><td>${r.ownerName || r.ownerEmail}<small>${r.ownerName ? r.ownerEmail : ''}</small></td><td>${r.planName} · ${r.cycle === 'annual' ? 'annuel' : 'mensuel'}</td><td>${dateFr(r.trialEndsAt)}</td></tr>`)}
-      </tbody></table></div>` : html`<p class="muted">Aucun.</p>`}
-    </section>`;
+    <div class="grid2 even">
+      ${trialTable('Essais qui se terminent dans les 30 jours', s.trialsEndingSoon)}
+      ${trialTable('Essais sans visite depuis 7 jours', s.inactiveTrials, 'Fiche de compte requise : visites connues depuis la 10.57.1.')}
+    </div>`;
+}
+
+function trialTable(title, list, hint = '') {
+  return html`<section class="card"><h2>${title}</h2>
+    ${list.length ? html`<div class="table-wrap"><table><thead><tr><th>Exploitation</th><th>Fin de l’essai</th><th>Dernière visite</th></tr></thead><tbody>
+      ${list.map(r => html`<tr data-open="${r.id}" tabindex="0"><td>${r.name}<small>${r.ownerName || r.ownerEmail} · ${r.planName}</small></td><td>${dateFr(r.trialEndsAt)}</td><td>${ago(r.lastSeenAt)}</td></tr>`)}
+    </tbody></table></div>` : html`<p class="muted">Aucun.${hint ? ` ${hint}` : ''}</p>`}
+  </section>`;
 }
 
 function bindChart() {
@@ -207,19 +230,21 @@ function bindChart() {
   chart.addEventListener('focusout', () => { tip.hidden = true; });
 }
 
-const CLIENT_FILTERS = [['all', 'Toutes'], ['active', 'Abonnés'], ['trial', 'Essai'], ['canceled', 'Essai résilié'], ['ended', 'Résiliés'], ['none', 'Sans forfait']];
+const CLIENT_FILTERS = [['all', 'Toutes'], ['active', 'Abonnés'], ['trial', 'Essai'], ['canceled', 'Essai résilié'], ['ended', 'Résiliés'], ['none', 'Sans forfait'], ['inactive', 'Inactives 14 j'], ['local', 'Locales']];
+const clientCount = id => filterClients(rows, {state: id}).length;
 
 function renderClients() {
   const list = filterClients(rows, {query: view.clientQuery, state: view.clientState});
   return html`<h1>Clients <span class="muted">(${rows.length})</span></h1>
     <div class="tools"><input type="search" id="client-q" placeholder="Rechercher une exploitation, un nom, une adresse" value="${view.clientQuery}" aria-label="Rechercher">
       <button type="button" class="secondary" data-act="csv-clients">Exporter (CSV)</button></div>
-    <div class="chips" role="group" aria-label="Filtrer par état">${CLIENT_FILTERS.map(([id, label]) => html`<button type="button" data-client-state="${id}" aria-pressed="${view.clientState === id}">${label} · ${id === 'all' ? rows.length : rows.filter(r => r.state === id).length}</button>`)}</div>
-    ${list.length ? html`<div class="table-wrap"><table><thead><tr><th>Exploitation</th><th>Propriétaire</th><th class="num">Utilisateurs</th><th>Forfait</th><th>État</th><th>Fin d’essai</th><th class="num">Mensuel</th><th>Créée le</th></tr></thead><tbody>
-      ${list.map(r => html`<tr data-open="${r.id}" tabindex="0"><td><strong>${r.name}</strong></td><td>${r.ownerName || '—'}<small>${r.ownerEmail}</small></td>
+    <div class="chips" role="group" aria-label="Filtrer par état">${CLIENT_FILTERS.map(([id, label]) => html`<button type="button" data-client-state="${id}" aria-pressed="${view.clientState === id}">${label} · ${clientCount(id)}</button>`)}</div>
+    ${list.length ? html`<div class="table-wrap"><table><thead><tr><th>Exploitation</th><th>Propriétaire</th><th class="num">Utilisateurs</th><th class="num">Surface</th><th>Forfait</th><th>État</th><th>Fin d’essai</th><th class="num">Mensuel</th><th>Dernière visite</th></tr></thead><tbody>
+      ${list.map(r => html`<tr data-open="${r.id}" tabindex="0"><td><strong>${r.name}</strong>${r.local ? html`<small>sur l’appareil, sans cloud</small>` : ''}</td><td>${r.ownerName || '—'}<small>${r.ownerEmail}</small></td>
         <td class="num">${r.memberCount}${r.overLimit ? html` <span class="pill canceled" title="Au-delà du forfait">!</span>` : ''}</td>
+        <td class="num">${surface(r.usage)}${r.usage ? html`<small>${r.usage.parcels} parcelle${r.usage.parcels > 1 ? 's' : ''}</small>` : ''}</td>
         <td>${r.planName ? html`${r.planName}<small>${r.cycle === 'annual' ? 'annuel' : 'mensuel'}</small>` : '—'}</td><td>${pill(r.state)}</td>
-        <td>${r.trialEndsAt ? dateFr(r.trialEndsAt) : '—'}</td><td class="num">${r.mrr ? money(r.mrr) : r.perMonth && r.state === 'trial' ? html`<span class="muted">${money(r.perMonth)}</span>` : '—'}</td><td>${dateFr(r.createdAt)}</td></tr>`)}
+        <td>${r.trialEndsAt ? dateFr(r.trialEndsAt) : '—'}</td><td class="num">${r.mrr ? money(r.mrr) : r.perMonth && r.state === 'trial' ? html`<span class="muted">${money(r.perMonth)}</span>` : '—'}</td><td${isInactive(r) ? raw(' class="late"') : ''}>${ago(r.lastSeenAt)}</td></tr>`)}
     </tbody></table></div>` : html`<p class="card empty">Aucune exploitation ne correspond.</p>`}
     <dialog id="client-dialog"></dialog>`;
 }
@@ -236,7 +261,9 @@ function openClient(id) {
       ${r.startedAt ? html`<dt>Début de l’essai</dt><dd>${dateFr(r.startedAt)}</dd><dt>Fin de l’essai</dt><dd>${dateFr(r.trialEndsAt)}</dd><dt>Engagement jusqu’au</dt><dd>${dateFr(r.commitmentEndsAt)}</dd>` : ''}
       ${r.canceledAt ? html`<dt>Résilié le</dt><dd>${dateFr(r.canceledAt)}</dd>` : ''}
       <dt>Créée le</dt><dd>${dateFr(r.createdAt)}</dd>
-      <dt>Dernière activité</dt><dd>${dateFr(r.updatedAt) || '—'}</dd>
+      <dt>Dernière visite</dt><dd>${r.lastSeenAt ? `${ago(r.lastSeenAt)} (${dateFr(r.lastSeenAt)})` : 'inconnue (appli d’avant la 10.57.1)'}</dd>
+      <dt>Parcelles</dt><dd>${r.usage ? `${r.usage.parcels} · ${surface(r.usage)}` : '—'}</dd>
+      ${r.local ? html`<dt>Stockage</dt><dd>Sur l’appareil, sans exploitation cloud</dd>` : ''}
       <dt>Identifiant</dt><dd><code>${r.id}</code></dd>
     </dl>
     <h2>Utilisateurs (${r.memberCount})</h2>
@@ -256,10 +283,10 @@ function renderContacts() {
       <button type="button" class="secondary" data-act="csv-contacts">Exporter (CSV)</button></div>
     <div class="chips" role="group" aria-label="Filtrer"><button type="button" data-contact-owners="0" aria-pressed="${!view.contactOwners}">Tous</button><button type="button" data-contact-owners="1" aria-pressed="${view.contactOwners}">Propriétaires seulement</button></div>
     <p class="ok" id="contact-done"></p>
-    ${list.length ? html`<div class="table-wrap"><table><thead><tr><th>Nom</th><th>Adresse</th><th>Exploitations</th><th>Forfait</th><th class="num">Messages</th></tr></thead><tbody>
+    ${list.length ? html`<div class="table-wrap"><table><thead><tr><th>Nom</th><th>Adresse</th><th>Exploitations</th><th>Forfait</th><th>Dernière visite</th><th class="num">Messages</th></tr></thead><tbody>
       ${list.map(c => html`<tr><td>${c.name || '—'}</td><td><a href="mailto:${c.email}">${c.email}</a></td>
-        <td>${c.workspaces.length ? c.workspaces.map(w => html`<div>${w.name} <small style="display:inline">· ${roleLabel(w.role)}</small></div>`) : html`<span class="muted">Message au support</span>`}</td>
-        <td>${c.plans.join(', ') || '—'}</td><td class="num">${c.messages || ''}</td></tr>`)}
+        <td>${c.workspaces.length ? c.workspaces.map(w => html`<div>${w.name} <small style="display:inline">· ${roleLabel(w.role)}</small></div>`) : html`<span class="muted">${c.lastSeenAt ? 'Compte sans exploitation cloud' : 'Message au support'}</span>`}</td>
+        <td>${c.plans.join(', ') || '—'}</td><td>${ago(c.lastSeenAt)}</td><td class="num">${c.messages || ''}</td></tr>`)}
     </tbody></table></div>` : html`<p class="card empty">Aucun contact ne correspond.</p>`}
     <p class="muted">Les adresses servent au suivi des comptes et du support, jamais à de la prospection sans accord (RGPD).</p>`;
 }
@@ -270,6 +297,8 @@ function renderSupport() {
   const counts = supportCounts(messages);
   const list = messages.filter(m => view.supportFilter === 'all' || m.status === view.supportFilter);
   return html`<h1>Messages du support</h1>
+    <div class="notify card"><div><strong>Notifications</strong><p class="muted" id="notify-state">${DEMO ? 'Indisponibles en démonstration.' : 'Vérification…'}</p></div>
+      ${DEMO ? '' : html`<button type="button" class="secondary" data-act="notify" id="notify-btn" hidden>Me prévenir des nouveaux messages</button>`}</div>
     <div class="chips" role="group" aria-label="Filtrer par statut">${SUPPORT_FILTERS.map(([id, label]) => html`<button type="button" data-support-filter="${id}" aria-pressed="${view.supportFilter === id}">${label} · ${counts[id]}</button>`)}</div>
     ${list.length ? html`<div class="msgs">${list.map(renderMessage)}</div>` : html`<p class="card empty">Aucun message ici.</p>`}`;
 }
@@ -295,6 +324,56 @@ function renderMessage(m) {
       <div class="msg-actions"><button type="submit" class="primary">Enregistrer la réponse</button></div>
     </form>
   </article>`;
+}
+
+// ——— Notifications des nouveaux messages (admin-sw.js, Worker /push/admin/*) ———
+const pushEndpoint = () => String(globalThis.PARCELLES_PASSKEY_ENDPOINT || '').replace(/\/+$/, '');
+const pushKey = () => String(globalThis.PARCELLES_PUSH_PUBLIC_KEY || '');
+const pushSupported = () => 'serviceWorker' in navigator && 'PushManager' in globalThis && 'Notification' in globalThis && pushEndpoint() && pushKey();
+function keyBytes(b64url) {
+  const b64 = b64url.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - b64url.length % 4) % 4);
+  return Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+}
+async function adminRegistration(create = false) {
+  const existing = await navigator.serviceWorker.getRegistration('./admin.html');
+  if (existing?.active && existing.active.scriptURL.endsWith('/admin-sw.js')) return existing;
+  if (!create) return null;
+  const reg = await navigator.serviceWorker.register('./admin-sw.js', {scope: './admin'});
+  const worker = reg.installing || reg.waiting;
+  if (worker && !reg.active) await new Promise(resolve => worker.addEventListener('statechange', () => { if (worker.state === 'activated') resolve(); }));
+  return reg;
+}
+async function workerCall(path, body) {
+  const res = await fetch(`${pushEndpoint()}${path}`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({idToken: await me.getIdToken(), ...body})});
+  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Serveur des notifications : erreur ${res.status}.`);
+}
+async function paintNotify(message = '') {
+  const state = document.getElementById('notify-state'), button = document.getElementById('notify-btn');
+  if (!state || !button) return;
+  if (!pushSupported()) { state.textContent = 'Ce navigateur ne reçoit pas les notifications (sur iPhone : page ajoutée à l’écran d’accueil).'; return; }
+  const sub = await (await adminRegistration())?.pushManager.getSubscription();
+  state.textContent = message || (Notification.permission === 'denied' ? 'Notifications bloquées pour ce site dans les réglages du navigateur.'
+    : sub ? 'Activées sur cet appareil : chaque nouveau message vous est signalé, même page fermée.' : 'Désactivées sur cet appareil.');
+  button.textContent = sub ? 'Ne plus me prévenir' : 'Me prévenir des nouveaux messages';
+  button.dataset.on = sub ? '1' : '';
+  button.hidden = Notification.permission === 'denied' && !sub;
+}
+async function toggleNotify(button) {
+  button.disabled = true;
+  try {
+    if (button.dataset.on) {
+      const sub = await (await adminRegistration())?.pushManager.getSubscription();
+      if (sub) { await workerCall('/push/admin/unsubscribe', {endpoint: sub.endpoint}).catch(() => {}); await sub.unsubscribe(); }
+      await paintNotify('Désactivées sur cet appareil.');
+    } else {
+      if (await Notification.requestPermission() !== 'granted') { await paintNotify(); return; }
+      const reg = await adminRegistration(true);
+      const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: keyBytes(pushKey())});
+      await workerCall('/push/admin/subscribe', {subscription: sub.toJSON()});
+      await paintNotify();
+    }
+  } catch (error) { await paintNotify(error?.message || 'Activation impossible.'); }
+  finally { button.disabled = false; }
 }
 
 // ——— Écritures (support seulement) ———
@@ -327,6 +406,8 @@ function exportClients() {
     {label: 'Utilisateurs', value: r => r.memberCount}, {label: 'Forfait', value: r => r.planName}, {label: 'Périodicité', value: r => r.cycle === 'annual' ? 'annuel' : r.cycle ? 'mensuel' : ''},
     {label: 'État', value: r => STATE_LABELS[r.state]}, {label: 'Début essai', value: r => dateFr(r.startedAt)}, {label: 'Fin essai', value: r => dateFr(r.trialEndsAt)},
     {label: 'Fin engagement', value: r => dateFr(r.commitmentEndsAt)}, {label: 'Mensuel (€)', value: r => String(r.mrr).replace('.', ',')},
+    {label: 'Parcelles', value: r => r.usage?.parcels ?? ''}, {label: 'Surface (ha)', value: r => r.usage ? String(r.usage.hectares).replace('.', ',') : ''},
+    {label: 'Dernière visite', value: r => dateFr(r.lastSeenAt)}, {label: 'Locale', value: r => r.local ? 'oui' : ''},
     {label: 'Créée le', value: r => dateFr(r.createdAt)}, {label: 'Identifiant', value: r => r.id}
   ]));
 }
@@ -336,7 +417,7 @@ function exportContacts() {
   download(`parcelles-contacts-${today()}.csv`, toCsv(list, [
     {label: 'Nom', value: c => c.name}, {label: 'E-mail', value: c => c.email}, {label: 'Propriétaire', value: c => c.owner ? 'oui' : 'non'},
     {label: 'Exploitations', value: c => c.workspaces.map(w => `${w.name} (${roleLabel(w.role)})`).join(', ')}, {label: 'Forfait', value: c => c.plans.join(', ')},
-    {label: 'Messages au support', value: c => c.messages}
+    {label: 'Dernière visite', value: c => dateFr(c.lastSeenAt)}, {label: 'Messages au support', value: c => c.messages}
   ]));
 }
 
@@ -351,7 +432,7 @@ async function copyEmails() {
 document.addEventListener('click', async event => {
   const t = event.target;
   const tab = t.closest('[data-tab]');
-  if (tab) { view.tab = tab.dataset.tab; render(); main.querySelector('h1')?.focus?.(); return; }
+  if (tab) { view.tab = tab.dataset.tab; history.replaceState(null, '', DEMO ? '#demo' : `#${view.tab}`); render(); main.querySelector('h1')?.focus?.(); return; }
   const act = t.closest('[data-act]')?.dataset.act;
   if (act === 'google') return signInGoogle();
   if (act === 'signout') { if (DEMO) { location.href = './admin.html'; return; } await auth.signOut(); return; }
@@ -361,6 +442,7 @@ document.addEventListener('click', async event => {
   if (act === 'csv-clients') return exportClients();
   if (act === 'csv-contacts') return exportContacts();
   if (act === 'copy-emails') return copyEmails();
+  if (act === 'notify') return toggleNotify(t.closest('button'));
   if (act === 'toggle-reply') { const form = t.closest('.msg').querySelector('.reply-form'); form.hidden = !form.hidden; if (!form.hidden) form.querySelector('textarea').focus(); return; }
   const open = t.closest('tr[data-open]');
   if (open) return openClient(open.dataset.open);

@@ -21,7 +21,7 @@ export function createHelpCenterUI({store, modal, toast, getSync, doc = globalTh
 
   function open(guideId = '') {
     const sheet = loadSheet('help-center.css');
-    view = guideById(guideId) ? {name: 'guide', guide: guideId, query: ''} : {name: guideId === 'support' ? 'support' : 'home', guide: '', query: ''};
+    view = guideById(guideId) ? {name: 'guide', guide: guideId, query: ''} : {name: ['support', 'mine'].includes(guideId) ? guideId : 'home', guide: '', query: ''};
     sheet.finally(() => {
       modal('Aide', 'Guides, questions fréquentes, communauté et support.', String(html`<div class="hc" data-hc-root>
         <label class="hc-search">${raw(icon('search', {size: 18}))}<span class="sr-only">Rechercher dans l’aide</span>
@@ -165,10 +165,15 @@ export function createHelpCenterUI({store, modal, toast, getSync, doc = globalTh
       // Même délai anti-spam que le forum (firestore.rules : forumThrottle dans le même lot).
       const batch = db().batch();
       batch.set(db().doc(`forumThrottle/${user().uid}`), {lastPostAt: now});
-      batch.set(db().collection('supportMessages').doc(), supportDoc(check.value, {uid: user().uid, now, appVersion: BUILD_ID, device: deviceLabel()}));
+      const ref = db().collection('supportMessages').doc();
+      batch.set(ref, supportDoc(check.value, {uid: user().uid, now, appVersion: BUILD_ID, device: deviceLabel()}));
       await batch.commit();
       lastSentAt = Date.now();
       toast('Message envoyé au support. Merci !', 'success');
+      // 10.57.1 : réponse signalée au prochain lancement ; le gérant est prévenu par le Worker (relit le message).
+      import('./account-presence.js').then(m => m.markSupportAwaiting(user().uid)).catch(() => {});
+      const endpoint = String(globalThis.PARCELLES_PASSKEY_ENDPOINT || '').replace(/\/+$/, '');
+      if (endpoint) fetch(`${endpoint}/push/support`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({messageId: ref.id})}).catch(() => {});
       view = {name: 'mine', guide: '', query: ''};
       paint({focus: true});
     } catch (error) {
@@ -189,6 +194,7 @@ export function createHelpCenterUI({store, modal, toast, getSync, doc = globalTh
         .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
       const topic = id => SUPPORT_TOPICS.find(t => t.id === id)?.label || 'Message';
       if (view.name !== 'mine' || !el.isConnected) return;
+      import('./account-presence.js').then(m => m.markSupportSeen(user().uid, {pending: list.some(x => !x.reply && x.status !== 'resolu')})).catch(() => {});
       el.innerHTML = String(html`${head}${list.length ? html`<ul class="hc-mine">${list.map(m => html`<li class="hc-msg">
         <p class="hc-msg-head"><strong>${topic(m.topic)}</strong><em class="hc-status" data-status="${m.status}">${SUPPORT_STATUS[m.status] || m.status}</em></p>
         <p class="hc-msg-body">${m.body}</p><p class="hc-note">${relativeTime(m.createdAt)}</p>

@@ -61,7 +61,11 @@
     .tile strong{font-size:1.65rem;line-height:1.15;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
     .tile small{color:var(--muted)}
     .grid2{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:16px}
-    @media (max-width:860px){.grid2{grid-template-columns:1fr}}
+    .grid2.even{grid-template-columns:repeat(2,minmax(0,1fr))}
+    @media (max-width:860px){.grid2,.grid2.even{grid-template-columns:1fr}}
+    td.late{color:var(--warn);font-weight:600}
+    .notify{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 16px}
+    .notify p{margin:0}
     .chart-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
     .legend{display:flex;gap:14px;font-size:13px;color:var(--muted)}
     .legend i{display:inline-block;width:12px;height:12px;border-radius:3px;background:var(--bar);vertical-align:-1px;margin-right:6px}

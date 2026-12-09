@@ -76,7 +76,7 @@ export default [
     languageOptions: {sourceType: 'script', globals: {...globals.browser}},
   },
   {
-    files: ['sw.js', 'sw-reminders.js'],
+    files: ['sw.js', 'sw-reminders.js', 'admin-sw.js'],
     languageOptions: {sourceType: 'script', globals: {...globals.serviceworker}},
     rules: {'no-restricted-globals': 'off'}, // « self » y désigne le worker.
   },

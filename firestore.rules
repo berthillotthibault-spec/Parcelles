@@ -123,6 +123,30 @@ service cloud.firestore {
       allow read: if isAdmin();
     }
 
+    // 10.57.1 : fiche de compte tenue par l'appli (account-presence.js), lue par son titulaire et le gérant. Aucune donnée
+    // agricole : dernière visite (date serveur), version, forfait de l'exploitation locale, et par exploitation le nombre
+    // de parcelles et la surface. L'adresse est celle du compte connecté.
+    function localSubscription(s) {
+      return s is map && s.keys().hasOnly(['plan','cycle','startedAt','trialEndsAt','commitmentEndsAt','declaredAt','declaredBy','canceledAt'])
+        && s.plan in ['solo','team','pro'] && s.cycle in ['monthly','annual']
+        && s.startedAt is number && s.trialEndsAt is number && s.commitmentEndsAt is number && s.trialEndsAt > s.startedAt;
+    }
+    function validProfile(d) {
+      return d.keys().hasOnly(['email','displayName','createdAt','lastSeenAt','appVersion','usage','localSubscription'])
+        && d.lastSeenAt == request.time
+        && (!('email' in d) || d.email == request.auth.token.get('email', '').lower())
+        && (!('displayName' in d) || (d.displayName is string && d.displayName.size() <= 120))
+        && (!('createdAt' in d) || d.createdAt is number)
+        && d.appVersion is string && d.appVersion.size() <= 40
+        && (!('usage' in d) || (d.usage is map && d.usage.size() <= 30))
+        && (!('localSubscription' in d) || d.localSubscription == null || localSubscription(d.localSubscription));
+    }
+    match /profiles/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create, update: if signedIn() && request.auth.uid == uid && validProfile(request.resource.data);
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+
     match /users/{uid} {
       allow read, write: if signedIn() && request.auth.uid == uid;
       match /workspaces/{workspaceId} {

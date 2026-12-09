@@ -71,11 +71,35 @@ function membersByWorkspace(members, now) {
   return map;
 }
 
-/** Une ligne par exploitation cloud : propriétaire, membres, forfait, état et montants. Triée par nom. */
-export function buildClients(workspaces, members, {now = Date.now()} = {}) {
+/** Fiches de compte (profiles/{uid}, 10.57.1) par uid, dates en ms. */
+export function profilesByUid(profiles) {
+  return new Map((profiles || []).filter(p => p?.uid).map(p => [p.uid, {...p, lastSeenAt: ms(p.lastSeenAt), createdAt: ms(p.createdAt)}]));
+}
+
+/** Usage le plus récent d'une exploitation parmi les fiches de ses membres : {parcels, hectares, at}. */
+function usageFor(key, uids, profiles) {
+  let best = null;
+  for (const uid of uids) {
+    const u = profiles.get(uid)?.usage?.[key];
+    if (u && (!best || (Number(u.at) || 0) > (Number(best.at) || 0))) best = u;
+  }
+  return best ? {parcels: Number(best.parcels) || 0, hectares: Number(best.hectares) || 0} : null;
+}
+
+/**
+ * Une ligne par exploitation cloud, plus une par exploitation locale dont le compte a déclaré un forfait (fiche de compte) :
+ * propriétaire, membres, forfait, état, montants, dernière visite d'un membre, parcelles et surface. Triée par nom.
+ */
+export function buildClients(workspaces, members, {now = Date.now(), profiles = []} = {}) {
   const byWs = membersByWorkspace(members, now);
-  return (workspaces || []).map(ws => {
-    const list = byWs.get(ws.id) || [];
+  const prof = profiles instanceof Map ? profiles : profilesByUid(profiles);
+  const localRows = [...prof.values()].filter(p => isSubscription(p.localSubscription)).map(p => ({
+    id: `local-${p.uid}`, local: true, name: `Exploitation locale de ${text(p.displayName) || text(p.email) || 'compte sans nom'}`,
+    ownerUid: p.uid, createdAt: p.createdAt, updatedAt: p.lastSeenAt, subscription: p.localSubscription,
+    members: [{uid: p.uid, email: text(p.email), displayName: text(p.displayName), role: 'owner'}]
+  }));
+  return [...(workspaces || []), ...localRows].map(ws => {
+    const list = ws.local ? ws.members.map(m => ({...m, workspaceId: ws.id})) : byWs.get(ws.id) || [];
     const owner = list.find(m => m.uid === ws.ownerUid) || list.find(m => m.role === 'owner') || null;
     const sub = isSubscription(ws.subscription) ? ws.subscription : null;
     const state = adminState(sub, {now});
@@ -90,7 +114,9 @@ export function buildClients(workspaces, members, {now = Date.now()} = {}) {
       startedAt: sub?.startedAt || 0, trialEndsAt: sub?.trialEndsAt || 0, commitmentEndsAt: sub?.commitmentEndsAt || 0, canceledAt: sub?.canceledAt || 0,
       perMonth: price?.perMonth || 0, billed: price?.billed || 0,
       mrr: state === 'active' ? price.perMonth : 0,
-      overLimit: Boolean(status?.overLimit), subscription: sub
+      overLimit: Boolean(status?.overLimit), subscription: sub, local: Boolean(ws.local),
+      lastSeenAt: Math.max(0, ...list.map(m => prof.get(m.uid)?.lastSeenAt || 0)),
+      usage: usageFor(ws.local ? 'local' : ws.id, list.map(m => m.uid), prof)
     };
   }).sort((a, b) => a.name.localeCompare(b.name, 'fr'));
 }
@@ -112,18 +138,34 @@ export function summarize(rows, {now = Date.now(), soonDays = 30} = {}) {
   const trialsEndingSoon = rows.filter(r => r.state === 'trial' && r.trialEndsAt - now <= soonDays * 86400000)
     .sort((a, b) => a.trialEndsAt - b.trialEndsAt);
   const decided = count('active') + count('ended');
+  const inactiveTrials = rows.filter(r => r.state === 'trial' && isInactive(r, {now, days: 7})).sort((a, b) => a.lastSeenAt - b.lastSeenAt);
   return {
     total: rows.length, none: count('none'), trial: count('trial'), canceled: count('canceled'), active: count('active'), ended: count('ended'),
-    mrr, arr: round2(mrr * 12), pipeline, collected, collectedThisMonth, byPlan, trialsEndingSoon,
+    mrr, arr: round2(mrr * 12), pipeline, collected, collectedThisMonth, byPlan, trialsEndingSoon, inactiveTrials,
+    local: rows.filter(r => r.local).length,
     conversion: decided ? Math.round(count('active') / decided * 100) : null,
     overLimit: rows.filter(r => r.overLimit).length
   };
 }
 
-/** Recherche et filtre d'état ('all' ou un état). */
-export function filterClients(rows, {query = '', state = 'all'} = {}) {
+/** Inactif : aucune visite connue depuis `days` jours (fiche de compte présente ; sans fiche, on ne sait pas). */
+export function isInactive(row, {now = Date.now(), days = 14} = {}) {
+  return row.lastSeenAt > 0 && now - row.lastSeenAt > days * 86400000;
+}
+
+/** Comptes connus : fiches de compte et membres ; ceux qui n'ont aucune exploitation cloud. */
+export function accountStats(members, profiles = [], {now = Date.now(), days = 30} = {}) {
+  const prof = profiles instanceof Map ? profiles : profilesByUid(profiles);
+  const inCloud = new Set((members || []).map(m => m.uid));
+  const all = new Set([...inCloud, ...prof.keys()]);
+  const seen = [...prof.values()].filter(p => p.lastSeenAt && now - p.lastSeenAt <= days * 86400000).length;
+  return {total: all.size, withoutCloud: [...prof.keys()].filter(uid => !inCloud.has(uid)).length, activeMonth: seen, withProfile: prof.size};
+}
+
+/** Recherche et filtre d'état ('all', 'inactive', 'local' ou un état). */
+export function filterClients(rows, {query = '', state = 'all', now = Date.now()} = {}) {
   const q = fold(query);
-  return rows.filter(r => (state === 'all' || r.state === state)
+  return rows.filter(r => (state === 'all' || r.state === state || (state === 'inactive' && isInactive(r, {now})) || (state === 'local' && r.local))
     && (!q || fold([r.name, r.ownerName, r.ownerEmail, r.planName, ...r.members.map(m => m.email + ' ' + m.name)].join(' ')).includes(q)));
 }
 
@@ -133,12 +175,12 @@ const fold = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '
  * Contacts uniques par adresse : membres des exploitations (rôle par exploitation) et auteurs de messages au support
  * qui ont laissé une adresse. Les propriétaires d'abord, puis par nom.
  */
-export function buildContacts(rows, messages = []) {
+export function buildContacts(rows, messages = [], profiles = []) {
   const map = new Map();
   const add = (email, data) => {
     const key = fold(email);
     if (!key || !key.includes('@')) return null;
-    if (!map.has(key)) map.set(key, {email: text(email).toLowerCase(), name: '', uids: new Set(), workspaces: [], owner: false, messages: 0, plans: new Set()});
+    if (!map.has(key)) map.set(key, {email: text(email).toLowerCase(), name: '', uids: new Set(), workspaces: [], owner: false, messages: 0, plans: new Set(), lastSeenAt: 0});
     const c = map.get(key);
     if (!c.name && data.name) c.name = data.name;
     if (data.uid) c.uids.add(data.uid);
@@ -151,6 +193,10 @@ export function buildContacts(rows, messages = []) {
       c.workspaces.push({id: r.id, name: r.name, role: m.role});
       if (m.role === 'owner') { c.owner = true; if (r.planName && r.state !== 'none' && r.state !== 'ended') c.plans.add(r.planName); }
     }
+  }
+  for (const p of profiles instanceof Map ? profiles.values() : profiles) {
+    const c = add(p.email, {uid: p.uid, name: text(p.displayName)});
+    if (c) c.lastSeenAt = Math.max(c.lastSeenAt || 0, ms(p.lastSeenAt));
   }
   const byUid = new Map();
   for (const c of map.values()) for (const uid of c.uids) byUid.set(uid, c);
@@ -236,5 +282,18 @@ export function demoData({now = Date.now()} = {}) {
     {id: 'm3', uid: 'u4', topic: 'idee', body: 'Ce serait bien d’avoir la météo des 15 jours sur l’accueil.', appVersion: '10.55.0', createdAt: now - 5 * DAY, status: 'resolu',
       reply: 'Merci, c’est noté pour une prochaine version.', repliedAt: now - 4 * DAY}
   ];
-  return {workspaces, members, messages};
+  // Fiches de compte : dernière visite et surface des propriétaires, un forfait local, un compte sans exploitation cloud.
+  const seen = [1, 3, 0, 20, 2, 9, 60, 4, 11];
+  const profiles = workspaces.map((ws, i) => {
+    const owner = members.find(m => m.workspaceId === ws.id && m.role === 'owner');
+    return {uid: owner.uid, email: owner.email, displayName: owner.displayName, createdAt: ws.createdAt, lastSeenAt: now - seen[i] * DAY - 3600000, appVersion: '10.57.1',
+      usage: {[ws.id]: {parcels: 8 + i * 7, hectares: Math.round((40 + i * 37.5) * 10) / 10, at: now - seen[i] * DAY}}};
+  });
+  const localStart = now - 40 * DAY;
+  profiles.push({uid: 'u10', email: 'louis.fabre@exemple.fr', displayName: 'Louis Fabre', createdAt: localStart, lastSeenAt: now - DAY, appVersion: '10.57.1',
+    usage: {local: {parcels: 14, hectares: 62.3, at: now - DAY}},
+    localSubscription: {plan: 'solo', cycle: 'monthly', startedAt: localStart, trialEndsAt: addMonths(localStart, 3), commitmentEndsAt: addMonths(localStart, 12), declaredAt: localStart}});
+  profiles.push({uid: 'u11', email: 'nina.perrin@exemple.fr', displayName: 'Nina Perrin', createdAt: now - 2 * DAY, lastSeenAt: now - 2 * DAY, appVersion: '10.57.1',
+    usage: {local: {parcels: 0, hectares: 0, at: now - 2 * DAY}}, localSubscription: null});
+  return {workspaces, members, messages, profiles};
 }

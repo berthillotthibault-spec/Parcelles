@@ -381,10 +381,13 @@ export async function pushNotify(env, {workspaceId, requestId}, opts = {}) {
   const now = opts.now || Date.now();
   if (!r || r.status !== 'nouvelle' || !(r.createdAt > now - NOTIFY_WINDOW)) throw new HttpError(404, 'Demande inconnue.');
   await env.PASSKEYS.put(sentKey, '1', {expirationTtl: 86400});
-  const key = `push:ws:${workspaceId}`, list = await kvGet(env, key) || [];
   const where = [...(r.parcelNames || []), r.place].filter(Boolean).join(', ');
-  const message = {title: `${r.urgent ? 'Urgent · ' : ''}Demande de ${shortText(r.clientName, 80)}`, body: shortText([r.work, where].filter(Boolean).join(' · '), 160),
-    tag: `demande-${requestId}`, url: './index.html#demandes'};
+  return broadcast(env, `push:ws:${workspaceId}`, {title: `${r.urgent ? 'Urgent · ' : ''}Demande de ${shortText(r.clientName, 80)}`, body: shortText([r.work, where].filter(Boolean).join(' · '), 160),
+    tag: `demande-${requestId}`, url: './index.html#demandes'}, opts);
+}
+// Envoi à tous les abonnés d'une liste ; abonnements périmés (404, 410) retirés.
+async function broadcast(env, key, message, opts = {}) {
+  const list = await kvGet(env, key) || [];
   let sent = 0; const gone = new Set();
   await Promise.all(list.map(async sub => {
     try { const status = await sendPush(env, sub, message, opts); if (status === 404 || status === 410) gone.add(sub.endpoint); else if (status < 300) sent++; }
@@ -394,9 +397,43 @@ export async function pushNotify(env, {workspaceId, requestId}, opts = {}) {
   return {ok: true, sent};
 }
 
+// 10.57.1 : le gérant (document admins/{uid}) est prévenu de chaque nouveau message au support (admin.html, admin-sw.js).
+const ADMIN_KEY = 'push:admin';
+const SUPPORT_TOPICS = {question: 'Question', probleme: 'Un problème', idee: 'Une idée', compte: 'Mon compte', abonnement: 'Mon abonnement', autre: 'Autre'};
+async function adminUser(env, idToken, opts) {
+  const user = await verifyIdToken(env, idToken, opts);
+  if (!await firestoreDoc(env, `admins/${user.uid}`, opts)) throw new HttpError(403, 'Accès réservé au gérant.');
+  return user;
+}
+export async function adminSubscribe(env, body, opts = {}) {
+  const user = await adminUser(env, body.idToken, opts), sub = cleanSubscription(body.subscription);
+  const list = (await kvGet(env, ADMIN_KEY) || []).filter(x => x.endpoint !== sub.endpoint);
+  await kvPut(env, ADMIN_KEY, [{...sub, uid: user.uid, at: Date.now()}, ...list].slice(0, MAX_PUSH_SUBS));
+  return {ok: true};
+}
+export async function adminUnsubscribe(env, body, opts = {}) {
+  const user = await verifyIdToken(env, body.idToken, opts);
+  const list = await kvGet(env, ADMIN_KEY) || [];
+  await kvPut(env, ADMIN_KEY, list.filter(x => !(x.endpoint === body.endpoint && x.uid === user.uid)));
+  return {ok: true};
+}
+// Appelé par l'appli après l'envoi d'un message : relu dans Firestore (nouveau, de moins de 10 minutes), annoncé une fois.
+export async function supportNotify(env, {messageId}, opts = {}) {
+  if (!/^[A-Za-z0-9]{20,24}$/.test(String(messageId || ''))) throw new HttpError(400, 'Message inconnu.');
+  const sentKey = `push:sent:support:${messageId}`;
+  if (await env.PASSKEYS.get(sentKey)) return {ok: true, sent: 0};
+  const m = await firestoreDoc(env, `supportMessages/${messageId}`, opts);
+  const now = opts.now || Date.now();
+  if (!m || m.status !== 'nouveau' || !(m.createdAt > now - NOTIFY_WINDOW)) throw new HttpError(404, 'Message inconnu.');
+  await env.PASSKEYS.put(sentKey, '1', {expirationTtl: 86400});
+  return broadcast(env, ADMIN_KEY, {title: `Support · ${SUPPORT_TOPICS[m.topic] || 'Message'}`, body: shortText(m.body, 160),
+    tag: `support-${messageId}`, url: './admin.html#support'}, opts);
+}
+
 const ROUTES = {'/register/options': registerOptions, '/register/verify': registerVerify, '/login/options': loginOptions, '/login/verify': loginVerify,
   '/credentials/list': listCredentials, '/credentials/delete': deleteCredential,
-  '/push/subscribe': pushSubscribe, '/push/unsubscribe': pushUnsubscribe, '/push/notify': pushNotify};
+  '/push/subscribe': pushSubscribe, '/push/unsubscribe': pushUnsubscribe, '/push/notify': pushNotify,
+  '/push/admin/subscribe': adminSubscribe, '/push/admin/unsubscribe': adminUnsubscribe, '/push/support': supportNotify};
 
 function cors(origin) {
   return origin ? {'access-control-allow-origin': origin, 'access-control-allow-methods': 'POST, GET, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'Origin'} : {vary: 'Origin'};

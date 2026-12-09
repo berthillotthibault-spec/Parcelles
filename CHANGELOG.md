@@ -1,5 +1,13 @@
 # Changelog
 
+## 10.57.1 · espace gérant : activité, forfaits locaux, notifications du support — 2026-12-09
+
+- Fiche de compte `profiles/{uid}` tenue par l’appli une fois connectée (`account-presence.js`, différé ; au plus toutes les 6 h, ou dès que les chiffres changent) : dernière visite (date serveur), version, forfait de l’exploitation locale, et par exploitation le nombre de parcelles et la surface. Aucune autre donnée agricole. Lue par son titulaire et le gérant ; adresse imposée = celle du compte connecté.
+- Espace gérant : les forfaits des exploitations **locales** comptent enfin dans le revenu (ligne « Exploitation locale de … », filtre « Locales ») ; colonnes Surface et Dernière visite (en orange après 14 jours), filtre « Inactives 14 j » ; tuile « Comptes » (comptes connus, venus ce mois-ci, sans exploitation cloud) ; tableau « Essais sans visite depuis 7 jours » à côté des essais qui finissent ; comptes sans exploitation cloud dans les Contacts ; exports CSV complétés. Les visites ne sont connues qu’à partir de cette version.
+- Support : « Me prévenir des nouveaux messages » (onglet Support) abonne l’appareil du gérant ; à chaque message envoyé depuis l’appli, le Worker relit le message (nouveau, de moins de 10 minutes, annoncé une fois) et notifie, même page fermée ; toucher la notification ouvre `admin.html#support`. Service worker propre à la page (`admin-sw.js`, portée `./admin`, sans cache). Worker : routes `/push/admin/subscribe`, `/push/admin/unsubscribe` (document `admins/{uid}` vérifié), `/push/support`. **Redéployer le Worker.**
+- Côté utilisateur : au lancement suivant une réponse, « Le support vous a répondu » avec « Voir » (ouvre « Mes messages ») ; rien n’est lu tant qu’aucun message n’attend de réponse.
+- Firestore : `profiles/{uid}`. **Déployer `firestore.rules` avec cette version.** Page Confidentialité complétée. Tests : `test-admin.mjs` (12), 1 test de règles de plus.
+
 ## 10.57.0 · espace gérant admin.html (phase 9) — 2026-12-09
 
 - Nouvelle page `admin.html`, hors de l’appli (aucun lien, pas dans le cache hors connexion, non indexée) : Tableau de bord, Clients, Contacts, Support. Connexion Google ou e-mail (même session que l’appli sur ce navigateur), puis vérification du document `admins/{uid}` ; sans lui, « Accès réservé » avec l’identifiant du compte à ajouter.
