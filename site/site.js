@@ -221,8 +221,9 @@ if (recit) {
   const flies = $$('.fly', recit), spots = $$('.spot', recit);
   const visionWords = words($('.vision h2')), visionRest = [$('.vision .chip'), $('.vision p')];
   const acctWords = words($('.acct'));
-  const cred = $('.cred'), season = $('.season'), seasonCount = $('[data-season]'), feats = $$('.feats li', recit);
-  const line2 = $('.season polyline'), dots = $$('.season circle', recit), bar = $('.prog i');
+  const cred = $('.cred'), season = $('.season'), seasonCount = $('[data-season]'), feats = $$('.feats button', recit);
+  const bars = $$('.season rect', recit), cta = $('.r-cta'), bar = $('.prog i');
+  const total = Number(seasonCount.dataset.total);
   const nav = document.querySelector('.topnav');
   const story = !reduced;
   // Menu fixe : fond opaque une fois le récit passé (lisible sur les sections claires).
@@ -236,7 +237,7 @@ if (recit) {
     const W = stage.clientWidth, H = stage.clientHeight, mobile = W <= 820;
     const r = line.getBoundingClientRect(), s0 = stage.getBoundingClientRect();
     const pt = r.top - s0.top + r.height * (mobile ? 0.9 : 0.55);
-    const ph = Math.max(240, mobile ? H - pt - 150 : Math.min(H * 0.7, H - pt - 24));
+    const ph = Math.max(240, mobile ? H - pt - 230 : Math.min(H * 0.7, H - pt - 24));
     const pw = (ph - 14) * 390 / 844 + 14;
     // Taille finale : toute la hauteur sous le menu, sans dépasser la largeur sur un téléphone.
     const top = 64, s1 = Math.min((H - top - 24) / ph, (W * 0.92) / pw), yEnd = top + (H - top - 24 - ph * s1) / 2 - pt;
@@ -261,8 +262,14 @@ if (recit) {
   screenVideo.addEventListener('click', () => (screenVideo.paused ? screenVideo.play().catch(() => {}) : screenVideo.pause()));
 
   if (!story) {
-    // Animations réduites : premier écran seul, immobile ; la vidéo ne part que si on la touche.
+    // Animations réduites : premier écran immobile, puis la phrase et les points forts du récit en bloc simple.
+    // La vidéo ne part que si on la touche.
     source.remove();
+    const still = document.createElement('section');
+    still.className = 'recit-static';
+    still.setAttribute('aria-label', 'Notre idée et nos points forts');
+    still.append($('.vision').cloneNode(true), $('.feats').cloneNode(true));
+    recit.after(still);
   } else {
     doc.classList.add('recit-on');
     source.preload = 'auto';
@@ -285,13 +292,24 @@ if (recit) {
       if (cache.nearest(want) !== shown) drawWant();
     }
 
-    // Passage utile de video-carte : la carte chargée (1,5 s) jusqu'à la fiche de la parcelle ouverte (4,3 s).
-    // Avant, la vidéo montre l'accueil puis une carte grise en cours de chargement.
-    const CLIP = [1.5, 4.3];
+    // video-recit (tools/make-site-media.mjs) : vol vers les parcelles de 0,4 à 2,9 s, pause de 3 à 3,9 s (le site pose
+    // ses repères), toucher sur Les Noues et sa fiche de 3,9 à 6,4 s. Défilement (sp) -> temps de la vidéo, par paliers.
+    const KEYS = [[0.1, 0.4], [0.44, 2.9], [0.68, 3.9], [0.84, 6.4]];
+    const clipTime = p => {
+      if (p <= KEYS[0][0]) return KEYS[0][1];
+      for (let k = 1; k < KEYS.length; k++) {
+        const [p0, t0] = KEYS[k - 1], [p1, t1] = KEYS[k];
+        if (p <= p1) return t0 + ease(seg(p, p0, p1)) * (t1 - t0);
+      }
+      return KEYS.at(-1)[1];
+    };
     let sp = 0, last = performance.now(), mx = 0, my = 0, sx = 0, sy = 0, playing = false;
     addEventListener('pointermove', e => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; }, {passive: true});
     const show = (el, on) => { el.style.visibility = on ? 'visible' : 'hidden'; };
+    // La boucle ne tourne que lorsque le récit est à l'écran.
+    let running = false;
     const tick = now => {
+      if (!running) return;
       requestAnimationFrame(tick);
       const dt = Math.min(64, now - last); last = now;
       const rect = recit.getBoundingClientRect();
@@ -305,7 +323,7 @@ if (recit) {
       const z = 1 - (1 - seg(sp, 0.02, 0.3)) ** 3, s = 1 + (geo.s1 - 1) * z;
       phone.style.transform = `translate3d(${-sx * 18 * (1 - z * 0.6)}px, ${geo.yEnd * z - sy * 12}px, 0) scale(${s})`;
       // Écran : de la saisie (vidéo en boucle) à la carte déroulée par le défilement.
-      const first = Math.round(CLIP[0] * 24), lastFrame = Math.min(cache.NF - 1, Math.round(CLIP[1] * 24));
+      const first = Math.round(KEYS[0][1] * 24);
       const ready = cache.NF > 0 && cache.frames[first];
       // Bascule vers la carte seulement quand sa première image utile est prête (sinon la saisie continue).
       // Bascule franche (fondu CSS de 0,25 s) : un fondu lié au défilement laisserait deux écrans superposés à l'arrêt.
@@ -313,7 +331,7 @@ if (recit) {
       map.style.opacity = swap;
       if (swap < 1 && rect.top < innerHeight && !playing) { playing = true; screenVideo.play().catch(() => {}); }
       if (swap >= 1 && playing) { playing = false; screenVideo.pause(); }
-      want = ready ? Math.round(first + ease(seg(sp, 0.1, 0.66)) * (lastFrame - first)) : first;
+      want = ready ? Math.min(cache.NF - 1, Math.round(clipTime(sp) * 24)) : first;
       if (ready) drawWant();
 
       // Héros.
@@ -323,7 +341,7 @@ if (recit) {
       title.style.opacity = 1 - h;
       hud.style.transform = `translate3d(${sx * 26}px, ${sy * 18 - h * 40}px, 0)`;
       hud.style.opacity = 1 - seg(sp, 0.02, 0.08);
-      caption.style.opacity = hint.style.opacity = 1 - seg(sp, 0.01, 0.05);
+      caption.style.opacity = hint.style.opacity = cta.style.opacity = 1 - seg(sp, 0.01, 0.05);
       show(l0, h < 1); show(l1, h < 1);
 
       // Tuiles d'applis qui frôlent la caméra.
@@ -369,11 +387,8 @@ if (recit) {
       cred.style.filter = sIn < 1 ? `blur(${(1 - sIn) * 8}px)` : '';
       season.style.opacity = cIn;
       season.style.transform = `translate3d(${sx * -14}px, ${(1 - cIn) * 60 + sy * -10}px, 0) rotateY(${sx * 8}deg) rotateX(${-sy * 8}deg)`;
-      seasonCount.textContent = Math.round(148 * seg(sp, 0.76, 0.9));
-      const len = line2.getTotalLength?.() || 260;
-      line2.style.strokeDasharray = len;
-      line2.style.strokeDashoffset = len * (1 - seg(sp, 0.77, 0.92));
-      dots.forEach((dot, i) => { dot.style.opacity = seg(sp, 0.82 + i * 0.04, 0.86 + i * 0.04); });
+      seasonCount.textContent = (total * seg(sp, 0.76, 0.9)).toFixed(1).replace('.', ',');
+      bars.forEach((el, i) => { el.style.transform = `scaleY(${ease(seg(sp, 0.77 + i * 0.025, 0.85 + i * 0.025))})`; });
       feats.forEach((li, i) => {
         const k = ease(seg(sp, 0.76 + i * 0.025, 0.82 + i * 0.025));
         li.style.opacity = k;
@@ -381,8 +396,20 @@ if (recit) {
       });
       bar.style.transform = `scaleX(${sp})`;
     };
-    requestAnimationFrame(tick);
+    new IntersectionObserver(([entry]) => {
+      if (entry.isIntersecting && !running) { running = true; last = performance.now(); requestAnimationFrame(tick); }
+      if (!entry.isIntersecting) { running = false; playing = false; screenVideo.pause(); }
+    }).observe(recit);
   }
+}
+
+// Menu sur téléphone : bouton qui ouvre la liste des sections.
+const topnav = document.querySelector('.topnav'), menuBtn = topnav?.querySelector('.menu-btn');
+if (menuBtn) {
+  const setOpen = open => { topnav.classList.toggle('open', open); menuBtn.setAttribute('aria-expanded', String(open)); };
+  menuBtn.addEventListener('click', () => setOpen(!topnav.classList.contains('open')));
+  for (const link of $$('.menu a', topnav)) link.addEventListener('click', () => setOpen(false));
+  addEventListener('keydown', e => { if (e.key === 'Escape') setOpen(false); });
 }
 
 // Chiffres : comptés de 0 la première fois que le bloc arrive aux 60 % de l'écran.

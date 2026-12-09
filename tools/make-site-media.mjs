@@ -1,5 +1,5 @@
 // Phase 10 : régénère les images et les vidéos du site vitrine (site/media/), à partir de la ferme d'exemple.
-// Usage : node tools/make-site-media.mjs [--only captures|videos]
+// Usage : node tools/make-site-media.mjs [--only captures|videos] ; SITE_VIDEO=video-recit pour une seule vidéo
 // - Captures : style Épuré clair par tools/captures-refonte.mjs (390 px), converties en JPEG par `sips` (macOS) : <écran>.jpg.
 // - Vidéos : courts parcours (WebM VP9), 390 x 844 en
 //   qualité Retina, avec un rond qui montre chaque toucher ; leur première image sert d'affiche (<nom>.jpg).
@@ -19,7 +19,7 @@ const OUT = path.join(ROOT, 'site', 'media');
 // Écrans du site (noms de tools/captures-refonte.mjs).
 export const PHONE = ['accueil', 'carte', 'carte-point', 'fiche', 'saisie', 'troupeau-accueil', 'troupeau-pature', 'troupeau-sante', 'facturation-accueil', 'facturation-suivi',
   'materiel-accueil', 'materiel-carburant', 'gestion-tresorerie', 'gestion-marges', 'reglementaire-phyto', 'reglementaire-azote', 'tp-chantiers', 'tp-fin-journee', 'aide-centre', 'decouverte'];
-export const VIDEOS = ['video-saisie', 'video-carte', 'video-planning'];
+export const VIDEOS = ['video-saisie', 'video-carte', 'video-planning', 'video-recit'];
 
 const only = (() => { const i = process.argv.indexOf('--only'); return i > -1 ? process.argv[i + 1] : ''; })();
 const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -60,6 +60,27 @@ async function touch(page, selector, pause = 700) {
   await wait(pause);
 }
 
+// Carte Leaflet gardée pour la piloter (vol vers les parcelles) : Leaflet ne l'expose pas, on l'attrape à sa création.
+const MAP_HOOK = () => {
+  let leaflet;
+  Object.defineProperty(window, 'L', {configurable: true, get: () => leaflet, set: value => {
+    leaflet = value;
+    value?.Map?.addInitHook(function () { window.__recMap = this; });
+  }});
+};
+
+// Mise en place hors enregistrement (la vidéo commence sur un écran déjà prêt).
+const PREPARE = {
+  // Récit du site : la carte déjà chargée, vue de loin, avant le vol vers les parcelles.
+  'video-recit': async page => {
+    await touch(page, 'button[data-view="map"]', 300);
+    await page.waitForSelector('#map path', {state: 'attached', timeout: 15000});
+    await wait(2500);
+    await page.evaluate(() => { const map = window.__recMap; map.setView(map.getCenter(), map.getZoom() - 3, {animate: false}); });
+    await wait(2500); // tuiles de la vue éloignée chargées
+  }
+};
+
 const SCENES = {
   // Saisir un semis en quelques touchers : « + », le type, la parcelle, la dose, le tracteur, Enregistrer.
   'video-saisie': async page => {
@@ -88,6 +109,35 @@ const SCENES = {
     await wait(1400);
     await page.evaluate(() => document.querySelector('#map-parcel-sheet')?.scrollIntoView({block: 'end', behavior: 'smooth'}));
     await wait(2600);
+  },
+  // Récit du site (scroll story), déroulé image par image : vol vers les parcelles (0,4 à 3 s), pause pendant que le site
+  // pose ses repères (3 à 4 s), puis toucher sur « Les Noues » et sa fiche (4 à 6,4 s). Renvoie la place des parcelles
+  // à la fin du vol, en fraction de l'écran : à recopier dans les data-u/data-v des repères de site/accueil.html.
+  'video-recit': async page => {
+    await wait(400);
+    await page.evaluate(() => {
+      const map = window.__recMap, bounds = L.latLngBounds([]);
+      map.eachLayer(layer => { if (layer.feature?.geometry && layer.getBounds) bounds.extend(layer.getBounds()); });
+      map.flyToBounds(bounds.pad(0.25), {duration: 2.5, maxZoom: 16});
+    });
+    await wait(2700);
+    const spots = await page.evaluate(() => {
+      const map = window.__recMap, box = map.getContainer().getBoundingClientRect(), out = {};
+      map.eachLayer(layer => {
+        if (!layer.feature?.geometry || !layer.getBounds) return;
+        const p = map.latLngToContainerPoint(layer.getBounds().getCenter());
+        const key = layer.getBounds().getCenter().toString();
+        if (!(key in out)) out[key] = [+((box.left + p.x) / innerWidth).toFixed(3), +((box.top + p.y) / innerHeight).toFixed(3)];
+      });
+      return out;
+    });
+    await wait(1000);
+    // Les tracés n'ont pas d'identifiant : le premier est la première parcelle de la ferme d'exemple, Les Noues (p1).
+    const [u, v] = Object.values(spots)[0];
+    const noues = {x: u * 390, y: v * 844};
+    await page.mouse.click(noues.x, noues.y);
+    await wait(2400);
+    return spots;
   },
   // Le Planning : en retard, aujourd'hui, à venir ; on fait défiler.
   'video-planning': async page => {
@@ -122,7 +172,7 @@ async function videos() {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'parcelles-video-'));
   const base = {viewport: {width: 390, height: 844}, locale: 'fr-FR', timezoneId: 'Europe/Paris', serviceWorkers: 'block', colorScheme: 'light'};
   try {
-    for (const name of VIDEOS) {
+    for (const name of VIDEOS.filter(v => !process.env.SITE_VIDEO || v === process.env.SITE_VIDEO)) {
       // 1) Ferme d'exemple semée dans un profil neuf, hors enregistrement ; son IndexedDB passe au contexte enregistré.
       const setup = await browser.newContext(base);
       const page = await setup.newPage();
@@ -136,6 +186,7 @@ async function videos() {
       const ctx = await browser.newContext({...base, storageState, deviceScaleFactor: 2, isMobile: true, hasTouch: true});
       const rec = await ctx.newPage();
       await rec.addInitScript(TOUCH_SCRIPT);
+      await rec.addInitScript(MAP_HOOK);
       await rec.goto(`${server.origin}/index.html`, {waitUntil: 'load'});
       await ready(rec);
       // Les fenêtres du lancement (Nouveautés…) s'ouvrent avec un délai : on les laisse passer, puis on les ferme.
@@ -144,6 +195,7 @@ async function videos() {
       await wait(3500);
       await rec.evaluate(async () => (await import('./app-context.js')).ctx.closeModal?.());
       await wait(600);
+      await PREPARE[name]?.(rec);
       const cdp = await ctx.newCDPSession(rec);
       const frames = [];
       cdp.on('Page.screencastFrame', f => {
@@ -153,7 +205,8 @@ async function videos() {
       await cdp.send('Page.startScreencast', {format: 'jpeg', quality: 90, maxWidth: 780, maxHeight: 1688});
       await wait(300);
       const t0 = Date.now() / 1000;
-      await SCENES[name](rec);
+      const info = await SCENES[name](rec);
+      if (info) console.log(`${name} :`, JSON.stringify(info));
       await wait(400);
       const t1 = Date.now() / 1000;
       await cdp.send('Page.stopScreencast');

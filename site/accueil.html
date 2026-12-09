@@ -16,15 +16,16 @@
   <meta property="og:url" content="https://berthillotthibault-spec.github.io/Parcelles/site/accueil.html">
   <meta property="og:image" content="https://berthillotthibault-spec.github.io/Parcelles/og-image.png">
   <link rel="preload" href="./fonts/kanit-900-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./site.css?v=10.59.1">
-  <script type="module" src="./site.js?v=10.59.1"></script>
+  <link rel="stylesheet" href="./site.css?v=10.59.2">
+  <script type="module" src="./site.js?v=10.59.2"></script>
 </head>
 <body>
 <a class="skip" href="#contenu">Aller au contenu</a>
 <nav class="topnav" aria-label="Sections du site">
   <a class="brand" href="#haut"><img src="../parcelles.svg" alt="" width="26" height="26">Parcelles</a>
-  <div class="menu"><a href="#appli">L’appli</a><a href="#tarifs">Tarifs</a><a href="#usages">Usages</a><a href="#contact">Contact</a></div>
+  <div class="menu" id="menu-site"><a href="#appli">L’appli</a><a href="#tarifs">Tarifs</a><a href="#usages">Usages</a><a href="#contact">Contact</a></div>
   <a class="cta" href="../">Ouvrir l’appli <span aria-hidden="true">›</span></a>
+  <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu-site">Menu</button>
 </nav>
 <div class="page">
 
@@ -50,8 +51,8 @@
           </div>
         </figure>
       </div>
-      <video class="r-source" src="./media/video-carte.webm" muted playsinline preload="auto" tabindex="-1"
-        aria-label="Vidéo : la carte des parcelles, déroulée image par image au défilement"></video>
+      <video class="r-source" src="./media/video-recit.webm" poster="./media/video-recit.jpg" muted playsinline preload="auto" tabindex="-1"
+        aria-label="Vidéo : vol au-dessus des parcelles de la ferme d’exemple, puis la fiche de la parcelle Les Noues"></video>
       <span class="deco fly fly2" data-app-tile="materiel" data-fx="1" data-fy=".55" data-depth="1.8"></span>
       <div class="layer l1">
         <div class="hud" aria-hidden="true">
@@ -61,6 +62,7 @@ LON      1.8883° E
 RÉSEAU   0 BARRE</pre>
         </div>
         <p class="caption">La ferme dans la poche,<br>au champ et même<br>sans réseau.</p>
+        <a class="pill r-cta" href="../">Essayer Parcelles</a>
         <p class="hint" aria-hidden="true"><span class="hint-dot"></span>Faites défiler</p>
       </div>
       <div class="layer l2">
@@ -72,27 +74,28 @@ RÉSEAU   0 BARRE</pre>
       </div>
       <div class="layer l3">
         <p class="acct" data-words>Chaque parcelle garde son histoire : semis, traitements, récoltes et pâturages, notés au champ en trois touchers, prêts pour le registre et pour vos marges, sans ressaisie le soir.</p>
-        <button class="spot" type="button" data-u=".28" data-v=".33"><span class="dot"></span><span class="tag">Blé tendre<em>12,4 ha</em></span></button>
-        <button class="spot flip" type="button" data-u=".74" data-v=".27"><span class="dot"></span><span class="tag">Semis à faire<em>demain</em></span></button>
-        <button class="spot flip" type="button" data-u=".7" data-v=".45"><span class="dot"></span><span class="tag">Génisses<em>4ᵉ jour au pré</em></span></button>
-        <button class="spot" type="button" data-u=".36" data-v=".49"><span class="dot"></span><span class="tag">Délai phyto<em>encore 3 j</em></span></button>
+        <!-- Ferme d'exemple (tools/seed-demo.mjs) ; place des parcelles donnée par tools/make-site-media.mjs (video-recit). -->
+        <button class="spot flip" type="button" data-u=".321" data-v=".425"><span class="dot"></span><span class="tag">La Côte · colza<em>désherbage en retard</em></span></button>
+        <button class="spot flip" type="button" data-u=".321" data-v=".525"><span class="dot"></span><span class="tag">Les Noues · 11,3 ha<em>semis de blé aujourd’hui</em></span></button>
+        <button class="spot below" type="button" data-u=".5" data-v=".525"><span class="dot"></span><span class="tag">Grand Champ · 8,2 ha<em>récolte du maïs à 8 h 30</em></span></button>
+        <button class="spot" type="button" data-u=".679" data-v=".525"><span class="dot"></span><span class="tag">Le Pré Bas<em>24 vaches au pré</em></span></button>
       </div>
       <div class="layer l4">
-        <h2 class="cred"><span class="chip">Exemple · ferme de démonstration</span>Toute la saison, au même endroit</h2>
+        <h2 class="cred"><span class="chip">Exemple · ferme de démonstration</span>Toute la ferme, au même endroit</h2>
         <div class="season">
-          <h3>Travaux enregistrés<br>cette campagne</h3>
-          <p class="mono note">Campagne 2026/27</p>
-          <p class="big"><span data-season>0</span><small class="mono">travaux</small></p>
-          <span class="chip up">+12 cette semaine</span>
-          <svg viewBox="0 0 220 70" aria-hidden="true"><polyline points="0,60 30,55 60,57 90,44 120,46 150,30 180,24 214,10"/><circle cx="90" cy="44" r="2.4"/><circle cx="150" cy="30" r="2.4"/><circle class="last" cx="214" cy="10" r="3.4"/></svg>
-          <p class="mono note">Sept · Déc · Mars · Juin</p>
+          <h3>Surface suivie</h3>
+          <p class="mono note">5 parcelles · Montrevel</p>
+          <p class="big"><span data-season data-total="34.1">0</span><small class="mono">ha</small></p>
+          <span class="chip up">2 travaux aujourd’hui</span>
+          <svg viewBox="0 0 206 64" aria-hidden="true"><rect x="0" y="0" width="30" height="64"/><rect x="44" y="17.6" width="30" height="46.4"/><rect x="88" y="38" width="30" height="26"/><rect x="132" y="29.5" width="30" height="34.5"/><rect x="176" y="41.9" width="30" height="22.1"/></svg>
+          <p class="mono note">Blé · Maïs · Prairie · Colza · Prairie</p>
         </div>
         <ul class="feats">
-          <li><span>01</span>Saisie au champ, même sans réseau<i>→</i></li>
-          <li><span>02</span>Import PAC, telepac, SHP et Excel<i>→</i></li>
-          <li><span>03</span>Registres prêts pour un contrôle<i>→</i></li>
-          <li><span>04</span>Équipe, rôles et consignes<i>→</i></li>
-          <li><span>05</span>Export complet à tout moment<i>→</i></li>
+          <li><button type="button"><span>01</span>Saisie au champ, même sans réseau<i>→</i></button></li>
+          <li><button type="button"><span>02</span>Import PAC, telepac, SHP et Excel<i>→</i></button></li>
+          <li><button type="button"><span>03</span>Registres prêts pour un contrôle<i>→</i></button></li>
+          <li><button type="button"><span>04</span>Équipe, rôles et consignes<i>→</i></button></li>
+          <li><button type="button"><span>05</span>Export complet à tout moment<i>→</i></button></li>
         </ul>
       </div>
       <div class="prog" aria-hidden="true"><i></i></div>

@@ -116,7 +116,7 @@ test('accessibilité de base : langue, titre, textes de remplacement, vidéos d�
 
 test('récit d’ouverture : scène épinglée, vidéo déroulée, repli sans animation, chiffres exacts', async () => {
   assert.match(html, /<section class="recit"[^>]*data-recit/);
-  assert.match(html, /<video class="r-source" src="\.\/media\/video-carte\.webm"/);
+  assert.match(html, /<video class="r-source" src="\.\/media\/video-recit\.webm"/);
   assert.match(css, /html\.recit-on \.stage\{position:sticky;top:0\}/, 'épinglage seulement quand le récit tourne');
   assert.match(js, /doc\.classList\.add\('recit-on'\)/);
   assert.match(js, /if \(!story\)/, 'animations réduites : pas de récit');
@@ -126,6 +126,23 @@ test('récit d’ouverture : scène épinglée, vidéo déroulée, repli sans an
   assert.equal(Number(count('mois d’essai offerts')), TRIAL_MONTHS);
   assert.equal(Number(count('applis dans une seule')), APPS.filter(a => a.id !== 'reglages').length);
   assert.ok(PLANS.find(p => p.id === 'team').highlights.includes(`Jusqu’à ${count('utilisateurs avec Équipe')} utilisateurs`));
+});
+
+test('récit : repères et surface tirés de la ferme d’exemple (tools/seed-demo.mjs)', () => {
+  const seed = read('tools/seed-demo.mjs');
+  const parcels = [...seed.matchAll(/\['p\d', '([^']+)', '([^']+)', ([\d.]+),/g)].map(([, nom, culture, ha]) => ({nom, culture, ha: Number(ha)}));
+  assert.equal(parcels.length, 5);
+  const total = parcels.reduce((sum, p) => sum + p.ha, 0);
+  assert.equal(Number(html.match(/data-total="([\d.]+)"/)?.[1]), Math.round(total * 10) / 10, 'surface de la carte vitrée');
+  assert.match(html, new RegExp(`${parcels.length} parcelles · Montrevel`));
+  const tags = [...html.matchAll(/<span class="tag">([^<]+)<em>/g)].map(m => m[1]);
+  assert.equal(tags.length, 4);
+  for (const tag of tags) {
+    const parcel = parcels.find(p => tag.startsWith(p.nom));
+    assert.ok(parcel, `repère sans parcelle de la ferme d’exemple : ${tag}`);
+    const ha = tag.match(/([\d,]+) ha/)?.[1];
+    if (ha) assert.equal(Number(ha.replace(',', '.')), parcel.ha, `surface de ${parcel.nom}`);
+  }
 });
 
 test('feuille et script du site versionnés (un ancien service worker de l’appli les sert depuis son cache)', () => {
