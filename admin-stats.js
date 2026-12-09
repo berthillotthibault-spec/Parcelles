@@ -163,10 +163,11 @@ export function accountStats(members, profiles = [], {now = Date.now(), days = 3
 }
 
 /** Recherche et filtre d'état ('all', 'inactive', 'local' ou un état). */
-export function filterClients(rows, {query = '', state = 'all', now = Date.now()} = {}) {
-  const q = fold(query);
+export function filterClients(rows, {query = '', state = 'all', tag = '', now = Date.now()} = {}) {
+  const q = fold(query), t = fold(tag);
   return rows.filter(r => (state === 'all' || r.state === state || (state === 'inactive' && isInactive(r, {now})) || (state === 'local' && r.local))
-    && (!q || fold([r.name, r.ownerName, r.ownerEmail, r.planName, ...r.members.map(m => m.email + ' ' + m.name)].join(' ')).includes(q)));
+    && (!t || (r.tags || []).some(x => fold(x) === t))
+    && (!q || fold([r.name, r.ownerName, r.ownerEmail, r.planName, ...(r.tags || []), ...r.members.map(m => m.email + ' ' + m.name)].join(' ')).includes(q)));
 }
 
 const fold = value => String(value || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -317,6 +318,221 @@ export function searchMessages(messages, query, {threads = new Map(), notes = ne
     ...(threads.get(m.id) || []).map(e => e.body)].join(' ')).includes(q));
 }
 
+// ——— 10.58.0 : support plus rapide (ancienneté, délais, regroupement, encadré client, réponses types, cache) ———
+const HOUR = 3600000;
+/** Dernière intervention de l'utilisateur (message ou relance) restée sans réponse du gérant : depuis quand il attend. */
+export function waitingSince(m) {
+  if (!m || m.status === 'resolu') return 0;
+  const lastUser = Math.max(ms(m.createdAt), ms(m.followUpAt));
+  return lastUser > ms(m.repliedAt) ? lastUser : 0;
+}
+export const isLate = (m, {now = Date.now(), hours = 48} = {}) => { const since = waitingSince(m); return Boolean(since) && now - since >= hours * HOUR; };
+/** « 3 h », « 2 j » : temps d'attente lisible. */
+export function waitLabel(duration) {
+  const h = Math.max(0, Math.round(duration / HOUR));
+  return h < 1 ? 'moins d’une heure' : h < 48 ? `${h} h` : `${Math.round(h / 24)} j`;
+}
+/** Tri du support : « recent » (plus récents d'abord) ou « waiting » (plus longue attente d'abord, puis les autres). */
+export function sortMessages(messages, order = 'recent') {
+  if (order !== 'waiting') return [...messages].sort((a, b) => ms(b.createdAt) - ms(a.createdAt));
+  return [...messages].sort((a, b) => (waitingSince(a) || Infinity) - (waitingSince(b) || Infinity) || ms(b.createdAt) - ms(a.createdAt));
+}
+/**
+ * Délai de première réponse sur les messages des `days` derniers jours : firstRepliedAt (10.58.0), sinon repliedAt quand
+ * l'utilisateur n'a jamais relancé (c'est alors la seule réponse). Moyenne et médiane en ms, nombre en attente, la plus vieille attente.
+ */
+export function responseStats(messages, {now = Date.now(), days = 30} = {}) {
+  const delays = [];
+  let waiting = 0, oldest = 0;
+  for (const m of messages || []) {
+    const since = waitingSince(m);
+    if (since) { waiting++; oldest = Math.max(oldest, now - since); }
+    const created = ms(m.createdAt);
+    if (!created || created < now - days * 86400000) continue;
+    const first = ms(m.firstRepliedAt) || (!ms(m.followUpAt) ? ms(m.repliedAt) : 0);
+    if (first > created) delays.push(first - created);
+  }
+  delays.sort((a, b) => a - b);
+  const mid = delays.length >> 1;
+  return {answered: delays.length, waiting, oldest,
+    average: delays.length ? Math.round(delays.reduce((s, d) => s + d, 0) / delays.length) : null,
+    median: delays.length ? (delays.length % 2 ? delays[mid] : Math.round((delays[mid - 1] + delays[mid]) / 2)) : null};
+}
+/** Vue « Par personne » : messages regroupés par auteur (uid), le groupe qui attend le plus longtemps d'abord. */
+export function groupByAuthor(messages) {
+  const groups = new Map();
+  for (const m of messages || []) {
+    const key = m.uid || m.replyTo || m.id;
+    if (!groups.has(key)) groups.set(key, {key, name: m.authorName || '', email: m.authorEmail || m.replyTo || '', messages: [], waiting: 0, latest: 0});
+    const g = groups.get(key);
+    g.messages.push(m);
+    const since = waitingSince(m);
+    if (since && (!g.waiting || since < g.waiting)) g.waiting = since;
+    g.latest = Math.max(g.latest, ms(m.createdAt));
+  }
+  return [...groups.values()].map(g => ({...g, messages: sortMessages(g.messages)}))
+    .sort((a, b) => (a.waiting || Infinity) - (b.waiting || Infinity) || b.latest - a.latest);
+}
+/** Encadré client d'un message : exploitations de l'auteur (forfait, état), fiche de compte (visite, version, surface). */
+export function clientCardFor(message, rows = [], profiles = new Map()) {
+  const uid = message?.uid;
+  if (!uid) return null;
+  const profile = profiles instanceof Map ? profiles.get(uid) : (profiles || []).find(p => p.uid === uid);
+  const farms = rows.filter(r => r.members?.some(m => m.uid === uid)).map(r => ({
+    id: r.id, name: r.name, local: Boolean(r.local), role: r.members.find(m => m.uid === uid)?.role || '', state: r.state, planName: r.planName || '',
+    usage: r.usage || null, owner: r.ownerUid === uid}));
+  const owned = farms.filter(f => f.owner);
+  const main = owned.find(f => f.state === 'active') || owned.find(f => f.state === 'trial') || owned[0] || farms[0] || null;
+  const usage = farms.reduce((sum, f) => f.usage ? {parcels: sum.parcels + (f.usage.parcels || 0), hectares: Math.round((sum.hectares + (f.usage.hectares || 0)) * 10) / 10} : sum, {parcels: 0, hectares: 0});
+  return {uid, farms, main, usage: farms.some(f => f.usage) ? usage : null,
+    lastSeenAt: ms(profile?.lastSeenAt), appVersion: text(profile?.appVersion) || text(message.appVersion), device: text(message.device)};
+}
+
+// Réponses types : {nom} devient le prénom (ou le nom) de l'auteur.
+export const TEMPLATE_TITLE_MAX = 80;
+export function validateTemplate({title, body} = {}) {
+  const t = text(title), b = text(body);
+  if (!t) return {ok: false, error: 'Donnez un titre à la réponse type.'};
+  if (t.length > TEMPLATE_TITLE_MAX) return {ok: false, error: `Titre trop long (${TEMPLATE_TITLE_MAX} caractères au plus).`};
+  if (!b) return {ok: false, error: 'Écrivez le texte de la réponse type.'};
+  if (b.length > REPLY_MAX) return {ok: false, error: `Texte trop long (${REPLY_MAX} caractères au plus).`};
+  return {ok: true, value: {title: t, body: b}};
+}
+export function fillTemplate(body, {name = ''} = {}) {
+  const first = text(name).split(/\s+/)[0] || '';
+  return String(body || '').replace(/\{nom\}/g, first).replace(/ +([,.!?])/g, '$1').replace(/Bonjour ,/g, 'Bonjour,');
+}
+
+/** Valeurs Firestore → JSON : dates (Timestamp) en ms, sous-objets parcourus. */
+export function plain(value) {
+  if (value && typeof value.toMillis === 'function') return value.toMillis();
+  if (Array.isArray(value)) return value.map(plain);
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, plain(v)]));
+  return value;
+}
+// Cache de session de l'espace gérant (sessionStorage) : rouvrir la page ou changer d'onglet ne relit pas tout Firestore.
+export const CACHE_MAX_AGE = 30 * 60000;
+export function serializeCache(data, loadedAt) {
+  return JSON.stringify({v: 1, loadedAt, data: {...plain({...data, reported: undefined}), reported: [...(data.reported || new Map())].map(([k, v]) => [k, plain(v)])}});
+}
+export function restoreCache(json, {now = Date.now(), maxAge = CACHE_MAX_AGE} = {}) {
+  try {
+    const c = JSON.parse(json || 'null');
+    if (!c || c.v !== 1 || !(now - c.loadedAt < maxAge) || !c.data) return null;
+    return {loadedAt: c.loadedAt, data: {...c.data, reported: new Map(c.data.reported || [])}};
+  } catch { return null; }
+}
+/** Fiches de compte relues depuis la dernière lecture : remplacent les anciennes, par uid. */
+export function mergeById(list, fresh, key = 'uid') {
+  const map = new Map((list || []).map(x => [x[key], x]));
+  for (const x of fresh || []) map.set(x[key], x);
+  return [...map.values()];
+}
+
+// ——— 10.58.1 : pilotage (versions, fidélité, résiliations, fonctions), demandes RGPD, étiquettes ———
+const DAY_MS = 86400000;
+/** « 2026.12.09-v10.57.1 » → « 10.57.1 » (les fiches anciennes ont parfois déjà la forme courte). */
+export function versionLabel(value) {
+  const v = text(value);
+  const m = v.match(/-v([0-9][0-9.]*)$/);
+  return m ? m[1] : v || '?';
+}
+const versionParts = v => versionLabel(v).split('.').map(n => Number(n) || 0);
+export function compareVersions(a, b) {
+  const x = versionParts(a), y = versionParts(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0);
+  return 0;
+}
+/** Versions installées (fiches de compte), la plus récente d'abord ; comptes venus depuis `days` jours mais pas à jour. */
+export function versionStats(profiles, {current = '', now = Date.now(), days = 30} = {}) {
+  const list = [...(profiles instanceof Map ? profiles.values() : profiles || [])].filter(p => text(p.appVersion));
+  const cur = versionLabel(current), map = new Map();
+  for (const p of list) {
+    const v = versionLabel(p.appVersion), recent = now - ms(p.lastSeenAt) <= days * DAY_MS;
+    if (!map.has(v)) map.set(v, {version: v, count: 0, recent: 0});
+    const g = map.get(v); g.count++; if (recent) g.recent++;
+  }
+  const versions = [...map.values()].sort((a, b) => compareVersions(b.version, a.version));
+  const outdated = list.filter(p => versionLabel(p.appVersion) !== cur && now - ms(p.lastSeenAt) <= days * DAY_MS)
+    .sort((a, b) => ms(b.lastSeenAt) - ms(a.lastSeenAt));
+  return {current: cur, total: list.length, upToDate: map.get(cur)?.count || 0, versions, outdated};
+}
+/**
+ * Fidélité par mois d'inscription : part des comptes revenus au moins 7, 30, 90 jours après leur inscription.
+ * Indicateur approché (seule la dernière visite est connue) ; null quand aucun compte du mois n'a encore cet âge.
+ */
+export function retentionCohorts(profiles, {now = Date.now(), months = 6, marks = [7, 30, 90]} = {}) {
+  const list = [...(profiles instanceof Map ? profiles.values() : profiles || [])].filter(p => ms(p.createdAt));
+  const out = [];
+  for (let i = months - 1; i >= 0; i--) {
+    const start = monthStart(now, -i), end = monthStart(now, 1 - i);
+    const cohort = list.filter(p => ms(p.createdAt) >= start && ms(p.createdAt) < end);
+    out.push({start, label: new Date(start).toLocaleDateString('fr-FR', {month: 'short', year: 'numeric'}), count: cohort.length,
+      rates: marks.map(d => {
+        const eligible = cohort.filter(p => now - ms(p.createdAt) >= d * DAY_MS);
+        return eligible.length ? Math.round(eligible.filter(p => ms(p.lastSeenAt) - ms(p.createdAt) >= d * DAY_MS).length / eligible.length * 100) : null;
+      })});
+  }
+  return {marks, cohorts: out};
+}
+/**
+ * Résiliations par mois (12 derniers) : forfaits résiliés dans le mois, rapportés aux forfaits en cours (essai ou payant)
+ * au début du mois. Dans les forfaits déclarés, seule la résiliation d'un essai existe (cancelTrial).
+ */
+export function churnByMonth(rows, {now = Date.now(), months = 12} = {}) {
+  const subs = rows.map(r => r.subscription).filter(isSubscription);
+  const out = [];
+  for (let i = months - 1; i >= 0; i--) {
+    const start = monthStart(now, -i), end = monthStart(now, 1 - i);
+    const running = subs.filter(s => s.startedAt < start && !(s.canceledAt && s.canceledAt < start)).length;
+    const canceled = subs.filter(s => s.canceledAt >= start && s.canceledAt < end).length;
+    out.push({start, label: new Date(start).toLocaleDateString('fr-FR', {month: 'short', year: '2-digit'}), running, canceled,
+      rate: running ? Math.round(canceled / running * 1000) / 10 : null});
+  }
+  return out;
+}
+/** Part des comptes (avec une fiche récente) qui se servent de chaque fonction. */
+export function featureUsage(profiles, labels = {}) {
+  const list = [...(profiles instanceof Map ? profiles.values() : profiles || [])].filter(p => p.features && typeof p.features === 'object');
+  return Object.entries(labels).map(([key, label]) => {
+    const users = list.filter(p => Number(p.features[key]) > 0);
+    return {key, label, accounts: users.length, share: list.length ? Math.round(users.length / list.length * 100) : 0,
+      total: users.reduce((sum, p) => sum + Number(p.features[key]), 0)};
+  }).sort((a, b) => b.accounts - a.accounts || a.label.localeCompare(b.label, 'fr')).map(x => ({...x, known: list.length}));
+}
+/** Abonnés payants sans visite depuis `days` jours (risque de départ). */
+export const payingInactive = (rows, {now = Date.now(), days = 14} = {}) =>
+  rows.filter(r => r.state === 'active' && isInactive(r, {now, days})).sort((a, b) => a.lastSeenAt - b.lastSeenAt);
+
+export const RGPD_LABELS = Object.freeze({export: 'Copie des données', suppression: 'Suppression du compte'});
+/** Demandes RGPD : échéance légale d'un mois après la demande ; celles en cours d'abord, la plus proche en tête. */
+export function rgpdRequests(messages, {now = Date.now()} = {}) {
+  return (messages || []).filter(m => RGPD_LABELS[m.request]).map(m => {
+    const deadline = addMonths(ms(m.createdAt), 1);
+    return {...m, deadline, daysLeft: Math.ceil((deadline - now) / DAY_MS), done: m.status === 'resolu'};
+  }).sort((a, b) => Number(a.done) - Number(b.done) || a.deadline - b.deadline);
+}
+
+export const TAG_LIMITS = Object.freeze({count: 10, length: 24});
+/** Étiquettes saisies « prospect, bêta » : nettoyées, sans doublon (casse et accents ignorés), 10 de 24 caractères au plus. */
+export function normalizeTags(input) {
+  const raw = Array.isArray(input) ? input : String(input || '').split(/[,;\n]/);
+  const seen = new Set(), out = [];
+  for (const x of raw) {
+    const t = text(x).replace(/\s+/g, ' ').slice(0, TAG_LIMITS.length);
+    if (!t || seen.has(fold(t))) continue;
+    seen.add(fold(t)); out.push(t);
+    if (out.length === TAG_LIMITS.count) break;
+  }
+  return out;
+}
+/** Toutes les étiquettes utilisées, par fréquence. */
+export function tagCounts(rows) {
+  const map = new Map();
+  for (const r of rows) for (const t of r.tags || []) { const k = fold(t); map.set(k, {tag: map.get(k)?.tag || t, count: (map.get(k)?.count || 0) + 1}); }
+  return [...map.values()].sort((a, b) => b.count - a.count || a.tag.localeCompare(b.tag, 'fr'));
+}
+
 export const dateFr = time => time ? new Date(time).toLocaleDateString('fr-FR', {day: 'numeric', month: 'short', year: 'numeric'}) : '';
 
 /** Données fictives pour admin.html#demo (aucune donnée réelle). */
@@ -349,14 +565,19 @@ export function demoData({now = Date.now()} = {}) {
     {id: 'm2', uid: 'u1', topic: 'probleme', body: 'L’import du fichier PAC s’arrête à 80 % sur mon ordinateur.', contactEmail: 'marie.lefort@exemple.fr', appVersion: '10.56.0', device: 'Chrome · Mac', createdAt: now - 26 * 3600000, status: 'nouveau',
       reply: 'Pouvez-vous m’envoyer le fichier ? Je regarde ça aujourd’hui.', repliedAt: now - 20 * 3600000, followUpAt: now - 2 * 3600000},
     {id: 'm3', uid: 'u4', topic: 'idee', body: 'Ce serait bien d’avoir la météo des 15 jours sur l’accueil.', appVersion: '10.55.0', createdAt: now - 5 * DAY, status: 'resolu',
-      reply: 'Merci, c’est noté pour une prochaine version.', repliedAt: now - 4 * DAY}
+      reply: 'Merci, c’est noté pour une prochaine version.', repliedAt: now - 4 * DAY, firstRepliedAt: now - 4 * DAY},
+    {id: 'm5', uid: 'u8', topic: 'compte', request: 'suppression', body: 'Je cesse mon activité, merci de supprimer mon compte et mes données.', appVersion: '10.57.2', createdAt: now - 12 * DAY, status: 'en-cours'},
+    {id: 'm4', uid: 'u6', topic: 'question', body: 'Comment inviter mon salarié sans lui donner accès aux factures ?', appVersion: '10.55.0', device: 'Safari · iPad', createdAt: now - 3 * DAY, status: 'nouveau'}
   ];
   // Fiches de compte : dernière visite et surface des propriétaires, un forfait local, un compte sans exploitation cloud.
   const seen = [1, 3, 0, 20, 2, 9, 60, 4, 11];
   const profiles = workspaces.map((ws, i) => {
     const owner = members.find(m => m.workspaceId === ws.id && m.role === 'owner');
-    return {uid: owner.uid, email: owner.email, displayName: owner.displayName, createdAt: ws.createdAt, lastSeenAt: now - seen[i] * DAY - 3600000, appVersion: '10.57.1',
-      usage: {[ws.id]: {parcels: 8 + i * 7, hectares: Math.round((40 + i * 37.5) * 10) / 10, at: now - seen[i] * DAY}}};
+    return {uid: owner.uid, email: owner.email, displayName: owner.displayName, createdAt: ws.createdAt, lastSeenAt: now - seen[i] * DAY - 3600000,
+      appVersion: ['2026.12.09-v10.58.1', '2026.12.09-v10.58.1', '2026.12.09-v10.57.2', '2026.12.08-v10.56.0', '2026.12.09-v10.58.1'][i % 5],
+      usage: {[ws.id]: {parcels: 8 + i * 7, hectares: Math.round((40 + i * 37.5) * 10) / 10, at: now - seen[i] * DAY}},
+      features: Object.fromEntries([['interventions', 40 + i * 9], ['tasks', i % 3 ? 6 : 0], ['grazingSessions', i % 2 ? 12 : 0], ['materiels', 3 + i],
+        ['stockItems', i % 4 ? 0 : 8], ['clients', ws.name.startsWith('ETA') ? 25 : 0], ['photos', i * 4], ['documents', i % 3 ? 2 : 0]].filter(([, n]) => n))};
   });
   const localStart = now - 40 * DAY;
   profiles.push({uid: 'u10', email: 'louis.fabre@exemple.fr', displayName: 'Louis Fabre', createdAt: localStart, lastSeenAt: now - DAY, appVersion: '10.57.1',
@@ -376,5 +597,27 @@ export function demoData({now = Date.now()} = {}) {
   ];
   const reports = [{id: 'r1', path: 'forum/f1', reason: 'spam', reporterUid: 'u4', createdAt: now - 5 * 3600000}];
   const reported = [['forum/f1', {id: 'f1', title: 'Vends tracteur pas cher', body: 'Contactez-moi sur ce site externe…', authorName: 'Promo42', hidden: false}]];
-  return {workspaces, members, messages, profiles, threads, notes, log, reports, suggestions, reported};
+  const templates = [
+    {id: 'tp1', title: 'Merci pour l’idée', body: 'Bonjour {nom}, merci pour votre suggestion : elle est notée et sera étudiée pour une prochaine version.'},
+    {id: 'tp2', title: 'Mettre à jour l’appli', body: 'Bonjour {nom}, ce souci est corrigé dans la dernière version. Ouvrez Plus › Mes données › Diagnostic puis « Mise à jour ».'}
+  ];
+  const tags = [{id: 'demo1', tags: ['bêta-testeur']}, {id: 'demo3', tags: ['prospect chaud', 'ETA']}, {id: 'demo5', tags: ['bêta-testeur']}];
+  const announcements = [
+    {id: 'a1', title: 'Maintenance dimanche matin', body: 'La synchronisation sera coupée dimanche de 7 h à 8 h. Vos saisies restent sur l’appareil et partiront ensuite.',
+      audience: 'all', level: 'important', startsAt: now - DAY, endsAt: now + 4 * DAY, createdAt: now - DAY},
+    {id: 'a2', title: 'Nouveau : demandes de vos clients', body: 'Les ETA reçoivent maintenant les demandes de leurs clients en direct.', audience: 'pro', level: 'info',
+      startsAt: now - 20 * DAY, endsAt: now - 5 * DAY, createdAt: now - 20 * DAY}
+  ];
+  const grants = [{id: 'demo1', uid: 'u1', workspaceId: 'demo1', farmName: 'GAEC des Trois Chênes', grantedAt: now - 4 * 3600000, expiresAt: now + 20 * 3600000, copy: false,
+    diagnostic: {build: '2026.12.09-v10.58.1', device: 'Chrome · Mac', screen: '1440×900', installed: true, online: true, storageMb: 182, quotaMb: 2048, persisted: true,
+      serviceWorker: 'actif', pendingSync: 3, conflicts: 1, errors: [{at: now - 5 * 3600000, message: 'Import PAC : mémoire insuffisante (2 400 îlots)'}], at: now - 4 * 3600000}}];
+  // Données fictives vues pendant l'aide à distance (admin.html#demo).
+  const remoteData = {
+    parcelles: [{id: 'p1', name: 'Les Grands Champs', surfaceHa: 12.4, culture: 'Blé tendre', updatedAt: now - 3 * DAY, version: 4},
+      {id: 'p2', name: 'Le Pré du Moulin', surfaceHa: 6.1, culture: 'Prairie', updatedAt: now - 9 * DAY, version: 2},
+      {id: 'p3', name: 'La Noue', surfaceHa: 3.2, culture: 'Maïs', updatedAt: now - DAY, deletedAt: now - DAY, version: 5}],
+    interventions: [{id: 'i1', type: 'Semis', parcelId: 'p1', date: '2026-10-14', status: 'done', notes: 'Semis direct', updatedAt: now - 50 * DAY, version: 1},
+      {id: 'i2', type: 'Fertilisation', parcelId: 'p2', date: '2026-12-02', status: 'planned', quantity: 120, updatedAt: now - 7 * DAY, version: 3}]
+  };
+  return {workspaces, members, messages, profiles, threads, notes, log, reports, suggestions, reported, templates, tags, announcements, grants, remoteData};
 }

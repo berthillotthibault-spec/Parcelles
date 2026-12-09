@@ -17,6 +17,12 @@ service firebase.storage {
         || (role == 'operator' && entityType in ['photos','documents'])
         || (role == 'accountant' && entityType == 'documents'));
     }
+    // 10.58.2 : aide à distance accordée (même contrôle que firestore.rules supportGranted).
+    function supportGranted(grantId) {
+      return request.auth != null && firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid))
+        && firestore.exists(/databases/(default)/documents/supportAccess/$(grantId))
+        && firestore.get(/databases/(default)/documents/supportAccess/$(grantId)).data.expiresAt > request.time.toMillis();
+    }
     function isOwner(workspaceId) {
       return isMember(workspaceId) && firestore.get(memberPath(workspaceId)).data.role == 'owner';
     }
@@ -47,6 +53,19 @@ service firebase.storage {
     // n° 4 : instantanés cloud mensuels (backup-vault-ui.js) : propriétaire seul, en lecture (liste comprise),
     // dépôt et suppression ; nom produit par snapshotFileName (backup-vault.js), JSON de 50 Mo au plus,
     // jamais réécrit (un nouvel instantané a un nouveau nom). permissions.js : capacité 'cloud-snapshot'.
+    // 10.58.2 : pièces jointes lues par le gérant pendant l'aide à distance.
+    match /workspaces/{workspaceId}/attachments/{entityType}/{fileId} {
+      allow read: if supportGranted(workspaceId);
+    }
+    // 10.58.2 : copie des données d'une exploitation locale, envoyée avec l'accord ; lue par le gérant tant qu'il court,
+    // effacée par son titulaire (arrêt, échéance) ou le gérant. JSON de 50 Mo au plus.
+    match /supportCopies/{uid}/{fileName} {
+      allow read: if supportGranted('local-' + uid) || (request.auth != null && request.auth.uid == uid);
+      allow create, update: if request.auth != null && request.auth.uid == uid && fileName == 'copie.json'
+        && request.resource.size < 50 * 1024 * 1024 && request.resource.contentType == 'application/json';
+      allow delete: if (request.auth != null && request.auth.uid == uid)
+        || (request.auth != null && firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid)));
+    }
     match /workspaces/{workspaceId}/snapshots/{fileId} {
       allow read, delete: if isOwner(workspaceId);
       // resource == null : un instantané n'est jamais réécrit (l'émulateur classe l'écrasement en « create »).

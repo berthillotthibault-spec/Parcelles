@@ -1,6 +1,26 @@
 {
   "versions": [
     {
+      "version": "10.58.2",
+      "date": "2026-12-09",
+      "title": "Le support peut vous dépanner à distance",
+      "items": [
+        "Aide › Support › « Aide à distance » : laissez l’équipe voir et corriger vos données pendant 24 heures au plus.",
+        "Vous voyez que l’accès est ouvert et pouvez l’arrêter à tout moment ; il s’arrête seul au bout de 24 heures.",
+        "L’équipe peut aussi lancer une synchronisation ou recharger l’appli pour vous, toujours avec un message à l’écran."
+      ]
+    },
+    {
+      "version": "10.58.1",
+      "date": "2026-12-09",
+      "title": "Des nouvelles de l’équipe",
+      "items": [
+        "Les annonces importantes (maintenance, nouveautés) s’affichent une seule fois au lancement : touchez « Lire ».",
+        "Aide › Support › « Mon compte » : demandez une copie de vos données ou la suppression de votre compte, traitée sous un mois.",
+        "Confidentialité : l’équipe voit combien de fiches vous avez par type (travaux, matériel…), jamais leur contenu."
+      ]
+    },
+    {
       "version": "10.57.2",
       "date": "2026-12-09",
       "title": "Discutez avec le support",

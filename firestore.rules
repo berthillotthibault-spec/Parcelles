@@ -115,6 +115,11 @@ service cloud.firestore {
     // aucune écriture depuis un client. Il lit les fiches d'exploitation et leurs membres (jamais data/, settings/…)
     // et gère les messages du support.
     function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
+    // 10.58.2 : aide à distance accordée par le propriétaire (supportAccess/{workspaceId}), 24 h au plus, gérant seul.
+    function supportGrantPath(grantId) { return /databases/$(database)/documents/supportAccess/$(grantId); }
+    function supportGranted(grantId) {
+      return isAdmin() && exists(supportGrantPath(grantId)) && get(supportGrantPath(grantId)).data.expiresAt > request.time.toMillis();
+    }
     match /admins/{uid} {
       allow read: if signedIn() && request.auth.uid == uid;
       allow write: if false;
@@ -132,14 +137,16 @@ service cloud.firestore {
         && s.startedAt is number && s.trialEndsAt is number && s.commitmentEndsAt is number && s.trialEndsAt > s.startedAt;
     }
     function validProfile(d) {
-      return d.keys().hasOnly(['email','displayName','createdAt','lastSeenAt','appVersion','usage','localSubscription'])
+      return d.keys().hasOnly(['email','displayName','createdAt','lastSeenAt','appVersion','usage','localSubscription','features'])
         && d.lastSeenAt == request.time
         && (!('email' in d) || d.email == request.auth.token.get('email', '').lower())
         && (!('displayName' in d) || (d.displayName is string && d.displayName.size() <= 120))
         && (!('createdAt' in d) || d.createdAt is number)
         && d.appVersion is string && d.appVersion.size() <= 40
         && (!('usage' in d) || (d.usage is map && d.usage.size() <= 30))
-        && (!('localSubscription' in d) || d.localSubscription == null || localSubscription(d.localSubscription));
+        && (!('localSubscription' in d) || d.localSubscription == null || localSubscription(d.localSubscription))
+        // 10.58.1 : nombre de fiches par grand type (account-presence.js FEATURE_TYPES), jamais leur contenu.
+        && (!('features' in d) || (d.features is map && d.features.size() <= 30));
     }
     match /profiles/{uid} {
       allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
@@ -322,6 +329,9 @@ service cloud.firestore {
           && validEntityDoc(workspaceId, docId);
         allow update: if operatorMeterUpdate(workspaceId) && validEntityDoc(workspaceId, docId);
         allow delete: if isOwner(workspaceId);
+        // 10.58.2 : le gérant lit et corrige les fiches pendant l'aide à distance (jamais de suppression du document).
+        allow read: if supportGranted(workspaceId);
+        allow create, update: if supportGranted(workspaceId) && validEntityDoc(workspaceId, docId);
       }
 
       // Réglages de facturation partagés (exploitation-sync.js) : une seule fiche « invoicing », lue et écrite par les
@@ -344,6 +354,7 @@ service cloud.firestore {
       }
       match /settings/{settingId} {
         allow read: if billingRole() && settingId == 'invoicing';
+        allow read: if supportGranted(workspaceId); // 10.58.2 : aide à distance
         allow create: if billingRole() && settingId == 'invoicing' && request.resource.data.version == 1 && validSettingsDoc();
         allow update: if billingRole() && settingId == 'invoicing'
           && request.resource.data.version == resource.data.version + 1 && validSettingsDoc();
@@ -550,7 +561,9 @@ service cloud.firestore {
     // (forumThrottle dans le même lot). Lecture par l'auteur ou un modérateur (interface admin, phase 8).
     match /supportMessages/{messageId} {
       allow create: if signedIn()
-        && request.resource.data.keys().hasOnly(['uid', 'topic', 'body', 'contactEmail', 'appVersion', 'device', 'createdAt', 'status'])
+        && request.resource.data.keys().hasOnly(['uid', 'topic', 'body', 'contactEmail', 'appVersion', 'device', 'createdAt', 'status', 'request'])
+        // 10.58.1 : demande RGPD (copie ou suppression), seulement pour le sujet « Mon compte ».
+        && (!('request' in request.resource.data) || (request.resource.data.topic == 'compte' && request.resource.data.request in ['export', 'suppression']))
         && request.resource.data.keys().hasAll(['uid', 'topic', 'body', 'appVersion', 'createdAt', 'status'])
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.topic in ['question', 'probleme', 'idee', 'compte', 'abonnement', 'autre']
@@ -567,10 +580,14 @@ service cloud.firestore {
         && request.resource.data.status in ['nouveau', 'en-cours', 'resolu']
         && (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status'])
           || (isAdmin()
-            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reply', 'repliedAt', 'repliedBy'])
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reply', 'repliedAt', 'repliedBy', 'firstRepliedAt'])
             && forumText(request.resource.data.reply, 1, 4000)
             && request.resource.data.repliedAt == request.time
-            && request.resource.data.repliedBy == request.auth.uid));
+            && request.resource.data.repliedBy == request.auth.uid
+            // 10.58.0 : date de la première réponse (délai de réponse), posée une seule fois, à l'heure du serveur.
+            && (!('firstRepliedAt' in request.resource.data)
+              || resource.data.get('firstRepliedAt', null) == request.resource.data.firstRepliedAt
+              || (!('firstRepliedAt' in resource.data) && request.resource.data.firstRepliedAt == request.time))));
       allow delete: if isModerator() || isAdmin();
       // 10.57.2 : relance de l'auteur (« Répondre » dans Mes messages) : le message repasse « Nouveau », même délai anti-spam.
       allow update: if signedIn() && resource.data.uid == request.auth.uid
@@ -609,6 +626,68 @@ service cloud.firestore {
         && request.resource.data.keys().hasOnly(['note', 'updatedAt', 'updatedBy'])
         && forumText(request.resource.data.note, 0, 4000)
         && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
+    }
+    // 10.58.1 : annonces du gérant, lues par tous (l'appli les lit sans compte, API REST) ; écrites par le gérant seul.
+    match /announcements/{announcementId} {
+      allow read: if true;
+      allow delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['title', 'body', 'audience', 'level', 'startsAt', 'endsAt', 'createdAt', 'createdBy', 'stoppedAt'])
+        && forumText(request.resource.data.title, 1, 80) && forumText(request.resource.data.body, 1, 600)
+        && request.resource.data.audience in ['all', 'trial', 'paying', 'none', 'solo', 'team', 'pro']
+        && request.resource.data.level in ['info', 'important']
+        && request.resource.data.startsAt is number && request.resource.data.endsAt is number
+        && request.resource.data.endsAt > request.resource.data.startsAt
+        && request.resource.data.endsAt - request.resource.data.startsAt <= 90 * 86400000
+        && (resource == null
+          ? request.resource.data.createdAt == request.time && request.resource.data.createdBy == request.auth.uid
+          : request.resource.data.createdAt == resource.data.createdAt && request.resource.data.createdBy == resource.data.createdBy)
+        && (!('stoppedAt' in request.resource.data) || request.resource.data.stoppedAt is number);
+    }
+    // 10.58.1 : étiquettes libres du gérant sur un client (exploitation cloud ou locale « local-{uid} »).
+    match /clientTags/{rowId} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['tags', 'updatedAt', 'updatedBy'])
+        && request.resource.data.tags is list && request.resource.data.tags.size() <= 10
+        && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
+    }
+    // 10.58.0 : réponses types du gérant (insérées dans une réponse du support).
+    match /adminTemplates/{templateId} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['title', 'body', 'updatedAt', 'updatedBy'])
+        && forumText(request.resource.data.title, 1, 80) && forumText(request.resource.data.body, 1, 4000)
+        && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
+    }
+    // 10.58.2 : accord d'aide à distance. Créé par le propriétaire de l'exploitation cloud (id = exploitation) ou par le
+    // titulaire d'une exploitation locale (id = local-{uid}) ; 24 h au plus ; arrêté (supprimé) par lui ou le gérant.
+    // Le gérant n'y écrit qu'une commande (heure du serveur) ; l'appli répond commandDoneAt et rafraîchit le diagnostic.
+    match /supportAccess/{grantId} {
+      function grantHolder(d) {
+        return signedIn() && d.uid == request.auth.uid
+          && ((d.workspaceId == null && grantId == 'local-' + request.auth.uid) || (d.workspaceId == grantId && isOwner(grantId)));
+      }
+      allow read: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+      allow create: if grantHolder(request.resource.data)
+        && request.resource.data.keys().hasOnly(['uid', 'workspaceId', 'farmName', 'grantedAt', 'expiresAt', 'diagnostic', 'copy'])
+        && request.resource.data.grantedAt == request.time
+        && request.resource.data.expiresAt is number && request.resource.data.expiresAt > request.time.toMillis()
+        && request.resource.data.expiresAt <= request.time.toMillis() + 24 * 3600000 + 60000
+        && forumText(request.resource.data.farmName, 0, 120)
+        && request.resource.data.diagnostic is map && request.resource.data.diagnostic.size() <= 20
+        && request.resource.data.copy is bool && (request.resource.data.copy == false || request.resource.data.workspaceId == null);
+      allow update: if (grantHolder(resource.data)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['diagnostic', 'commandDoneAt'])
+          && request.resource.data.diagnostic is map && request.resource.data.diagnostic.size() <= 20
+          && (!('commandDoneAt' in request.resource.data) || request.resource.data.commandDoneAt == request.time
+            || request.resource.data.commandDoneAt == resource.data.get('commandDoneAt', null)))
+        || (isAdmin() && resource.data.expiresAt > request.time.toMillis()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['command'])
+          && request.resource.data.command.keys().hasOnly(['type', 'at', 'by'])
+          && request.resource.data.command.type in ['resync', 'diagnostic', 'reload', 'clear-cache']
+          && request.resource.data.command.at == request.time && request.resource.data.command.by == request.auth.uid);
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
     }
     match /adminLog/{entryId} {
       allow read: if isAdmin();

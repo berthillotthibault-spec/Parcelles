@@ -20,12 +20,31 @@ export function usageOf(data) {
   return {parcels: parcels.length, hectares};
 }
 
+/**
+ * 10.58.1 : fonctions utilisées = nombre de fiches actives par grand type (jamais leur contenu). Le gérant voit quelle part
+ * des comptes se sert de chaque fonction. Clés stables (≤ 30, règles validProfile).
+ */
+export const FEATURE_TYPES = Object.freeze({
+  interventions: 'Travaux', tasks: 'Tâches', rotations: 'Rotations', grazingSessions: 'Pâturage', materiels: 'Matériel',
+  maintenanceRecords: 'Entretien', stockItems: 'Stocks', clients: 'Clients (ETA)', chantiers: 'Chantiers', documents: 'Documents',
+  photos: 'Photos', observations: 'Observations', animals: 'Animaux', gpsTracks: 'Traces GPS', weatherStations: 'Stations météo',
+  automationRules: 'Automatisations', parcelComments: 'Commentaires de parcelle'
+});
+export function featuresOf(data) {
+  const out = {};
+  for (const key of Object.keys(FEATURE_TYPES)) {
+    const n = (Array.isArray(data?.[key]) ? data[key] : []).filter(x => x && !x.deletedAt).length;
+    if (n) out[key] = Math.min(n, 1000000);
+  }
+  return out;
+}
+
 /** Exploitation en cours : son identifiant cloud, ou « local ». */
 export const farmKey = sync => (sync?.status?.connected && sync.workspaceId ? String(sync.workspaceId) : 'local');
 
 /** Champs de la fiche (sans la date serveur), mêmes contrôles que firestore.rules (validProfile). */
 export function profileFields({user, data, key, now = Date.now()}) {
-  const out = {appVersion: String(BUILD_ID).slice(0, 40), usage: {[key]: {...usageOf(data), at: now}}};
+  const out = {appVersion: String(BUILD_ID).slice(0, 40), usage: {[key]: {...usageOf(data), at: now}}, features: featuresOf(data)};
   const email = String(user?.email || '').trim().toLocaleLowerCase('fr');
   if (email) out.email = email;
   const name = String(user?.displayName || '').trim().slice(0, 120);
@@ -49,7 +68,7 @@ export async function reportPresence({sync, store, state, now = Date.now()}) {
   if (!user?.uid || !db || !fb?.firestore || store?.isDemo || sync?.demoActive || store?.tabReadOnly) return false;
   const key = farmKey(sync);
   const fields = profileFields({user, data: state(), key, now});
-  const signature = JSON.stringify([fields.usage[key].parcels, fields.usage[key].hectares, fields.localSubscription ?? '', fields.appVersion]);
+  const signature = JSON.stringify([fields.usage[key].parcels, fields.usage[key].hectares, fields.localSubscription ?? '', fields.appVersion, Object.keys(fields.features).sort()]);
   if (!presenceDue(read(PRESENCE_KEY), {uid: user.uid, key, signature, now})) return false;
   await db.collection('profiles').doc(user.uid).set({...fields, lastSeenAt: fb.firestore.FieldValue.serverTimestamp()}, {merge: true});
   write(PRESENCE_KEY, {uid: user.uid, key, signature, at: now});
@@ -94,4 +113,6 @@ export async function runPresence({sync, store, state, toast, openHelp}) {
   const openMine = () => openHelp('mine');
   await reportPresence({sync, store, state}).catch(error => console.warn('[Parcelles] fiche de compte', error));
   await checkSupportReplies({sync, toast, openMine}).catch(error => console.warn('[Parcelles] réponses du support', error));
+  // 10.58.2 : aide à distance ouverte sur cet appareil → rappel, écoute des commandes, ou effacement à l'échéance.
+  if (read('parcelles.supportAccess')) await import('./support-access-ui.js').then(m => m.resume({sync, state, toast})).catch(error => console.warn('[Parcelles] accès support', error));
 }

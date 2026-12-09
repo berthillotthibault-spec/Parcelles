@@ -1,5 +1,33 @@
 # Changelog
 
+## 10.58.2 · espace gérant : aide à distance avec accord, contrôle des comptes, raccourcis, mobile — 2026-12-09
+
+- Aide à distance, **avec l’accord de l’utilisateur** : Aide › Support › « Aide à distance » ouvre l’accès pour 24 h au plus (propriétaire d’une exploitation cloud, ou titulaire d’une exploitation locale avec envoi facultatif d’une copie de ses données). L’appli rappelle au lancement que l’accès est ouvert (« Arrêter ») ; à l’échéance, l’accord et la copie sont effacés. Nouveaux fichiers servis : `support-access.js`, `support-access-ui.js` (dans `CORE`).
+- Espace gérant › « Fiche compte » (depuis la fiche client, l’encadré du support) : identité, exploitations, diagnostic envoyé par l’appli (version, appareil, espace, service worker, envois en attente, conflits, dernières erreurs), commandes à distance (synchroniser, renvoyer le diagnostic, recharger, nettoyer le cache ; l’utilisateur voit un message), « Ouvrir les données » : fiches par type, recherche, correction des champs simples et restauration d’une fiche supprimée, écrites au format de la synchronisation (l’appli les reçoit normalement). Chaque lecture, correction et commande est inscrite au journal.
+- Contrôle du compte : lien de mot de passe, déconnexion partout, suspension et réactivation, **suppression complète** (aperçu de ce qui sera effacé, saisie de l’adresse, case « prévenu ») : exploitations possédées et leurs données, fichiers, appartenances, messages du support, sujets du forum, clés d’accès, puis compte de connexion. Worker : routes `/admin/account/*`. **Redéployer le Worker** (voir `PASSKEYS_SETUP.md` § 2 ter).
+- Raccourcis clavier (`/`, `g` puis une lettre, `j`/`k`, `r`, `?`) et vue mobile de l’espace gérant (onglets défilants, fenêtres plein écran).
+- Firestore : `supportAccess`, lecture et correction des fiches pendant l’accord (`supportGranted`). Storage : `supportCopies`, pièces jointes lues pendant l’accord. **Déployer `firestore.rules` et `storage.rules` avec cette version.** Tests : `test-admin.mjs` (30), 2 tests de règles de plus.
+
+## 10.58.1 · espace gérant : activité, annonces, demandes RGPD, étiquettes — 2026-12-09
+
+- Nouvel onglet « Activité » : versions installées (version publiée en tête, comptes venus depuis 30 jours mais pas à jour), fidélité par mois d’inscription (part des comptes revenus après 7, 30 et 90 jours, indicateur approché), résiliations par mois avec leur taux, fonctions utilisées (part des comptes qui ont au moins une fiche de travaux, pâturage, matériel, stocks…).
+- La fiche de compte envoie désormais le **nombre** de fiches par grand type (`features`, 17 types, jamais leur contenu) ; page Confidentialité inchangée sur le fond (aucune donnée agricole).
+- Tableau de bord : « Abonnés payants sans visite depuis 14 jours » et « Demandes RGPD en cours » avec l’échéance.
+- Annonces (`announcements`, onglet « Annonces ») : titre, texte, public (tout le monde, essai, payants, sans forfait, Solo, Équipe, ETA), niveau, début et durée (90 jours au plus) ; arrêter ou supprimer ; inscrites au journal. L’appli les lit au lancement sans compte (API REST, au plus toutes les 6 h) et montre chacune une seule fois (« Lire »).
+- Demandes RGPD : Aide › Support › « Mon compte » propose « Une copie de mes données » ou « La suppression de mon compte » ; le gérant les filtre (« RGPD ») avec l’échéance légale d’un mois.
+- Étiquettes libres sur les clients (`clientTags`, fiche client), filtre par étiquette, recherche et export CSV.
+- Firestore : `announcements` (lecture publique), `clientTags`, champ `request` des messages, `features` de la fiche de compte. **Déployer `firestore.rules` avec cette version.** Nouveau fichier servi : `announcements.js` (dans `CORE`). Tests : `test-admin.mjs` (27), 1 test de règles de plus.
+
+## 10.58.0 · espace gérant : plus rapide, support en direct, réponses types — 2026-12-09
+
+- Plus rapide et moins de lectures Firestore : les données de l’espace gérant restent en mémoire pendant la session (30 min) ; rouvrir la page ou changer d’onglet ne relit que les fiches de compte revues depuis. Nouveau bouton « Actualiser » en haut pour tout relire.
+- Les conversations du support ne sont plus toutes lues au démarrage : « Voir la conversation » la charge à la demande (et automatiquement avant « Répondre dans l’appli »).
+- Plus de plafond caché : messages du support et journal se chargent par 100, avec « Charger les 100 plus anciens ».
+- Nouveaux messages et relances en temps réel (écoute des messages « Nouveau ») : la liste se met à jour, ou un avis « Afficher » apparaît si vous êtes en train d’écrire ; écoute coupée quand la page est cachée.
+- Support : pastille « Attend depuis 3 h / 2 j » (orange au-delà de 48 h), ordre « Plus longue attente » ou « Plus récents », vue « Par personne », délai moyen et médian de première réponse sur 30 jours (aussi en tuile du tableau de bord), encadré client à côté de chaque message (exploitation, forfait, dernière visite, parcelles, version, appareil, « Ouvrir la fiche »).
+- Réponses types (`adminTemplates`) : créées, modifiées et supprimées dans le support, insérées depuis le formulaire de réponse ; `{nom}` devient le prénom de l’utilisateur.
+- Firestore : `adminTemplates`, `firstRepliedAt` sur les messages (posé une fois, heure du serveur). **Déployer `firestore.rules` avec cette version.** Tests : `test-admin.mjs` (21), 1 test de règles de plus.
+
 ## 10.57.2 · espace gérant : conversation du support, actions sur les forfaits, modération, journal — 2026-12-09
 
 - Support en conversation : chaque réponse du gérant s’ajoute à un fil (`supportMessages/{id}/thread`), « Marquer Résolu » au choix ; l’utilisateur voit tout le fil dans « Mes messages » et peut « Répondre » (le message repasse « Nouveau », même délai anti-spam de 30 s que le forum) ; le gérant est notifié de la relance (Worker `/push/support` avec `entryId`, relance relue : écrite par l’auteur, de moins de 10 minutes, annoncée une fois). Les réponses uniques de la 10.57.0 apparaissent comme premier échange.

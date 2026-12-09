@@ -103,22 +103,28 @@ export const SUPPORT_TOPICS = Object.freeze([
   {id: 'compte', label: 'Mon compte'}, {id: 'abonnement', label: 'Mon abonnement'}, {id: 'autre', label: 'Autre chose'}
 ]);
 export const SUPPORT_LIMITS = Object.freeze({body: [10, 4000], email: [3, 120], device: 200, version: 40});
+// 10.58.1 : demandes RGPD (sujet « Mon compte ») ; le gérant les voit à part, avec l'échéance légale d'un mois.
+export const SUPPORT_REQUESTS = Object.freeze([
+  {id: '', label: 'Autre chose'}, {id: 'export', label: 'Une copie de mes données'}, {id: 'suppression', label: 'La suppression de mon compte'}
+]);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Contrôle du formulaire Support ; mêmes limites que firestore.rules (supportMessages). */
-export function validateSupport({topic, body, contactEmail} = {}) {
+export function validateSupport({topic, body, contactEmail, request = ''} = {}) {
   const errors = [];
   const b = String(body ?? '').replace(/\r\n?/g, '\n').trim(), mail = String(contactEmail ?? '').trim();
   if (!SUPPORT_TOPICS.some(t => t.id === topic)) errors.push('Choisissez le sujet du message.');
   if (b.length < SUPPORT_LIMITS.body[0]) errors.push('Décrivez votre demande en quelques mots (10 caractères au moins).');
   if (b.length > SUPPORT_LIMITS.body[1]) errors.push('Le message doit faire 4 000 caractères au plus.');
   if (mail && (!EMAIL.test(mail) || mail.length > SUPPORT_LIMITS.email[1])) errors.push('L’adresse de réponse semble incorrecte.');
-  return {ok: !errors.length, errors, value: {topic, body: b, contactEmail: mail}};
+  const req = topic === 'compte' && SUPPORT_REQUESTS.some(r => r.id && r.id === request) ? request : '';
+  return {ok: !errors.length, errors, value: {topic, body: b, contactEmail: mail, ...(req ? {request: req} : {})}};
 }
 
 /** Document Firestore d'un message au support ; now = horodatage serveur. */
-export function supportDoc({topic, body, contactEmail}, {uid, now, appVersion, device = ''}) {
+export function supportDoc({topic, body, contactEmail, request}, {uid, now, appVersion, device = ''}) {
   const doc = {uid, topic, body, appVersion: String(appVersion || '?').slice(0, SUPPORT_LIMITS.version), createdAt: now, status: 'nouveau'};
+  if (topic === 'compte' && (request === 'export' || request === 'suppression')) doc.request = request;
   if (contactEmail) doc.contactEmail = contactEmail;
   const d = String(device || '').slice(0, SUPPORT_LIMITS.device);
   if (d) doc.device = d;

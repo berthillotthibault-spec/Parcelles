@@ -1307,3 +1307,130 @@ test('gérant : corrige le forfait d’une exploitation (forme contrôlée), rie
   await assertSucceeds(deleteDoc(doc(as('boss'), 'forum', 'f1')), 'supprimer');
   await assertFails(updateDoc(doc(as('carol'), 'forum', 's1'), {status: 'fait'}), 'non-modérateur');
 });
+
+// --- 10.58.0 : première réponse datée une fois, réponses types, temps réel des nouveaux messages ---
+test('gérant 10.58.0 : firstRepliedAt posé une seule fois à l’heure du serveur ; réponses types réservées ; requête « nouveau »', async () => {
+  const {orderBy, limit, startAfter} = fs;
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'admins', 'boss'), {since: 1});
+    await setDoc(doc(db, 'supportMessages', 'msg9'), {uid: 'alice', topic: 'question', body: 'Comment importer mes parcelles ?', appVersion: '10.58.0', createdAt: Timestamp.now(), status: 'nouveau'});
+  });
+  const reply = extra => ({status: 'en-cours', reply: 'Je regarde.', repliedAt: serverTimestamp(), repliedBy: 'boss', ...extra});
+  await assertFails(updateDoc(doc(as('boss'), 'supportMessages', 'msg9'), reply({firstRepliedAt: Timestamp.fromMillis(1)})), 'date client');
+  await assertSucceeds(updateDoc(doc(as('boss'), 'supportMessages', 'msg9'), reply({firstRepliedAt: serverTimestamp()})));
+  await assertFails(updateDoc(doc(as('boss'), 'supportMessages', 'msg9'), reply({firstRepliedAt: serverTimestamp()})), 'jamais redatée');
+  await assertSucceeds(updateDoc(doc(as('boss'), 'supportMessages', 'msg9'), reply()), 'réponse suivante sans y toucher');
+  await assertSucceeds(getDocs(query(collection(as('boss'), 'supportMessages'), where('status', '==', 'nouveau'))));
+  await assertSucceeds(getDocs(query(collection(as('boss'), 'supportMessages'), orderBy('createdAt', 'desc'), startAfter(Timestamp.now()), limit(100))));
+  await assertFails(getDocs(query(collection(as('carol'), 'supportMessages'), where('status', '==', 'nouveau'))), 'autre compte');
+  const tpl = extra => ({title: 'Merci', body: 'Bonjour {nom}, merci.', updatedAt: serverTimestamp(), updatedBy: 'boss', ...extra});
+  await assertSucceeds(setDoc(doc(as('boss'), 'adminTemplates', 't1'), tpl()));
+  await assertFails(setDoc(doc(as('boss'), 'adminTemplates', 't2'), tpl({title: ''})), 'titre vide');
+  await assertFails(setDoc(doc(as('boss'), 'adminTemplates', 't2'), tpl({title: 'x'.repeat(81)})), 'titre trop long');
+  await assertFails(setDoc(doc(as('boss'), 'adminTemplates', 't2'), tpl({updatedBy: 'alice'})), 'auteur usurpé');
+  await assertFails(setDoc(doc(as('boss'), 'adminTemplates', 't2'), tpl({extra: 1})), 'champ en plus');
+  await assertFails(setDoc(doc(as('carol'), 'adminTemplates', 't2'), tpl({updatedBy: 'carol'})), 'pas gérant');
+  await assertFails(getDocs(collection(as('carol'), 'adminTemplates')), 'lecture réservée');
+  await assertSucceeds(getDocs(collection(as('boss'), 'adminTemplates')));
+  await assertSucceeds(deleteDoc(doc(as('boss'), 'adminTemplates', 't1')));
+});
+
+// --- 10.58.1 : annonces publiques, étiquettes, demande RGPD, fonctions utilisées dans la fiche de compte ---
+test('gérant 10.58.1 : annonces lues par tous, écrites par le gérant ; étiquettes réservées ; demande RGPD ; features', async () => {
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'admins', 'boss'), {since: 1}));
+  const now = Date.now();
+  const ann = extra => ({title: 'Maintenance', body: 'Coupure dimanche.', audience: 'all', level: 'info', startsAt: now, endsAt: now + 86400000,
+    createdAt: serverTimestamp(), createdBy: 'boss', ...extra});
+  await assertSucceeds(setDoc(doc(as('boss'), 'announcements', 'a1'), ann()));
+  await assertFails(setDoc(doc(as('carol'), 'announcements', 'a2'), ann({createdBy: 'carol'})), 'pas gérant');
+  await assertFails(setDoc(doc(as('boss'), 'announcements', 'a2'), ann({audience: 'vip'})), 'public inconnu');
+  await assertFails(setDoc(doc(as('boss'), 'announcements', 'a2'), ann({endsAt: now + 91 * 86400000})), 'plus de 90 jours');
+  await assertFails(setDoc(doc(as('boss'), 'announcements', 'a2'), ann({endsAt: now})), 'fin avant début');
+  await assertFails(setDoc(doc(as('boss'), 'announcements', 'a2'), ann({body: 'x'.repeat(601)})), 'texte trop long');
+  await assertFails(setDoc(doc(as('boss'), 'announcements', 'a2'), ann({createdAt: Timestamp.fromMillis(1)})), 'date client');
+  await assertSucceeds(getDocs(collection(env.unauthenticatedContext().firestore(), 'announcements')), 'lecture sans compte');
+  await assertSucceeds(updateDoc(doc(as('boss'), 'announcements', 'a1'), {stoppedAt: now}));
+  await assertFails(updateDoc(doc(as('carol'), 'announcements', 'a1'), {stoppedAt: now}), 'arrêt par un autre');
+  await assertSucceeds(deleteDoc(doc(as('boss'), 'announcements', 'a1')));
+  const tags = extra => ({tags: ['bêta'], updatedAt: serverTimestamp(), updatedBy: 'boss', ...extra});
+  await assertSucceeds(setDoc(doc(as('boss'), 'clientTags', 'local-alice'), tags()));
+  await assertFails(setDoc(doc(as('boss'), 'clientTags', 'w1'), tags({tags: Array.from({length: 11}, (_, i) => `t${i}`)})), '11 étiquettes');
+  await assertFails(setDoc(doc(as('boss'), 'clientTags', 'w1'), tags({tags: 'bêta'})), 'pas une liste');
+  await assertFails(setDoc(doc(as('carol'), 'clientTags', 'w1'), tags({updatedBy: 'carol'})), 'pas gérant');
+  await assertFails(getDocs(collection(as('carol'), 'clientTags')), 'lecture réservée');
+  const msg = extra => ({uid: 'dana', topic: 'compte', body: 'Merci de supprimer mon compte.', appVersion: '10.58.1', createdAt: serverTimestamp(), status: 'nouveau', ...extra});
+  const send = async data => { const db = as('dana'), b = writeBatch(db); b.set(doc(db, 'forumThrottle', 'dana'), {lastPostAt: serverTimestamp()}); b.set(doc(collection(db, 'supportMessages')), data); return b.commit(); };
+  await assertFails(send(msg({topic: 'question', request: 'suppression'})), 'RGPD hors « Mon compte »');
+  await assertFails(send(msg({request: 'tout'})), 'demande inconnue');
+  await assertSucceeds(send(msg({request: 'suppression'})));
+  const alice = () => as('alice', 'alice@ex.fr');
+  const profile = extra => ({email: 'alice@ex.fr', lastSeenAt: serverTimestamp(), appVersion: '2026.12.09-v10.58.1', ...extra});
+  await assertSucceeds(setDoc(doc(alice(), 'profiles', 'alice'), profile({features: {interventions: 3}}), {merge: true}));
+  await assertFails(setDoc(doc(alice(), 'profiles', 'alice'), profile({features: 'beaucoup'})), 'features : une carte');
+  await assertFails(setDoc(doc(alice(), 'profiles', 'alice'), profile({features: Object.fromEntries(Array.from({length: 31}, (_, i) => [`k${i}`, 1]))})), '31 clés');
+});
+
+// --- 10.58.2 : aide à distance avec accord (supportAccess), données lues et corrigées par le gérant pendant 24 h ---
+test('aide à distance : accord du propriétaire, 24 h au plus ; gérant lit et corrige les fiches, commande à l’heure du serveur ; rien après l’arrêt', async () => {
+  const WS = 'wsAide';
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'admins', 'boss'), {since: 1});
+    await setDoc(doc(db, 'workspaces', WS), {ownerUid: 'olga', name: 'Ferme Olga'});
+    await setDoc(doc(db, 'workspaces', WS, 'members', 'olga'), {role: 'owner'});
+    await setDoc(doc(db, 'workspaces', WS, 'members', 'ed'), {role: 'editor'});
+    await setDoc(doc(db, 'workspaces', WS, 'data', 'parcelles__p1'), {entityType: 'parcelles', entityId: 'p1', payload: {id: 'p1', name: 'Champ'}, version: 1, updatedAt: 1, modifiedBy: 'olga'});
+  });
+  const now = Date.now();
+  const grant = extra => ({uid: 'olga', workspaceId: WS, farmName: 'Ferme Olga', grantedAt: serverTimestamp(), expiresAt: now + 23 * 3600000, diagnostic: {build: 'x'}, copy: false, ...extra});
+  const entity = (by, extra = {}) => ({entityType: 'parcelles', entityId: 'p1', payload: {id: 'p1', name: 'Champ corrigé'}, payloadEncoding: 'nested-arrays-v1', version: 2, updatedAt: now,
+    deletedAt: null, modifiedBy: by, modifiedEmail: `${by}@ex.fr`, deviceId: 'support', build: 'b', schemaVersion: 18, action: 'support-edit', serverUpdatedAt: serverTimestamp(), ...extra});
+  await assertFails(getDoc(doc(as('boss'), 'workspaces', WS, 'data', 'parcelles__p1')), 'sans accord : jamais les données');
+  await assertFails(setDoc(doc(as('ed'), 'supportAccess', WS), grant({uid: 'ed'})), 'un collaborateur n’ouvre pas l’accès');
+  await assertFails(setDoc(doc(as('olga'), 'supportAccess', WS), grant({expiresAt: now + 30 * 3600000})), 'plus de 24 h');
+  await assertFails(setDoc(doc(as('olga'), 'supportAccess', WS), grant({copy: true})), 'pas de copie pour le cloud');
+  await assertFails(setDoc(doc(as('olga'), 'supportAccess', 'autreWs'), grant()), 'identifiant = exploitation');
+  await assertFails(setDoc(doc(as('olga'), 'supportAccess', WS), grant({command: {type: 'reload'}})), 'champ en plus');
+  await assertSucceeds(setDoc(doc(as('olga'), 'supportAccess', WS), grant()));
+  await assertSucceeds(getDoc(doc(as('boss'), 'workspaces', WS, 'data', 'parcelles__p1')), 'accord : lecture');
+  await assertSucceeds(getDocs(collection(as('boss'), 'workspaces', WS, 'data')), 'accord : liste');
+  await assertSucceeds(setDoc(doc(as('boss'), 'workspaces', WS, 'data', 'parcelles__p1'), entity('boss')), 'accord : correction');
+  await assertFails(setDoc(doc(as('boss'), 'workspaces', WS, 'data', 'parcelles__p1'), entity('olga')), 'auteur usurpé');
+  await assertFails(deleteDoc(doc(as('boss'), 'workspaces', WS, 'data', 'parcelles__p1')), 'jamais de suppression du document');
+  await assertFails(getDoc(doc(as('carol'), 'workspaces', WS, 'data', 'parcelles__p1')), 'autre compte');
+  const cmd = extra => ({command: {type: 'resync', at: serverTimestamp(), by: 'boss', ...extra}});
+  await assertSucceeds(updateDoc(doc(as('boss'), 'supportAccess', WS), cmd()));
+  await assertFails(updateDoc(doc(as('boss'), 'supportAccess', WS), cmd({type: 'wipe'})), 'commande inconnue');
+  await assertFails(updateDoc(doc(as('boss'), 'supportAccess', WS), {expiresAt: now + 48 * 3600000}), 'le gérant ne prolonge pas');
+  await assertFails(updateDoc(doc(as('carol'), 'supportAccess', WS), cmd({by: 'carol'})), 'pas gérant');
+  await assertSucceeds(updateDoc(doc(as('olga'), 'supportAccess', WS), {commandDoneAt: serverTimestamp(), diagnostic: {build: 'y'}}), 'l’appli répond');
+  await assertFails(updateDoc(doc(as('olga'), 'supportAccess', WS), {expiresAt: now + 48 * 3600000}), 'l’utilisateur ne prolonge pas non plus');
+  await assertSucceeds(deleteDoc(doc(as('olga'), 'supportAccess', WS)), 'arrêt par l’utilisateur');
+  await assertFails(getDoc(doc(as('boss'), 'workspaces', WS, 'data', 'parcelles__p1')), 'arrêté : plus d’accès');
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'supportAccess', WS), {uid: 'olga', workspaceId: WS, expiresAt: now - 1000}));
+  await assertFails(getDoc(doc(as('boss'), 'workspaces', WS, 'data', 'parcelles__p1')), 'échu : plus d’accès');
+  await assertSucceeds(deleteDoc(doc(as('boss'), 'supportAccess', WS)), 'le gérant peut l’arrêter');
+  const local = extra => ({uid: 'lou', workspaceId: null, farmName: '', grantedAt: serverTimestamp(), expiresAt: now + 3600000, diagnostic: {}, copy: true, ...extra});
+  await assertSucceeds(setDoc(doc(as('lou'), 'supportAccess', 'local-lou'), local()), 'exploitation locale');
+  await assertFails(setDoc(doc(as('lou'), 'supportAccess', 'local-olga'), local()), 'local d’un autre');
+});
+
+// --- 10.58.2 : copie des données d'une exploitation locale pour l'aide à distance ---
+storageTest('aide à distance : copie locale déposée par son titulaire, lue par le gérant seulement pendant l’accord', async () => {
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'admins', 'boss'), {since: 1}));
+  const copyRef = (storage, uid = 'lou', name = 'copie.json') => st.ref(storage, `supportCopies/${uid}/${name}`);
+  const json = new TextEncoder().encode('{"parcelles":[]}');
+  const lou = asStorage('lou', 'lou@ex.fr'), boss = asStorage('boss', 'boss@ex.fr');
+  await assertSucceeds(st.uploadBytes(copyRef(lou), json, {contentType: 'application/json'}));
+  await assertFails(st.uploadBytes(copyRef(lou, 'lou', 'autre.json'), json, {contentType: 'application/json'}), 'nom imposé');
+  await assertFails(st.uploadBytes(copyRef(lou, 'lou'), json, {contentType: 'text/html'}), 'JSON seulement');
+  await assertFails(st.uploadBytes(copyRef(asStorage('eve'), 'lou'), json, {contentType: 'application/json'}), 'copie d’un autre');
+  await assertFails(st.getDownloadURL(copyRef(boss)), 'sans accord');
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'supportAccess', 'local-lou'), {uid: 'lou', workspaceId: null, expiresAt: Date.now() + 3600000}));
+  await assertSucceeds(st.getDownloadURL(copyRef(boss)), 'accord en cours');
+  await assertFails(st.getDownloadURL(copyRef(asStorage('eve'))), 'autre compte');
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'supportAccess', 'local-lou'), {uid: 'lou', workspaceId: null, expiresAt: Date.now() - 1000}));
+  await assertFails(st.getDownloadURL(copyRef(boss)), 'accord échu');
+  await assertSucceeds(st.deleteObject(copyRef(boss)), 'le gérant efface la copie');
+});

@@ -7,7 +7,7 @@ import {loadSheet} from './lazy-styles.js';
 import {icon} from './ui.js';
 import {BUILD_ID} from './utils.js';
 import {art} from './help-art.js';
-import {HELP_CATEGORIES, GUIDES, searchHelp, guideById, SUPPORT_TOPICS, validateSupport, supportDoc, SUPPORT_STATUS} from './help-center.js';
+import {HELP_CATEGORIES, GUIDES, searchHelp, guideById, SUPPORT_TOPICS, SUPPORT_REQUESTS, validateSupport, supportDoc, SUPPORT_STATUS} from './help-center.js';
 import {cooldownLeft, relativeTime} from './forum.js';
 
 export function createHelpCenterUI({store, modal, toast, getSync, doc = globalThis.document} = {}) {
@@ -47,6 +47,8 @@ export function createHelpCenterUI({store, modal, toast, getSync, doc = globalTh
       else if (what === 'home') { view = {name: 'home', guide: '', query: ''}; const s = r.querySelector('[data-hc-search]'); if (s) s.value = ''; }
       else if (what === 'support') view = {name: 'support', guide: '', query: ''};
       else if (what === 'mine') view = {name: 'mine', guide: '', query: ''};
+      else if (what === 'remote') view = {name: 'remote', guide: '', query: ''};
+      else if (what === 'remote-grant' || what === 'remote-stop') { remoteAction(what, b); return; }
       else return;
       paint({focus: true});
     });
@@ -54,6 +56,13 @@ export function createHelpCenterUI({store, modal, toast, getSync, doc = globalTh
       const q = event.target.value;
       view = q.trim() ? {name: 'results', guide: '', query: q} : {name: 'home', guide: '', query: ''};
       paint();
+    });
+    // 10.58.1 : le choix de la demande RGPD n'apparaît que pour le sujet « Mon compte ».
+    r.addEventListener('change', event => {
+      const form = event.target.closest?.('[data-hc-form="support"]');
+      if (!form || event.target.name !== 'topic') return;
+      const box = form.querySelector('[data-hc-request]');
+      if (box) box.hidden = event.target.value !== 'compte';
     });
     r.addEventListener('submit', event => {
       if (event.target.matches?.('[data-hc-form="followup"]')) { event.preventDefault(); sendFollowUp(event.target); return; }
@@ -70,11 +79,13 @@ export function createHelpCenterUI({store, modal, toast, getSync, doc = globalTh
       : view.name === 'results' ? resultsHtml(searchHelp(view.query))
         : view.name === 'support' ? supportHtml()
           : view.name === 'mine' ? html`<p class="hc-empty" role="status">Chargement de vos messages…</p>`
+            : view.name === 'remote' ? html`<p class="hc-empty" role="status">Chargement…</p>`
             : homeHtml();
     el.innerHTML = String(content);
     // Capture absente (hors connexion avant la première ouverture) : la figure disparaît, l'infographie reste.
     el.querySelectorAll('img[data-hc-capture]').forEach(img => img.addEventListener('error', () => img.closest('figure')?.remove(), {once: true}));
     if (view.name === 'mine') paintMine(el);
+    if (view.name === 'remote') paintRemote(el);
     if (focus) { el.closest('.modal-body')?.scrollTo?.({top: 0}); el.querySelector('h3, h4, [data-hc-focus]')?.focus?.({preventScroll: true}); }
   }
 
@@ -137,11 +148,14 @@ export function createHelpCenterUI({store, modal, toast, getSync, doc = globalTh
     const email = user()?.email || '';
     return html`${head}<form class="hc-form" data-hc-form="support" novalidate>
       <fieldset class="hc-topics"><legend>C’est à propos de…</legend>${SUPPORT_TOPICS.map((t, i) => html`<label class="hc-topic"><input type="radio" name="topic" value="${t.id}"${i === 0 ? raw(' checked') : ''}><span>${t.label}</span></label>`)}</fieldset>
+      <fieldset class="hc-topics" data-hc-request hidden><legend>Votre demande porte sur…</legend>${SUPPORT_REQUESTS.map((r, i) => html`<label class="hc-topic"><input type="radio" name="request" value="${r.id}"${i === 0 ? raw(' checked') : ''}><span>${r.label}</span></label>`)}
+        <p class="hc-note">Une demande de copie ou de suppression est traitée sous un mois au plus. Pour une copie immédiate : Plus › Mes données › Exporter.</p></fieldset>
       <label>Votre message<textarea name="body" rows="6" maxlength="4000" required placeholder="Ce que vous faisiez, ce qui s’est passé, ce que vous attendiez."></textarea></label>
       <label>Adresse pour vous répondre <small>(facultatif)</small><input type="email" name="contactEmail" maxlength="120" autocomplete="email" value="${email}"></label>
       <p class="hc-note">Envoyé avec : la version de l’application (${BUILD_ID}) et le type d’appareil. Pas vos données d’exploitation.</p>
       <p class="form-error" hidden></p>
-      <div class="hc-actions"><button type="button" class="button secondary" data-hc="mine">Mes messages</button><button type="submit" class="button primary">Envoyer</button></div></form>`;
+      <div class="hc-actions"><button type="button" class="button secondary" data-hc="mine">Mes messages</button><button type="submit" class="button primary">Envoyer</button></div></form>
+      <p class="hc-note">Le support doit voir vos données pour vous dépanner ? <button type="button" class="text-button" data-hc="remote">Aide à distance</button></p>`;
   }
 
   const deviceLabel = () => {
@@ -214,6 +228,39 @@ export function createHelpCenterUI({store, modal, toast, getSync, doc = globalTh
     } catch (error) {
       show(String(error?.code || '').includes('permission-denied') ? 'Envoi refusé : patientez 30 s après un autre message, puis réessayez.' : error?.message || 'Envoi impossible.');
       if (button) button.disabled = false;
+    }
+  }
+
+  // 10.58.2 : aide à distance, avec votre accord, 24 h au plus (support-access-ui.js).
+  async function paintRemote(el) {
+    const head = html`<button type="button" class="hc-back" data-hc="support">‹ Écrire au support</button><h3 tabindex="-1">Aide à distance</h3>`;
+    const m = await import('./support-access-ui.js');
+    const {untilLabel} = await import('./support-access.js');
+    const check = m.eligibility(sync()), g = m.currentGrant();
+    const content = g ? html`${head}<div class="hc-empty"><p><strong>Le support a accès à vos données ${untilLabel(g.expiresAt)}.</strong></p>
+        <p>Il peut consulter et corriger les fiches de cette exploitation${g.copy ? ' (copie envoyée)' : ''}, et lancer une synchronisation ou un rechargement de l’appli. Chaque action est notée dans son journal.</p>
+        <div class="hc-actions"><button type="button" class="button primary" data-hc="remote-stop">Arrêter l’accès maintenant</button></div></div>`
+      : !check.ok ? html`${head}<div class="hc-empty"><p>${check.reason}</p></div>`
+        : html`${head}<div class="hc-empty"><p>Pour vous dépanner, l’équipe peut avoir besoin de voir vos données. Avec votre accord, et pendant <strong>24 heures au plus</strong>, elle pourra :</p>
+          <ul><li>consulter les fiches de cette exploitation et corriger une erreur (chaque correction arrive par la synchronisation habituelle) ;</li>
+            <li>lancer une synchronisation, renvoyer le diagnostic de l’appli, la recharger ou nettoyer son cache.</li></ul>
+          <p>Vous pouvez arrêter l’accès à tout moment ici ; il s’arrête seul au bout de 24 heures. Le diagnostic envoyé contient la version, l’appareil, l’espace utilisé et les dernières erreurs, pas vos données.</p>
+          ${check.cloud ? '' : html`<label class="hc-check"><input type="checkbox" name="copy" checked> Envoyer une copie de mes données (cette exploitation est seulement sur cet appareil : sans copie, l’équipe ne voit que le diagnostic)</label>`}
+          <p class="form-error" hidden></p>
+          <div class="hc-actions"><button type="button" class="button primary" data-hc="remote-grant">Laisser le support m’aider pendant 24 h</button></div></div>`;
+    el.innerHTML = String(content);
+    el.querySelector('h3')?.focus?.({preventScroll: true});
+  }
+  async function remoteAction(what, button) {
+    const el = panel(), m = await import('./support-access-ui.js'), err = el?.querySelector('.form-error');
+    button.disabled = true;
+    try {
+      if (what === 'remote-stop') await m.stop({sync: sync(), toast});
+      else { await m.grant({sync: sync(), state: () => store.state || store.snapshot(), store, toast, copy: Boolean(el?.querySelector('[name="copy"]')?.checked)}); toast('Accès ouvert au support pour 24 heures.', 'success'); }
+      paint({focus: true});
+    } catch (error) {
+      if (err) { err.textContent = String(error?.code || '').includes('permission-denied') ? 'Accès refusé : réessayez après la mise à jour de l’appli.' : error?.message || 'Opération impossible.'; err.hidden = false; }
+      button.disabled = false;
     }
   }
 

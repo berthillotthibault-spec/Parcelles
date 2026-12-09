@@ -9,7 +9,15 @@ import {TRIAL_MONTHS} from './pricing.js';
 import {SUPPORT_TOPICS} from './help-center.js';
 import {STATE_LABELS, SUPPORT_LABELS, buildClients, summarize, monthlyRevenue, filterClients, buildContacts, filterContacts,
   buildMessages, supportCounts, validateReply, toCsv, dateFr, demoData, profilesByUid, accountStats, isInactive,
-  availableActions, applySubscriptionAction, logEntry, describeChange, threadFor, searchMessages, SUB_ACTIONS} from './admin-stats.js';
+  availableActions, applySubscriptionAction, logEntry, describeChange, threadFor, searchMessages, SUB_ACTIONS,
+  waitingSince, isLate, waitLabel, sortMessages, responseStats, groupByAuthor, clientCardFor, validateTemplate, fillTemplate,
+  plain, serializeCache, restoreCache, mergeById,
+  versionLabel, versionStats, retentionCohorts, churnByMonth, featureUsage, payingInactive, RGPD_LABELS, rgpdRequests, normalizeTags, tagCounts} from './admin-stats.js';
+import {BUILD_ID} from './utils.js';
+import {FEATURE_TYPES} from './account-presence.js';
+import {AUDIENCES, LEVELS, ANNOUNCE_LIMITS, validateAnnouncement, announcementState} from './announcements.js';
+import {COMMANDS, COPY_PATH, grantActive, untilLabel} from './support-access.js';
+import {APP_VERSION} from './utils.js';
 import {PLANS} from './pricing.js';
 import {SUGGESTION_STATUSES} from './forum.js';
 
@@ -18,10 +26,17 @@ const main = document.getElementById('main');
 const tabsNav = document.getElementById('tabs');
 const who = document.getElementById('who');
 const DEMO = location.hash === '#demo';
-const TABS = ['dashboard', 'clients', 'contacts', 'support', 'moderation', 'journal'];
-const view = {tab: TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dashboard', clientQuery: '', clientState: 'all', contactQuery: '', contactOwners: false, supportFilter: 'nouveau', supportQuery: ''};
-let data = {workspaces: [], members: [], messages: [], profiles: [], threads: [], notes: [], log: [], reports: [], suggestions: [], reported: new Map()};
-let threads = new Map(), noteText = new Map();
+const TABS = ['dashboard', 'activity', 'clients', 'contacts', 'support', 'announcements', 'moderation', 'journal'];
+const view = {tab: TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dashboard', clientQuery: '', clientState: 'all', clientTag: '', contactQuery: '', contactOwners: false,
+  supportFilter: 'nouveau', supportQuery: '', supportOrder: 'waiting', supportGroup: false};
+const emptyData = () => ({workspaces: [], members: [], messages: [], profiles: [], threads: [], threadsLoaded: [], notes: [], log: [], reports: [], suggestions: [],
+  reported: new Map(), templates: [], tags: [], announcements: [], grants: [], cursors: {messages: null, log: null}, profilesAt: 0});
+let data = emptyData();
+let threads = new Map(), noteText = new Map(), profileMap = new Map();
+// 10.58.0 : pages de 100 (« Charger plus »), cache de session, nouveaux messages en temps réel.
+const PAGE = 100;
+const CACHE_KEY = 'parcelles.admin.cache';
+let cacheLoadedAt = 0, liveUnsub = null;
 let rows = [], contacts = [], messages = [], accounts = {total: 0, withoutCloud: 0, activeMonth: 0, withProfile: 0};
 let fb = null, auth = null, db = null, me = null;
 
@@ -114,46 +129,152 @@ async function signInGoogle() {
 }
 
 // ——— Données ———
-async function loadData() {
-  if (DEMO) { data = demoData(); data.reported = new Map(data.reported); return; }
+const docs = snap => snap.docs.map(d => ({id: d.id, ...plain(d.data())}));
+const optional = (label, query) => query.get().catch(error => { console.warn(`[Parcelles] ${label}`, error); return {docs: []}; });
+const stamp = time => fb.firestore.Timestamp.fromMillis(time);
+
+/**
+ * Lecture des données. 10.58.0 : servies depuis le cache de session (30 min) sauf « Actualiser » ; dans ce cas seules les
+ * fiches de compte revues depuis sont relues. Messages et journal par pages de 100, conversations lues à l'ouverture.
+ */
+async function loadData({force = false} = {}) {
+  if (DEMO) {
+    data = {...emptyData(), ...demoData()};
+    data.reported = new Map(data.reported);
+    data.threadsLoaded = data.messages.map(m => m.id);
+    cacheLoadedAt = Date.now();
+    return;
+  }
+  const cached = force ? null : restoreCache(sessionStorage.getItem(CACHE_KEY));
+  if (cached) {
+    data = {...emptyData(), ...cached.data};
+    cacheLoadedAt = cached.loadedAt;
+    const since = data.profilesAt || cacheLoadedAt, now = Date.now();
+    const fresh = await optional('fiches de compte récentes', db.collection('profiles').where('lastSeenAt', '>', stamp(since)));
+    data.profiles = mergeById(data.profiles, fresh.docs.map(d => ({uid: d.id, ...plain(d.data())})));
+    data.profilesAt = now;
+    saveCache();
+    return;
+  }
+  const loadedAt = Date.now();
   const [ws, mem, sup, prof] = await Promise.all([
     db.collection('workspaces').get(),
     db.collectionGroup('members').get(),
-    db.collection('supportMessages').orderBy('createdAt', 'desc').limit(500).get(),
+    db.collection('supportMessages').orderBy('createdAt', 'desc').limit(PAGE).get(),
     // Fiches de compte (10.57.1) : sans elles, la page marche encore (dernières visites et forfaits locaux inconnus).
     db.collection('profiles').get().catch(error => { console.warn('[Parcelles] fiches de compte', error); return null; })
   ]);
-  // 10.57.2 : conversations, notes, journal et modération ; chacun facultatif (règles d'avant : section vide).
-  const optional = (label, query) => query.get().catch(error => { console.warn(`[Parcelles] ${label}`, error); return {docs: []}; });
-  const [thr, nts, log, rep, sug] = await Promise.all([
-    optional('conversations', db.collectionGroup('thread')),
+  // 10.57.2 : notes, journal et modération ; 10.58.0 : réponses types. Chacun facultatif (règles d'avant : section vide).
+  const [nts, log, rep, sug, tpl, tags, ann, grants] = await Promise.all([
     optional('notes', db.collection('supportNotes')),
-    optional('journal', db.collection('adminLog').orderBy('at', 'desc').limit(300)),
+    optional('journal', db.collection('adminLog').orderBy('at', 'desc').limit(PAGE)),
     optional('signalements', db.collection('forumReports')),
-    optional('suggestions', db.collection('forum').where('category', '==', 'suggestions'))
+    optional('suggestions', db.collection('forum').where('category', '==', 'suggestions')),
+    optional('réponses types', db.collection('adminTemplates')),
+    optional('étiquettes', db.collection('clientTags')),
+    optional('annonces', db.collection('announcements').orderBy('startsAt', 'desc').limit(50)),
+    optional('aide à distance', db.collection('supportAccess'))
   ]);
-  const reports = rep.docs.map(d => ({id: d.id, ...d.data()}));
+  const reports = docs(rep);
   const reported = new Map(await Promise.all([...new Set(reports.map(r => r.path))].map(async path => {
-    try { const d = await db.doc(path).get(); return [path, d.exists ? {id: d.id, ...d.data()} : null]; } catch { return [path, null]; }
+    try { const d = await db.doc(path).get(); return [path, d.exists ? {id: d.id, ...plain(d.data())} : null]; } catch { return [path, null]; }
   })));
+  const page = docs(sup), logs = docs(log);
   data = {
-    workspaces: ws.docs.map(d => ({id: d.id, ...d.data()})),
-    members: mem.docs.filter(d => d.ref.parent.parent?.parent?.id === 'workspaces').map(d => ({workspaceId: d.ref.parent.parent.id, uid: d.id, ...d.data()})),
-    messages: sup.docs.map(d => ({id: d.id, ...d.data()})),
-    profiles: prof ? prof.docs.map(d => ({uid: d.id, ...d.data()})) : [],
-    threads: thr.docs.filter(d => d.ref.parent.parent?.parent?.id === 'supportMessages').map(d => ({id: d.id, messageId: d.ref.parent.parent.id, ...d.data()})),
-    notes: nts.docs.map(d => ({id: d.id, ...d.data()})),
-    log: log.docs.map(d => ({id: d.id, ...d.data(), at: d.data().at?.toMillis?.() || 0})),
+    ...emptyData(),
+    workspaces: docs(ws),
+    members: mem.docs.filter(d => d.ref.parent.parent?.parent?.id === 'workspaces').map(d => ({workspaceId: d.ref.parent.parent.id, uid: d.id, ...plain(d.data())})),
+    messages: page,
+    profiles: prof ? prof.docs.map(d => ({uid: d.id, ...plain(d.data())})) : [],
+    notes: docs(nts),
+    log: logs.map(e => ({...e, at: e.at || 0})),
     reports, reported,
-    suggestions: sug.docs.map(d => ({id: d.id, ...d.data()}))
+    suggestions: docs(sug),
+    templates: docs(tpl).sort((a, b) => String(a.title).localeCompare(String(b.title), 'fr')),
+    tags: docs(tags), announcements: docs(ann), grants: docs(grants),
+    cursors: {messages: page.length === PAGE ? ms(page.at(-1).createdAt) : null, log: logs.length === PAGE ? logs.at(-1).at : null},
+    profilesAt: loadedAt
   };
+  cacheLoadedAt = loadedAt;
+  saveCache();
+}
+
+function saveCache() {
+  if (DEMO) return;
+  try { sessionStorage.setItem(CACHE_KEY, serializeCache(data, cacheLoadedAt)); } catch { /* quota : la page marche sans cache */ }
+}
+
+/** « Charger plus » : page suivante des messages du support ou du journal. */
+async function loadMore(kind) {
+  const after = data.cursors[kind];
+  if (DEMO || after == null) return;
+  const query = kind === 'messages'
+    ? db.collection('supportMessages').orderBy('createdAt', 'desc').startAfter(stamp(after)).limit(PAGE)
+    : db.collection('adminLog').orderBy('at', 'desc').startAfter(stamp(after)).limit(PAGE);
+  const list = docs(await query.get());
+  if (kind === 'messages') {
+    data.messages = mergeById(data.messages, list, 'id');
+    data.cursors.messages = list.length === PAGE ? ms(list.at(-1).createdAt) : null;
+  } else {
+    data.log = mergeById(data.log, list.map(e => ({...e, at: e.at || 0})), 'id').sort((a, b) => b.at - a.at);
+    data.cursors.log = list.length === PAGE ? list.at(-1).at : null;
+  }
+  saveCache(); compute(); render();
+}
+
+/** Conversation d'un message, lue quand on la déplie (10.58.0) au lieu de toutes au démarrage. */
+const threadLoaded = m => !m.reply && !m.followUpAt || data.threadsLoaded.includes(m.id);
+async function loadThread(id) {
+  if (DEMO || data.threadsLoaded.includes(id)) return;
+  const snap = await db.collection('supportMessages').doc(id).collection('thread').orderBy('createdAt', 'asc').get();
+  data.threads = [...data.threads.filter(e => e.messageId !== id), ...snap.docs.map(d => ({id: d.id, messageId: id, ...plain(d.data())}))];
+  data.threadsLoaded = [...data.threadsLoaded, id];
+  saveCache(); compute();
+}
+
+/** Nouveaux messages et relances en temps réel (statut « nouveau »), arrêté quand la page est cachée. */
+function watchNew() {
+  if (DEMO || liveUnsub || !db || document.hidden) return;
+  let first = true;
+  liveUnsub = db.collection('supportMessages').where('status', '==', 'nouveau').onSnapshot(snap => {
+    let fresh = 0;
+    for (const change of snap.docChanges()) {
+      if (change.type === 'removed') continue; // sorti de « nouveau » (traité) : notre copie a déjà le bon statut
+      const m = {id: change.doc.id, ...plain(change.doc.data())};
+      const i = data.messages.findIndex(x => x.id === m.id);
+      if (i < 0) { data.messages.push(m); if (!first) fresh++; continue; }
+      if (!first && ms(m.followUpAt) > ms(data.messages[i].followUpAt)) { fresh++; data.threadsLoaded = data.threadsLoaded.filter(x => x !== m.id); }
+      data.messages[i] = {...data.messages[i], ...m};
+    }
+    first = false;
+    compute(); saveCache();
+    if (!fresh) return;
+    const busy = main.querySelector('.reply-form:not([hidden]), dialog[open]') || main.contains(document.activeElement) && document.activeElement.matches('input, textarea, select');
+    if (!busy && view.tab === 'support') render();
+    notice(fresh > 1 ? `${fresh} nouveaux messages au support.` : 'Nouveau message au support.', busy || view.tab !== 'support' ? {label: 'Afficher', run: () => { view.tab = 'support'; view.supportFilter = 'nouveau'; render(); }} : null);
+  }, error => { console.warn('[Parcelles] temps réel du support', error); liveUnsub = null; });
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { liveUnsub?.(); liveUnsub = null; } else if (me) watchNew();
+});
+
+/** Avis discret en bas de l'écran (role=status), avec une action facultative. */
+function notice(text, action = null) {
+  let box = document.getElementById('notice');
+  if (!box) { box = Object.assign(document.createElement('div'), {id: 'notice', className: 'notice'}); box.setAttribute('role', 'status'); document.body.append(box); }
+  box.innerHTML = String(html`<span>${text}</span>${action ? html`<button type="button" class="link">${action.label}</button>` : ''}`);
+  if (action) box.querySelector('button').onclick = () => { box.hidden = true; action.run(); };
+  box.hidden = false;
+  clearTimeout(notice.timer);
+  notice.timer = setTimeout(() => { box.hidden = true; }, 8000);
 }
 
 function compute() {
-  const prof = profilesByUid(data.profiles);
-  rows = buildClients(data.workspaces, data.members, {profiles: prof});
-  contacts = buildContacts(rows, data.messages, prof);
-  accounts = accountStats(data.members, prof);
+  profileMap = profilesByUid(data.profiles);
+  const tagMap = new Map(data.tags.map(t => [t.id, t.tags || []]));
+  rows = buildClients(data.workspaces, data.members, {profiles: profileMap}).map(r => ({...r, tags: tagMap.get(r.id) || []}));
+  contacts = buildContacts(rows, data.messages, profileMap);
+  accounts = accountStats(data.members, profileMap);
   threads = new Map();
   for (const e of data.threads) { if (!threads.has(e.messageId)) threads.set(e.messageId, []); threads.get(e.messageId).push(e); }
   noteText = new Map(data.notes.map(n => [n.id, n.note]));
@@ -163,19 +284,21 @@ function compute() {
   const counts = supportCounts(messages), badge = document.getElementById('support-count');
   badge.hidden = !counts.nouveau;
   badge.textContent = String(counts.nouveau);
+  saveCache(); // chaque modification du gérant reste dans le cache de session
 }
 
-async function refresh() {
+async function refresh({force = false} = {}) {
   paint(html`<p class="muted">Chargement des données…</p>`);
-  try { await loadData(); } catch (error) {
+  try { await loadData({force}); } catch (error) {
     const denied = String(error?.code || '').includes('permission-denied');
     paint(html`<section class="card"><h1>Données indisponibles</h1><p class="error">${denied
-      ? 'Lecture refusée : les règles Firestore de la 10.57 sont-elles déployées ?' : error?.message || 'Erreur inconnue.'}</p>
+      ? 'Lecture refusée : les règles Firestore de la 10.58 sont-elles déployées ?' : error?.message || 'Erreur inconnue.'}</p>
       <button type="button" class="secondary" data-act="refresh">Réessayer</button></section>`);
     return;
   }
   compute();
   render();
+  watchNew();
 }
 
 // ——— Écrans ———
@@ -184,14 +307,14 @@ function render() {
     if (b.dataset.tab === view.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   }
   const banner = DEMO ? html`<p class="note demo">Démonstration : données fictives, rien n’est lu ni écrit dans Firebase. <a href="./admin.html">Quitter</a></p>` : '';
-  const body = {dashboard: renderDashboard, clients: renderClients, contacts: renderContacts, support: renderSupport, moderation: renderModeration, journal: renderJournal}[view.tab]();
+  const body = {dashboard: renderDashboard, activity: renderActivity, announcements: renderAnnouncements, clients: renderClients, contacts: renderContacts, support: renderSupport, moderation: renderModeration, journal: renderJournal}[view.tab]();
   paint(html`${banner}${body}`);
   if (view.tab === 'dashboard') bindChart();
   if (view.tab === 'support' && !DEMO) paintNotify();
 }
 
 function renderDashboard() {
-  const s = summarize(rows);
+  const s = summarize(rows), support = responseStats(messages);
   const months = monthlyRevenue(rows.map(r => r.subscription).filter(Boolean));
   const max = Math.max(1, ...months.map(m => m.amount));
   const tile = (label, value, hint = '') => html`<div class="tile"><span>${label}</span><strong>${value}</strong>${hint ? html`<small>${hint}</small>` : ''}</div>`;
@@ -204,6 +327,7 @@ function renderDashboard() {
       ${tile('Essais en cours', String(s.trial), s.pipeline ? `${money(s.pipeline)} par mois s’ils continuent` : 'aucun')}
       ${tile('Exploitations', String(s.total), `${s.local ? `${s.local} locale${s.local > 1 ? 's' : ''} · ` : ''}${s.none} sans forfait · ${s.canceled + s.ended} résiliation${s.canceled + s.ended > 1 ? 's' : ''}`)}
       ${tile('Comptes', String(accounts.total), `${accounts.activeMonth} venu${accounts.activeMonth > 1 ? 's' : ''} ce mois-ci · ${accounts.withoutCloud} sans exploitation cloud`)}
+      ${tile('Support', support.waiting ? `${support.waiting} en attente` : 'À jour', `première réponse en ${support.average == null ? '—' : waitLabel(support.average)} en moyenne (30 j)`)}
     </div>
     <div class="grid2">
       <section class="card" aria-labelledby="chart-title">
@@ -229,12 +353,26 @@ function renderDashboard() {
     <div class="grid2 even">
       ${trialTable('Essais qui se terminent dans les 30 jours', s.trialsEndingSoon)}
       ${trialTable('Essais sans visite depuis 7 jours', s.inactiveTrials, 'Fiche de compte requise : visites connues depuis la 10.57.1.')}
+    </div>
+    <div class="grid2 even">
+      ${trialTable('Abonnés payants sans visite depuis 14 jours', payingInactive(rows), 'Risque de départ : un mot de votre part peut suffire.', 'Abonné depuis')}
+      ${rgpdCard()}
     </div>`;
 }
 
-function trialTable(title, list, hint = '') {
+/** Demandes RGPD en cours, avec l'échéance légale (tableau de bord). */
+function rgpdCard() {
+  const open = rgpdRequests(messages).filter(m => !m.done);
+  return html`<section class="card"><h2>Demandes RGPD en cours</h2>
+    ${open.length ? html`<ul class="log-list">${open.map(m => html`<li><strong>${RGPD_LABELS[m.request]}</strong> · ${m.authorName || m.authorEmail || 'Compte'}
+      <small class="${m.daysLeft <= 7 ? 'late-text' : ''}">À traiter avant le ${dateFr(m.deadline)} (${m.daysLeft >= 0 ? `dans ${m.daysLeft} j` : `en retard de ${-m.daysLeft} j`}) · <button type="button" class="link" data-goto-rgpd>Voir</button></small></li>`)}</ul>`
+      : html`<p class="muted">Aucune. Les utilisateurs les envoient depuis Aide › Support › « Mon compte ».</p>`}
+  </section>`;
+}
+
+function trialTable(title, list, hint = '', dateLabel = 'Fin de l’essai') {
   return html`<section class="card"><h2>${title}</h2>
-    ${list.length ? html`<div class="table-wrap"><table><thead><tr><th>Exploitation</th><th>Fin de l’essai</th><th>Dernière visite</th></tr></thead><tbody>
+    ${list.length ? html`<div class="table-wrap"><table><thead><tr><th>Exploitation</th><th>${dateLabel}</th><th>Dernière visite</th></tr></thead><tbody>
       ${list.map(r => html`<tr data-open="${r.id}" tabindex="0"><td>${r.name}<small>${r.ownerName || r.ownerEmail} · ${r.planName}</small></td><td>${dateFr(r.trialEndsAt)}</td><td>${ago(r.lastSeenAt)}</td></tr>`)}
     </tbody></table></div>` : html`<p class="muted">Aucun.${hint ? ` ${hint}` : ''}</p>`}
   </section>`;
@@ -258,17 +396,120 @@ function bindChart() {
   chart.addEventListener('focusout', () => { tip.hidden = true; });
 }
 
+// ——— 10.58.1 : activité (versions, fidélité, résiliations, fonctions utilisées) ———
+const pct = v => v == null ? '—' : `${String(v).replace('.', ',')} %`;
+function renderActivity() {
+  const v = versionStats(profileMap, {current: BUILD_ID});
+  const ret = retentionCohorts(profileMap);
+  const churn = churnByMonth(rows);
+  const feats = featureUsage(profileMap, FEATURE_TYPES);
+  const known = feats[0]?.known || 0, maxShare = Math.max(1, ...feats.map(f => f.share));
+  return html`<h1>Activité</h1>
+    <p class="note">Tiré des fiches de compte (une par compte connecté, mise à jour au plus toutes les 6 h) : aucune donnée agricole, seulement des nombres.</p>
+    <div class="grid2 even">
+      <section class="card"><h2>Versions installées</h2>
+        <p class="muted">Version publiée : <strong>${v.current}</strong> · ${v.upToDate} compte${v.upToDate > 1 ? 's' : ''} à jour sur ${v.total}.</p>
+        ${v.versions.length ? html`<div class="table-wrap"><table><thead><tr><th>Version</th><th class="num">Comptes</th><th class="num">Venus en 30 j</th></tr></thead><tbody>
+          ${v.versions.map(x => html`<tr${raw(x.version === v.current ? ' class="current"' : '')}><td>${x.version}${x.version === v.current ? html` <span class="pill active">publiée</span>` : ''}</td><td class="num">${x.count}</td><td class="num">${x.recent}</td></tr>`)}
+        </tbody></table></div>` : html`<p class="muted">Aucune fiche de compte.</p>`}
+      </section>
+      <section class="card"><h2>Pas à jour, mais actifs (30 j)</h2>
+        ${v.outdated.length ? html`<div class="table-wrap"><table><thead><tr><th>Compte</th><th>Version</th><th>Dernière visite</th></tr></thead><tbody>
+          ${v.outdated.slice(0, 50).map(p => html`<tr><td>${p.displayName || p.email || p.uid}<small>${p.email || ''}</small></td><td>${versionLabel(p.appVersion)}</td><td>${ago(ms(p.lastSeenAt))}</td></tr>`)}
+        </tbody></table></div><p class="muted">Leur appli se met à jour à la prochaine ouverture en ligne ; sinon, Plus › Mes données › Diagnostic › « Mise à jour ».</p>`
+          : html`<p class="muted">Tous les comptes venus ce mois-ci ont la version publiée.</p>`}
+      </section>
+    </div>
+    <section class="card"><h2>Fidélité par mois d’inscription</h2>
+      <div class="table-wrap"><table><thead><tr><th>Inscrits en</th><th class="num">Comptes</th>${ret.marks.map(d => html`<th class="num">Revenus après ${d} j</th>`)}</tr></thead><tbody>
+        ${ret.cohorts.map(c => html`<tr><td>${c.label}</td><td class="num">${c.count}</td>${c.rates.map(r => html`<td class="num">${c.count ? pct(r) : '—'}</td>`)}</tr>`)}
+      </tbody></table></div>
+      <p class="muted">Approché : seule la dernière visite est connue. « Revenus après 30 j » = dernière visite au moins 30 jours après l’inscription, parmi les comptes inscrits depuis plus de 30 jours.</p>
+    </section>
+    <div class="grid2 even">
+      <section class="card"><h2>Résiliations par mois</h2>
+        <div class="table-wrap"><table><thead><tr><th>Mois</th><th class="num">Forfaits en cours</th><th class="num">Résiliés</th><th class="num">Taux</th></tr></thead><tbody>
+          ${churn.map(c => html`<tr><td>${c.label}</td><td class="num">${c.running}</td><td class="num">${c.canceled}</td><td class="num">${pct(c.rate)}</td></tr>`)}
+        </tbody></table></div>
+        <p class="muted">Forfaits déclarés : seule la résiliation pendant l’essai existe pour l’instant.</p>
+      </section>
+      <section class="card"><h2>Fonctions utilisées</h2>
+        ${known ? html`<p class="muted">Part des ${known} comptes à fiche récente (10.58.1 et plus) qui ont au moins une fiche du type.</p>
+          <ul class="bars">${feats.map(f => html`<li><span>${f.label}</span><span class="bar-track"><i style="width:${Math.round(f.share / maxShare * 100)}%"></i></span><strong>${f.share} %</strong></li>`)}</ul>`
+          : html`<p class="muted">Pas encore de données : les fiches de compte les envoient à partir de la 10.58.1.</p>`}
+      </section>
+    </div>`;
+}
+
+// ——— 10.58.1 : annonces dans l'appli ———
+const ANNOUNCE_STATES = {live: ['En ligne', 'active'], scheduled: ['Programmée', 'trial'], ended: ['Terminée', ''], stopped: ['Arrêtée', 'canceled']};
+const audienceLabel = id => AUDIENCES.find(a => a.id === id)?.label || id;
+const localInput = time => { const d = new Date(time - new Date(time).getTimezoneOffset() * 60000); return d.toISOString().slice(0, 16); };
+function renderAnnouncements() {
+  const list = [...data.announcements].sort((a, b) => Number(b.startsAt) - Number(a.startsAt));
+  return html`<h1>Annonces</h1>
+    <p class="note">Une annonce s’affiche une seule fois dans l’appli (bandeau « Lire »), au lancement suivant, pour le public choisi, y compris sans compte. Elle est relue au plus toutes les 6 heures : comptez ce délai.</p>
+    <section class="card"><h2>Nouvelle annonce</h2>
+      <form class="announce-form">
+        <label>Titre <input type="text" name="title" maxlength="${ANNOUNCE_LIMITS.title}" required></label>
+        <label>Texte <textarea name="body" maxlength="${ANNOUNCE_LIMITS.body}" required></textarea></label>
+        <div class="plan-form">
+          <label>Public <select name="audience">${AUDIENCES.map(a => html`<option value="${a.id}">${a.label}</option>`)}</select></label>
+          <label>Niveau <select name="level">${LEVELS.map(l => html`<option value="${l.id}">${l.label}</option>`)}</select></label>
+          <label>Début <input type="datetime-local" name="start" value="${localInput(Date.now())}"></label>
+          <label>Durée (jours) <input type="number" name="days" min="1" max="${ANNOUNCE_LIMITS.days}" value="7"></label>
+        </div>
+        <p class="error" data-announce-error></p>
+        <div class="msg-actions"><button type="submit" class="primary">Publier l’annonce</button></div>
+      </form>
+    </section>
+    ${list.length ? html`<div class="msgs">${list.map(a => {
+      const st = announcementState(a), [label, cls] = ANNOUNCE_STATES[st];
+      return html`<article class="msg" data-announcement="${a.id}"><div class="msg-main">
+        <div class="msg-head"><strong>${a.title}</strong><span class="pill ${cls}">${label}</span>${a.level === 'important' ? html`<span class="pill late">Important</span>` : ''}</div>
+        <p class="msg-body">${a.body}</p>
+        <p class="msg-meta">${audienceLabel(a.audience)} · du ${when(Number(a.startsAt))} au ${when(Number(a.endsAt))}${a.stoppedAt ? ` · arrêtée le ${when(a.stoppedAt)}` : ''}</p>
+        <div class="msg-actions">${st === 'live' || st === 'scheduled' ? html`<button type="button" class="secondary" data-act="stop-announcement">Arrêter</button>` : ''}
+          <button type="button" class="link" data-act="delete-announcement">Supprimer</button></div>
+      </div></article>`;
+    })}</div>` : html`<p class="card empty">Aucune annonce pour l’instant.</p>`}`;
+}
+
+/** Annonce publiée, arrêtée ou supprimée : document et journal dans le même lot. */
+async function announcementAction(kind, payload) {
+  const ref = DEMO ? null : kind === 'create' ? db.collection('announcements').doc() : db.collection('announcements').doc(payload.id);
+  const id = ref?.id || payload.id || `local${Date.now()}`;
+  const current = data.announcements.find(a => a.id === id);
+  const label = payload.title || current?.title || '';
+  const entry = logEntry(`announce-${kind}`, `announcements/${id}`, label, kind === 'create' ? `${audienceLabel(payload.audience)} · ${dateFr(payload.startsAt)} → ${dateFr(payload.endsAt)}` : '');
+  const stoppedAt = Date.now();
+  if (!DEMO) {
+    const batch = db.batch();
+    if (kind === 'create') batch.set(ref, {...payload, createdAt: serverTime(), createdBy: myUid()});
+    if (kind === 'stop') batch.update(ref, {stoppedAt});
+    if (kind === 'delete') batch.delete(ref);
+    batch.set(db.collection('adminLog').doc(), {...entry, at: serverTime(), by: myUid()});
+    await batch.commit();
+  }
+  if (kind === 'create') data.announcements.unshift({id, ...payload, createdAt: Date.now(), createdBy: myUid()});
+  if (kind === 'stop') Object.assign(current, {stoppedAt});
+  if (kind === 'delete') data.announcements = data.announcements.filter(a => a.id !== id);
+  data.log.unshift({...entry, at: Date.now(), by: myUid()});
+  compute(); render();
+}
+
 const CLIENT_FILTERS = [['all', 'Toutes'], ['active', 'Abonnés'], ['trial', 'Essai'], ['canceled', 'Essai résilié'], ['ended', 'Résiliés'], ['none', 'Sans forfait'], ['inactive', 'Inactives 14 j'], ['local', 'Locales']];
 const clientCount = id => filterClients(rows, {state: id}).length;
 
 function renderClients() {
-  const list = filterClients(rows, {query: view.clientQuery, state: view.clientState});
+  const list = filterClients(rows, {query: view.clientQuery, state: view.clientState, tag: view.clientTag});
   return html`<h1>Clients <span class="muted">(${rows.length})</span></h1>
     <div class="tools"><input type="search" id="client-q" placeholder="Rechercher une exploitation, un nom, une adresse" value="${view.clientQuery}" aria-label="Rechercher">
       <button type="button" class="secondary" data-act="csv-clients">Exporter (CSV)</button></div>
     <div class="chips" role="group" aria-label="Filtrer par état">${CLIENT_FILTERS.map(([id, label]) => html`<button type="button" data-client-state="${id}" aria-pressed="${view.clientState === id}">${label} · ${clientCount(id)}</button>`)}</div>
+    ${tagCounts(rows).length ? html`<div class="chips" role="group" aria-label="Filtrer par étiquette">${tagCounts(rows).map(t => html`<button type="button" class="tag" data-client-tag="${t.tag}" aria-pressed="${view.clientTag === t.tag}"># ${t.tag} · ${t.count}</button>`)}</div>` : ''}
     ${list.length ? html`<div class="table-wrap"><table><thead><tr><th>Exploitation</th><th>Propriétaire</th><th class="num">Utilisateurs</th><th class="num">Surface</th><th>Forfait</th><th>État</th><th>Fin d’essai</th><th class="num">Mensuel</th><th>Dernière visite</th></tr></thead><tbody>
-      ${list.map(r => html`<tr data-open="${r.id}" tabindex="0"><td><strong>${r.name}</strong>${r.local ? html`<small>sur l’appareil, sans cloud</small>` : ''}</td><td>${r.ownerName || '—'}<small>${r.ownerEmail}</small></td>
+      ${list.map(r => html`<tr data-open="${r.id}" tabindex="0"><td><strong>${r.name}</strong>${grantFor(r.id) ? html` <span class="pill active">Aide ouverte</span>` : ''}${r.local ? html`<small>sur l’appareil, sans cloud</small>` : ''}${r.tags.length ? html`<small>${r.tags.map(t => `#${t}`).join(' ')}</small>` : ''}</td><td>${r.ownerName || '—'}<small>${r.ownerEmail}</small></td>
         <td class="num">${r.memberCount}${r.overLimit ? html` <span class="pill canceled" title="Au-delà du forfait">!</span>` : ''}</td>
         <td class="num">${surface(r.usage)}${r.usage ? html`<small>${r.usage.parcels} parcelle${r.usage.parcels > 1 ? 's' : ''}</small>` : ''}</td>
         <td>${r.planName ? html`${r.planName}<small>${r.cycle === 'annual' ? 'annuel' : 'mensuel'}</small>` : '—'}</td><td>${pill(r.state)}</td>
@@ -284,7 +525,8 @@ function openClient(id) {
   dlg.innerHTML = String(html`<div class="dlg"><div class="dlg-head"><div><h2>${r.name}</h2>${pill(r.state)}</div>
       <button type="button" class="secondary" data-act="close-dialog" aria-label="Fermer">Fermer</button></div>
     <dl>
-      <dt>Propriétaire</dt><dd>${r.ownerName || '—'}${r.ownerEmail ? html` · <a href="mailto:${r.ownerEmail}">${r.ownerEmail}</a>` : ''}</dd>
+      <dt>Propriétaire</dt><dd>${r.ownerName || '—'}${r.ownerEmail ? html` · <a href="mailto:${r.ownerEmail}">${r.ownerEmail}</a>` : ''}${r.ownerUid ? html` · <button type="button" class="link" data-open-account="${r.ownerUid}">Fiche compte</button>` : ''}</dd>
+      ${grantFor(r.id) ? html`<dt>Aide à distance</dt><dd><span class="pill active">Ouverte ${untilLabel(grantFor(r.id).expiresAt)}</span> <button type="button" class="link" data-open-account="${grantFor(r.id).uid}">Ouvrir</button></dd>` : ''}
       <dt>Forfait</dt><dd>${r.planName ? `${r.planName}, ${r.cycle === 'annual' ? 'annuel' : 'mensuel'} · ${money(r.perMonth)} par mois` : 'Aucun'}</dd>
       ${r.startedAt ? html`<dt>Début de l’essai</dt><dd>${dateFr(r.startedAt)}</dd><dt>Fin de l’essai</dt><dd>${dateFr(r.trialEndsAt)}</dd><dt>Engagement jusqu’au</dt><dd>${dateFr(r.commitmentEndsAt)}</dd>` : ''}
       ${r.canceledAt ? html`<dt>Résilié le</dt><dd>${dateFr(r.canceledAt)}</dd>` : ''}
@@ -299,6 +541,9 @@ function openClient(id) {
       ${r.members.map(m => html`<tr><td>${m.name || '—'}</td><td>${m.email ? html`<a href="mailto:${m.email}">${m.email}</a>` : '—'}</td><td>${roleLabel(m.role)}</td></tr>`)}
     </tbody></table></div>
     ${sameOwner.length ? html`<p class="muted">Autres exploitations du même propriétaire : ${sameOwner.map(x => x.name).join(', ')}.</p>` : ''}
+    <form class="tags-form" data-row="${r.id}"><label>Étiquettes <small class="muted">(séparées par des virgules, visibles de vous seul)</small>
+      <input type="text" name="tags" value="${r.tags.join(', ')}" placeholder="prospect chaud, bêta-testeur" maxlength="300"></label>
+      <button type="submit" class="secondary">Enregistrer</button><p class="error" id="tags-error"></p></form>
     ${clientActions(r)}
   </div>`);
   if (!dlg.open) dlg.showModal();
@@ -340,33 +585,78 @@ function renderContacts() {
     <p class="muted">Les adresses servent au suivi des comptes et du support, jamais à de la prospection sans accord (RGPD).</p>`;
 }
 
-const SUPPORT_FILTERS = [['nouveau', 'Nouveaux'], ['en-cours', 'En cours'], ['resolu', 'Résolus'], ['all', 'Tous']];
+const SUPPORT_FILTERS = [['nouveau', 'Nouveaux'], ['en-cours', 'En cours'], ['resolu', 'Résolus'], ['all', 'Tous'], ['rgpd', 'RGPD']];
+const supportMatch = (m, id) => id === 'all' || (id === 'rgpd' ? Boolean(RGPD_LABELS[m.request]) : m.status === id);
+
+const SUPPORT_ORDERS = [['waiting', 'Plus longue attente'], ['recent', 'Plus récents']];
+const duration = value => value == null ? '—' : waitLabel(value);
 
 function renderSupport() {
   const counts = supportCounts(messages);
   const found = searchMessages(messages, view.supportQuery, {threads, notes: noteText});
-  const list = found.filter(m => view.supportFilter === 'all' || m.status === view.supportFilter);
+  const list = sortMessages(found.filter(m => supportMatch(m, view.supportFilter)), view.supportOrder);
+  const stats = responseStats(messages);
+  const more = data.cursors.messages != null;
   return html`<h1>Messages du support</h1>
     <div class="notify card"><div><strong>Notifications</strong><p class="muted" id="notify-state">${DEMO ? 'Indisponibles en démonstration.' : 'Vérification…'}</p></div>
       ${DEMO ? '' : html`<button type="button" class="secondary" data-act="notify" id="notify-btn" hidden>Me prévenir des nouveaux messages</button>`}</div>
-    <div class="tools"><input type="search" id="support-q" placeholder="Rechercher dans les messages, les réponses et les notes" value="${view.supportQuery}" aria-label="Rechercher dans le support"></div>
-    <div class="chips" role="group" aria-label="Filtrer par statut">${SUPPORT_FILTERS.map(([id, label]) => html`<button type="button" data-support-filter="${id}" aria-pressed="${view.supportFilter === id}">${label} · ${view.supportQuery ? found.filter(m => id === 'all' || m.status === id).length : counts[id]}</button>`)}</div>
-    ${list.length ? html`<div class="msgs">${list.map(renderMessage)}</div>` : html`<p class="card empty">Aucun message ici.</p>`}`;
+    <p class="muted support-stats">Première réponse (30 derniers jours) : <strong>${duration(stats.average)}</strong> en moyenne, ${duration(stats.median)} en médiane
+      · ${stats.waiting} en attente${stats.waiting ? html`, le plus ancien depuis <strong>${waitLabel(stats.oldest)}</strong>` : ''}${DEMO ? '' : html` · nouveaux messages affichés en direct`}.</p>
+    <div class="tools"><input type="search" id="support-q" placeholder="Rechercher dans les messages, réponses, notes et conversations ouvertes" value="${view.supportQuery}" aria-label="Rechercher dans le support"></div>
+    <div class="tools">
+      <div class="chips" role="group" aria-label="Filtrer par statut">${SUPPORT_FILTERS.map(([id, label]) => html`<button type="button" data-support-filter="${id}" aria-pressed="${view.supportFilter === id}">${label} · ${view.supportQuery || id === 'rgpd' ? found.filter(m => supportMatch(m, id)).length : counts[id]}</button>`)}</div>
+      <div class="chips" role="group" aria-label="Ordre">${SUPPORT_ORDERS.map(([id, label]) => html`<button type="button" data-support-order="${id}" aria-pressed="${view.supportOrder === id}">${label}</button>`)}
+        <button type="button" data-act="support-group" aria-pressed="${view.supportGroup}">Par personne</button></div>
+    </div>
+    ${renderTemplates()}
+    ${!list.length ? html`<p class="card empty">Aucun message ici.</p>`
+      : view.supportGroup ? html`<div class="msgs">${groupByAuthor(list).map(g => html`<section class="group"><h2>${g.name || g.email || 'Compte sans nom'} <span class="muted">· ${g.messages.length} message${g.messages.length > 1 ? 's' : ''}${g.waiting ? ` · attend depuis ${waitLabel(Date.now() - g.waiting)}` : ''}</span></h2>
+          <div class="msgs">${g.messages.map(renderMessage)}</div></section>`)}</div>`
+      : html`<div class="msgs">${list.map(renderMessage)}</div>`}
+    ${more ? html`<p class="more"><button type="button" class="secondary" data-act="more" data-kind="messages">Charger les ${PAGE} messages plus anciens</button>
+      <span class="muted">Les compteurs portent sur les messages chargés ; tous les nouveaux le sont toujours.</span></p>` : ''}`;
 }
 
 const when = time => time ? new Date(time).toLocaleString('fr-FR', {dateStyle: 'medium', timeStyle: 'short'}) : '';
 
+/** Demande RGPD : nature et échéance légale (un mois). */
+function rgpdPill(m) {
+  if (!RGPD_LABELS[m.request]) return '';
+  const r = rgpdRequests([m])[0];
+  return html`<span class="pill ${r.done ? '' : r.daysLeft <= 7 ? 'late' : 'trial'}">RGPD · ${RGPD_LABELS[m.request]}${r.done ? '' : ` · avant le ${dateFr(r.deadline)}`}</span>`;
+}
+
+/** Encadré client à côté du message : forfait, dernière visite, surface, version, appareil (10.58.0). */
+function clientCard(m) {
+  const c = clientCardFor(m, rows, profileMap);
+  if (!c) return '';
+  const f = c.main;
+  return html`<aside class="client-card" aria-label="Client">
+    ${f ? html`<p><strong>${f.name}</strong> ${pill(f.state)}</p><p class="muted">${f.planName || 'Sans forfait'}${c.farms.length > 1 ? ` · ${c.farms.length} exploitations` : ''}</p>` : html`<p class="muted">Aucune exploitation connue.</p>`}
+    <dl><dt>Visite</dt><dd>${ago(c.lastSeenAt)}</dd><dt>Parcelles</dt><dd>${c.usage ? `${c.usage.parcels} · ${surface(c.usage)}` : '—'}</dd>
+      <dt>Version</dt><dd>${versionLabel(c.appVersion)}</dd>${c.device ? html`<dt>Appareil</dt><dd>${c.device}</dd>` : ''}</dl>
+    <p class="msg-actions">${f ? html`<button type="button" class="link" data-open-client="${f.id}">Exploitation</button>` : ''}<button type="button" class="link" data-open-account="${c.uid}">Compte</button></p>
+    ${activeGrants().some(g => g.uid === c.uid) ? html`<span class="pill active">Aide à distance ouverte</span>` : ''}
+  </aside>`;
+}
+
 function renderMessage(m) {
   const subject = encodeURIComponent(`Parcelles : votre message (${topicLabel(m.topic).toLowerCase()})`);
   const quote = encodeURIComponent(`\n\n—\nVotre message du ${dateFr(m.createdAt)} :\n${m.body}`);
-  const thread = threadFor(m, threads.get(m.id) || []);
+  const loaded = threadLoaded(m);
+  const thread = loaded ? threadFor(m, threads.get(m.id) || []) : [];
   const note = noteText.get(m.id) || '';
+  const since = waitingSince(m);
   return html`<article class="msg" data-msg="${m.id}">
+    <div class="msg-main">
     <div class="msg-head"><strong>${topicLabel(m.topic)}</strong><span class="pill ${m.status}">${SUPPORT_LABELS[m.status] || m.status}</span>
+      ${since ? html`<span class="pill ${isLate(m) ? 'late' : 'wait'}">Attend depuis ${waitLabel(Date.now() - since)}</span>` : ''}
+      ${rgpdPill(m)}
       <span class="muted">${when(m.createdAt || Date.now())}</span>${thread.length ? html`<span class="muted">· ${thread.length} échange${thread.length > 1 ? 's' : ''}</span>` : ''}</div>
     <p class="msg-body">${m.body}</p>
     <p class="msg-meta">${m.authorName || 'Compte'}${m.authorEmail ? ` · ${m.authorEmail}` : ''}${m.contactEmail && m.contactEmail !== m.authorEmail ? ` · répondre à ${m.contactEmail}` : ''} · version ${m.appVersion || '?'}${m.device ? ` · ${m.device}` : ''}</p>
     ${thread.length ? html`<ol class="thread">${thread.map(e => html`<li class="${e.by === 'admin' ? 'from-admin' : 'from-user'}"><p class="msg-meta">${e.by === 'admin' ? 'Vous' : m.authorName || 'L’utilisateur'} · ${when(e.createdAt)}</p><p class="msg-body">${e.body}</p></li>`)}</ol>` : ''}
+    ${loaded ? '' : html`<p><button type="button" class="link" data-act="load-thread">Voir la conversation${m.followUpAt && ms(m.followUpAt) > ms(m.repliedAt) ? ' (relance de l’utilisateur)' : ''}</button></p>`}
     ${note ? html`<p class="note-internal"><strong>Note interne :</strong> ${note}</p>` : ''}
     <div class="msg-actions">
       <div class="seg" role="group" aria-label="Statut">${Object.entries(SUPPORT_LABELS).map(([id, label]) => html`<button type="button" data-status="${id}" aria-pressed="${m.status === id}">${label}</button>`)}</div>
@@ -375,6 +665,7 @@ function renderMessage(m) {
       <button type="button" class="secondary" data-act="toggle-form" data-form="note">${note ? 'Modifier la note' : 'Note interne'}</button>
     </div>
     <form class="reply-form" data-kind="reply" hidden>
+      ${data.templates.length ? html`<label class="template-pick">Réponse type <select data-template aria-label="Insérer une réponse type"><option value="">Choisir…</option>${data.templates.map(t => html`<option value="${t.id}">${t.title}</option>`)}</select></label>` : ''}
       <label class="sr" for="reply-${m.id}">Réponse</label>
       <textarea id="reply-${m.id}" name="body" maxlength="4000" placeholder="La réponse s’ajoute à la conversation dans « Mes messages » de l’appli ; l’utilisateur peut vous répondre."></textarea>
       <label class="check-line"><input type="checkbox" name="resolve" checked> Marquer « Résolu »</label>
@@ -387,7 +678,24 @@ function renderMessage(m) {
       <p class="error" data-reply-error></p>
       <div class="msg-actions"><button type="submit" class="secondary">Enregistrer la note</button></div>
     </form>
+    </div>
+    ${clientCard(m)}
   </article>`;
+}
+
+/** Réponses types (10.58.0) : liste, ajout, modification, suppression ; {nom} = prénom de l'auteur. */
+function renderTemplates() {
+  return html`<details class="card templates"${raw(view.templatesOpen ? ' open' : '')}><summary>Réponses types (${data.templates.length})</summary>
+    <p class="muted">Insérées depuis le formulaire de réponse. Écrivez <code>{nom}</code> pour le prénom de l’utilisateur.</p>
+    ${data.templates.length ? html`<ul class="template-list">${data.templates.map(t => html`<li data-template-id="${t.id}"><div><strong>${t.title}</strong><small>${t.body}</small></div>
+      <span class="msg-actions"><button type="button" class="link" data-act="edit-template">Modifier</button><button type="button" class="link" data-act="delete-template">Supprimer</button></span></li>`)}</ul>` : ''}
+    <form class="template-form" data-id="">
+      <label>Titre <input type="text" name="title" maxlength="80" autocomplete="off"></label>
+      <label>Texte <textarea name="body" maxlength="4000"></textarea></label>
+      <p class="error" data-template-error></p>
+      <div class="msg-actions"><button type="submit" class="secondary">Enregistrer la réponse type</button><button type="reset" class="link">Vider</button></div>
+    </form>
+  </details>`;
 }
 
 // ——— Modération (10.57.2) ———
@@ -420,13 +728,288 @@ function renderModeration() {
     </section>`;
 }
 
-const LOG_LABELS = {...SUB_ACTIONS, 'forum-hide': 'Forum : visibilité', 'forum-delete': 'Forum : message supprimé', 'forum-dismiss': 'Signalement classé', 'forum-status': 'Suggestion : statut'};
+const LOG_LABELS = {...SUB_ACTIONS, 'account-delete': 'Compte supprimé', 'account-disable': 'Compte suspendu', 'account-enable': 'Compte réactivé',
+  'account-signout': 'Déconnecté partout', 'account-reset': 'Lien de mot de passe envoyé', 'remote-open': 'Aide à distance : lecture', 'remote-edit': 'Aide à distance : correction',
+  'remote-command': 'Aide à distance : commande', 'remote-end': 'Aide à distance : arrêtée', 'announce-create': 'Annonce publiée', 'announce-stop': 'Annonce arrêtée', 'announce-delete': 'Annonce supprimée', 'forum-hide': 'Forum : visibilité', 'forum-delete': 'Forum : message supprimé', 'forum-dismiss': 'Signalement classé', 'forum-status': 'Suggestion : statut'};
 function renderJournal() {
   return html`<h1>Journal du gérant</h1>
-    <p class="muted">Actions sur les forfaits et modération, les plus récentes d’abord (300 au plus). Le journal ne peut être ni modifié ni effacé.</p>
+    <p class="muted">Actions sur les forfaits et modération, les plus récentes d’abord. Le journal ne peut être ni modifié ni effacé.</p>
     ${data.log.length ? html`<div class="table-wrap"><table><thead><tr><th>Date</th><th>Action</th><th>Sur</th><th>Détail</th></tr></thead><tbody>
       ${data.log.map(e => html`<tr><td>${when(e.at)}</td><td>${LOG_LABELS[e.action] || e.action}</td><td>${e.label || e.target}</td><td>${e.detail}</td></tr>`)}
-    </tbody></table></div>` : html`<p class="card empty">Aucune action pour l’instant.</p>`}`;
+    </tbody></table></div>` : html`<p class="card empty">Aucune action pour l’instant.</p>`}
+    ${data.cursors.log != null ? html`<p class="more"><button type="button" class="secondary" data-act="more" data-kind="log">Charger les ${PAGE} actions plus anciennes</button></p>` : ''}`;
+}
+
+// ——— 10.58.2 : fiche compte, aide à distance (avec accord), contrôle du compte ———
+const dialogEl = id => document.getElementById(id) || document.body.appendChild(Object.assign(document.createElement('dialog'), {id}));
+const activeGrants = () => data.grants.filter(g => grantActive(g));
+const grantFor = rowId => activeGrants().find(g => g.id === rowId) || null;
+const accountState = new Map(); // uid → aperçu du Worker (état du compte, ce que la suppression effacerait)
+const DIAG_LABELS = {build: 'Version', device: 'Appareil', screen: 'Écran', installed: 'Installée', online: 'En ligne', storageMb: 'Espace utilisé (Mo)',
+  quotaMb: 'Espace permis (Mo)', persisted: 'Stockage protégé', serviceWorker: 'Service worker', pendingSync: 'Envois en attente', conflicts: 'Conflits', at: 'Relevé le'};
+const yes = v => v === true ? 'oui' : v === false ? 'non' : v;
+
+function diagnosticHtml(d = {}) {
+  const rowsOut = Object.entries(DIAG_LABELS).filter(([k]) => d[k] !== undefined && d[k] !== null && d[k] !== '')
+    .map(([k, label]) => html`<dt>${label}</dt><dd>${k === 'at' ? when(d.at) : k === 'build' ? versionLabel(d.build) : String(yes(d[k]))}</dd>`);
+  return html`<dl class="diag">${rowsOut}</dl>${(d.errors || []).length ? html`<p class="muted">Dernières erreurs :</p><ul class="log-list">${d.errors.map(e => html`<li>${e.message}<small>${when(e.at)}</small></li>`)}</ul>` : ''}`;
+}
+
+function grantHtml(g) {
+  const last = g.command ? `Dernière commande : ${COMMANDS[g.command.type] || g.command.type}, ${ms(g.commandDoneAt) >= ms(g.command.at) ? 'exécutée' : 'en attente de l’appli'}.` : '';
+  return html`<article class="grant" data-grant="${g.id}">
+    <p><strong>${g.farmName || 'Exploitation'}</strong> <span class="pill active">Aide ouverte ${untilLabel(g.expiresAt)}</span>${g.workspaceId ? '' : html` <span class="pill">${g.copy ? 'locale, copie envoyée' : 'locale, sans copie'}</span>`}</p>
+    ${diagnosticHtml(g.diagnostic)}
+    ${last ? html`<p class="muted">${last}</p>` : ''}
+    <div class="msg-actions">
+      ${g.workspaceId || g.copy ? html`<button type="button" class="primary" data-open-data="${g.id}">Ouvrir les données</button>` : ''}
+      ${Object.entries(COMMANDS).map(([type, label]) => html`<button type="button" class="secondary" data-command="${type}">${label}</button>`)}
+      <button type="button" class="link" data-act="end-grant">Arrêter l’accès</button>
+    </div>
+    <p class="error" data-grant-error></p>
+  </article>`;
+}
+
+/** Fiche compte (uid) : identité, exploitations, aide à distance, contrôle du compte, historique. */
+function openAccount(uid) {
+  const dlg = dialogEl('account-dialog');
+  const prof = profileMap.get(uid), contact = contacts.find(c => c.uids.includes(uid));
+  const farms = rows.filter(r => r.members.some(m => m.uid === uid));
+  const email = prof?.email || contact?.email || '', name = prof?.displayName || contact?.name || email || 'Compte sans nom';
+  const grants = activeGrants().filter(g => g.uid === uid), state = accountState.get(uid);
+  const history = data.log.filter(e => e.target === `users/${uid}` || grants.some(g => e.target.startsWith(`supportAccess/${g.id}`)));
+  dlg.innerHTML = String(html`<div class="dlg" data-account="${uid}"><div class="dlg-head"><div><h2>${name}</h2>${state?.disabled ? html`<span class="pill canceled">Suspendu</span>` : ''}</div>
+      <button type="button" class="secondary" data-act="close-dialog" aria-label="Fermer">Fermer</button></div>
+    <dl><dt>Adresse</dt><dd>${email ? html`<a href="mailto:${email}">${email}</a>` : '—'}</dd>
+      <dt>Inscrit le</dt><dd>${dateFr(ms(prof?.createdAt)) || '—'}</dd><dt>Dernière visite</dt><dd>${ago(ms(prof?.lastSeenAt))}</dd>
+      <dt>Version</dt><dd>${prof?.appVersion ? versionLabel(prof.appVersion) : '—'}</dd><dt>Identifiant</dt><dd><code>${uid}</code></dd></dl>
+    <h2>Exploitations</h2>
+    ${farms.length ? html`<ul class="log-list">${farms.map(r => html`<li><button type="button" class="link" data-open-client="${r.id}">${r.name}</button> · ${roleLabel(r.members.find(m => m.uid === uid)?.role)} ${pill(r.state)}</li>`)}</ul>` : html`<p class="muted">Aucune.</p>`}
+    <section class="actions-box"><h2>Aide à distance</h2>
+      ${grants.length ? grants.map(grantHtml) : html`<p class="muted">Aucun accès ouvert. L’utilisateur peut l’ouvrir pour 24 h depuis Aide › Support › « Aide à distance » (propriétaire de l’exploitation).</p>`}
+    </section>
+    <section class="actions-box"><h2>Contrôle du compte</h2>
+      <p class="muted" id="account-state">${DEMO ? 'Démonstration : aucune action n’est envoyée.' : state ? accountSummary(state) : 'Lecture de l’état du compte…'}</p>
+      <div class="msg-actions">
+        ${email ? html`<button type="button" class="secondary" data-account-act="reset">Envoyer un lien de mot de passe</button>` : ''}
+        <button type="button" class="secondary" data-account-act="signout">Déconnecter partout</button>
+        <button type="button" class="secondary" data-account-act="disable">${state?.disabled ? 'Réactiver le compte' : 'Suspendre le compte'}</button>
+        <button type="button" class="danger" data-account-act="delete">Supprimer le compte…</button>
+      </div>
+      <form class="delete-form" hidden>
+        <p class="error">Suppression définitive : exploitations possédées (et l’accès de leurs autres membres), appartenances, messages du support, sujets du forum, fichiers, clés d’accès et compte de connexion. Rien ne pourra être récupéré.</p>
+        <label>Pour confirmer, saisissez l’adresse du compte${email ? '' : ' (ou son identifiant)'} <input type="text" name="confirm" autocomplete="off" spellcheck="false"></label>
+        <label class="check-line"><input type="checkbox" name="told"> L’utilisateur l’a demandé ou en a été prévenu</label>
+        <div class="msg-actions"><button type="submit" class="danger">Supprimer définitivement</button></div>
+      </form>
+      <p class="error" id="account-error"></p><p class="ok" id="account-ok"></p>
+    </section>
+    ${history.length ? html`<h2>Historique</h2><ul class="log-list">${history.map(e => html`<li><strong>${LOG_LABELS[e.action] || e.action}</strong> · ${when(e.at)}<small>${e.detail}</small></li>`)}</ul>` : ''}
+  </div>`);
+  if (!dlg.open) dlg.showModal();
+  if (!DEMO && !state) workerCall('/admin/account/preview', {uid}).then(out => {
+    accountState.set(uid, out);
+    if (dlg.open && dlg.querySelector(`[data-account="${uid}"]`)) openAccount(uid);
+  }).catch(e => { const el = document.getElementById('account-state'); if (el) el.textContent = `État du compte indisponible : ${e.message}`; });
+}
+
+function accountSummary(st) {
+  if (!st.exists) return 'Compte de connexion déjà supprimé.';
+  const owned = st.owned.map(w => `${w.name || w.id}${w.others ? ` (${w.others} autre${w.others > 1 ? 's' : ''} membre${w.others > 1 ? 's' : ''})` : ''}`).join(', ');
+  return [`Compte ${st.disabled ? 'suspendu' : 'actif'}`, owned ? `propriétaire de : ${owned}` : 'aucune exploitation possédée',
+    st.memberOf.length ? `membre de : ${st.memberOf.map(w => w.name || w.id).join(', ')}` : '', `${st.messages} message${st.messages > 1 ? 's' : ''} au support`,
+    `${st.passkeys} clé${st.passkeys > 1 ? 's' : ''} d’accès`].filter(Boolean).join(' · ') + '.';
+}
+
+async function accountAction(uid, kind, button) {
+  const out = document.getElementById('account-error'), ok = document.getElementById('account-ok');
+  out.textContent = ''; ok.textContent = '';
+  const st = accountState.get(uid), email = profileMap.get(uid)?.email || contacts.find(c => c.uids.includes(uid))?.email || '';
+  const ask = {reset: `Envoyer à ${email} un lien pour choisir un nouveau mot de passe ?`,
+    signout: 'Déconnecter ce compte sur tous ses appareils ? Ses sessions ouvertes s’arrêtent au plus tard dans l’heure ; il devra se reconnecter.',
+    disable: st?.disabled ? 'Réactiver ce compte ?' : 'Suspendre ce compte ? Il ne pourra plus se connecter ni synchroniser jusqu’à sa réactivation. Ses données restent intactes.'}[kind];
+  if (ask && !confirm(ask)) return;
+  if (DEMO) { ok.textContent = 'Démonstration : rien n’a été envoyé.'; return; }
+  if (button) button.disabled = true;
+  try {
+    if (kind === 'reset') {
+      await auth.sendPasswordResetEmail(email);
+      await db.collection('adminLog').add({...logEntry('account-reset', `users/${uid}`, email, ''), at: serverTime(), by: myUid()});
+      ok.textContent = 'Lien envoyé.';
+    }
+    if (kind === 'signout') { await workerCall('/admin/account/signout', {uid}); ok.textContent = 'Sessions révoquées.'; }
+    if (kind === 'disable') { const r = await workerCall('/admin/account/disable', {uid, disabled: !st?.disabled}); accountState.set(uid, {...st, disabled: r.disabled}); ok.textContent = r.disabled ? 'Compte suspendu.' : 'Compte réactivé.'; }
+    data.log.unshift({...logEntry(`account-${kind === 'disable' ? (accountState.get(uid)?.disabled ? 'disable' : 'enable') : kind}`, `users/${uid}`, email, ''), at: Date.now(), by: myUid()});
+    if (kind === 'disable') openAccount(uid);
+  } catch (e) { out.textContent = e?.message || 'Action impossible.'; }
+  finally { if (button) button.disabled = false; }
+}
+
+async function deleteAccount(uid, form) {
+  const out = document.getElementById('account-error'), ok = document.getElementById('account-ok');
+  if (!form.told.checked) { out.textContent = 'Cochez la case : l’utilisateur doit l’avoir demandé ou en être prévenu.'; return; }
+  if (!confirm('Dernière confirmation : supprimer définitivement ce compte et ses données ?')) return;
+  if (DEMO) { ok.textContent = 'Démonstration : rien n’a été supprimé.'; return; }
+  const button = form.querySelector('button[type=submit]');
+  button.disabled = true;
+  try {
+    const r = await workerCall('/admin/account/delete', {uid, confirmEmail: form.confirm.value});
+    ok.textContent = `Compte supprimé : ${r.workspaces} exploitation(s), ${r.documents} document(s), ${r.files} fichier(s).${r.notes?.length ? ` À faire : ${r.notes.join(' ; ')}.` : ''}`;
+    accountState.delete(uid);
+    setTimeout(() => { document.getElementById('account-dialog')?.close(); refresh({force: true}); }, 2500);
+  } catch (e) { out.textContent = e?.message || 'Suppression impossible.'; button.disabled = false; }
+}
+
+/** Commande envoyée à l'appli de l'utilisateur pendant l'aide à distance (commande et journal dans le même lot). */
+async function sendCommand(grantId, type) {
+  const g = data.grants.find(x => x.id === grantId);
+  if (!DEMO) {
+    const batch = db.batch();
+    batch.update(db.collection('supportAccess').doc(grantId), {command: {type, at: serverTime(), by: myUid()}});
+    batch.set(db.collection('adminLog').doc(), {...logEntry('remote-command', `supportAccess/${grantId}`, g.farmName, COMMANDS[type]), at: serverTime(), by: myUid()});
+    await batch.commit();
+  }
+  g.command = {type, at: Date.now(), by: myUid()};
+  data.log.unshift({...logEntry('remote-command', `supportAccess/${grantId}`, g.farmName, COMMANDS[type]), at: Date.now(), by: myUid()});
+  compute();
+  watchGrant(grantId);
+}
+/** Pendant qu'une commande attend : l'accord est suivi en direct (réponse de l'appli, diagnostic rafraîchi, arrêt). */
+const grantWatchers = new Map();
+function watchGrant(grantId) {
+  if (DEMO || grantWatchers.has(grantId)) return;
+  grantWatchers.set(grantId, db.collection('supportAccess').doc(grantId).onSnapshot(snap => {
+    const i = data.grants.findIndex(x => x.id === grantId);
+    if (!snap.exists) { if (i >= 0) data.grants.splice(i, 1); grantWatchers.get(grantId)?.(); grantWatchers.delete(grantId); }
+    else if (i >= 0) data.grants[i] = {id: grantId, ...plain(snap.data())}; else data.grants.push({id: grantId, ...plain(snap.data())});
+    compute();
+    const dlg = document.getElementById('account-dialog'), uid = dlg?.open && dlg.querySelector('[data-account]')?.dataset.account;
+    if (uid && !dlg.querySelector('.delete-form:not([hidden])')) openAccount(uid);
+  }, () => grantWatchers.delete(grantId)));
+}
+async function endGrant(grantId) {
+  const g = data.grants.find(x => x.id === grantId);
+  if (!DEMO) {
+    const batch = db.batch();
+    batch.delete(db.collection('supportAccess').doc(grantId));
+    batch.set(db.collection('adminLog').doc(), {...logEntry('remote-end', `supportAccess/${grantId}`, g.farmName, ''), at: serverTime(), by: myUid()});
+    await batch.commit();
+    if (g.copy) { await ensureStorage(); await fb.storage().ref(COPY_PATH(g.uid)).delete().catch(() => {}); }
+  }
+  data.grants = data.grants.filter(x => x.id !== grantId);
+  data.log.unshift({...logEntry('remote-end', `supportAccess/${grantId}`, g.farmName, ''), at: Date.now(), by: myUid()});
+  compute();
+}
+async function ensureStorage() {
+  if (!fb.storage) await loadScript(`https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}/firebase-storage-compat.js`);
+}
+
+// Visionneuse des données pendant l'aide à distance : par type, recherche, détail, correction des champs simples.
+let remote = null;
+const entityLabel = p => String(p?.name || p?.nom || p?.title || p?.label || p?.type || p?.id || '').slice(0, 80) || '(sans nom)';
+const scalar = v => v === null || ['string', 'number', 'boolean'].includes(typeof v);
+const EDIT_SKIP = new Set(['id', 'createdAt', 'updatedAt', 'version', 'deletedAt', 'source', 'sourceId']);
+
+async function openData(grantId) {
+  const g = data.grants.find(x => x.id === grantId);
+  const dlg = dialogEl('data-dialog');
+  dlg.classList.add('wide');
+  dlg.innerHTML = String(html`<div class="dlg"><p class="muted">Lecture des données de ${g.farmName || 'l’exploitation'}…</p></div>`);
+  if (!dlg.open) dlg.showModal();
+  try {
+    const entities = {};
+    if (DEMO) {
+      for (const [type, list] of Object.entries(data.remoteData || {})) entities[type] = list.map(p => ({id: p.id, docId: `${type}__${p.id}`, payload: structuredClone(p)}));
+    } else {
+      await db.collection('adminLog').add({...logEntry('remote-open', `supportAccess/${grantId}`, g.farmName, g.workspaceId ? 'lecture des fiches' : 'lecture de la copie'), at: serverTime(), by: myUid()});
+      if (g.workspaceId) {
+        const {decodeCloudDocument} = await import('./sync.js');
+        const snap = await db.collection('workspaces').doc(g.workspaceId).collection('data').get();
+        for (const d of snap.docs) {
+          const doc = decodeCloudDocument(d.data());
+          if (!doc?.entityType || !doc.payload) continue;
+          (entities[doc.entityType] ||= []).push({id: doc.entityId, docId: d.id, payload: doc.payload});
+        }
+      } else {
+        await ensureStorage();
+        const url = await fb.storage().ref(COPY_PATH(g.uid)).getDownloadURL();
+        const copy = await (await fetch(url, {cache: 'no-store'})).json();
+        for (const [type, list] of Object.entries(copy || {})) if (Array.isArray(list) && list.some(x => x?.id)) entities[type] = list.filter(x => x?.id).map(p => ({id: p.id, docId: '', payload: p}));
+      }
+    }
+    const types = Object.keys(entities).sort((a, b) => entities[b].length - entities[a].length);
+    remote = {grant: g, entities, readOnly: !g.workspaceId, type: types[0] || '', query: '', selected: null};
+    paintData();
+  } catch (e) {
+    dlg.innerHTML = String(html`<div class="dlg"><p class="error">${e?.code === 'permission-denied' ? 'Lecture refusée : l’accès est peut-être terminé, ou les règles 10.58.2 ne sont pas déployées.' : e?.message || 'Lecture impossible.'}</p>
+      <button type="button" class="secondary" data-act="close-dialog">Fermer</button></div>`);
+  }
+}
+
+function paintData() {
+  const dlg = document.getElementById('data-dialog'), r = remote;
+  const types = Object.keys(r.entities).sort((a, b) => r.entities[b].length - r.entities[a].length);
+  const q = r.query.trim().toLowerCase();
+  const list = (r.entities[r.type] || []).filter(e => !q || JSON.stringify(e.payload).toLowerCase().includes(q))
+    .sort((a, b) => Number(Boolean(a.payload.deletedAt)) - Number(Boolean(b.payload.deletedAt)) || ms(b.payload.updatedAt) - ms(a.payload.updatedAt));
+  const sel = r.selected && (r.entities[r.type] || []).find(e => e.id === r.selected);
+  dlg.innerHTML = String(html`<div class="dlg data-view"><div class="dlg-head"><div><h2>${r.grant.farmName || 'Exploitation'}</h2>
+      <span class="pill active">Aide ouverte ${untilLabel(r.grant.expiresAt)}</span>${r.readOnly ? html` <span class="pill">Copie locale, consultation seule</span>` : ''}</div>
+      <button type="button" class="secondary" data-act="close-dialog">Fermer</button></div>
+    <p class="muted">Chaque lecture et chaque correction est inscrite au journal. ${r.readOnly ? '' : 'Une correction arrive chez l’utilisateur par sa synchronisation habituelle.'}</p>
+    <div class="data-grid">
+      <nav class="data-types" aria-label="Types de fiches">${types.map(t => html`<button type="button" data-data-type="${t}" aria-pressed="${t === r.type}">${t}<span>${r.entities[t].length}</span></button>`)}</nav>
+      <div class="data-list"><input type="search" id="data-q" placeholder="Rechercher dans ${r.type}" value="${r.query}" aria-label="Rechercher">
+        <ul>${list.slice(0, 300).map(e => html`<li><button type="button" data-entity="${e.id}" aria-pressed="${e.id === r.selected}"><strong>${entityLabel(e.payload)}</strong>
+          <small>${e.payload.deletedAt ? 'supprimée · ' : ''}${ms(e.payload.updatedAt) ? `modifiée ${ago(ms(e.payload.updatedAt))}` : ''}</small></button></li>`)}</ul>
+        ${list.length > 300 ? html`<p class="muted">300 premières sur ${list.length} : affinez la recherche.</p>` : ''}</div>
+      <div class="data-detail">${sel ? entityForm(sel) : html`<p class="muted">Choisissez une fiche.</p>`}</div>
+    </div></div>`);
+  if (r.focusSearch) { const input = document.getElementById('data-q'); input.focus(); input.setSelectionRange(input.value.length, input.value.length); r.focusSearch = false; }
+}
+
+function entityForm(e) {
+  const p = e.payload, ro = remote.readOnly;
+  const fields = Object.entries(p).filter(([k]) => !['id'].includes(k)).sort(([a], [b]) => a.localeCompare(b));
+  return html`<form class="entity-form" data-entity-id="${e.id}"><h3>${entityLabel(p)} <small class="muted">${remote.type} · ${e.id}${p.version ? ` · version ${p.version}` : ''}</small></h3>
+    ${p.deletedAt ? html`<p class="note demo">Fiche supprimée le ${when(ms(p.deletedAt))}.${ro ? '' : ' « Restaurer » la remet en place.'}</p>` : ''}
+    <div class="fields">${fields.map(([k, v]) => {
+      const editable = !ro && scalar(v) && !EDIT_SKIP.has(k);
+      if (!editable) return html`<div class="field"><span>${k}</span><code>${String(JSON.stringify(v) ?? '').slice(0, 400)}</code></div>`;
+      if (typeof v === 'boolean') return html`<label class="field check-line"><input type="checkbox" name="${k}" data-kind="boolean" ${raw(v ? 'checked' : '')}> ${k}</label>`;
+      return html`<label class="field"><span>${k}</span><input type="${typeof v === 'number' ? 'number' : 'text'}" step="any" name="${k}" data-kind="${typeof v === 'number' ? 'number' : v === null ? 'null' : 'string'}" value="${v ?? ''}"></label>`;
+    })}</div>
+    ${ro ? '' : html`<p class="error" id="entity-error"></p><div class="msg-actions"><button type="submit" class="primary">Enregistrer la correction</button>
+      ${p.deletedAt ? html`<button type="button" class="secondary" data-act="restore-entity">Restaurer la fiche</button>` : ''}</div>`}
+  </form>`;
+}
+
+async function saveEntity(form, {restore = false} = {}) {
+  const e = (remote.entities[remote.type] || []).find(x => x.id === form.dataset.entityId), before = e.payload, next = {...before}, changed = [];
+  for (const input of form.querySelectorAll('[name][data-kind]')) {
+    const k = input.name, kind = input.dataset.kind;
+    const v = kind === 'boolean' ? input.checked : kind === 'number' ? (input.value === '' ? null : Number(input.value)) : kind === 'null' && input.value === '' ? null : input.value;
+    if (kind === 'number' && v !== null && !Number.isFinite(v)) throw new Error(`« ${k} » : nombre invalide.`);
+    if (v !== before[k]) { next[k] = v; changed.push(k); }
+  }
+  if (restore) { next.deletedAt = null; changed.push('restauration'); }
+  if (!changed.length) throw new Error('Aucun changement.');
+  next.updatedAt = Date.now(); next.version = Number(before.version || 0) + 1;
+  const g = remote.grant, label = `${g.farmName} · ${remote.type} « ${entityLabel(next)} »`;
+  if (!DEMO) {
+    const {encodeCloudPayload} = await import('./sync.js');
+    const clean = JSON.parse(JSON.stringify(next));
+    const doc = {entityType: remote.type, entityId: e.id, payload: encodeCloudPayload(clean), payloadEncoding: 'nested-arrays-v1', version: clean.version, updatedAt: clean.updatedAt,
+      deletedAt: clean.deletedAt || null, modifiedBy: myUid(), modifiedEmail: String(me?.email || '').toLowerCase(), deviceId: 'support', build: BUILD_ID, schemaVersion: APP_VERSION,
+      action: 'support-edit', serverUpdatedAt: serverTime()};
+    const batch = db.batch();
+    batch.set(db.collection('workspaces').doc(g.workspaceId).collection('data').doc(e.docId), doc);
+    batch.set(db.collection('adminLog').doc(), {...logEntry('remote-edit', `supportAccess/${g.id}`, label, changed.join(', ')), at: serverTime(), by: myUid()});
+    await batch.commit();
+  }
+  e.payload = next;
+  data.log.unshift({...logEntry('remote-edit', `supportAccess/${g.id}`, label, changed.join(', ')), at: Date.now(), by: myUid()});
+  paintData();
 }
 
 // ——— Notifications des nouveaux messages (admin-sw.js, Worker /push/admin/*) ———
@@ -448,7 +1031,9 @@ async function adminRegistration(create = false) {
 }
 async function workerCall(path, body) {
   const res = await fetch(`${pushEndpoint()}${path}`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({idToken: await me.getIdToken(), ...body})});
-  if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Serveur des notifications : erreur ${res.status}.`);
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out.error || `Serveur du gérant : erreur ${res.status}.`);
+  return out;
 }
 async function paintNotify(message = '') {
   const state = document.getElementById('notify-state'), button = document.getElementById('notify-btn');
@@ -492,7 +1077,8 @@ async function setStatus(id, status) {
 /** Réponse : échange de la conversation et mise à jour du message dans un seul lot (règles : repliedAt = date serveur). */
 async function sendReply(id, body, resolve) {
   const m = data.messages.find(x => x.id === id);
-  const patch = {reply: body, repliedAt: serverTime(), repliedBy: myUid(), status: resolve ? 'resolu' : 'en-cours'};
+  const patch = {reply: body, repliedAt: serverTime(), repliedBy: myUid(), status: resolve ? 'resolu' : 'en-cours',
+    ...(m.firstRepliedAt ? {} : {firstRepliedAt: serverTime()})}; // 10.58.0 : délai de première réponse
   const entry = {by: 'admin', uid: myUid(), body, createdAt: serverTime()};
   let entryId = `local${Date.now()}`;
   if (!DEMO) {
@@ -503,8 +1089,35 @@ async function sendReply(id, body, resolve) {
     entryId = entryRef.id;
   }
   const now = Date.now();
-  Object.assign(m, {...patch, repliedAt: now});
+  Object.assign(m, {...patch, repliedAt: now, firstRepliedAt: m.firstRepliedAt || now});
   data.threads.push({...entry, id: entryId, messageId: id, createdAt: now});
+  compute(); render();
+}
+
+/** Étiquettes d'un client (clientTags/{rowId}) ; une liste vide supprime le document. */
+async function saveTags(rowId, tags) {
+  if (!DEMO) {
+    const ref = db.collection('clientTags').doc(rowId);
+    if (tags.length) await ref.set({tags, updatedAt: serverTime(), updatedBy: myUid()}); else await ref.delete();
+  }
+  data.tags = [...data.tags.filter(t => t.id !== rowId), ...(tags.length ? [{id: rowId, tags}] : [])];
+  compute(); render(); openClient(rowId);
+}
+
+/** Réponse type : ajout (id vide) ou modification ; suppression. Réservé au gérant (règles adminTemplates). */
+async function saveTemplate(id, value) {
+  const doc = {...value, updatedAt: serverTime(), updatedBy: myUid()};
+  let newId = id || `local${Date.now()}`;
+  if (!DEMO) { const ref = id ? db.collection('adminTemplates').doc(id) : db.collection('adminTemplates').doc(); await ref.set(doc); newId = ref.id; }
+  data.templates = [...data.templates.filter(t => t.id !== newId), {id: newId, ...value, updatedAt: Date.now()}]
+    .sort((a, b) => String(a.title).localeCompare(String(b.title), 'fr'));
+  view.templatesOpen = true;
+  compute(); render();
+}
+async function deleteTemplate(id) {
+  if (!DEMO) await db.collection('adminTemplates').doc(id).delete();
+  data.templates = data.templates.filter(t => t.id !== id);
+  view.templatesOpen = true;
   compute(); render();
 }
 
@@ -564,7 +1177,7 @@ function download(name, content) {
 const today = () => new Date().toISOString().slice(0, 10);
 
 function exportClients() {
-  const list = filterClients(rows, {query: view.clientQuery, state: view.clientState});
+  const list = filterClients(rows, {query: view.clientQuery, state: view.clientState, tag: view.clientTag});
   download(`parcelles-clients-${today()}.csv`, toCsv(list, [
     {label: 'Exploitation', value: r => r.name}, {label: 'Propriétaire', value: r => r.ownerName}, {label: 'E-mail', value: r => r.ownerEmail},
     {label: 'Utilisateurs', value: r => r.memberCount}, {label: 'Forfait', value: r => r.planName}, {label: 'Périodicité', value: r => r.cycle === 'annual' ? 'annuel' : r.cycle ? 'mensuel' : ''},
@@ -572,7 +1185,7 @@ function exportClients() {
     {label: 'Fin engagement', value: r => dateFr(r.commitmentEndsAt)}, {label: 'Mensuel (€)', value: r => String(r.mrr).replace('.', ',')},
     {label: 'Parcelles', value: r => r.usage?.parcels ?? ''}, {label: 'Surface (ha)', value: r => r.usage ? String(r.usage.hectares).replace('.', ',') : ''},
     {label: 'Dernière visite', value: r => dateFr(r.lastSeenAt)}, {label: 'Locale', value: r => r.local ? 'oui' : ''},
-    {label: 'Créée le', value: r => dateFr(r.createdAt)}, {label: 'Identifiant', value: r => r.id}
+    {label: 'Créée le', value: r => dateFr(r.createdAt)}, {label: 'Étiquettes', value: r => r.tags.join(', ')}, {label: 'Identifiant', value: r => r.id}
   ]));
 }
 
@@ -600,15 +1213,48 @@ document.addEventListener('click', async event => {
   const act = t.closest('[data-act]')?.dataset.act;
   if (act === 'google') return signInGoogle();
   if (act === 'signout') { if (DEMO) { location.href = './admin.html'; return; } await auth.signOut(); return; }
-  if (act === 'refresh') return refresh();
+  if (act === 'refresh') return refresh({force: true});
+  if (act === 'keys') { document.dispatchEvent(new KeyboardEvent('keydown', {key: '?'})); return; }
   if (act === 'demo') { event.preventDefault(); location.hash = '#demo'; location.reload(); return; }
   if (act === 'close-dialog') { t.closest('dialog')?.close(); return; }
   if (act === 'csv-clients') return exportClients();
   if (act === 'csv-contacts') return exportContacts();
   if (act === 'copy-emails') return copyEmails();
   if (act === 'notify') return toggleNotify(t.closest('button'));
+  if (act === 'more') { const b = t.closest('button'); b.disabled = true; try { await loadMore(b.dataset.kind); } catch (e) { b.disabled = false; alertIn(b.parentElement, e); } return; }
+  if (act === 'stop-announcement' || act === 'delete-announcement') {
+    const card = t.closest('[data-announcement]'), kind = act === 'stop-announcement' ? 'stop' : 'delete';
+    if (!confirm(kind === 'stop' ? 'Arrêter cette annonce ? Elle ne s’affichera plus (les appareils la relisent dans les 6 heures).' : 'Supprimer cette annonce ?')) return;
+    try { await announcementAction(kind, {id: card.dataset.announcement}); } catch (e) { alertIn(card.querySelector('.msg-main'), e); }
+    return;
+  }
+  if (act === 'support-group') { view.supportGroup = !view.supportGroup; render(); return; }
+  if (act === 'load-thread') {
+    const msg = t.closest('.msg'), b = t.closest('button');
+    b.disabled = true;
+    try { await loadThread(msg.dataset.msg); render(); document.querySelector(`[data-msg="${msg.dataset.msg}"] .thread`)?.scrollIntoView({block: 'nearest'}); }
+    catch (e) { b.disabled = false; alertIn(msg.querySelector('.msg-main'), e); }
+    return;
+  }
+  if (act === 'edit-template') {
+    const tp = data.templates.find(x => x.id === t.closest('[data-template-id]').dataset.templateId), form = main.querySelector('.template-form');
+    const title = form.elements.namedItem('title'); form.dataset.id = tp.id; title.value = tp.title; form.body.value = tp.body; title.focus();
+    return;
+  }
+  if (act === 'delete-template') {
+    const id = t.closest('[data-template-id]').dataset.templateId;
+    if (!confirm('Supprimer cette réponse type ?')) return;
+    try { await deleteTemplate(id); } catch (e) { alertIn(main.querySelector('.templates'), e); }
+    return;
+  }
   if (act === 'toggle-form') {
     const msg = t.closest('.msg'), kind = t.closest('[data-form]').dataset.form;
+    const m = data.messages.find(x => x.id === msg.dataset.msg);
+    if (kind === 'reply' && m && !threadLoaded(m)) {
+      // Le contexte d'abord : la conversation est lue avant d'ouvrir le formulaire de réponse.
+      try { await loadThread(m.id); render(); } catch { /* la réponse reste possible */ }
+      return main.querySelector(`[data-msg="${m.id}"] [data-form="reply"]`)?.click();
+    }
     for (const f of msg.querySelectorAll('.reply-form')) f.hidden = f.dataset.kind !== kind || !f.hidden;
     msg.querySelector(`.reply-form[data-kind="${kind}"]:not([hidden]) textarea`)?.focus();
     return;
@@ -625,8 +1271,47 @@ document.addEventListener('click', async event => {
     catch (e) { mod.disabled = false; alertIn(card, e); }
     return;
   }
-  const open = t.closest('tr[data-open]');
-  if (open) return openClient(open.dataset.open);
+  const acc = t.closest('[data-open-account]');
+  if (acc) return openAccount(acc.dataset.openAccount);
+  const accAct = t.closest('[data-account-act]');
+  if (accAct) {
+    const uid = accAct.closest('[data-account]').dataset.account, kind = accAct.dataset.accountAct;
+    if (kind === 'delete') { const f = accAct.closest('.dlg').querySelector('.delete-form'); f.hidden = !f.hidden; if (!f.hidden) f.confirm.focus(); return; }
+    return accountAction(uid, kind, accAct);
+  }
+  const cmd = t.closest('[data-command]');
+  if (cmd) {
+    const box = cmd.closest('[data-grant]');
+    if (!confirm(`Envoyer « ${COMMANDS[cmd.dataset.command]} » à l’appli de l’utilisateur ? Elle l’exécute à sa prochaine ouverture si elle est fermée.`)) return;
+    cmd.disabled = true;
+    try { await sendCommand(box.dataset.grant, cmd.dataset.command); box.querySelector('[data-grant-error]').textContent = ''; cmd.textContent = 'Envoyée ✓'; }
+    catch (e) { cmd.disabled = false; box.querySelector('[data-grant-error]').textContent = e?.message || 'Envoi impossible.'; }
+    return;
+  }
+  if (act === 'end-grant') {
+    const box = t.closest('[data-grant]'), uid = t.closest('[data-account]')?.dataset.account;
+    if (!confirm('Arrêter l’aide à distance ? Le gérant n’aura plus accès aux données de cette exploitation.')) return;
+    try { await endGrant(box.dataset.grant); if (uid) openAccount(uid); } catch (e) { box.querySelector('[data-grant-error]').textContent = e?.message || 'Arrêt impossible.'; }
+    return;
+  }
+  const od = t.closest('[data-open-data]');
+  if (od) return openData(od.dataset.openData);
+  const dt = t.closest('[data-data-type]');
+  if (dt) { remote.type = dt.dataset.dataType; remote.selected = null; remote.query = ''; paintData(); return; }
+  const ent = t.closest('[data-entity]');
+  if (ent) { remote.selected = ent.dataset.entity; paintData(); return; }
+  if (act === 'restore-entity') {
+    const form = t.closest('form');
+    try { await saveEntity(form, {restore: true}); } catch (e) { document.getElementById('entity-error').textContent = e?.message || 'Restauration impossible.'; }
+    return;
+  }
+  const open = t.closest('tr[data-open], [data-open-client]');
+  if (open) return openClient(open.dataset.open || open.dataset.openClient);
+  if (t.closest('[data-goto-rgpd]')) { view.tab = 'support'; view.supportFilter = 'rgpd'; render(); return; }
+  const tagChip = t.closest('[data-client-tag]');
+  if (tagChip) { view.clientTag = view.clientTag === tagChip.dataset.clientTag ? '' : tagChip.dataset.clientTag; render(); return; }
+  const order = t.closest('[data-support-order]');
+  if (order) { view.supportOrder = order.dataset.supportOrder; render(); return; }
   const st = t.closest('[data-client-state]');
   if (st) { view.clientState = st.dataset.clientState; render(); return; }
   const own = t.closest('[data-contact-owners]');
@@ -640,6 +1325,41 @@ document.addEventListener('click', async event => {
   }
 });
 
+// 10.58.2 : raccourcis clavier (ignorés pendant la saisie) : / recherche, g puis lettre = onglet, j/k messages, r répondre, ? aide.
+const GO_KEYS = {t: 'dashboard', a: 'activity', c: 'clients', o: 'contacts', s: 'support', n: 'announcements', m: 'moderation', j: 'journal'};
+const SHORTCUTS = [['/', 'Rechercher dans l’onglet'], ['g puis t, a, c, o, s, n, m, j', 'Tableau de bord, Activité, Clients, Contacts, Support, Annonces, Modération, Journal'],
+  ['j / k', 'Message suivant / précédent (Support)'], ['r', 'Répondre au message choisi'], ['Échap', 'Fermer la fenêtre'], ['?', 'Cette aide']];
+let goPending = 0;
+function goTab(tab) { view.tab = tab; history.replaceState(null, '', DEMO ? '#demo' : `#${tab}`); render(); main.querySelector('h1')?.focus?.(); }
+function moveMessage(step) {
+  const list = [...main.querySelectorAll('.msg[data-msg]')];
+  if (!list.length) return;
+  const i = list.findIndex(m => m.contains(document.activeElement));
+  const next = list[Math.max(0, Math.min(list.length - 1, i < 0 ? 0 : i + step))];
+  next.tabIndex = -1; next.focus(); next.scrollIntoView({block: 'nearest'});
+}
+document.addEventListener('keydown', event => {
+  if (event.metaKey || event.ctrlKey || event.altKey || event.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  if (tabsNav.hidden) return;
+  const key = event.key;
+  if (goPending && Date.now() - goPending < 1500 && GO_KEYS[key]) { event.preventDefault(); goPending = 0; goTab(GO_KEYS[key]); return; }
+  goPending = 0;
+  if (document.querySelector('dialog[open]') && key !== '?') return;
+  if (key === 'g') { goPending = Date.now(); return; }
+  if (key === '/') { const input = main.querySelector('input[type=search]'); if (input) { event.preventDefault(); input.focus(); } return; }
+  if (view.tab === 'support' && (key === 'j' || key === 'k')) { event.preventDefault(); moveMessage(key === 'j' ? 1 : -1); return; }
+  if (view.tab === 'support' && key === 'r') { const msg = document.activeElement?.closest?.('.msg[data-msg]'); if (msg) { event.preventDefault(); msg.querySelector('[data-form="reply"]')?.click(); } return; }
+  if (key === '?') {
+    event.preventDefault();
+    const dlg = dialogEl('keys-dialog');
+    dlg.innerHTML = String(html`<div class="dlg"><div class="dlg-head"><h2>Raccourcis clavier</h2><button type="button" class="secondary" data-act="close-dialog">Fermer</button></div>
+      <dl>${SHORTCUTS.map(([k, label]) => html`<dt><kbd>${k}</kbd></dt><dd>${label}</dd>`)}</dl></div>`);
+    if (!dlg.open) dlg.showModal();
+  }
+});
+
+document.addEventListener('toggle', event => { if (event.target.matches?.('details.templates')) view.templatesOpen = event.target.open; }, true);
+
 document.addEventListener('keydown', event => {
   const row = event.target.closest?.('tr[data-open]');
   if (row && (event.key === 'Enter' || event.key === ' ')) { event.preventDefault(); openClient(row.dataset.open); }
@@ -647,6 +1367,7 @@ document.addEventListener('keydown', event => {
 
 document.addEventListener('input', event => {
   const id = event.target.id;
+  if (id === 'data-q') { remote.query = event.target.value; remote.focusSearch = true; paintData(); return; }
   if (!['client-q', 'contact-q', 'support-q'].includes(id)) return;
   if (id === 'client-q') view.clientQuery = event.target.value; else if (id === 'contact-q') view.contactQuery = event.target.value; else view.supportQuery = event.target.value;
   const pos = event.target.selectionStart;
@@ -660,6 +1381,50 @@ document.addEventListener('submit', async event => {
   if (planForm) {
     event.preventDefault();
     return runSubAction(planForm.dataset.row, 'change-plan', {plan: planForm.plan.value, cycle: planForm.cycle.value}, planForm.querySelector('button'));
+  }
+  const entForm = event.target.closest('.entity-form');
+  if (entForm) {
+    event.preventDefault();
+    if (!confirm('Enregistrer cette correction dans les données de l’utilisateur ?')) return;
+    try { await saveEntity(entForm); } catch (e) { document.getElementById('entity-error').textContent = e?.code === 'permission-denied' ? 'Écriture refusée : accès terminé ?' : e?.message || 'Enregistrement impossible.'; }
+    return;
+  }
+  const delForm = event.target.closest('.delete-form');
+  if (delForm) { event.preventDefault(); return deleteAccount(delForm.closest('[data-account]').dataset.account, delForm); }
+  const tagsForm = event.target.closest('.tags-form');
+  if (tagsForm) {
+    event.preventDefault();
+    const button = tagsForm.querySelector('button');
+    button.disabled = true;
+    try { await saveTags(tagsForm.dataset.row, normalizeTags(tagsForm.elements.namedItem('tags').value)); }
+    catch (e) { document.getElementById('tags-error').textContent = e?.code === 'permission-denied' ? 'Écriture refusée : règles Firestore à jour ?' : e?.message || 'Enregistrement impossible.'; button.disabled = false; }
+    return;
+  }
+  const annForm = event.target.closest('.announce-form');
+  if (annForm) {
+    event.preventDefault();
+    const f = annForm.elements, from = new Date(f.namedItem('start').value).getTime() || Date.now();
+    const check = validateAnnouncement({title: f.namedItem('title').value, body: f.namedItem('body').value, audience: f.namedItem('audience').value,
+      level: f.namedItem('level').value, startsAt: from, endsAt: from + Math.round(Number(f.namedItem('days').value) || 0) * DAY});
+    const out = annForm.querySelector('[data-announce-error]');
+    if (!check.ok) { out.textContent = check.error; return; }
+    if (!confirm(`Publier « ${check.value.title} » pour : ${audienceLabel(check.value.audience).toLowerCase()} ?`)) return;
+    const button = annForm.querySelector('button[type=submit]');
+    button.disabled = true;
+    try { await announcementAction('create', check.value); }
+    catch (e) { out.textContent = e?.code === 'permission-denied' ? 'Écriture refusée : règles Firestore à jour ?' : e?.message || 'Publication impossible.'; button.disabled = false; }
+    return;
+  }
+  const tplForm = event.target.closest('.template-form');
+  if (tplForm) {
+    event.preventDefault();
+    const check = validateTemplate({title: tplForm.elements.namedItem('title').value, body: tplForm.body.value}), out = tplForm.querySelector('[data-template-error]');
+    if (!check.ok) { out.textContent = check.error; return; }
+    const button = tplForm.querySelector('button[type=submit]');
+    button.disabled = true;
+    try { await saveTemplate(tplForm.dataset.id, check.value); }
+    catch (e) { out.textContent = e?.code === 'permission-denied' ? 'Écriture refusée : règles Firestore à jour ?' : e?.message || 'Enregistrement impossible.'; button.disabled = false; }
+    return;
   }
   const form = event.target.closest('.reply-form');
   if (!form) return;
@@ -686,6 +1451,14 @@ async function runSubAction(rowId, action, opts, button) {
 }
 
 document.addEventListener('change', async event => {
+  const pick = event.target.closest('[data-template]');
+  if (pick) {
+    const tp = data.templates.find(x => x.id === pick.value), form = pick.closest('form');
+    const m = messages.find(x => x.id === pick.closest('[data-msg]').dataset.msg);
+    if (tp) { const area = form.body, text = fillTemplate(tp.body, {name: m?.authorName}); area.value = area.value.trim() ? `${area.value.trim()}\n\n${text}` : text; area.focus(); }
+    pick.value = '';
+    return;
+  }
   const sel = event.target.closest('[data-mod-status]');
   if (!sel) return;
   const row = sel.closest('[data-path]');
@@ -702,7 +1475,7 @@ function alertIn(el, error) {
 function showSession(label) {
   tabsNav.hidden = false;
   who.hidden = false;
-  who.innerHTML = String(html`<span>${label}</span><button type="button" class="link" data-act="signout">${DEMO ? 'Quitter' : 'Déconnexion'}</button>`);
+  who.innerHTML = String(html`<span>${label}</span><button type="button" class="link" data-act="refresh" title="Relire toutes les données dans Firebase">Actualiser</button><button type="button" class="link" data-act="keys" title="Raccourcis clavier (?)" aria-label="Raccourcis clavier">?</button><button type="button" class="link" data-act="signout">${DEMO ? 'Quitter' : 'Déconnexion'}</button>`);
 }
 
 async function start() {

@@ -289,21 +289,26 @@ export async function deleteCredential(env, {idToken, id}) {
 const PUSH_ROLES = ['owner', 'manager', 'editor'];
 const MAX_PUSH_SUBS = 30;
 const NOTIFY_WINDOW = 10 * 60 * 1000;
-let accessCache = {at: 0, token: ''};
-// Jeton OAuth du compte de service (lecture Firestore en administrateur), gardé 50 min.
-export async function googleAccessToken(env, {fetchImpl = fetch, now = Date.now()} = {}) {
+const accessCache = new Map();
+const DATASTORE_SCOPE = 'https://www.googleapis.com/auth/datastore';
+// 10.58.2 : contrôle des comptes (suppression, suspension) : Firestore, comptes Firebase Auth et fichiers Storage.
+const ADMIN_SCOPES = `${DATASTORE_SCOPE} https://www.googleapis.com/auth/identitytoolkit https://www.googleapis.com/auth/devstorage.full_control`;
+// Jeton OAuth du compte de service (Firestore en administrateur ; autres portées pour le contrôle des comptes), gardé 50 min.
+export async function googleAccessToken(env, {fetchImpl = fetch, now = Date.now(), scope = DATASTORE_SCOPE} = {}) {
   if (env.__accessToken) return env.__accessToken;
-  if (accessCache.token && now - accessCache.at < 50 * 60000) return accessCache.token;
+  const cached = accessCache.get(scope);
+  if (cached && now - cached.at < 50 * 60000) return cached.token;
   const account = serviceAccount(env), iat = Math.floor(now / 1000);
   const head = b64urlEncode(enc.encode(JSON.stringify({alg: 'RS256', typ: 'JWT'})));
-  const body = b64urlEncode(enc.encode(JSON.stringify({iss: account.client_email, scope: 'https://www.googleapis.com/auth/datastore', aud: 'https://oauth2.googleapis.com/token', iat, exp: iat + 3600})));
+  const body = b64urlEncode(enc.encode(JSON.stringify({iss: account.client_email, scope, aud: 'https://oauth2.googleapis.com/token', iat, exp: iat + 3600})));
   const key = await crypto.subtle.importKey('pkcs8', pemToPkcs8(account.private_key), {name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256'}, false, ['sign']);
   const sig = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, enc.encode(`${head}.${body}`)));
   const res = await fetchImpl('https://oauth2.googleapis.com/token', {method: 'POST', headers: {'content-type': 'application/x-www-form-urlencoded'},
     body: `grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}&assertion=${head}.${body}.${b64urlEncode(sig)}`});
   if (!res.ok) throw new HttpError(502, 'Accès Firestore indisponible.');
-  accessCache = {at: now, token: (await res.json()).access_token};
-  return accessCache.token;
+  const token = (await res.json()).access_token;
+  accessCache.set(scope, {at: now, token});
+  return token;
 }
 const restValue = v => !v || typeof v !== 'object' ? null : 'stringValue' in v ? v.stringValue : 'integerValue' in v ? Number(v.integerValue)
   : 'doubleValue' in v ? v.doubleValue : 'booleanValue' in v ? v.booleanValue : 'timestampValue' in v ? Date.parse(v.timestampValue)
@@ -437,10 +442,162 @@ export async function supportNotify(env, {messageId, entryId}, opts = {}) {
   return broadcast(env, ADMIN_KEY, {title, body: shortText(body, 160), tag: `support-${messageId}`, url: './admin.html#support'}, opts);
 }
 
+// ——— 10.58.2 : contrôle des comptes par le gérant (admins/{uid} vérifié à chaque appel) ———
+// Aperçu, suppression complète (RGPD), suspension et déconnexion partout. Le compte de service doit pouvoir gérer
+// Firebase Auth et Storage (rôle « Firebase Admin SDK Administrator Service Agent », par défaut sur firebase-adminsdk).
+const FS = env => `https://firestore.googleapis.com/v1/projects/${projectId(env)}/databases/(default)/documents`;
+const IDT = env => `https://identitytoolkit.googleapis.com/v1/projects/${projectId(env)}`;
+const bucket = env => env.STORAGE_BUCKET || `${projectId(env)}.firebasestorage.app`;
+const restOut = v => v === null ? {nullValue: null} : typeof v === 'string' ? {stringValue: v} : typeof v === 'boolean' ? {booleanValue: v}
+  : Number.isInteger(v) ? {integerValue: String(v)} : {doubleValue: v};
+const docFields = d => Object.fromEntries(Object.entries(d?.fields || {}).map(([k, v]) => [k, restValue(v)]));
+const relPath = name => String(name).split('/documents/')[1];
+async function gfetch(env, url, init = {}, opts = {}) {
+  const token = await googleAccessToken(env, {fetchImpl: opts.fetchImpl, scope: ADMIN_SCOPES});
+  return (opts.fetchImpl || fetch)(url, {...init, headers: {authorization: `Bearer ${token}`, 'content-type': 'application/json', ...(init.headers || {})}});
+}
+async function gjson(env, url, init, opts, what) {
+  const res = await gfetch(env, url, init, opts);
+  if (res.status === 404) return null;
+  if (!res.ok) throw new HttpError(502, `${what} impossible (${res.status}).`);
+  const text = await res.text();
+  return text ? JSON.parse(text) : {};
+}
+/** Requête Firestore simple : un champ égal à une valeur, dans une collection (ou toutes celles de ce nom). */
+async function runQuery(env, {collection, allDescendants = false, field, value}, opts) {
+  const body = {structuredQuery: {from: [{collectionId: collection, allDescendants}], where: {fieldFilter: {field: {fieldPath: field}, op: 'EQUAL', value: restOut(value)}}, limit: 1000}};
+  const out = await gjson(env, `${FS(env)}:runQuery`, {method: 'POST', body: JSON.stringify(body)}, opts, 'Recherche Firestore');
+  return (out || []).filter(r => r.document).map(r => ({path: relPath(r.document.name), ...docFields(r.document)}));
+}
+/** Chemins des documents d'une collection, toutes pages. */
+async function listDocs(env, path, opts) {
+  const out = [];
+  let token = '';
+  do {
+    const page = await gjson(env, `${FS(env)}/${path}?pageSize=300${token ? `&pageToken=${encodeURIComponent(token)}` : ''}`, {}, opts, 'Lecture Firestore');
+    for (const d of page?.documents || []) out.push(relPath(d.name));
+    token = page?.nextPageToken || '';
+  } while (token);
+  return out;
+}
+async function deletePaths(env, paths, opts) {
+  for (let i = 0; i < paths.length; i += 400) {
+    const writes = paths.slice(i, i + 400).map(p => ({delete: `projects/${projectId(env)}/databases/(default)/documents/${p}`}));
+    await gjson(env, `${FS(env)}:commit`, {method: 'POST', body: JSON.stringify({writes})}, opts, 'Suppression Firestore');
+  }
+  return paths.length;
+}
+async function deletePrefix(env, prefix, opts) {
+  const base = `https://storage.googleapis.com/storage/v1/b/${encodeURIComponent(bucket(env))}/o`;
+  let n = 0, token = '';
+  do {
+    const page = await gjson(env, `${base}?prefix=${encodeURIComponent(prefix)}${token ? `&pageToken=${encodeURIComponent(token)}` : ''}`, {}, opts, 'Lecture Storage');
+    for (const o of page?.items || []) {
+      const res = await gfetch(env, `${base}/${encodeURIComponent(o.name)}`, {method: 'DELETE'}, opts);
+      if (res.ok || res.status === 404) n++;
+    }
+    token = page?.nextPageToken || '';
+  } while (token);
+  return n;
+}
+async function authUser(env, uid, opts) {
+  const out = await gjson(env, `${IDT(env)}/accounts:lookup`, {method: 'POST', body: JSON.stringify({localId: [uid]})}, opts, 'Lecture du compte');
+  return out?.users?.[0] || null;
+}
+async function logAdmin(env, by, action, target, label, detail, opts) {
+  const id = [...crypto.getRandomValues(new Uint8Array(20))].map(b => 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'[b % 62]).join('');
+  const fields = {by, action, target, label: String(label || '').slice(0, 200), detail: String(detail || '').slice(0, 1000)};
+  await gjson(env, `${FS(env)}:commit`, {method: 'POST', body: JSON.stringify({writes: [{
+    update: {name: `projects/${projectId(env)}/databases/(default)/documents/adminLog/${id}`, fields: Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, restOut(v)]))},
+    updateTransforms: [{fieldPath: 'at', setToServerValue: 'REQUEST_TIME'}]}]})}, opts, 'Journal');
+}
+const validUid = uid => /^[A-Za-z0-9_-]{1,128}$/.test(String(uid || ''));
+async function controlTarget(env, body, opts) {
+  const admin = await adminUser(env, body.idToken, opts);
+  if (!validUid(body.uid)) throw new HttpError(400, 'Compte inconnu.');
+  if (body.uid === admin.uid) throw new HttpError(400, 'Vous ne pouvez pas agir ici sur votre propre compte.');
+  if (await firestoreDoc(env, `admins/${body.uid}`, opts)) throw new HttpError(403, 'Compte gérant : retirez-le d’abord de admins dans la console Firebase.');
+  return {admin, user: await authUser(env, body.uid, opts)};
+}
+const tail = path => String(path).split('/').pop();
+/** Ce qui appartient au compte : exploitations possédées (et leurs autres membres), appartenances, messages, clés d'accès. */
+async function accountFootprint(env, uid, opts) {
+  const owned = [];
+  for (const w of await runQuery(env, {collection: 'workspaces', field: 'ownerUid', value: uid}, opts)) {
+    const members = await listDocs(env, `workspaces/${tail(w.path)}/members`, opts);
+    owned.push({id: tail(w.path), name: w.name || '', others: members.filter(p => tail(p) !== uid).length});
+  }
+  const links = (await listDocs(env, `users/${uid}/workspaces`, opts)).map(tail);
+  const memberOf = [];
+  for (const id of links.filter(link => !owned.some(w => w.id === link))) {
+    const m = await firestoreDoc(env, `workspaces/${id}/members/${uid}`, opts);
+    if (m) memberOf.push({id, name: (await firestoreDoc(env, `workspaces/${id}`, opts))?.name || '', role: m.role || ''});
+  }
+  const messages = (await runQuery(env, {collection: 'supportMessages', field: 'uid', value: uid}, opts)).map(m => tail(m.path));
+  return {owned, memberOf, links, messages, passkeys: (await kvGet(env, `user:${uid}`) || []).length};
+}
+export async function accountPreview(env, body, opts = {}) {
+  const {user} = await controlTarget(env, body, opts);
+  const f = await accountFootprint(env, body.uid, opts);
+  return {ok: true, exists: Boolean(user), email: user?.email || '', disabled: Boolean(user?.disabled), owned: f.owned, memberOf: f.memberOf, messages: f.messages.length, passkeys: f.passkeys};
+}
+const WORKSPACE_SUBS = ['data', 'members', 'settings', 'numbers', 'devices', 'audit', 'clientRequests'];
+/** Suppression complète, reprise possible si elle s'interrompt : documents, fichiers, clés d'accès, puis compte de connexion. */
+export async function accountDelete(env, body, opts = {}) {
+  const {admin, user} = await controlTarget(env, body, opts);
+  const uid = body.uid, expected = String(user?.email || uid).toLowerCase();
+  if (String(body.confirmEmail || '').trim().toLowerCase() !== expected) throw new HttpError(400, 'Confirmation incorrecte : saisissez l’adresse exacte du compte.');
+  const f = await accountFootprint(env, uid, opts), paths = [], notes = [];
+  let files = 0;
+  for (const w of f.owned) {
+    for (const sub of WORKSPACE_SUBS) paths.push(...await listDocs(env, `workspaces/${w.id}/${sub}`, opts));
+    for (const c of ['invites', 'clientLinks']) paths.push(...(await runQuery(env, {collection: c, field: 'workspaceId', value: w.id}, opts)).map(d => d.path));
+    paths.push(`supportAccess/${w.id}`, `clientTags/${w.id}`, `workspaces/${w.id}`);
+    files += await deletePrefix(env, `workspaces/${w.id}/`, opts);
+    await env.PASSKEYS.delete(`push:ws:${w.id}`);
+  }
+  for (const w of f.memberOf) paths.push(`workspaces/${w.id}/members/${uid}`);
+  paths.push(...f.links.map(id => `users/${uid}/workspaces/${id}`), `users/${uid}`, `profiles/${uid}`, `supportAccess/local-${uid}`, `clientTags/local-${uid}`,
+    `forumThrottle/${uid}`, `forumModerators/${uid}`);
+  for (const id of f.messages) paths.push(...await listDocs(env, `supportMessages/${id}/thread`, opts), `supportNotes/${id}`, `supportMessages/${id}`);
+  for (const t of await runQuery(env, {collection: 'forum', field: 'authorUid', value: uid}, opts)) {
+    for (const sub of ['replies', 'votes']) paths.push(...await listDocs(env, `${t.path}/${sub}`, opts));
+    paths.push(t.path);
+  }
+  // Réponses du forum ailleurs : requête sur toutes les collections « replies » (index de groupe parfois absent : signalé).
+  try { paths.push(...(await runQuery(env, {collection: 'replies', allDescendants: true, field: 'authorUid', value: uid}, opts)).map(d => d.path)); }
+  catch { notes.push('réponses du forum à supprimer à la main (index manquant)'); }
+  files += await deletePrefix(env, `supportCopies/${uid}/`, opts);
+  const documents = await deletePaths(env, [...new Set(paths)], opts);
+  for (const id of await kvGet(env, `user:${uid}`) || []) await env.PASSKEYS.delete(`cred:${id}`);
+  await env.PASSKEYS.delete(`user:${uid}`);
+  if (user) await gjson(env, `${IDT(env)}/accounts:delete`, {method: 'POST', body: JSON.stringify({localId: uid})}, opts, 'Suppression du compte');
+  await logAdmin(env, admin.uid, 'account-delete', `users/${uid}`, expected,
+    [`${f.owned.length} exploitation(s)`, `${documents} document(s)`, `${files} fichier(s)`, ...notes].join(', '), opts);
+  return {ok: true, documents, files, workspaces: f.owned.length, authDeleted: Boolean(user), notes};
+}
+export async function accountDisable(env, body, opts = {}) {
+  const {admin, user} = await controlTarget(env, body, opts);
+  if (!user) throw new HttpError(404, 'Compte de connexion introuvable.');
+  const disabled = Boolean(body.disabled);
+  await gjson(env, `${IDT(env)}/accounts:update`, {method: 'POST', body: JSON.stringify({localId: body.uid, disableUser: disabled})}, opts, 'Modification du compte');
+  await logAdmin(env, admin.uid, disabled ? 'account-disable' : 'account-enable', `users/${body.uid}`, user.email || body.uid, '', opts);
+  return {ok: true, disabled};
+}
+/** Déconnexion partout : les sessions ouvertes ne peuvent plus se renouveler (au plus 1 h pour celles en cours). */
+export async function accountSignOut(env, body, opts = {}) {
+  const {admin, user} = await controlTarget(env, body, opts);
+  if (!user) throw new HttpError(404, 'Compte de connexion introuvable.');
+  await gjson(env, `${IDT(env)}/accounts:update`, {method: 'POST', body: JSON.stringify({localId: body.uid, validSince: String(Math.floor((opts.now || Date.now()) / 1000))})}, opts, 'Modification du compte');
+  await logAdmin(env, admin.uid, 'account-signout', `users/${body.uid}`, user.email || body.uid, '', opts);
+  return {ok: true};
+}
+
 const ROUTES = {'/register/options': registerOptions, '/register/verify': registerVerify, '/login/options': loginOptions, '/login/verify': loginVerify,
   '/credentials/list': listCredentials, '/credentials/delete': deleteCredential,
   '/push/subscribe': pushSubscribe, '/push/unsubscribe': pushUnsubscribe, '/push/notify': pushNotify,
-  '/push/admin/subscribe': adminSubscribe, '/push/admin/unsubscribe': adminUnsubscribe, '/push/support': supportNotify};
+  '/push/admin/subscribe': adminSubscribe, '/push/admin/unsubscribe': adminUnsubscribe, '/push/support': supportNotify,
+  '/admin/account/preview': accountPreview, '/admin/account/delete': accountDelete, '/admin/account/disable': accountDisable, '/admin/account/signout': accountSignOut};
 
 function cors(origin) {
   return origin ? {'access-control-allow-origin': origin, 'access-control-allow-methods': 'POST, GET, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'Origin'} : {vary: 'Origin'};

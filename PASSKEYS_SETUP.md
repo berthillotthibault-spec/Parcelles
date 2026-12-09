@@ -71,6 +71,17 @@ Pour refaire : générer une paire ECDSA P-256, `wrangler secret put VAPID_PRIVA
 mettre la clé publique brute en base64url dans les deux fichiers, puis `wrangler deploy`. Changer de clés désabonne tous
 les appareils : chacun réactive « Me prévenir appli fermée ». Sur iPhone, il faut l’appli installée sur l’écran d’accueil (iOS 16.4+).
 
+## 2 ter. Contrôle des comptes depuis l’espace gérant (10.58.2)
+
+Routes `/admin/account/preview`, `/admin/account/delete`, `/admin/account/disable`, `/admin/account/signout` (document
+`admins/{uid}` vérifié à chaque appel, jamais sur un compte gérant ni sur soi-même ; chaque action est inscrite dans `adminLog`).
+Elles réutilisent le secret `FIREBASE_SERVICE_ACCOUNT` avec trois portées (Firestore, comptes Firebase Auth, Storage).
+Le compte de service `firebase-adminsdk-…` a ces droits par défaut ; sinon, dans Google Cloud › IAM, lui donner
+« Firebase Authentication Admin » et « Storage Admin ». Variable facultative `STORAGE_BUCKET` (par défaut
+`<projet>.firebasestorage.app`, ici `parcelles-c1b27.firebasestorage.app`). **Redéployer le Worker** (`wrangler deploy`).
+À tester sur un compte d’essai avant tout usage réel : « Fiche compte » › Supprimer le compte… La suppression des réponses
+du forum écrites ailleurs demande un index de groupe `replies.authorUid` ; sans lui, le journal indique de les retirer à la main.
+
 ## 3. Lien par e-mail
 
 Activé dans Firebase (Authentication › Sign-in method › E-mail/Mot de passe › « Lien envoyé par e-mail »). L’appli envoie un lien qui ramène sur `…/Parcelles/?connexion=lien` ; la connexion se termine seule. Sur un iPhone où l’appli est installée sur l’écran d’accueil, le lien s’ouvre dans Safari, qui ne partage pas les données de l’appli : l’écran propose alors de copier le lien et de le coller dans l’appli. Ouvert sur un autre appareil, le lien demande de confirmer l’adresse.

@@ -55,6 +55,7 @@
 .hc-form label small{font-weight:400;color:var(--text-secondary)}
 .hc-form textarea,.hc-form input[type="email"]{min-height:44px;padding:10px 12px;border:1px solid var(--field-border,var(--border-strong));border-radius:12px;background:var(--surface);color:var(--text-primary);font:inherit;font-size:16px}
 .hc-topics{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0;border:0}
+.hc-topics[hidden]{display:none}
 .hc-topics legend{margin-bottom:8px;font-weight:600}
 .hc-topic{position:relative;display:block!important}
 .hc-topic input{position:absolute;inset:0;opacity:0;margin:0;cursor:pointer}
@@ -88,4 +89,7 @@
 .dc-modal .modal-footer [data-dc="next"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 @media (prefers-reduced-motion:reduce){.hc-card,.hc-bubble,.dc-dot::after{transition:none}}
 @media (forced-colors:active){.dc-dot::after{background:CanvasText}.dc-dot[aria-selected="true"]::after{background:Highlight}.hc-steps li::before{border:1px solid CanvasText}}
+.hc-check{display:flex;gap:10px;align-items:flex-start;font-weight:600;text-align:left}
+.hc-check input{width:20px;height:20px;flex:none;margin-top:2px}
+.hc-empty ul{text-align:left;margin:0;padding-left:20px}
 }
