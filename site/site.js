@@ -242,7 +242,8 @@ if (recit) {
   const visionWords = words($('.vision h2')), visionRest = [$('.vision .chip'), $('.vision p')];
   const acctWords = words($('.acct'));
   const cred = $('.cred'), season = $('.season'), seasonCount = $('[data-season]'), feats = $$('.feats button', recit);
-  const bars = $$('.season rect', recit), cta = $('.r-cta'), bar = $('.prog i');
+  const bars = $$('.season rect', recit), cta = $('.r-cta'), bar = $('.prog i'), marks = $$('.prog b', recit), tap = $('.r-tap');
+  let lastSwap = 0;
   const total = Number(seasonCount.dataset.total);
   const nav = document.querySelector('.topnav');
   const story = !reduced;
@@ -352,6 +353,9 @@ if (recit) {
       // Bascule franche (fondu CSS de 0,25 s) : un fondu lié au défilement laisserait deux écrans superposés à l'arrêt.
       const swap = ready && sp > 0.08 ? 1 : 0;
       map.style.opacity = swap;
+      // Éclair sur l'onglet Carte, comme un toucher, quand la saisie laisse place à la carte.
+      if (swap && !lastSwap) tap.animate([{opacity: 0, scale: 0.3}, {opacity: 1, scale: 1, offset: 0.35}, {opacity: 0, scale: 1.5}], {duration: 600, easing: 'ease-out'});
+      lastSwap = swap;
       ambient.style.opacity = swap ? 0.9 * z : 0;
       // Décor : il s'éloigne et s'efface pendant que la caméra plonge.
       decor.style.transform = `translate3d(${sx * -14}px, ${sy * -10}px, 0) scale(${1 + z * 0.25})`;
@@ -423,6 +427,7 @@ if (recit) {
         li.style.transform = `translateX(${(1 - k) * 40}px)`;
       });
       bar.style.transform = `scaleX(${sp})`;
+      marks.forEach(m => m.classList.toggle('on', sp >= parseFloat(m.style.left) / 100 - 0.005));
     };
     new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting && !running) { running = true; last = performance.now(); requestAnimationFrame(tick); }

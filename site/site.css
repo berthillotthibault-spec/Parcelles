@@ -115,9 +115,17 @@ html.recit-on .r-ambient{display:block}
 html.recit-on .recit{height:560vh;min-height:0}
 html.recit-on .stage{position:sticky;top:0}
 html.recit-on .l2,html.recit-on .l3,html.recit-on .l4,html.recit-on .r-map,html.recit-on .r-source{display:block}
-html.recit-on .prog{display:block;position:absolute;left:50%;bottom:22px;width:120px;height:2px;margin-left:-60px;background:rgba(215,226,234,.18);border-radius:2px;overflow:hidden}
-.prog i{position:absolute;inset:0;background:var(--lime);transform-origin:0 50%;transform:scaleX(0)}
+html.recit-on .prog{display:block;position:absolute;z-index:6;left:34px;bottom:28px;width:180px;height:3px;background:rgba(215,226,234,.22);border-radius:3px}
+.prog i{position:absolute;inset:0;border-radius:3px;background:var(--lime);transform-origin:0 50%;transform:scaleX(0)}
+/* Un repère par étape du récit, allumé une fois passé */
+.prog b{position:absolute;top:50%;width:7px;height:7px;margin:-3.5px 0 0 -3.5px;border-radius:50%;background:#2a2d2b;box-shadow:0 0 0 1.5px rgba(215,226,234,.4);transition:background .3s,box-shadow .3s}
+.prog b.on{background:var(--lime);box-shadow:0 0 0 1.5px var(--lime),0 0 8px rgba(181,227,107,.6)}
+@media (max-width:820px){html.recit-on .prog{left:18px;bottom:12px;width:150px}}
 .r-map{opacity:0;transition:opacity .25s}
+/* Éclair vert sur l'onglet Carte au moment où l'écran bascule */
+.r-tap{display:none;position:absolute;left:31%;top:91.5%;width:30%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;opacity:0;pointer-events:none;
+  background:radial-gradient(circle,rgba(52,199,89,.75) 0,rgba(52,199,89,.35) 35%,rgba(52,199,89,0) 70%)}
+html.recit-on .r-tap{display:block}
 .l2,.l3,.l4{visibility:hidden}
 .l2,.l3,.l4{z-index:4}
 .fly,.r-title,.l1>*{will-change:transform,opacity,filter}
@@ -152,8 +160,13 @@ html.recit-on .prog{display:block;position:absolute;left:50%;bottom:22px;width:1
 .big small{font-size:10px;letter-spacing:.14em}
 .season .up{margin-top:6px}
 .season svg{width:100%;height:auto;margin:6px 0;overflow:visible}
-.season rect{fill:var(--lime);transform-box:fill-box;transform-origin:50% 100%}
-.season rect:first-child{fill:#fff}
+.season rect{fill:var(--crop);transform-box:fill-box;transform-origin:50% 100%;transition:filter .2s}
+/* Couleur de la culture de chaque parcelle, surface au survol */
+.season g{--crop:var(--lime);cursor:default}
+.season .c-ble{--crop:#d9a441}.season .c-mais{--crop:#ec8a32}.season .c-prairie{--crop:#5fae5a}.season .c-colza{--crop:#e8e44a}.season .c-prairie-t{--crop:#93d36e}
+.season text{font:9px var(--mono);fill:#fff;text-anchor:middle;opacity:0;transition:opacity .2s}
+.season g:hover rect{filter:brightness(1.2)}
+.season g:hover text{opacity:1}
 .feats{position:absolute;right:34px;top:30vh;width:min(400px,30vw);list-style:none;padding:6px 16px;border-radius:10px;color:#eef3f6;
   background:rgba(40,58,44,.45);border:1px solid rgba(255,255,255,.18);-webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2)}
 .feats li{border-bottom:1px solid rgba(255,255,255,.14)}
@@ -202,8 +215,11 @@ html.recit-on .prog{display:block;position:absolute;left:50%;bottom:22px;width:1
 .recit-static .feats button{color:#eef3f6}
 
 /* Panneau qui remonte par-dessus la fin du récit */
-html.recit-on .lift{position:relative;z-index:5;margin-top:-30vh;padding-top:4rem;background:#121413;border-radius:22px 22px 0 0;
-  border-top:1px solid rgba(215,226,234,.1);box-shadow:0 -30px 60px rgba(0,0,0,.6)}
+html.recit-on .lift{position:relative;z-index:5;margin-top:-30vh;padding-top:4rem;border-radius:22px 22px 0 0;
+  background:linear-gradient(180deg,#1e2620 0,#161a17 30vh,#121413 70vh);
+  border-top:1px solid rgba(181,227,107,.45);box-shadow:0 -1px 0 rgba(181,227,107,.12),0 -30px 60px rgba(0,0,0,.6)}
+/* Poignée verte : un nouveau chapitre commence */
+html.recit-on .lift::before{content:"";position:absolute;left:50%;top:14px;width:44px;height:4px;margin-left:-22px;border-radius:4px;background:var(--lime);opacity:.7}
 
 /* Chiffres (comptés au premier passage) */
 .stats{display:grid;grid-template-columns:repeat(4,1fr);max-width:64rem;margin:4rem auto 0;border-top:1px solid var(--line)}
