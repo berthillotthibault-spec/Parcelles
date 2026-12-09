@@ -127,3 +127,8 @@ test('récit d’ouverture : scène épinglée, vidéo déroulée, repli sans an
   assert.equal(Number(count('applis dans une seule')), APPS.filter(a => a.id !== 'reglages').length);
   assert.ok(PLANS.find(p => p.id === 'team').highlights.includes(`Jusqu’à ${count('utilisateurs avec Équipe')} utilisateurs`));
 });
+
+test('feuille et script du site versionnés (un ancien service worker de l’appli les sert depuis son cache)', () => {
+  assert.match(html, /href="\.\/site\.css\?v=[\w.]+"/);
+  assert.match(html, /src="\.\/site\.js\?v=[\w.]+"/);
+});
