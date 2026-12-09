@@ -112,19 +112,6 @@ const reveals = $$('[data-reveal]').map(p => {
   return {p, chars: $$('.ch', p)};
 });
 
-// Aimant (Magnet) : l'élément suit la souris quand elle passe à moins de `padding` px de son bord.
-for (const el of $$('[data-magnet]')) {
-  if (reduced || !matchMedia('(pointer: fine)').matches) break;
-  const padding = Number(el.dataset.padding) || 150, strength = Number(el.dataset.strength) || 3;
-  addEventListener('mousemove', e => {
-    const r = el.getBoundingClientRect();
-    const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
-    const near = Math.abs(cx - e.clientX) < r.width / 2 + padding && Math.abs(cy - e.clientY) < r.height / 2 + padding;
-    el.style.transition = near ? 'transform 0.3s ease-out' : 'transform 0.6s ease-in-out';
-    el.style.transform = near ? `translate3d(${(e.clientX - cx) / strength}px, ${(e.clientY - cy) / strength}px, 0)` : 'translate3d(0,0,0)';
-  }, {passive: true});
-}
-
 // Défilement : bandeaux, texte révélé et cartes empilées, recalculés une fois par image.
 const marquee = document.querySelector('.marquee');
 const stack = document.querySelector('[data-stack]');
@@ -162,4 +149,261 @@ if (!reduced) {
   addEventListener('scroll', onScroll, {passive: true});
   addEventListener('resize', onScroll, {passive: true});
   frame();
+}
+
+// Récit d'ouverture : scène épinglée, pilotée par une seule boucle rAF sur le défilement lissé (sp, de 0 à 1).
+// Le téléphone grandit jusqu'à remplir l'écran, puis video-carte.webm y défile image par image : la vidéo est lue une
+// fois au chargement et chaque image gardée en JPEG (une vidéo WebM n'a que peu d'images clés, la chercher en direct saccade).
+const seg = (p, a, b) => clamp01((p - a) / (b - a));
+const ease = t => (t < 0.5 ? 4 * t * t * t : 1 - (-2 * t + 2) ** 3 / 2);
+const words = el => {
+  el.setAttribute('aria-label', el.textContent.replace(/\s+/g, ' ').trim());
+  el.innerHTML = el.innerHTML.split(/(<br>)/).map(part => part === '<br>' ? part
+    : part.split(/(\s+)/).filter(Boolean).map(w => /^\s+$/.test(w) ? ' ' : `<span class="w" aria-hidden="true">${w}</span>`).join('')).join('');
+  return $$('.w', el);
+};
+
+function frameCache(video, onFrame) {
+  const FPS = 24, cache = {frames: [], NF: 0, w: 0, h: 0};
+  const grab = document.createElement('canvas');
+  let g = null, fallbackOn = false;
+  const store = (i, quality) => {
+    if (cache.frames[i]) return;
+    g.drawImage(video, 0, 0, grab.width, grab.height);
+    grab.toBlob(blob => { if (blob && !cache.frames[i]) { cache.frames[i] = blob; onFrame(i); } }, 'image/jpeg', quality);
+  };
+  const fallback = () => {
+    if (fallbackOn) return;
+    fallbackOn = true;
+    video.pause();
+    let i = 1;
+    const next = () => { if (i < cache.NF) video.currentTime = Math.min(i / FPS, video.duration - 0.01); };
+    video.addEventListener('seeked', () => { store(i, 0.86); i++; next(); });
+    next();
+  };
+  const start = () => {
+    if (cache.NF || !Number.isFinite(video.duration)) return;
+    cache.NF = Math.max(2, Math.round(video.duration * FPS));
+    const scale = Math.min(1, 600 / video.videoWidth);
+    cache.w = grab.width = Math.round(video.videoWidth * scale);
+    cache.h = grab.height = Math.round(video.videoHeight * scale);
+    g = grab.getContext('2d');
+    store(0, 0.9);
+    if ('requestVideoFrameCallback' in video) {
+      const tick = (now, meta) => {
+        store(Math.min(cache.NF - 1, Math.round(meta.mediaTime * FPS)), 0.86);
+        if (!video.ended) video.requestVideoFrameCallback(tick);
+      };
+      video.requestVideoFrameCallback(tick);
+      video.play().catch(fallback);
+    } else fallback();
+  };
+  cache.nearest = want => {
+    for (let k = 0; k < cache.NF; k++) {
+      if (cache.frames[want - k]) return want - k;
+      if (cache.frames[want + k]) return want + k;
+    }
+    return -1;
+  };
+  if (video.readyState >= 2) start();
+  else video.addEventListener('loadeddata', start, {once: true});
+  video.addEventListener('durationchange', start);
+  return cache;
+}
+
+const recit = document.querySelector('[data-recit]');
+if (recit) {
+  const $ = sel => recit.querySelector(sel);
+  const stage = $('.stage'), phone = $('.r-phone'), title = $('.r-title'), line = $('.r-line');
+  const screenVideo = $('.phone-screen'), map = $('.r-map'), canvas = $('.r-map canvas'), source = $('.r-source');
+  const l0 = $('.l0'), l1 = $('.l1'), l2 = $('.l2'), l3 = $('.l3'), l4 = $('.l4');
+  const hud = $('.hud'), caption = $('.caption'), hint = $('.hint');
+  const flies = $$('.fly', recit), spots = $$('.spot', recit);
+  const visionWords = words($('.vision h2')), visionRest = [$('.vision .chip'), $('.vision p')];
+  const acctWords = words($('.acct'));
+  const cred = $('.cred'), season = $('.season'), seasonCount = $('[data-season]'), feats = $$('.feats li', recit);
+  const line2 = $('.season polyline'), dots = $$('.season circle', recit), bar = $('.prog i');
+  const nav = document.querySelector('.topnav');
+  const story = !reduced;
+  // Menu fixe : fond opaque une fois le récit passé (lisible sur les sections claires).
+  const navSolid = () => nav?.classList.toggle('solid', recit.getBoundingClientRect().bottom < innerHeight * 0.5);
+  addEventListener('scroll', navSolid, {passive: true});
+  navSolid();
+  const geo = {};
+
+  // Le téléphone se pose sur le bas des lettres du titre, à toutes les tailles d'écran (comme les fougères du modèle).
+  const layout = () => {
+    const W = stage.clientWidth, H = stage.clientHeight, mobile = W <= 820;
+    const r = line.getBoundingClientRect(), s0 = stage.getBoundingClientRect();
+    const pt = r.top - s0.top + r.height * (mobile ? 0.9 : 0.55);
+    const ph = Math.max(240, mobile ? H - pt - 150 : Math.min(H * 0.7, H - pt - 24));
+    const pw = (ph - 14) * 390 / 844 + 14;
+    // Taille finale : toute la hauteur sous le menu, sans dépasser la largeur sur un téléphone.
+    const top = 64, s1 = Math.min((H - top - 24) / ph, (W * 0.92) / pw), yEnd = top + (H - top - 24 - ph * s1) / 2 - pt;
+    Object.assign(geo, {W, H, pt, ph, pw, s1, yEnd});
+    phone.style.setProperty('--pt', `${pt}px`);
+    phone.style.setProperty('--pw', `${pw}px`);
+    // Repères posés sur l'écran du téléphone une fois agrandi.
+    const x0 = W / 2 - pw * s1 / 2, w = pw * s1, h = ph * s1, y0 = pt + yEnd;
+    for (const spot of spots) {
+      spot.style.left = `${x0 + Number(spot.dataset.u) * w}px`;
+      spot.style.top = `${y0 + Number(spot.dataset.v) * h}px`;
+    }
+  };
+  layout();
+  addEventListener('resize', layout, {passive: true});
+  document.fonts?.ready.then(layout);
+
+  // Toucher un repère ou une ligne de la liste la met en avant (un seul à la fois).
+  const only = (list, el) => { for (const other of list) if (other !== el) other.classList.remove('on'); el.classList.toggle('on'); };
+  for (const spot of spots) spot.addEventListener('click', () => only(spots, spot));
+  for (const li of feats) li.addEventListener('click', () => only(feats, li));
+  screenVideo.addEventListener('click', () => (screenVideo.paused ? screenVideo.play().catch(() => {}) : screenVideo.pause()));
+
+  if (!story) {
+    // Animations réduites : premier écran seul, immobile ; la vidéo ne part que si on la touche.
+    source.remove();
+  } else {
+    doc.classList.add('recit-on');
+    source.preload = 'auto';
+    const ctx = canvas.getContext('2d');
+    let shown = -1, want = 0, busy = false;
+    const cache = frameCache(source, i => { if (i === want || shown < 0) drawWant(); });
+    async function drawWant() {
+      if (busy || !cache.NF) return;
+      const i = cache.nearest(want);
+      if (i < 0 || i === shown) return;
+      busy = true;
+      try {
+        const bmp = await createImageBitmap(cache.frames[i]);
+        if (canvas.width !== bmp.width) { canvas.width = bmp.width; canvas.height = bmp.height; }
+        ctx.drawImage(bmp, 0, 0);
+        bmp.close?.();
+      } catch { /* image illisible : on garde la précédente */ }
+      shown = i;
+      busy = false;
+      if (cache.nearest(want) !== shown) drawWant();
+    }
+
+    let sp = 0, last = performance.now(), mx = 0, my = 0, sx = 0, sy = 0, playing = false;
+    addEventListener('pointermove', e => { mx = e.clientX / innerWidth - 0.5; my = e.clientY / innerHeight - 0.5; }, {passive: true});
+    const show = (el, on) => { el.style.visibility = on ? 'visible' : 'hidden'; };
+    const tick = now => {
+      requestAnimationFrame(tick);
+      const dt = Math.min(64, now - last); last = now;
+      const rect = recit.getBoundingClientRect();
+      const p = clamp01(-rect.top / Math.max(1, recit.offsetHeight - innerHeight));
+      sp += (p - sp) * (1 - 0.86 ** (dt / 16.7));
+      if (Math.abs(p - sp) < 0.0002) sp = p;
+      sx += (mx - sx) * 0.06; sy += (my - sy) * 0.06;
+      if (rect.bottom < -50) return; // récit sorti de l'écran : rien à redessiner
+
+      // Téléphone : caméra qui avance jusqu'à le faire tenir sur toute la hauteur.
+      const z = ease(seg(sp, 0.04, 0.4)), s = 1 + (geo.s1 - 1) * z;
+      phone.style.transform = `translate3d(${-sx * 18 * (1 - z * 0.6)}px, ${geo.yEnd * z - sy * 12}px, 0) scale(${s})`;
+      // Écran : de la saisie (vidéo en boucle) à la carte déroulée par le défilement.
+      const swap = seg(sp, 0.08, 0.14);
+      map.style.opacity = swap;
+      if (swap < 1 && rect.top < innerHeight && !playing) { playing = true; screenVideo.play().catch(() => {}); }
+      if (swap >= 1 && playing) { playing = false; screenVideo.pause(); }
+      want = Math.round(ease(seg(sp, 0.12, 0.7)) * Math.max(0, cache.NF - 1));
+      drawWant();
+
+      // Héros.
+      const h = seg(sp, 0.02, 0.1);
+      title.style.transform = `translate3d(${-sx * 10}px, ${-h * 80 - sy * 6}px, 0) scale(${1 + h * 0.12})`;
+      title.style.filter = h ? `blur(${h * 14}px)` : '';
+      title.style.opacity = 1 - h;
+      hud.style.transform = `translate3d(${sx * 26}px, ${sy * 18 - h * 40}px, 0)`;
+      hud.style.opacity = 1 - seg(sp, 0.02, 0.08);
+      caption.style.opacity = hint.style.opacity = 1 - seg(sp, 0.01, 0.05);
+      show(l0, h < 1); show(l1, h < 1);
+
+      // Tuiles d'applis qui frôlent la caméra.
+      const fp = seg(sp, 0.02, 0.22), fe = fp * fp;
+      for (const fly of flies) {
+        const {fx, fy, depth} = fly.dataset, d = Number(depth);
+        fly.style.transform = `translate3d(${fx * fp * 70 + sx * -24 * d}vw, ${fy * fp * 60 + sy * -16 * d}vh, 0) scale(${1 + fe * 1.6 * d})`;
+        fly.style.filter = fe ? `blur(${fe * 5 * d}px)` : '';
+        show(fly, fp < 1);
+      }
+
+      // Idée : les mots sortent du flou.
+      const vIn = seg(sp, 0.16, 0.27), vOut = seg(sp, 0.34, 0.42);
+      show(l2, vIn > 0 && vOut < 1);
+      visionWords.forEach((w, i) => {
+        const k = clamp01(vIn * 1.6 - i * 0.08);
+        w.style.transform = `translate3d(0, ${(1 - k) * 30 - vOut * 60}px, 0)`;
+        w.style.filter = `blur(${(1 - k) * 12 + vOut * 14}px)`;
+        w.style.opacity = k * (1 - vOut);
+      });
+      // L'écran s'assombrit sous la phrase (et sous le titre de la saison sur téléphone) pour la garder lisible.
+      phone.style.setProperty('--dim', Math.max(vIn * (1 - vOut) * 0.55, geo.W <= 820 ? seg(sp, 0.72, 0.8) * 0.35 : 0));
+      for (const el of visionRest) { el.style.opacity = clamp01(vIn * 2 - 0.6) * (1 - vOut); el.style.translate = `0 ${-vOut * 50}px`; }
+
+      // Carte : texte écrit mot à mot, repères qui apparaissent.
+      const aIn = seg(sp, 0.43, 0.53), aOut = seg(sp, 0.64, 0.69);
+      show(l3, aIn > 0 && aOut < 1);
+      acctWords.forEach((w, i) => {
+        const k = clamp01(aIn * 2.2 - i / acctWords.length * 1.2);
+        w.style.opacity = (0.15 + 0.85 * k) * (1 - aOut);
+        w.style.filter = `blur(${(1 - k) * 6 + aOut * 10}px)`;
+      });
+      spots.forEach((spot, i) => {
+        const k = seg(sp, 0.47 + i * 0.02, 0.51 + i * 0.02);
+        spot.style.transform = `translate3d(${sx * -30}px, ${sy * -20}px, 0) scale(${k * (1 - aOut)})`;
+      });
+
+      // Saison : titre, carte vitrée qui compte, liste.
+      const sIn = seg(sp, 0.72, 0.82), cIn = ease(seg(sp, 0.74, 0.86));
+      show(l4, sIn > 0 || cIn > 0);
+      cred.style.opacity = sIn;
+      cred.style.transform = `translateY(${(1 - sIn) * 30}px)`;
+      cred.style.filter = sIn < 1 ? `blur(${(1 - sIn) * 8}px)` : '';
+      season.style.opacity = cIn;
+      season.style.transform = `translate3d(${sx * -14}px, ${(1 - cIn) * 60 + sy * -10}px, 0) rotateY(${sx * 8}deg) rotateX(${-sy * 8}deg)`;
+      seasonCount.textContent = Math.round(148 * seg(sp, 0.76, 0.9));
+      const len = line2.getTotalLength?.() || 260;
+      line2.style.strokeDasharray = len;
+      line2.style.strokeDashoffset = len * (1 - seg(sp, 0.77, 0.92));
+      dots.forEach((dot, i) => { dot.style.opacity = seg(sp, 0.82 + i * 0.04, 0.86 + i * 0.04); });
+      feats.forEach((li, i) => {
+        const k = ease(seg(sp, 0.76 + i * 0.025, 0.82 + i * 0.025));
+        li.style.opacity = k;
+        li.style.transform = `translateX(${(1 - k) * 40}px)`;
+      });
+      bar.style.transform = `scaleX(${sp})`;
+    };
+    requestAnimationFrame(tick);
+  }
+}
+
+// Chiffres : comptés de 0 la première fois que le bloc arrive aux 60 % de l'écran.
+for (const block of $$('[data-stats]')) {
+  if (reduced) break;
+  const items = $$('[data-count]', block);
+  const io = new IntersectionObserver(([entry]) => {
+    if (!entry.isIntersecting) return;
+    io.disconnect();
+    const t0 = performance.now();
+    const step = now => {
+      const k = ease(clamp01((now - t0) / 1600));
+      for (const dt of items) dt.textContent = `${Math.round(Number(dt.dataset.count) * k)}${dt.dataset.suffix || ''}`;
+      if (k < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  }, {rootMargin: '0px 0px -40% 0px'});
+  io.observe(block);
+}
+
+// Inclinaison au pointeur des forfaits.
+if (!reduced && matchMedia('(pointer: fine)').matches) {
+  for (const card of $$('.plan')) {
+    card.addEventListener('pointermove', e => {
+      const r = card.getBoundingClientRect();
+      const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+      card.style.transform = `perspective(1000px) rotateY(${x * 6}deg) rotateX(${-y * 6}deg)`;
+    });
+    card.addEventListener('pointerleave', () => { card.style.transform = ''; });
+  }
 }

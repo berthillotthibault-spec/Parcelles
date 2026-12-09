@@ -21,35 +21,87 @@
 </head>
 <body>
 <a class="skip" href="#contenu">Aller au contenu</a>
+<nav class="topnav" aria-label="Sections du site">
+  <a class="brand" href="#haut"><img src="../parcelles.svg" alt="" width="26" height="26">Parcelles</a>
+  <div class="menu"><a href="#appli">L’appli</a><a href="#tarifs">Tarifs</a><a href="#usages">Usages</a><a href="#contact">Contact</a></div>
+  <a class="cta" href="../">Ouvrir l’appli <span aria-hidden="true">›</span></a>
+</nav>
 <div class="page">
 
-  <!-- 1. Héros -->
-  <header class="hero" id="haut">
-    <nav class="nav" aria-label="Sections du site" data-fade data-y="-20">
-      <a href="#appli">L’appli</a>
-      <a href="#tarifs">Tarifs</a>
-      <a href="#usages">Usages</a>
-      <a href="#contact">Contact</a>
-    </nav>
-    <div class="hero-title-wrap">
-      <h1 class="hero-heading hero-title" data-fade data-delay="0.15" data-y="40">Parcelles</h1>
-    </div>
-    <div class="hero-bottom" id="contenu">
-      <p class="hero-pitch" data-fade data-delay="0.35" data-y="20">la ferme dans la poche, au champ et même sans réseau</p>
-      <div data-fade data-delay="0.5" data-y="20"><a class="pill" href="../">Ouvrir l’appli</a></div>
-    </div>
-    <div class="hero-phone" data-fade data-delay="0.6" data-y="30">
-      <div class="magnet" data-magnet data-padding="150" data-strength="3">
+  <!-- 1. Récit d'ouverture : épinglé pendant le défilement, la caméra plonge dans le téléphone puis dans la carte.
+       Sans script ou si l'on réduit les animations, seul le premier écran s'affiche, immobile. -->
+  <section class="recit" id="haut" data-recit aria-label="Présentation de Parcelles">
+    <div class="stage" id="contenu">
+      <div class="layer l0">
+        <div class="r-title">
+          <span class="chip">Gestion agricole</span>
+          <h1 class="r-line"><span class="hero-heading">Parcelles</span></h1>
+        </div>
+      </div>
+      <span class="deco fly fly1" data-app-tile="troupeau" data-fx="-.3" data-fy="-.6" data-depth="1.3"></span>
+      <div class="r-phone">
         <figure class="phone">
-          <video class="phone-screen" src="./media/video-saisie.webm" poster="./media/video-saisie.jpg" muted loop playsinline preload="metadata" data-autoplay
-            aria-label="Vidéo : saisir un semis en quelques touchers, du bouton + jusqu’à Enregistrer"></video>
+          <div class="r-screen">
+            <video class="phone-screen" src="./media/video-saisie.webm" poster="./media/video-saisie.jpg" muted loop playsinline preload="metadata"
+              aria-label="Vidéo : saisir un semis en quelques touchers, du bouton + jusqu’à Enregistrer"></video>
+            <div class="r-map">
+              <img src="./media/video-carte.jpg" alt="" width="600" height="1300">
+              <canvas aria-hidden="true"></canvas>
+            </div>
+          </div>
         </figure>
       </div>
+      <video class="r-source" src="./media/video-carte.webm" muted playsinline preload="auto" tabindex="-1"
+        aria-label="Vidéo : la carte des parcelles, déroulée image par image au défilement"></video>
+      <span class="deco fly fly2" data-app-tile="materiel" data-fx="1" data-fy=".55" data-depth="1.8"></span>
+      <div class="layer l1">
+        <div class="hud" aria-hidden="true">
+          <span class="chip">Au champ</span>
+          <pre>LAT     46.6034° N
+LON      1.8883° E
+RÉSEAU   0 BARRE</pre>
+        </div>
+        <p class="caption">La ferme dans la poche,<br>au champ et même<br>sans réseau.</p>
+        <p class="hint" aria-hidden="true"><span class="hint-dot"></span>Faites défiler</p>
+      </div>
+      <div class="layer l2">
+        <div class="vision">
+          <span class="chip">Notre idée</span>
+          <h2 data-words>Du carnet de poche<br>à la ferme entière,<br>même sans réseau</h2>
+          <p>Une seule appli pour les champs, le troupeau,<br>le matériel et les factures.</p>
+        </div>
+      </div>
+      <div class="layer l3">
+        <p class="acct" data-words>Chaque parcelle garde son histoire : semis, traitements, récoltes et pâturages, notés au champ en trois touchers, prêts pour le registre et pour vos marges, sans ressaisie le soir.</p>
+        <button class="spot" type="button" data-u=".28" data-v=".33"><span class="dot"></span><span class="tag">Blé tendre<em>12,4 ha</em></span></button>
+        <button class="spot flip" type="button" data-u=".74" data-v=".27"><span class="dot"></span><span class="tag">Semis à faire<em>demain</em></span></button>
+        <button class="spot flip" type="button" data-u=".7" data-v=".45"><span class="dot"></span><span class="tag">Génisses<em>4ᵉ jour au pré</em></span></button>
+        <button class="spot" type="button" data-u=".36" data-v=".49"><span class="dot"></span><span class="tag">Délai phyto<em>encore 3 j</em></span></button>
+      </div>
+      <div class="layer l4">
+        <h2 class="cred"><span class="chip">Exemple · ferme de démonstration</span>Toute la saison, au même endroit</h2>
+        <div class="season">
+          <h3>Travaux enregistrés<br>cette campagne</h3>
+          <p class="mono note">Campagne 2026/27</p>
+          <p class="big"><span data-season>0</span><small class="mono">travaux</small></p>
+          <span class="chip up">+12 cette semaine</span>
+          <svg viewBox="0 0 220 70" aria-hidden="true"><polyline points="0,60 30,55 60,57 90,44 120,46 150,30 180,24 214,10"/><circle cx="90" cy="44" r="2.4"/><circle cx="150" cy="30" r="2.4"/><circle class="last" cx="214" cy="10" r="3.4"/></svg>
+          <p class="mono note">Sept · Déc · Mars · Juin</p>
+        </div>
+        <ul class="feats">
+          <li><span>01</span>Saisie au champ, même sans réseau<i>→</i></li>
+          <li><span>02</span>Import PAC, telepac, SHP et Excel<i>→</i></li>
+          <li><span>03</span>Registres prêts pour un contrôle<i>→</i></li>
+          <li><span>04</span>Équipe, rôles et consignes<i>→</i></li>
+          <li><span>05</span>Export complet à tout moment<i>→</i></li>
+        </ul>
+      </div>
+      <div class="prog" aria-hidden="true"><i></i></div>
     </div>
-  </header>
+  </section>
 
   <!-- 2. Bandeaux de captures, qui glissent avec la page -->
-  <section class="marquee" aria-label="Écrans de l’application">
+  <section class="marquee lift" aria-label="Écrans de l’application">
     <div class="marquee-row" data-marquee="1"></div>
     <div class="marquee-row" data-marquee="-1"></div>
   </section>
@@ -80,6 +132,12 @@
       <li data-fade data-delay="0.6" data-app="marches"><span class="num">07</span><div><h3>Marchés</h3><p>Cours agricoles, actualités, échéances, forum entre agriculteurs et suggestions pour Parcelles.</p></div></li>
       <li data-fade data-delay="0.7" data-app="tp"><span class="num">08</span><div><h3>Travaux publics</h3><p>Chantiers, engins, heures et quantités, fin de journée saisie sur place.</p></div></li>
     </ol>
+    <dl class="stats" data-stats>
+      <div><dt data-count="8">8</dt><dd>applis dans une seule</dd></div>
+      <div><dt data-count="3">3</dt><dd>mois d’essai offerts</dd></div>
+      <div><dt data-count="5">5</dt><dd>utilisateurs avec Équipe</dd></div>
+      <div><dt data-count="100" data-suffix=" %">100 %</dt><dd>de vos données exportables</dd></div>
+    </dl>
   </section>
 
   <!-- 5. Usages : cartes empilées -->

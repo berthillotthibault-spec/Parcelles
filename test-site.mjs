@@ -113,3 +113,17 @@ test('accessibilité de base : langue, titre, textes de remplacement, vidéos d�
   for (const [tag] of html.matchAll(/<video\b[^>]*>/g)) { assert.match(tag, /aria-label="[^"]{10,}"/); assert.match(tag, /\bmuted\b/); assert.match(tag, /\bplaysinline\b/); }
   assert.match(css, /prefers-reduced-motion:reduce/);
 });
+
+test('récit d’ouverture : scène épinglée, vidéo déroulée, repli sans animation, chiffres exacts', async () => {
+  assert.match(html, /<section class="recit"[^>]*data-recit/);
+  assert.match(html, /<video class="r-source" src="\.\/media\/video-carte\.webm"/);
+  assert.match(css, /html\.recit-on \.stage\{position:sticky;top:0\}/, 'épinglage seulement quand le récit tourne');
+  assert.match(js, /doc\.classList\.add\('recit-on'\)/);
+  assert.match(js, /if \(!story\)/, 'animations réduites : pas de récit');
+  assert.match(js, /requestVideoFrameCallback/);
+  const {TRIAL_MONTHS} = await import('./pricing.js');
+  const count = label => html.match(new RegExp(`data-count="(\\d+)"[^<]*</dt><dd>${label}`))?.[1];
+  assert.equal(Number(count('mois d’essai offerts')), TRIAL_MONTHS);
+  assert.equal(Number(count('applis dans une seule')), APPS.filter(a => a.id !== 'reglages').length);
+  assert.ok(PLANS.find(p => p.id === 'team').highlights.includes(`Jusqu’à ${count('utilisateurs avec Équipe')} utilisateurs`));
+});
