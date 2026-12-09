@@ -81,6 +81,20 @@ img,video{display:block;max-width:100%}
 .r-source{position:absolute;width:2px;height:2px;opacity:0;pointer-events:none}
 .phone{border-radius:34px;padding:7px;background:linear-gradient(160deg,#3a3d42,#141518 60%);box-shadow:0 30px 80px rgba(0,0,0,.6),inset 0 0 0 1px rgba(255,255,255,.12)}
 .phone-screen{width:100%;aspect-ratio:390/844;object-fit:cover;border-radius:28px;background:#f5f5f7}
+/* Décor du premier écran : courbes de niveau (dessinées par site.js) et brume verte qui dérive. */
+.r-decor{position:absolute;inset:-4%;pointer-events:none;will-change:transform,opacity}
+.topo{position:absolute;inset:0;width:100%;height:100%}
+.topo path{fill:none;stroke:rgba(181,227,107,.11);stroke-width:1.1}
+.topo path.major{stroke:rgba(181,227,107,.2);stroke-width:1.4}
+.topo g{animation:topo 40s ease-in-out infinite alternate}
+.topo g+g{animation-duration:52s;animation-direction:alternate-reverse}
+@keyframes topo{to{transform:translate(-30px,18px)}}
+.mist{position:absolute;inset:-10%;background:radial-gradient(38% 30% at 22% 78%,rgba(120,190,110,.16),transparent 70%),
+  radial-gradient(34% 26% at 82% 28%,rgba(150,200,130,.12),transparent 70%);animation:mist 18s ease-in-out infinite alternate}
+@keyframes mist{to{transform:translate3d(4%,-2%,0)}}
+/* Ambiance : l'image de la carte, très floue, déborde du téléphone sur toute la scène. */
+.r-ambient{position:absolute;inset:-12%;width:124%;height:124%;opacity:0;filter:blur(70px) saturate(1.7) brightness(.4);pointer-events:none;display:none}
+html.recit-on .r-ambient{display:block}
 .fly{position:absolute;z-index:3;pointer-events:none}
 .fly1{left:6%;top:20%;width:max(64px,7.5vw)}
 .fly2{left:80%;top:58%;width:max(84px,11vw);animation-delay:-3s}
@@ -140,15 +154,15 @@ html.recit-on .prog{display:block;position:absolute;left:50%;bottom:22px;width:1
 .season svg{width:100%;height:auto;margin:6px 0;overflow:visible}
 .season rect{fill:var(--lime);transform-box:fill-box;transform-origin:50% 100%}
 .season rect:first-child{fill:#fff}
-.feats{position:absolute;right:34px;top:30vh;width:min(400px,30vw);list-style:none;padding:6px 16px;border-radius:10px;color:#0c0c0c;
-  background:rgba(246,248,245,.72);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
-.feats li{border-bottom:1px solid rgba(12,12,12,.14)}
+.feats{position:absolute;right:34px;top:30vh;width:min(400px,30vw);list-style:none;padding:6px 16px;border-radius:10px;color:#eef3f6;
+  background:rgba(40,58,44,.45);border:1px solid rgba(255,255,255,.18);-webkit-backdrop-filter:blur(16px) saturate(1.2);backdrop-filter:blur(16px) saturate(1.2)}
+.feats li{border-bottom:1px solid rgba(255,255,255,.14)}
 .feats button{display:grid;grid-template-columns:30px 1fr 16px;gap:8px;width:100%;padding:11px 0;border:0;background:none;color:inherit;cursor:pointer;text-align:left;
   font:11px/1.4 var(--mono);letter-spacing:.12em;text-transform:uppercase;transition:color .3s,padding .3s}
 .feats li:last-child{border-bottom:0}
 .feats button span{opacity:.6}
 .feats button i{font-style:normal;transition:transform .3s}
-.feats button:hover,.feats button.on{color:#2f7d16;padding-left:6px}
+.feats button:hover,.feats button.on{color:var(--lime);padding-left:6px}
 .feats button:hover i,.feats button.on i{transform:translateX(4px)}
 @media (max-width:820px){
   .topnav{padding:14px 18px}
@@ -159,6 +173,7 @@ html.recit-on .prog{display:block;position:absolute;left:50%;bottom:22px;width:1
   .menu-btn{display:block}
   .topnav{grid-template-columns:auto 1fr auto}
   .r-cta{left:18px;bottom:52px}
+  .r-ambient{filter:blur(40px) saturate(1.7) brightness(.4)}
   /* Repères : les étiquettes à gauche sortiraient de l'écran, elles passent au-dessus du point. */
   .spot.flip{flex-direction:column-reverse;align-items:center;translate:-50% -100%;margin:11px 0 0 0;transform-origin:50% calc(100% - 11px)}
   .brand{font-size:16px}
@@ -184,6 +199,7 @@ html.recit-on .prog{display:block;position:absolute;left:50%;bottom:22px;width:1
 .recit-static{padding:4rem 1.25rem;display:grid;gap:2.5rem;justify-items:center;text-align:center}
 .recit-static .vision{position:static;transform:none;width:min(820px,100%)}
 .recit-static .feats{position:static;width:min(460px,100%);text-align:left}
+.recit-static .feats button{color:#eef3f6}
 
 /* Panneau qui remonte par-dessus la fin du récit */
 html.recit-on .lift{position:relative;z-index:5;margin-top:-30vh;padding-top:4rem;background:#121413;border-radius:22px 22px 0 0;
@@ -310,6 +326,6 @@ html.js [data-fade].in{opacity:1}
   .deco{animation:none}
   .reveal .ch{opacity:1}
   .stack-slot{position:static;height:auto;min-height:0;margin-bottom:1.5rem}
-  .r-line span,.hint-dot::after,.dot,.deco{animation:none}
+  .r-line span,.hint-dot::after,.dot,.deco,.topo g,.mist{animation:none}
   .card{top:0}
 }

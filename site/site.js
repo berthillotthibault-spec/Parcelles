@@ -219,6 +219,26 @@ if (recit) {
   const l0 = $('.l0'), l1 = $('.l1'), l2 = $('.l2'), l3 = $('.l3'), l4 = $('.l4');
   const hud = $('.hud'), caption = $('.caption'), hint = $('.hint');
   const flies = $$('.fly', recit), spots = $$('.spot', recit);
+  const decor = $('.r-decor'), ambient = $('.r-ambient');
+
+  // Courbes de niveau autour de trois collines (une ligne maîtresse sur quatre), dessinées une fois.
+  const topo = $('.topo');
+  if (topo) {
+    const hills = [[300, 700, 1.3, 11], [1290, 230, 1.7, 12], [980, 860, 4.2, 8]];
+    topo.innerHTML = hills.map(([cx, cy, seed, levels]) => {
+      const lines = [];
+      for (let k = 1; k <= levels; k++) {
+        const r = k * 46, pts = [];
+        for (let i = 0; i <= 96; i++) {
+          const a = i / 96 * Math.PI * 2;
+          const w = 1 + 0.16 * Math.sin(3 * a + seed + k * 0.12) + 0.08 * Math.sin(5 * a + seed * 2) + 0.04 * Math.sin(9 * a + k);
+          pts.push(`${(cx + Math.cos(a) * r * w * 1.25).toFixed(1)},${(cy + Math.sin(a) * r * w * 0.8).toFixed(1)}`);
+        }
+        lines.push(`<path${k % 4 ? '' : ' class="major"'} d="M${pts.join('L')}Z"/>`);
+      }
+      return `<g>${lines.join('')}</g>`;
+    }).join('');
+  }
   const visionWords = words($('.vision h2')), visionRest = [$('.vision .chip'), $('.vision p')];
   const acctWords = words($('.acct'));
   const cred = $('.cred'), season = $('.season'), seasonCount = $('[data-season]'), feats = $$('.feats button', recit);
@@ -273,7 +293,8 @@ if (recit) {
   } else {
     doc.classList.add('recit-on');
     source.preload = 'auto';
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d'), actx = ambient.getContext('2d');
+    ambient.width = 48; ambient.height = 32;
     let shown = -1, want = 0, busy = false;
     const cache = frameCache(source, i => { if (i === want) drawWant(); });
     async function drawWant() {
@@ -285,6 +306,8 @@ if (recit) {
         const bmp = await createImageBitmap(cache.frames[i]);
         if (canvas.width !== bmp.width) { canvas.width = bmp.width; canvas.height = bmp.height; }
         ctx.drawImage(bmp, 0, 0);
+        // Petite copie, étirée et floutée par CSS : les couleurs de la carte débordent autour du téléphone.
+        actx.drawImage(bmp, 0, bmp.height * 0.25, bmp.width, bmp.height * 0.5, 0, 0, 48, 32);
         bmp.close?.();
       } catch { /* image illisible : on garde la précédente */ }
       shown = i;
@@ -329,6 +352,10 @@ if (recit) {
       // Bascule franche (fondu CSS de 0,25 s) : un fondu lié au défilement laisserait deux écrans superposés à l'arrêt.
       const swap = ready && sp > 0.08 ? 1 : 0;
       map.style.opacity = swap;
+      ambient.style.opacity = swap ? 0.9 * z : 0;
+      // Décor : il s'éloigne et s'efface pendant que la caméra plonge.
+      decor.style.transform = `translate3d(${sx * -14}px, ${sy * -10}px, 0) scale(${1 + z * 0.25})`;
+      decor.style.opacity = 1 - z * 0.7;
       if (swap < 1 && rect.top < innerHeight && !playing) { playing = true; screenVideo.play().catch(() => {}); }
       if (swap >= 1 && playing) { playing = false; screenVideo.pause(); }
       want = ready ? Math.min(cache.NF - 1, Math.round(clipTime(sp) * 24)) : first;
@@ -350,6 +377,7 @@ if (recit) {
         const {fx, fy, depth} = fly.dataset, d = Number(depth);
         fly.style.transform = `translate3d(${fx * fp * 70 + sx * -24 * d}vw, ${fy * fp * 60 + sy * -16 * d}vh, 0) scale(${1 + fe * 1.6 * d})`;
         fly.style.filter = fe ? `blur(${fe * 5 * d}px)` : '';
+        fly.style.opacity = 1 - seg(fp, 0.45, 0.9);
         show(fly, fp < 1);
       }
 
