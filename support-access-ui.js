@@ -37,15 +37,24 @@ export async function grant({sync, state, store, toast, copy = false}) {
   const fb = globalThis.firebase, uid = sync.user.uid;
   const doc = grantDoc({uid, workspaceId: check.cloud ? sync.workspaceId : null, farmName: state()?.preferences?.farmName || sync.workspace?.name || '',
     diagnostic: await collectDiagnostic({sync, state}), copy});
+  // Copie d'une exploitation locale : facultative. Si elle ne peut pas partir (stockage indisponible, trop volumineuse),
+  // l'accès s'ouvre quand même avec le seul diagnostic, et l'utilisateur en est prévenu.
+  let copyFailed = false;
   if (doc.copy) {
-    const data = JSON.stringify(store?.snapshot?.() ?? state());
-    if (data.length > 50 * 1024 * 1024) throw new Error('Données trop volumineuses pour une copie (50 Mo au plus).');
-    await sync.storage.ref(COPY_PATH(uid)).putString(data, 'raw', {contentType: 'application/json'});
+    try {
+      const data = JSON.stringify(store?.snapshot?.() ?? state());
+      if (data.length > 50 * 1024 * 1024) throw new Error('trop volumineuse');
+      if (!sync.storage?.ref) throw new Error('stockage indisponible');
+      await sync.storage.ref(COPY_PATH(uid)).putString(data, 'raw', {contentType: 'application/json'});
+    } catch (error) {
+      console.warn('[Parcelles] copie pour le support', error);
+      doc.copy = false; copyFailed = true;
+    }
   }
   await sync.db.collection('supportAccess').doc(check.id).set({...doc, grantedAt: fb.firestore.FieldValue.serverTimestamp()});
   write({id: check.id, uid, expiresAt: doc.expiresAt, copy: doc.copy});
   listen({sync, state, toast});
-  return {id: check.id, expiresAt: doc.expiresAt};
+  return {id: check.id, expiresAt: doc.expiresAt, copyFailed};
 }
 
 /** Arrête l'accès : document et copie supprimés (l'échéance a le même effet au lancement suivant). */

@@ -1,4 +1,4 @@
-const BUILD='2026.12.09-v10.58.2';
+const BUILD='2026.12.09-v10.58.3';
 // Separate installations on the same host must not evict each other's files.
 const SCOPE=new URL(self.registration.scope).pathname;
 const PREFIX=`parcelles-${encodeURIComponent(SCOPE)}-`;

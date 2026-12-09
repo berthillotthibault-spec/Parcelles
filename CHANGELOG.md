@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.58.3 · aide à distance sans stockage de fichiers, suppression complète des réponses du forum — 2026-12-09
+
+- Aide à distance d’une exploitation locale : si la copie des données ne peut pas partir (Firebase Storage pas activé sur le projet, ou copie de plus de 50 Mo), l’accès s’ouvre quand même avec le seul diagnostic, et l’utilisateur en est prévenu (avant : l’accord échouait).
+- Index Firestore `replies.authorUid` (groupe de collections, `firestore.indexes.json`) : la suppression d’un compte efface aussi ses réponses sous les sujets des autres. Déployé.
+- Déployé le 2026-12-09 : règles Firestore, index, Worker (contrôle des comptes vérifié de bout en bout sur deux comptes jetables). Règles Storage non déployées : Storage n’est pas activé sur le projet.
+
 ## 10.58.2 · espace gérant : aide à distance avec accord, contrôle des comptes, raccourcis, mobile — 2026-12-09
 
 - Aide à distance, **avec l’accord de l’utilisateur** : Aide › Support › « Aide à distance » ouvre l’accès pour 24 h au plus (propriétaire d’une exploitation cloud, ou titulaire d’une exploitation locale avec envoi facultatif d’une copie de ses données). L’appli rappelle au lancement que l’accès est ouvert (« Arrêter ») ; à l’échéance, l’accord et la copie sont effacés. Nouveaux fichiers servis : `support-access.js`, `support-access-ui.js` (dans `CORE`).

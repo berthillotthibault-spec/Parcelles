@@ -680,5 +680,13 @@ test('aide à distance côté appli : accord écrit, rappel au lancement, comman
   store.set('parcelles.supportAccess', JSON.stringify({...JSON.parse(store.get('parcelles.supportAccess')), expiresAt: Date.now() - 1}));
   assert.equal(await m.resume({sync: local, state, toast}), false);
   assert.ok(!docs.has('supportAccess/local-olga') && !files.has('supportCopies/olga/copie.json'), 'échu : accord et copie effacés');
+  // Stockage indisponible (Storage non activé) : l'accès s'ouvre quand même, sans copie.
+  const noStorage = {...local, storage: {ref: () => ({putString: async () => { throw new Error('storage/unknown'); }, delete: async () => {}})}};
+  const warn = console.warn; console.warn = () => {};
+  const g2 = await m.grant({sync: noStorage, state, toast, copy: true, store: {snapshot: () => ({})}});
+  console.warn = warn;
+  assert.equal(g2.copyFailed, true);
+  assert.equal(docs.get('supportAccess/local-olga').copy, false);
+  await m.stop({sync: noStorage, silent: true});
   delete globalThis.localStorage; delete globalThis.firebase;
 });

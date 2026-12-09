@@ -256,7 +256,10 @@ export function createHelpCenterUI({store, modal, toast, getSync, doc = globalTh
     button.disabled = true;
     try {
       if (what === 'remote-stop') await m.stop({sync: sync(), toast});
-      else { await m.grant({sync: sync(), state: () => store.state || store.snapshot(), store, toast, copy: Boolean(el?.querySelector('[name="copy"]')?.checked)}); toast('Accès ouvert au support pour 24 heures.', 'success'); }
+      else {
+        const done = await m.grant({sync: sync(), state: () => store.state || store.snapshot(), store, toast, copy: Boolean(el?.querySelector('[name="copy"]')?.checked)});
+        toast(done.copyFailed ? 'Accès ouvert pour 24 heures, mais la copie de vos données n’a pas pu partir : le support ne voit que le diagnostic.' : 'Accès ouvert au support pour 24 heures.', done.copyFailed ? 'info' : 'success');
+      }
       paint({focus: true});
     } catch (error) {
       if (err) { err.textContent = String(error?.code || '').includes('permission-denied') ? 'Accès refusé : réessayez après la mise à jour de l’appli.' : error?.message || 'Opération impossible.'; err.hidden = false; }

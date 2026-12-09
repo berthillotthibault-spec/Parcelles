@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.58.3",
+      "date": "2026-12-09",
+      "title": "Aide à distance plus fiable",
+      "items": [
+        "Aide › Support › « Aide à distance » s’ouvre même quand la copie de vos données ne peut pas être envoyée.",
+        "Dans ce cas, un message vous le dit : l’équipe voit seulement le diagnostic de l’appli.",
+        "Vous gardez la main : l’accès s’arrête quand vous voulez, et seul au bout de 24 heures."
+      ]
+    },
+    {
       "version": "10.58.2",
       "date": "2026-12-09",
       "title": "Le support peut vous dépanner à distance",

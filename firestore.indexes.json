@@ -11,5 +11,9 @@
     {"collectionGroup": "forum", "queryScope": "COLLECTION", "fields": [{"fieldPath": "category", "order": "ASCENDING"}, {"fieldPath": "lastReplyAt", "order": "DESCENDING"}]},
     {"collectionGroup": "replies", "queryScope": "COLLECTION", "fields": [{"fieldPath": "hidden", "order": "ASCENDING"}, {"fieldPath": "createdAt", "order": "ASCENDING"}]}
   ],
-  "fieldOverrides": []
+  "fieldOverrides": [
+    {"collectionGroup": "replies", "fieldPath": "authorUid", "indexes": [
+      {"order": "ASCENDING", "queryScope": "COLLECTION"}, {"order": "DESCENDING", "queryScope": "COLLECTION"},
+      {"order": "ASCENDING", "queryScope": "COLLECTION_GROUP"}]}
+  ]
 }
