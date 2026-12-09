@@ -62,6 +62,15 @@ Points à connaître :
 - Supprimer une clé dans l’appli la retire du serveur. Elle reste listée dans les mots de passe de l’appareil, où on peut l’effacer aussi.
 - Le verrou Face ID de l’appli (Réglages › Sécurité) est indépendant : il protège l’ouverture de l’appli sur l’appareil, sans rapport avec le compte cloud.
 
+## 2 bis. Notifications des demandes des clients (10.55)
+
+Le même Worker annonce aux ETA chaque nouvelle demande d’un client, même appli fermée (Web Push, sans bibliothèque).
+Déjà fait le 2026-12-09 : clés VAPID créées, clé privée en secret `VAPID_PRIVATE_JWK` (jamais écrite sur disque),
+clé publique dans `wrangler.toml` (`VAPID_PUBLIC`) et dans `config.js` (`PARCELLES_PUSH_PUBLIC_KEY`), Worker redéployé.
+Pour refaire : générer une paire ECDSA P-256, `wrangler secret put VAPID_PRIVATE_JWK` (JWK de la clé privée, par stdin),
+mettre la clé publique brute en base64url dans les deux fichiers, puis `wrangler deploy`. Changer de clés désabonne tous
+les appareils : chacun réactive « Me prévenir appli fermée ». Sur iPhone, il faut l’appli installée sur l’écran d’accueil (iOS 16.4+).
+
 ## 3. Lien par e-mail
 
 Activé dans Firebase (Authentication › Sign-in method › E-mail/Mot de passe › « Lien envoyé par e-mail »). L’appli envoie un lien qui ramène sur `…/Parcelles/?connexion=lien` ; la connexion se termine seule. Sur un iPhone où l’appli est installée sur l’écran d’accueil, le lien s’ouvre dans Safari, qui ne partage pas les données de l’appli : l’écran propose alors de copier le lien et de le coller dans l’appli. Ouvert sur un autre appareil, le lien demande de confirmer l’adresse.

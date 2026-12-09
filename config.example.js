@@ -19,6 +19,10 @@ window.PARCELLES_EPHY_ENDPOINT = "";
 // Connexion (10.53) : serveur des clés d’accès (Face ID, Touch ID, empreinte), tools/worker-passkeys.example.js et
 // PASSKEYS_SETUP.md. Vide : bouton Face ID masqué, connexion par e-mail et Google seulement. Aucune clé ici.
 window.PARCELLES_PASSKEY_ENDPOINT = "";
+
+// 10.55 : notifications des demandes des clients d'une ETA, même appli fermée (Web Push par le Worker ci-dessus).
+// Clé publique VAPID (base64url) ; la clé privée n'existe que dans le Worker (secret VAPID_PRIVATE_JWK). Vide : pas d'abonnement.
+window.PARCELLES_PUSH_PUBLIC_KEY = "";
 // « Continuer avec Apple » : codé mais masqué tant qu’aucun compte Apple Developer n’est configuré dans Firebase.
 window.PARCELLES_AUTH_APPLE = false;
 // « Continuer avec Microsoft » (Outlook, Hotmail, Microsoft 365) : à passer à true une fois le fournisseur Microsoft activé dans

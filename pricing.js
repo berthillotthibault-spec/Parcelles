@@ -21,7 +21,7 @@ export const PLANS = Object.freeze([
   {id: 'team', name: 'Équipe', monthly: 29, users: 5, popular: true, pitch: 'Pour travailler à plusieurs sur une exploitation.',
     highlights: ['Tout Solo', 'Jusqu’à 5 utilisateurs', 'Grades, consignes et journal d’activité', 'Devis, factures et relances']},
   {id: 'pro', name: 'ETA', monthly: 59, users: Infinity, pitch: 'Pour les ETA, les CUMA et les très grandes exploitations.',
-    highlights: ['Tout Équipe', 'Utilisateurs sans limite', 'Plusieurs exploitations et clients', 'Travaux publics et facturation des prestations', 'Assistance prioritaire']}
+    highlights: ['Tout Équipe', 'Utilisateurs sans limite', 'Plusieurs exploitations et clients', 'Demandes de vos clients en temps réel', 'Travaux publics et facturation des prestations', 'Assistance prioritaire']}
 ]);
 
 // Tableau comparatif : [fonction, solo, équipe, ETA] ; true = inclus, false = non, texte = précision.
@@ -37,6 +37,7 @@ export const COMPARISON = Object.freeze([
   ['Devis, factures et relances', false, true, true],
   ['Images satellite', true, true, true],
   ['Plusieurs exploitations et clients', false, false, true],
+  ['Demandes des clients en temps réel', false, false, true],
   ['Travaux publics, prestations facturées', false, false, true],
   ['Assistance', 'Par e-mail', 'Par e-mail', 'Prioritaire']
 ]);

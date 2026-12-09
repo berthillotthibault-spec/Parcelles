@@ -160,7 +160,7 @@ export const canSeeBilling=role=>!['viewer','operator','advisor'].includes(norma
 // au conseiller / technicien (Plus, recherche de Plus, recherche globale, accueil). Ses données ne sont de toute
 // façon pas synchronisées sur son appareil (readFilters).
 export const canSeeEconomy=role=>normalizeRole(role)!=='advisor';
-export const ECONOMY_ACTIONS=new Set(['open-statistics','open-clients','open-invoices','new-invoice','open-treasury','open-crop-margins','open-herd-economics','open-land','open-claims','open-fuel','open-net-margin','open-campaign-history','open-accounting-export','open-machine-costs','open-team-work','open-messages','open-stock','open-equipment','open-public-works','open-chantiers','new-machine-mission','open-herd','open-herd-health','open-regulated-ops','open-automations','open-integrations','open-telepac-import','open-farm','open-simulator','stock-capture']);
+export const ECONOMY_ACTIONS=new Set(['open-statistics','open-clients','open-client-requests','open-invoices','new-invoice','open-treasury','open-crop-margins','open-herd-economics','open-land','open-claims','open-fuel','open-net-margin','open-campaign-history','open-accounting-export','open-machine-costs','open-team-work','open-messages','open-stock','open-equipment','open-public-works','open-chantiers','new-machine-mission','open-herd','open-herd-health','open-regulated-ops','open-automations','open-integrations','open-telepac-import','open-farm','open-simulator','stock-capture']);
 /** Outil de Plus ou commande de recherche visible pour ce rôle (masquage d'interface, les règles font foi). */
 export function actionVisibleForRole(role,action){
   if(action==='open-treasury'&&!canSeeTreasury(role))return false;

@@ -32,7 +32,7 @@ const REQUIRED_ASSETS = [
   ,/* release */'./ndvi-phenology.js','./ndvi-advice.js','./placement-rules.js','./facturx.js','./itinerary-ui.js','./campaign-itinerary.js','./yield-forecast.js'
   ,/* release */'./style-carte.css','./herd-terroir.css','./materiel-terroir.css','./gestion-terroir.css','./reglementaire-terroir.css','./tp-terroir.css','./modal-page.css','./facturation-terroir.css','./reglages-terroir.css','./troupeau-champ.css','./facturation-champ.css','./materiel-champ.css','./gestion-champ.css','./reglementaire-champ.css','./tp-champ.css','./reglages-champ.css','./app-refonte-troupeau.js','./app-refonte-facturation.js','./app-refonte-materiel.js','./app-refonte-gestion.js','./app-refonte-reglementaire.js','./app-refonte-tp.js','./app-refonte-reglages.js','./reglages-refonte-model.js','./herd-refonte-model.js','./invoice-models.js','./space-grotesk-latin-500.woff2','./space-grotesk-latin-700.woff2','./space-grotesk-latin-ext-500.woff2','./space-grotesk-latin-ext-700.woff2','./ibm-plex-mono-latin-500.woff2','./ibm-plex-mono-latin-ext-500.woff2'
   ,/* release */'./exploitation-transfer-ui.js','./exploitation-sync.js','./sync-exploitation.js'
-  ,/* release */'./selection-ui.js','./selection.js','./places-share-ui.js','./map-points.js'
+  ,/* release */'./selection-ui.js','./selection.js','./places-share-ui.js','./map-points.js','./client-requests.js','./client-requests-ui.js','./client-requests.css'
 ];
 
 function sameOriginUrl(path){return new URL(path, location.href).href;}

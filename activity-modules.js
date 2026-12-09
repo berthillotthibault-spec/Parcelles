@@ -39,6 +39,7 @@ export const TOOL_MODULES = Object.freeze({
   'open-green-indicators': ['crops', 'livestock'], // v11 n° 71
   'new-grazing': ['livestock'],
   'open-clients': ['contracting'],
+  'open-client-requests': ['contracting'], // 10.55 : demandes des clients d'une ETA
   'open-invoices': ['contracting'],
   'open-public-works': ['contracting'],
   'open-chantiers': ['contracting'],

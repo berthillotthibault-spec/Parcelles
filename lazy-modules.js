@@ -80,6 +80,7 @@ export const LAZY_MODULES = Object.freeze({
   // n° 147 : logique servie seulement à l’enregistrement ou à l’import (le graphe de démarrage ne grossit pas)
   mapRecords: () => import('./map-records.js'),
   selection: () => import('./selection-ui.js'), // phase 2 : barre de sélection multiple (déclenchée par selection-hold.js)
+  clientRequests: () => import('./client-requests-ui.js'), // 10.55 (phase 7) : demandes des clients d'une ETA
   placesShare: () => import('./places-share-ui.js'), // phase 2 : liste des points, partage de lieux (message, page web)
   searchDeep: () => import('./search-deep.js'), // 10.49 : recherche « partout » (couches, réglages), chargée à l’ouverture de la recherche
   cadastreOwners: () => import('./cadastre-owners.js'), // 10.44 : propriétaires personnes morales (DGFiP)

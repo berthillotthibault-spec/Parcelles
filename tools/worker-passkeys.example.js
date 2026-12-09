@@ -22,6 +22,17 @@
 //   /credentials/delete {idToken, id}                   -> {ok}
 //   GET /health                                         -> {ok: true, configured}
 //
+// 10.55 (phase 7) : notifications des demandes des clients d'une ETA, même quand l'appli est fermée (Web Push,
+// RFC 8291 aes128gcm + VAPID RFC 8292, sans bibliothèque). Seuls le propriétaire, un responsable ou un collaborateur
+// de l'exploitation (lu dans Firestore avec le compte de service) s'abonnent. /push/notify est appelé sans compte
+// par la page demande.html juste après l'envoi : le Worker relit la demande dans Firestore (nouvelle, de moins de
+// 10 min, pas déjà annoncée) et ne transmet que le nom du client, le travail et le lieu.
+//   /push/subscribe     {idToken, workspaceId, subscription}  -> {ok}
+//   /push/unsubscribe   {idToken, workspaceId, endpoint}      -> {ok}
+//   /push/notify        {workspaceId, requestId}              -> {ok, sent}
+// Variables : VAPID_PUBLIC (clé publique brute en base64url, la même que PARCELLES_PUSH_PUBLIC_KEY de config.js),
+// VAPID_SUBJECT (défaut : adresse du site). Secret : VAPID_PRIVATE_JWK (clé privée ECDSA P-256 au format JWK).
+//
 // Variables : RP_ID (défaut berthillotthibault-spec.github.io), ALLOWED_ORIGINS (défaut https://berthillotthibault-spec.github.io),
 // FIREBASE_PROJECT_ID (défaut : project_id du compte de service). Liaison KV : PASSKEYS. Secret : FIREBASE_SERVICE_ACCOUNT.
 
@@ -273,8 +284,119 @@ export async function deleteCredential(env, {idToken, id}) {
   return {ok: true};
 }
 
+
+// --- Web Push (10.55) : demandes des clients d'une ETA ---
+const PUSH_ROLES = ['owner', 'manager', 'editor'];
+const MAX_PUSH_SUBS = 30;
+const NOTIFY_WINDOW = 10 * 60 * 1000;
+let accessCache = {at: 0, token: ''};
+// Jeton OAuth du compte de service (lecture Firestore en administrateur), gardé 50 min.
+export async function googleAccessToken(env, {fetchImpl = fetch, now = Date.now()} = {}) {
+  if (env.__accessToken) return env.__accessToken;
+  if (accessCache.token && now - accessCache.at < 50 * 60000) return accessCache.token;
+  const account = serviceAccount(env), iat = Math.floor(now / 1000);
+  const head = b64urlEncode(enc.encode(JSON.stringify({alg: 'RS256', typ: 'JWT'})));
+  const body = b64urlEncode(enc.encode(JSON.stringify({iss: account.client_email, scope: 'https://www.googleapis.com/auth/datastore', aud: 'https://oauth2.googleapis.com/token', iat, exp: iat + 3600})));
+  const key = await crypto.subtle.importKey('pkcs8', pemToPkcs8(account.private_key), {name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256'}, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, enc.encode(`${head}.${body}`)));
+  const res = await fetchImpl('https://oauth2.googleapis.com/token', {method: 'POST', headers: {'content-type': 'application/x-www-form-urlencoded'},
+    body: `grant_type=${encodeURIComponent('urn:ietf:params:oauth:grant-type:jwt-bearer')}&assertion=${head}.${body}.${b64urlEncode(sig)}`});
+  if (!res.ok) throw new HttpError(502, 'Accès Firestore indisponible.');
+  accessCache = {at: now, token: (await res.json()).access_token};
+  return accessCache.token;
+}
+const restValue = v => !v || typeof v !== 'object' ? null : 'stringValue' in v ? v.stringValue : 'integerValue' in v ? Number(v.integerValue)
+  : 'doubleValue' in v ? v.doubleValue : 'booleanValue' in v ? v.booleanValue : 'timestampValue' in v ? Date.parse(v.timestampValue)
+    : 'arrayValue' in v ? (v.arrayValue.values || []).map(restValue) : null;
+export async function firestoreDoc(env, path, {fetchImpl = fetch} = {}) {
+  const res = await fetchImpl(`https://firestore.googleapis.com/v1/projects/${projectId(env)}/databases/(default)/documents/${path}`,
+    {headers: {authorization: `Bearer ${await googleAccessToken(env, {fetchImpl})}`}});
+  if (res.status === 404) return null;
+  if (!res.ok) throw new HttpError(502, 'Lecture Firestore impossible.');
+  return Object.fromEntries(Object.entries((await res.json()).fields || {}).map(([k, v]) => [k, restValue(v)]));
+}
+const validWorkspace = id => /^[A-Za-z0-9_-]{1,128}$/.test(String(id || ''));
+async function pushMember(env, {idToken, workspaceId}, opts) {
+  if (!validWorkspace(workspaceId)) throw new HttpError(400, 'Exploitation inconnue.');
+  const user = await verifyIdToken(env, idToken, opts);
+  const member = await firestoreDoc(env, `workspaces/${workspaceId}/members/${user.uid}`, opts);
+  if (!member || !PUSH_ROLES.includes(member.role) || (member.memberExpiresAt && member.memberExpiresAt < Date.now())) throw new HttpError(403, 'Votre rôle ne reçoit pas les demandes des clients.');
+  return user;
+}
+function cleanSubscription(sub) {
+  const endpoint = String(sub?.endpoint || ''), p256dh = String(sub?.keys?.p256dh || ''), auth = String(sub?.keys?.auth || '');
+  if (!/^https:\/\/[^\s]{8,800}$/.test(endpoint) || !/^[A-Za-z0-9_-]{80,100}$/.test(p256dh) || !/^[A-Za-z0-9_-]{16,32}$/.test(auth)) throw new HttpError(400, 'Abonnement invalide.');
+  return {endpoint, keys: {p256dh, auth}};
+}
+export async function pushSubscribe(env, body, opts = {}) {
+  const user = await pushMember(env, body, opts), sub = cleanSubscription(body.subscription), key = `push:ws:${body.workspaceId}`;
+  const list = (await kvGet(env, key) || []).filter(x => x.endpoint !== sub.endpoint);
+  await kvPut(env, key, [{...sub, uid: user.uid, at: Date.now()}, ...list].slice(0, MAX_PUSH_SUBS));
+  return {ok: true};
+}
+export async function pushUnsubscribe(env, body, opts = {}) {
+  const user = await verifyIdToken(env, body.idToken, opts), key = `push:ws:${body.workspaceId}`;
+  if (!validWorkspace(body.workspaceId)) throw new HttpError(400, 'Exploitation inconnue.');
+  const list = await kvGet(env, key) || [];
+  await kvPut(env, key, list.filter(x => !(x.endpoint === body.endpoint && x.uid === user.uid)));
+  return {ok: true};
+}
+// Chiffrement aes128gcm (RFC 8291) pour une souscription {keys: {p256dh, auth}}.
+export async function encryptPush(sub, payload, {salt = crypto.getRandomValues(new Uint8Array(16)), serverKeys = null} = {}) {
+  const uaPublic = b64urlDecode(sub.keys.p256dh), authSecret = b64urlDecode(sub.keys.auth);
+  const server = serverKeys || await crypto.subtle.generateKey({name: 'ECDH', namedCurve: 'P-256'}, true, ['deriveBits']);
+  const asPublic = new Uint8Array(await crypto.subtle.exportKey('raw', server.publicKey));
+  const uaKey = await crypto.subtle.importKey('raw', uaPublic, {name: 'ECDH', namedCurve: 'P-256'}, false, []);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({name: 'ECDH', public: uaKey}, server.privateKey, 256));
+  const hkdf = async (saltBytes, ikm, info, bytes) => new Uint8Array(await crypto.subtle.deriveBits({name: 'HKDF', hash: 'SHA-256', salt: saltBytes, info},
+    await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']), bytes * 8));
+  const ikm = await hkdf(authSecret, shared, concat(enc.encode('WebPush: info\0'), uaPublic, asPublic), 32);
+  const cek = await hkdf(salt, ikm, enc.encode('Content-Encoding: aes128gcm\0'), 16);
+  const nonce = await hkdf(salt, ikm, enc.encode('Content-Encoding: nonce\0'), 12);
+  const key = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const cipher = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv: nonce}, key, concat(enc.encode(payload), new Uint8Array([2]))));
+  const header = new Uint8Array(21); header.set(salt); new DataView(header.buffer).setUint32(16, 4096); header[20] = asPublic.length;
+  return concat(header, asPublic, cipher);
+}
+export async function vapidHeader(env, endpoint, now = Date.now()) {
+  const jwk = typeof env.VAPID_PRIVATE_JWK === 'string' ? JSON.parse(env.VAPID_PRIVATE_JWK) : env.VAPID_PRIVATE_JWK;
+  if (!jwk?.d || !env.VAPID_PUBLIC) throw new HttpError(503, 'Notifications non configurées sur le serveur.');
+  const head = b64urlEncode(enc.encode(JSON.stringify({typ: 'JWT', alg: 'ES256'})));
+  const body = b64urlEncode(enc.encode(JSON.stringify({aud: new URL(endpoint).origin, exp: Math.floor(now / 1000) + 12 * 3600, sub: env.VAPID_SUBJECT || 'https://berthillotthibault-spec.github.io/Parcelles/'})));
+  const key = await crypto.subtle.importKey('jwk', {...jwk, ext: true}, {name: 'ECDSA', namedCurve: 'P-256'}, false, ['sign']);
+  const sig = new Uint8Array(await crypto.subtle.sign({name: 'ECDSA', hash: 'SHA-256'}, key, enc.encode(`${head}.${body}`)));
+  return `vapid t=${head}.${body}.${b64urlEncode(sig)}, k=${env.VAPID_PUBLIC}`;
+}
+export async function sendPush(env, sub, message, {fetchImpl = fetch} = {}) {
+  const res = await fetchImpl(sub.endpoint, {method: 'POST', body: await encryptPush(sub, JSON.stringify(message)),
+    headers: {authorization: await vapidHeader(env, sub.endpoint), 'content-encoding': 'aes128gcm', 'content-type': 'application/octet-stream', ttl: '86400', urgency: 'high', topic: String(message.tag || 'demande').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32)}});
+  return res.status;
+}
+const shortText = (v, n) => String(v || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, n);
+export async function pushNotify(env, {workspaceId, requestId}, opts = {}) {
+  if (!validWorkspace(workspaceId) || !/^[A-Za-z0-9]{20,24}$/.test(String(requestId || ''))) throw new HttpError(400, 'Demande inconnue.');
+  const sentKey = `push:sent:${requestId}`;
+  if (await env.PASSKEYS.get(sentKey)) return {ok: true, sent: 0};
+  const r = await firestoreDoc(env, `workspaces/${workspaceId}/clientRequests/${requestId}`, opts);
+  const now = opts.now || Date.now();
+  if (!r || r.status !== 'nouvelle' || !(r.createdAt > now - NOTIFY_WINDOW)) throw new HttpError(404, 'Demande inconnue.');
+  await env.PASSKEYS.put(sentKey, '1', {expirationTtl: 86400});
+  const key = `push:ws:${workspaceId}`, list = await kvGet(env, key) || [];
+  const where = [...(r.parcelNames || []), r.place].filter(Boolean).join(', ');
+  const message = {title: `${r.urgent ? 'Urgent · ' : ''}Demande de ${shortText(r.clientName, 80)}`, body: shortText([r.work, where].filter(Boolean).join(' · '), 160),
+    tag: `demande-${requestId}`, url: './index.html#demandes'};
+  let sent = 0; const gone = new Set();
+  await Promise.all(list.map(async sub => {
+    try { const status = await sendPush(env, sub, message, opts); if (status === 404 || status === 410) gone.add(sub.endpoint); else if (status < 300) sent++; }
+    catch { /* service de notification injoignable : les autres abonnés passent */ }
+  }));
+  if (gone.size) await kvPut(env, key, list.filter(x => !gone.has(x.endpoint)));
+  return {ok: true, sent};
+}
+
 const ROUTES = {'/register/options': registerOptions, '/register/verify': registerVerify, '/login/options': loginOptions, '/login/verify': loginVerify,
-  '/credentials/list': listCredentials, '/credentials/delete': deleteCredential};
+  '/credentials/list': listCredentials, '/credentials/delete': deleteCredential,
+  '/push/subscribe': pushSubscribe, '/push/unsubscribe': pushUnsubscribe, '/push/notify': pushNotify};
 
 function cors(origin) {
   return origin ? {'access-control-allow-origin': origin, 'access-control-allow-methods': 'POST, GET, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'Origin'} : {vary: 'Origin'};

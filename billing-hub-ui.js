@@ -389,7 +389,9 @@ export function createBillingHubUI(host = {}) {
     if (!c || !visible()) return;
     if (!panel()) open('clients');
     tab = 'clients'; lastClient = clientId;
-    panelView = box => { box.innerHTML = String(html`<button type="button" class="text-button bh-back" data-bh="back">‹ Tous les clients</button><h3 class="bh-title">${c.name}</h3>${clientSheetHtml(clientId)}${canWriteClient() ? html`<div class="bh-danger-zone"><button type="button" class="button secondary danger" data-bh="client-delete" data-id="${c.id}">Supprimer ce client</button><p class="bh-note">Placé dans la corbeille (Mes données) : ses factures émises restent intactes.</p></div>` : ''}`); };
+    panelView = box => { box.innerHTML = String(html`<button type="button" class="text-button bh-back" data-bh="back">‹ Tous les clients</button><h3 class="bh-title">${c.name}</h3>${clientSheetHtml(clientId)}<section class="cr-client-section" data-bh-requests hidden></section>${canWriteClient() ? html`<div class="bh-danger-zone"><button type="button" class="button secondary danger" data-bh="client-delete" data-id="${c.id}">Supprimer ce client</button><p class="bh-note">Placé dans la corbeille (Mes données) : ses factures émises restent intactes.</p></div>` : ''}`);
+      // 10.55 : « Demandes en ligne » (lien de demande du client), comme sur la fiche client de Gestion.
+      import('./client-requests-ui.js').then(m => m.clientSection(box.querySelector('[data-bh-requests]'), c.id)).catch(error => console.warn('[Parcelles] demandes clients', error)); };
     paint();
     panel()?.focus();
   }

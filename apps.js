@@ -25,7 +25,7 @@ export const APPS = [
     tabs: [{label: 'Accueil', icon: 'home', view: 'space'}, {label: 'Suivi', icon: 'wallet', action: 'open-invoices', tab: 'suivi'},
       {label: 'À faire', icon: 'check', action: 'open-invoices', tab: 'afaire'}, {label: 'Clients', icon: 'users', action: 'open-invoices', tab: 'clients'}],
     plus: {label: 'Nouvelle facture', icon: 'plus', action: 'new-invoice'},
-    tools: ['open-invoices', 'open-clients']},
+    tools: ['open-invoices', 'open-clients', 'open-client-requests']},
   {id: 'materiel', title: 'Matériel', icon: 'tractor', color: '#ff5a4f', desc: 'Engins, carburant, coûts et missions', home: 'space',
     tabs: [{label: 'Accueil', icon: 'home', view: 'space'}, {label: 'Engins', icon: 'tractor', action: 'materiel-engins'},
       {label: 'Carburant', icon: 'package', action: 'open-fuel'}, {label: 'Coûts', icon: 'wallet', action: 'open-machine-costs'}],

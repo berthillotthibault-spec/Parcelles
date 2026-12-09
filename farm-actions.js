@@ -54,6 +54,9 @@ export const farmActions = {
   'billing-remind'({id}) { ctx.billingHubUI?.remind(id||''); },
   'billing-prepare-invoice'({id}) { ctx.billingHubUI?.newInvoice(id||''); },
   'open-client-detail'({id}) { ctx.openClientDetail(id); },
+  'open-client-requests'() { ctx.closeModal(); ctx.openClientRequests(); }, // 10.55 : demandes des clients (phase 7)
+  'open-providers'() { ctx.closeModal(); ctx.openProviders(); }, // 10.55 : côté agriculteur, liens de ses ETA
+  'ask-provider'({id}) { ctx.closeModal(); ctx.askProvider(id); },
   'new-client'() { ctx.closeModal(); ctx.openClientForm(); },
   'edit-client'({id}) { ctx.closeModal(); ctx.openClientForm(ctx.store.get('clients',id)); },
   'print-client-report'({id}) { openPrintableReport(clientReportHtml(ctx.state(),id)); },

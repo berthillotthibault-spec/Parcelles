@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "10.55.0",
+      "date": "2026-12-08",
+      "title": "Les demandes de vos clients en direct",
+      "items": [
+        "ETA : ouvrez un client puis « Créer le lien de demande » et envoyez-le-lui par SMS ou e-mail. Il demande un travail chez lui sans compte ni appli.",
+        "Ses demandes arrivent en direct, même appli fermée (« Me prévenir appli fermée »). Gestion › Demandes des clients.",
+        "« Planifier » prépare le travail à faire à la date souhaitée. Votre client suit sur sa page : vue, planifiée, terminée.",
+        "Vous faites appel à une ETA ? Gestion › Mes prestataires : collez son lien, puis demandez un travail depuis une parcelle (Actions)."
+      ]
+    },
+    {
       "version": "10.54.0",
       "date": "2026-12-08",
       "title": "Forfaits : 3 mois offerts",

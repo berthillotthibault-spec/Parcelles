@@ -21,6 +21,7 @@
 // est rejouée ici avec la même forme de données, ainsi que le dépôt des pièces jointes (syncAttachments) et des
 // instantanés cloud du propriétaire (backup-vault-ui.js, n° 4).
 import {test, before, after, beforeEach} from 'node:test';
+import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -1063,4 +1064,99 @@ test('forfait : une exploitation peut être créée avec un forfait valide, pas 
   const db = as('carol', 'carol@ex.fr'), b = writeBatch(db);
   b.set(doc(db, 'workspaces', 'wsSub'), {name: 'Neuve', ownerUid: 'carol', createdAt: 1, updatedAt: 1, subscription: subscription('carol', {plan: 'free'})});
   await assertFails(b.commit());
+});
+
+// Phase 7 : lien de demande d'un client d'ETA et demandes envoyées sans compte (client-requests.js, demande.js).
+const LINK = 'LkLkLkLkLkLkLkLkLkLkLkLk';
+const linkData = (uid, extra = {}) => ({v: 1, workspaceId: WS, clientId: 'cli1', clientName: 'GAEC du Pré', etaName: 'Ferme',
+  parcels: [{id: 'p1', name: 'Grand champ', culture: 'Blé', areaHa: 4.2, lat: 46.1, lng: 4.2}], active: true, createdBy: uid,
+  createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...extra});
+const askData = (extra = {}) => ({v: 1, linkToken: LINK, clientId: 'cli1', clientName: 'GAEC du Pré', work: 'Semis', parcelIds: ['p1'],
+  parcelNames: ['Grand champ'], place: '', lat: null, lng: null, areaHa: 4.2, wishedDate: '', urgent: false, note: '', contact: '06 00 00 00 00',
+  status: 'nouvelle', createdAt: serverTimestamp(), updatedAt: serverTimestamp(), ...extra});
+const askBatch = (db, id = 'ReqReqReqReqReqReqRe', data = askData(), {throttle: withLimit = true, ws = WS} = {}) => {
+  const b = writeBatch(db);
+  if (withLimit) b.update(doc(db, 'clientLinks', LINK), {lastRequestAt: serverTimestamp()});
+  b.set(doc(db, 'workspaces', ws, 'clientRequests', id), data);
+  return b.commit();
+};
+const seedLink = (extra = {}) => env.withSecurityRulesDisabled(async ctx => {
+  await setDoc(doc(ctx.firestore(), 'clientLinks', LINK), {...linkData('owner'), createdAt: Timestamp.now(), updatedAt: Timestamp.now(), ...extra});
+});
+test('liens de demande : créés, modifiés et arrêtés par l’ETA seulement, lisibles par le jeton', async () => {
+  await assertSucceeds(setDoc(doc(as('owner'), 'clientLinks', LINK), linkData('owner')));
+  await assertSucceeds(setDoc(doc(as('ed'), 'clientLinks', 'EdEdEdEdEdEdEdEdEdEdEdEd'), linkData('ed')));
+  await assertFails(setDoc(doc(as('vw'), 'clientLinks', 'VwVwVwVwVwVwVwVwVwVwVwVw'), linkData('vw')), 'lecteur');
+  await assertFails(setDoc(doc(as('op'), 'clientLinks', 'OpOpOpOpOpOpOpOpOpOpOpOp'), linkData('op')), 'chauffeur');
+  await assertFails(setDoc(doc(as('guest'), 'clientLinks', 'GuGuGuGuGuGuGuGuGuGuGuGu'), linkData('guest')), 'non membre');
+  await assertFails(setDoc(doc(as('owner'), 'clientLinks', 'court'), linkData('owner')), 'jeton devinable');
+  await assertFails(setDoc(doc(as('owner'), 'clientLinks', 'XxXxXxXxXxXxXxXxXxXxXxXx'), linkData('owner', {admin: true})), 'champ en plus');
+  await assertFails(setDoc(doc(as('owner'), 'clientLinks', 'YyYyYyYyYyYyYyYyYyYyYyYy'), linkData('owner', {lastRequestAt: serverTimestamp()})), 'limite posée d’avance');
+  const anon = env.unauthenticatedContext().firestore();
+  await assertSucceeds(getDoc(doc(anon, 'clientLinks', LINK)));
+  await assertFails(getDocs(collection(anon, 'clientLinks')), 'liste interdite');
+  await assertSucceeds(updateDoc(doc(as('mg'), 'clientLinks', LINK), {parcels: [], updatedAt: serverTimestamp()}));
+  await assertFails(updateDoc(doc(as('mg'), 'clientLinks', LINK), {workspaceId: 'autre', updatedAt: serverTimestamp()}), 'autre exploitation');
+  await assertFails(updateDoc(doc(anon, 'clientLinks', LINK), {active: true}), 'anonyme réactive');
+  await assertSucceeds(updateDoc(doc(as('owner'), 'clientLinks', LINK), {active: false, updatedAt: serverTimestamp()}));
+  await assertFails(deleteDoc(doc(anon, 'clientLinks', LINK)));
+  await assertSucceeds(deleteDoc(doc(as('owner'), 'clientLinks', LINK)));
+});
+test('demandes clients : envoi sans compte par un lien actif, une fois toutes les 20 s', async () => {
+  await seedLink();
+  const anon = env.unauthenticatedContext().firestore();
+  await assertFails(askBatch(anon, 'ReqReqReqReqReqReqR0', askData(), {throttle: false}), 'sans limite d’envoi');
+  await assertFails(askBatch(anon, 'ReqReqReqReqReqReqR1', askData({clientId: 'cli2'})), 'autre client');
+  await assertFails(askBatch(anon, 'ReqReqReqReqReqReqR2', askData({status: 'planifiee'})), 'statut forgé');
+  await assertFails(askBatch(anon, 'ReqReqReqReqReqReqR3', askData({secret: 1})), 'champ en plus');
+  await assertFails(askBatch(anon, 'ReqReqReqReqReqReqR4', askData(), {ws: 'ws2'}), 'autre exploitation');
+  await assertFails(askBatch(anon, 'ReqReqReqReqReqReqR5', askData({note: 'x'.repeat(1001)})), 'note trop longue');
+  await assertSucceeds(askBatch(anon));
+  await assertFails(askBatch(anon, 'ReqReqReqReqReqReqR6'), 'second envoi dans les 20 s');
+  await env.withSecurityRulesDisabled(async ctx => { await updateDoc(doc(ctx.firestore(), 'clientLinks', LINK), {lastRequestAt: Timestamp.fromMillis(Date.now() - 60000)}); });
+  await assertSucceeds(askBatch(anon, 'ReqReqReqReqReqReqR7'));
+  await seedLink({active: false});
+  await assertFails(askBatch(anon, 'ReqReqReqReqReqReqR8'), 'lien arrêté');
+});
+test('demandes clients : lecture par identifiant, liste par les membres, traitement par l’ETA, annulation par le client', async () => {
+  await seedLink();
+  const anon = env.unauthenticatedContext().firestore(), id = 'ReqReqReqReqReqReqRe';
+  await assertSucceeds(askBatch(anon, id));
+  const ref = db => doc(db, 'workspaces', WS, 'clientRequests', id);
+  await assertSucceeds(getDoc(ref(anon)));
+  await assertFails(getDocs(collection(anon, 'workspaces', WS, 'clientRequests')), 'liste anonyme');
+  await assertFails(getDocs(collection(as('guest'), 'workspaces', WS, 'clientRequests')), 'liste non membre');
+  await assertSucceeds(getDocs(collection(as('vw'), 'workspaces', WS, 'clientRequests')));
+  await assertFails(updateDoc(ref(as('vw')), {status: 'vue', handledBy: 'vw', updatedAt: serverTimestamp()}), 'lecteur');
+  await assertFails(updateDoc(ref(as('ed')), {work: 'Labour', handledBy: 'ed', updatedAt: serverTimestamp()}), 'saisie du client');
+  await assertFails(updateDoc(ref(as('ed')), {status: 'vue', handledBy: 'owner', updatedAt: serverTimestamp()}), 'auteur forgé');
+  await assertSucceeds(updateDoc(ref(as('ed')), {status: 'vue', handledBy: 'ed', updatedAt: serverTimestamp()}));
+  await assertFails(updateDoc(ref(anon), {status: 'terminee', updatedAt: serverTimestamp()}), 'client termine');
+  await assertSucceeds(updateDoc(ref(anon), {status: 'annulee', updatedAt: serverTimestamp()}));
+  await assertFails(updateDoc(ref(anon), {status: 'annulee', updatedAt: serverTimestamp()}), 'déjà annulée');
+  await assertSucceeds(updateDoc(ref(as('owner')), {status: 'planifiee', plannedDate: '2026-12-20', workId: 'w1', etaNote: 'Mardi', handledBy: 'owner', updatedAt: serverTimestamp()}));
+  await assertFails(updateDoc(ref(anon), {status: 'annulee', updatedAt: serverTimestamp()}), 'déjà planifiée');
+  await assertFails(deleteDoc(ref(as('ed'))), 'collaborateur');
+  await assertSucceeds(deleteDoc(ref(as('mg'))));
+});
+// Le lot REST exact de demande.js (transform + updateTransforms REQUEST_TIME), envoyé sans jeton à l'émulateur.
+test('demandes clients : le lot REST de la page publique passe, puis l’annulation REST', async () => {
+  const cr = await import(pathToFileURL(path.join(root, 'client-requests.js')).href);
+  await seedLink();
+  const host = process.env.FIRESTORE_EMULATOR_HOST || '127.0.0.1:8080';
+  const post = body => fetch(`http://${host}/v1/${cr.restBase('demo-parcelles')}:commit`, {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const link = {clientId: 'cli1', clientName: 'GAEC du Pré', parcels: [{id: 'p1', name: 'Grand champ', areaHa: 4.2}]};
+  const {ok, doc: data} = cr.buildRequest({work: 'Semis', parcelIds: ['p1'], lat: 46.1, lng: 4.2, urgent: true}, link, {token: LINK, today: '2026-01-01'});
+  assert.ok(ok);
+  const id = cr.newRequestId();
+  const sent = await post(cr.requestCommit('demo-parcelles', {token: LINK, workspaceId: WS, id, doc: data}));
+  assert.equal(sent.status, 200, await sent.text());
+  const again = await post(cr.requestCommit('demo-parcelles', {token: LINK, workspaceId: WS, id: cr.newRequestId(), doc: data}));
+  assert.equal(again.status, 403, 'deuxième envoi dans les 20 s');
+  const read = await fetch(`http://${host}/v1/${cr.restBase('demo-parcelles')}/workspaces/${WS}/clientRequests/${id}`);
+  assert.equal(read.status, 200);
+  const r = cr.fromRestDoc(await read.json());
+  assert.equal(r.status, 'nouvelle'); assert.equal(r.urgent, true); assert.ok(r.createdAt > 0);
+  const cancelled = await post(cr.cancelCommit('demo-parcelles', {workspaceId: WS, id}));
+  assert.equal(cancelled.status, 200, await cancelled.text());
 });

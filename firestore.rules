@@ -337,6 +337,53 @@ service cloud.firestore {
         allow create: if isMember(workspaceId) && request.resource.data.userId == request.auth.uid;
         allow update, delete: if false;
       }
+
+      // Phase 7 : demandes d'intervention des clients d'une ETA (client-requests.js). Le client écrit sans compte,
+      // par son lien clientLinks/{jeton} actif de cette exploitation, dans le même lot que lastRequestAt du lien
+      // (un envoi toutes les 20 s au plus). L'identifiant de la demande, non devinable, sert de clé de lecture au client.
+      match /clientRequests/{requestId} {
+        function requestLink(token) { return /databases/$(database)/documents/clientLinks/$(token); }
+        function text(v, max) { return v is string && v.size() <= max; }
+        function validRequest(d) {
+          return d.keys().hasOnly(['v','linkToken','clientId','clientName','work','parcelIds','parcelNames','place','lat','lng','areaHa','wishedDate','urgent','note','contact','status','createdAt','updatedAt'])
+            && d.keys().hasAll(['v','linkToken','clientId','clientName','work','parcelIds','parcelNames','place','lat','lng','areaHa','wishedDate','urgent','note','contact','status','createdAt','updatedAt'])
+            && d.v == 1 && d.linkToken is string
+            && text(d.work, 80) && d.work.size() >= 2 && text(d.place, 200) && text(d.note, 1000) && text(d.contact, 120)
+            && text(d.wishedDate, 10) && d.urgent is bool
+            && d.parcelIds is list && d.parcelIds.size() <= 50 && d.parcelNames is list && d.parcelNames.size() <= 50
+            && (d.lat == null || (d.lat is number && d.lat >= -90 && d.lat <= 90))
+            && (d.lng == null || (d.lng is number && d.lng >= -180 && d.lng <= 180))
+            && (d.areaHa == null || (d.areaHa is number && d.areaHa >= 0 && d.areaHa <= 100000));
+        }
+        function handler() { return isMember(workspaceId) && memberRole(workspaceId) in ['owner','manager','editor']; }
+        allow get: if true;
+        allow list: if isMember(workspaceId);
+        allow create: if requestId.matches('^[A-Za-z0-9]{20,24}$')
+          && validRequest(request.resource.data)
+          && request.resource.data.status == 'nouvelle'
+          && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time
+          && exists(requestLink(request.resource.data.linkToken))
+          && get(requestLink(request.resource.data.linkToken)).data.active == true
+          && get(requestLink(request.resource.data.linkToken)).data.workspaceId == workspaceId
+          && get(requestLink(request.resource.data.linkToken)).data.clientId == request.resource.data.clientId
+          && get(requestLink(request.resource.data.linkToken)).data.clientName == request.resource.data.clientName
+          && getAfter(requestLink(request.resource.data.linkToken)).data.get('lastRequestAt', null) == request.time;
+        // L'ETA : statut, date prévue, travail créé et mot pour le client ; rien de ce que le client a écrit.
+        allow update: if handler()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','plannedDate','workId','etaNote','handledBy','updatedAt'])
+          && request.resource.data.status in ['nouvelle','vue','planifiee','terminee','refusee']
+          && request.resource.data.handledBy == request.auth.uid
+          && request.resource.data.updatedAt == request.time
+          && text(request.resource.data.get('plannedDate', ''), 10)
+          && text(request.resource.data.get('workId', ''), 256)
+          && text(request.resource.data.get('etaNote', ''), 500);
+        // Le client (même sans compte) annule une demande pas encore planifiée.
+        allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
+          && resource.data.status in ['nouvelle','vue']
+          && request.resource.data.status == 'annulee'
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isMember(workspaceId) && memberRole(workspaceId) in ['owner','manager'];
+      }
     }
 
     match /invites/{token} {
@@ -523,6 +570,37 @@ service cloud.firestore {
         && request.resource.data.places is list && request.resource.data.places.size() >= 1 && request.resource.data.places.size() <= 200;
       allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
       allow update: if false;
+    }
+
+    // Phase 7 : lien de demande d'un client d'ETA (client-requests.js). Lisible par quiconque a le jeton ;
+    // créé, mis à jour et supprimé par le propriétaire, un responsable ou un collaborateur de l'exploitation.
+    // Sans compte, seul lastRequestAt avance, à l'heure du serveur, 20 s au moins après le précédent envoi.
+    match /clientLinks/{token} {
+      function linkManager(workspaceId) { return isMember(workspaceId) && memberRole(workspaceId) in ['owner','manager','editor']; }
+      function validLink(d) {
+        return d.keys().hasOnly(['v','workspaceId','clientId','clientName','etaName','parcels','active','createdAt','createdBy','updatedAt','lastRequestAt'])
+          && d.keys().hasAll(['v','workspaceId','clientId','clientName','etaName','parcels','active','createdAt','createdBy','updatedAt'])
+          && d.v == 1 && d.workspaceId is string && d.clientId is string && d.clientId.size() > 0 && d.clientId.size() <= 256
+          && d.clientName is string && d.clientName.size() <= 120 && d.etaName is string && d.etaName.size() <= 120
+          && d.parcels is list && d.parcels.size() <= 300 && d.active is bool;
+      }
+      allow get: if true;
+      allow list: if false;
+      allow create: if token.matches('^[A-Za-z0-9]{24}$')
+        && linkManager(request.resource.data.workspaceId)
+        && validLink(request.resource.data)
+        && !('lastRequestAt' in request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+      allow update: if linkManager(resource.data.workspaceId)
+        && validLink(request.resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clientName','etaName','parcels','active','updatedAt'])
+        && request.resource.data.updatedAt == request.time;
+      allow update: if resource.data.active == true
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastRequestAt'])
+        && request.resource.data.lastRequestAt == request.time
+        && (resource.data.get('lastRequestAt', null) == null || request.time > resource.data.lastRequestAt + duration.value(20, 's'));
+      allow delete: if linkManager(resource.data.workspaceId);
     }
   }
 }

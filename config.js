@@ -25,6 +25,10 @@ window.PARCELLES_VEILLE_ENDPOINT = "https://parcelles-veille.berthillotthibault.
 // Connexion (10.53) : serveur des clés d’accès (Face ID, Touch ID, empreinte), tools/worker-passkeys.example.js et
 // PASSKEYS_SETUP.md. Vide : bouton Face ID masqué. Adresse publique seulement : aucune clé ici.
 window.PARCELLES_PASSKEY_ENDPOINT = "https://parcelles-passkeys.berthillotthibault.workers.dev";
+
+// 10.55 : notifications des demandes des clients d'une ETA, même appli fermée (Web Push par le Worker ci-dessus).
+// Clé publique VAPID (base64url) ; la clé privée n'existe que dans le Worker (secret VAPID_PRIVATE_JWK). Vide : pas d'abonnement.
+window.PARCELLES_PUSH_PUBLIC_KEY = "BHCTZ4XoTLp9rhNxoB1eH05eovdPoE4CphKXhBz7zbUAplLeNKqeUfsgj-PgoY85txBYP7bGWDRqtY51T874aVg";
 // « Continuer avec Apple » : codé mais masqué tant qu’aucun compte Apple Developer n’est configuré dans Firebase.
 window.PARCELLES_AUTH_APPLE = false;
 // « Continuer avec Microsoft » (Outlook, Hotmail, Microsoft 365) : à passer à true une fois le fournisseur Microsoft activé dans
