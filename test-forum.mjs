@@ -72,7 +72,7 @@ test('10.45.3 anti-spam : délai entre deux messages, aligné sur firestore.rule
   assert.equal(cooldownLeft(1000,31000),0);
   const rules=fs.readFileSync(new URL('./firestore.rules',import.meta.url),'utf8');
   assert.match(rules,new RegExp(`duration\\.value\\(${FORUM_COOLDOWN_S}, 's'\\)`));
-  assert.equal((rules.match(/&& forumThrottled\(\)/g)||[]).length,3,'sujet, réponse et message au support (phase 3)');
+  assert.equal((rules.match(/&& forumThrottled\(\)/g)||[]).length,4,'sujet, réponse, message au support (phase 3) et relance du support (10.57.2)');
   const src=fs.readFileSync(new URL('./forum-ui.js',import.meta.url),'utf8');
   assert.match(src,/batch\.set\(db\(\)\.doc\(`forumThrottle\/\$\{user\(\)\.uid\}`\), \{lastPostAt: now\(\)\}\)/);
 });

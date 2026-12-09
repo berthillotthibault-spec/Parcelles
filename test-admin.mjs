@@ -3,7 +3,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {adminState, paymentSchedule, monthlyRevenue, buildClients, summarize, filterClients, buildContacts, filterContacts,
-  buildMessages, supportCounts, validateReply, toCsv, demoData, accountStats, isInactive} from './admin-stats.js';
+  buildMessages, supportCounts, validateReply, toCsv, demoData, accountStats, isInactive,
+  availableActions, applySubscriptionAction, logEntry, describeChange, threadFor, searchMessages} from './admin-stats.js';
 import {usageOf, profileFields, presenceDue, newReplies, farmKey} from './account-presence.js';
 import {declareSubscription, cancelTrial, addMonths} from './pricing.js';
 
@@ -173,7 +174,8 @@ test('fiche de compte : parcelles actives et surface, forfait local seulement ho
 test('réponses du support : nouvelles depuis la dernière lecture, messages encore en attente', () => {
   const msgs = [{reply: 'ok', repliedAt: {toMillis: () => 500}, status: 'resolu'}, {reply: 'vu', repliedAt: 100}, {status: 'nouveau'}];
   assert.deepEqual(newReplies(msgs, 200), {count: 1, pending: true});
-  assert.deepEqual(newReplies(msgs.slice(0, 2), 600), {count: 0, pending: false});
+  assert.deepEqual(newReplies(msgs.slice(0, 1), 600), {count: 0, pending: false});
+  assert.deepEqual(newReplies(msgs.slice(0, 2), 600), {count: 0, pending: true}, 'conversation pas encore résolue');
 });
 
 test('gérant : forfaits locaux comptés, dernière visite et surface par exploitation, comptes sans cloud', () => {
@@ -238,4 +240,66 @@ test('Worker : notifications du gérant (admins/{uid} vérifié) et annonce d’
   await assert.rejects(supportNotify(env, {messageId: 'AutreAutreAutreAutre'}, {fetchImpl, now}), /Message inconnu/);
   await assert.rejects(supportNotify(env, {messageId: '../admins/x'}, {fetchImpl, now}), /Message inconnu/);
   await assert.rejects(adminSubscribe(env, {idToken: 'pas-un-jeton', subscription: {}}, {fetchImpl}), /Session/);
+});
+
+// --- 10.57.2 : actions sur un forfait, conversation, recherche, modération ---
+test('actions du gérant : prolonger l’essai, offrir un mois, corriger ; dates décalées, auteur et date posés', () => {
+  const trial = sub('team', 'monthly', -10);
+  const active = sub('solo', 'annual', -120);
+  const rowOf = (s, extra = {}) => ({subscription: s, ...extra});
+  assert.deepEqual(availableActions(rowOf(trial), {now: NOW}), ['extend-trial', 'offer-month', 'change-plan']);
+  assert.deepEqual(availableActions(rowOf(active), {now: NOW}), ['offer-month', 'change-plan']);
+  assert.deepEqual(availableActions(rowOf(trial, {local: true}), {now: NOW}), [], 'forfait local : sur l’appareil');
+  assert.deepEqual(availableActions(rowOf(cancelTrial(trial, {now: NOW})), {now: NOW + 200 * DAY}), [], 'résilié');
+  const ext = applySubscriptionAction(trial, 'extend-trial', {uid: 'boss', now: NOW});
+  assert.equal(ext.trialEndsAt - trial.trialEndsAt, 15 * DAY);
+  assert.equal(ext.commitmentEndsAt - trial.commitmentEndsAt, 15 * DAY);
+  assert.equal(ext.declaredBy, 'boss'); assert.equal(ext.declaredAt, NOW); assert.equal(ext.startedAt, trial.startedAt);
+  const month = applySubscriptionAction(active, 'offer-month', {uid: 'boss', now: NOW});
+  assert.equal(month.trialEndsAt, addMonths(active.trialEndsAt, 1));
+  assert.equal(paymentSchedule(month, {until: NOW}).length, 0, 'premier débit annuel repoussé d’un mois : rien encore');
+  const changed = applySubscriptionAction(trial, 'change-plan', {uid: 'boss', now: NOW, plan: 'pro', cycle: 'annual'});
+  assert.deepEqual([changed.plan, changed.cycle, changed.trialEndsAt], ['pro', 'annual', trial.trialEndsAt]);
+  assert.throws(() => applySubscriptionAction(active, 'extend-trial', {uid: 'boss', now: NOW}), /plus en cours/);
+  assert.throws(() => applySubscriptionAction(trial, 'change-plan', {uid: 'boss', now: NOW, plan: 'team', cycle: 'monthly'}), /inchangé/);
+  assert.throws(() => applySubscriptionAction(trial, 'change-plan', {uid: 'boss', now: NOW, plan: 'gratuit'}), /inconnu/);
+  assert.throws(() => applySubscriptionAction(trial, 'offer-month', {now: NOW}), /Gérant/);
+  assert.match(describeChange(trial, changed), /Équipe mensuel → ETA annuel/);
+  assert.match(describeChange(trial, ext), /fin d’essai .* → /);
+  const e = logEntry('offer-month', 'workspaces/a', 'x'.repeat(300), 'y'.repeat(2000));
+  assert.deepEqual([e.label.length, e.detail.length], [200, 1000]);
+});
+
+test('conversation : ancienne réponse unique reprise, ordre chronologique ; recherche dans échanges et notes', () => {
+  const msg = {id: 'm', body: 'Import bloqué', reply: 'Ancienne réponse', repliedAt: 5};
+  assert.deepEqual(threadFor(msg).map(e => [e.by, e.legacy]), [['admin', true]]);
+  const entries = [{by: 'user', body: 'Merci', createdAt: {toMillis: () => 30}}, {by: 'admin', body: 'Envoyez le fichier', createdAt: 20}];
+  assert.deepEqual(threadFor(msg, entries).map(e => e.body), ['Envoyez le fichier', 'Merci'], 'échanges réels : plus de réponse ancienne en double');
+  const messages = [{id: 'm', body: 'Import bloqué'}, {id: 'n', body: 'Facture', authorEmail: 'zoe@ex.fr'}];
+  const threads = new Map([['m', entries]]), notes = new Map([['n', 'Client ETA prioritaire']]);
+  assert.deepEqual(searchMessages(messages, 'fichier', {threads}).map(m => m.id), ['m']);
+  assert.deepEqual(searchMessages(messages, 'PRIORITAIRE', {notes}).map(m => m.id), ['n']);
+  assert.deepEqual(searchMessages(messages, 'zoe', {}).map(m => m.id), ['n']);
+  assert.equal(searchMessages(messages, '  ').length, 2);
+  const demo = demoData({now: NOW});
+  assert.ok(demo.threads.length && demo.reports.length && demo.suggestions.length && demo.log.length);
+});
+
+test('Worker : relance de l’auteur annoncée au gérant, seulement si elle vient de lui et est récente', async () => {
+  const {supportNotify} = await import('./tools/worker-passkeys.example.js');
+  const kv = new Map();
+  const PASSKEYS = {get: async k => kv.get(k) ?? null, put: async (k, v) => { kv.set(k, v); }, delete: async k => { kv.delete(k); }};
+  const env = {PASSKEYS, __accessToken: 'tok', FIREBASE_PROJECT_ID: 'p'};
+  const now = Date.now(), id = 'MsgMsgMsgMsgMsgMsgMs', entry = 'EntEntEntEntEntEntEn';
+  const parent = {status: {stringValue: 'nouveau'}, uid: {stringValue: 'alice'}, topic: {stringValue: 'question'}, body: {stringValue: 'Vieux'}, createdAt: {timestampValue: new Date(now - 9e6).toISOString()}};
+  let thread = {by: {stringValue: 'user'}, uid: {stringValue: 'alice'}, body: {stringValue: 'Toujours bloqué'}, createdAt: {timestampValue: new Date(now - 1000).toISOString()}};
+  const fetchImpl = async url => url.endsWith(`/thread/${entry}`) ? new Response(JSON.stringify({fields: thread}))
+    : url.endsWith(`/supportMessages/${id}`) ? new Response(JSON.stringify({fields: parent})) : new Response('{}', {status: 404});
+  assert.deepEqual(await supportNotify(env, {messageId: id, entryId: entry}, {fetchImpl, now}), {ok: true, sent: 0}, 'aucun abonné, mais acceptée');
+  assert.ok(kv.get(`push:sent:support:${entry}`), 'annoncée une fois');
+  await assert.rejects(supportNotify(env, {messageId: id}, {fetchImpl, now}), /Message inconnu/, 'message d’origine trop ancien');
+  thread = {...thread, by: {stringValue: 'admin'}};
+  kv.clear();
+  await assert.rejects(supportNotify(env, {messageId: id, entryId: entry}, {fetchImpl, now}), /Message inconnu/, 'réponse du gérant : pas d’annonce');
+  await assert.rejects(supportNotify(env, {messageId: id, entryId: '../x'}, {fetchImpl, now}), /Message inconnu/);
 });

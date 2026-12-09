@@ -73,7 +73,7 @@ const millis = v => typeof v === 'number' ? v : typeof v?.toMillis === 'function
 /** Réponses arrivées depuis la dernière visite de « Mes messages », et reste-t-il des messages sans réponse ? */
 export function newReplies(messages, seenAt) {
   const replied = messages.filter(m => m.reply && millis(m.repliedAt) > (Number(seenAt) || 0));
-  const pending = messages.some(m => !m.reply && m.status !== 'resolu');
+  const pending = messages.some(m => m.status !== 'resolu');
   return {count: replied.length, pending};
 }
 

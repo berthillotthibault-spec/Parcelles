@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.57.2",
+      "date": "2026-12-09",
+      "title": "Discutez avec le support",
+      "items": [
+        "Aide › Support › « Mes messages » : toute la conversation avec l’équipe s’affiche sous votre message.",
+        "Touchez « Répondre » pour compléter ou relancer : l’équipe est prévenue tout de suite.",
+        "Vos suggestions et signalements du forum sont suivis de plus près."
+      ]
+    },
+    {
       "version": "10.57.1",
       "date": "2026-12-09",
       "title": "Le support vous prévient",

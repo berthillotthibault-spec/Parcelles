@@ -418,16 +418,23 @@ export async function adminUnsubscribe(env, body, opts = {}) {
   return {ok: true};
 }
 // Appelé par l'appli après l'envoi d'un message : relu dans Firestore (nouveau, de moins de 10 minutes), annoncé une fois.
-export async function supportNotify(env, {messageId}, opts = {}) {
-  if (!/^[A-Za-z0-9]{20,24}$/.test(String(messageId || ''))) throw new HttpError(400, 'Message inconnu.');
-  const sentKey = `push:sent:support:${messageId}`;
+// 10.57.2 : avec entryId, relance de l'auteur dans la conversation (thread/{entryId}, écrite par lui, récente).
+export async function supportNotify(env, {messageId, entryId}, opts = {}) {
+  const id = /^[A-Za-z0-9]{20,24}$/;
+  if (!id.test(String(messageId || '')) || (entryId !== undefined && !id.test(String(entryId)))) throw new HttpError(400, 'Message inconnu.');
+  const sentKey = `push:sent:support:${entryId || messageId}`;
   if (await env.PASSKEYS.get(sentKey)) return {ok: true, sent: 0};
   const m = await firestoreDoc(env, `supportMessages/${messageId}`, opts);
   const now = opts.now || Date.now();
-  if (!m || m.status !== 'nouveau' || !(m.createdAt > now - NOTIFY_WINDOW)) throw new HttpError(404, 'Message inconnu.');
+  if (!m || m.status !== 'nouveau') throw new HttpError(404, 'Message inconnu.');
+  let body = m.body, title = `Support · ${SUPPORT_TOPICS[m.topic] || 'Message'}`;
+  if (entryId) {
+    const e = await firestoreDoc(env, `supportMessages/${messageId}/thread/${entryId}`, opts);
+    if (!e || e.by !== 'user' || e.uid !== m.uid || !(e.createdAt > now - NOTIFY_WINDOW)) throw new HttpError(404, 'Message inconnu.');
+    body = e.body; title = `Support · relance (${(SUPPORT_TOPICS[m.topic] || 'message').toLowerCase()})`;
+  } else if (!(m.createdAt > now - NOTIFY_WINDOW)) throw new HttpError(404, 'Message inconnu.');
   await env.PASSKEYS.put(sentKey, '1', {expirationTtl: 86400});
-  return broadcast(env, ADMIN_KEY, {title: `Support · ${SUPPORT_TOPICS[m.topic] || 'Message'}`, body: shortText(m.body, 160),
-    tag: `support-${messageId}`, url: './admin.html#support'}, opts);
+  return broadcast(env, ADMIN_KEY, {title, body: shortText(body, 160), tag: `support-${messageId}`, url: './admin.html#support'}, opts);
 }
 
 const ROUTES = {'/register/options': registerOptions, '/register/verify': registerVerify, '/login/options': loginOptions, '/login/verify': loginVerify,

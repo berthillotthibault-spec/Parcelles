@@ -8,16 +8,20 @@ import {html, raw} from './safe-html.js';
 import {TRIAL_MONTHS} from './pricing.js';
 import {SUPPORT_TOPICS} from './help-center.js';
 import {STATE_LABELS, SUPPORT_LABELS, buildClients, summarize, monthlyRevenue, filterClients, buildContacts, filterContacts,
-  buildMessages, supportCounts, validateReply, toCsv, dateFr, demoData, profilesByUid, accountStats, isInactive} from './admin-stats.js';
+  buildMessages, supportCounts, validateReply, toCsv, dateFr, demoData, profilesByUid, accountStats, isInactive,
+  availableActions, applySubscriptionAction, logEntry, describeChange, threadFor, searchMessages, SUB_ACTIONS} from './admin-stats.js';
+import {PLANS} from './pricing.js';
+import {SUGGESTION_STATUSES} from './forum.js';
 
 const FIREBASE_VERSION = '10.14.1';
 const main = document.getElementById('main');
 const tabsNav = document.getElementById('tabs');
 const who = document.getElementById('who');
 const DEMO = location.hash === '#demo';
-const TABS = ['dashboard', 'clients', 'contacts', 'support'];
-const view = {tab: TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dashboard', clientQuery: '', clientState: 'all', contactQuery: '', contactOwners: false, supportFilter: 'nouveau'};
-let data = {workspaces: [], members: [], messages: [], profiles: []};
+const TABS = ['dashboard', 'clients', 'contacts', 'support', 'moderation', 'journal'];
+const view = {tab: TABS.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dashboard', clientQuery: '', clientState: 'all', contactQuery: '', contactOwners: false, supportFilter: 'nouveau', supportQuery: ''};
+let data = {workspaces: [], members: [], messages: [], profiles: [], threads: [], notes: [], log: [], reports: [], suggestions: [], reported: new Map()};
+let threads = new Map(), noteText = new Map();
 let rows = [], contacts = [], messages = [], accounts = {total: 0, withoutCloud: 0, activeMonth: 0, withProfile: 0};
 let fb = null, auth = null, db = null, me = null;
 
@@ -25,6 +29,7 @@ const isEmail = value => /^[^\s@?&#]+@[^\s@?&#]+\.[^\s@?&#]+$/.test(String(value
 const euroFormat = digits => new Intl.NumberFormat('fr-FR', {style: 'currency', currency: 'EUR', minimumFractionDigits: digits, maximumFractionDigits: digits});
 const euros0 = euroFormat(0), euros2 = euroFormat(2);
 const DAY = 86400000;
+const ms = v => typeof v === 'number' ? v : v?.toMillis?.() || 0;
 /** Dernière visite en clair : aujourd'hui, hier, il y a 5 j, il y a 3 mois. */
 const ago = time => {
   if (!time) return '—';
@@ -110,7 +115,7 @@ async function signInGoogle() {
 
 // ——— Données ———
 async function loadData() {
-  if (DEMO) { data = demoData(); return; }
+  if (DEMO) { data = demoData(); data.reported = new Map(data.reported); return; }
   const [ws, mem, sup, prof] = await Promise.all([
     db.collection('workspaces').get(),
     db.collectionGroup('members').get(),
@@ -118,11 +123,29 @@ async function loadData() {
     // Fiches de compte (10.57.1) : sans elles, la page marche encore (dernières visites et forfaits locaux inconnus).
     db.collection('profiles').get().catch(error => { console.warn('[Parcelles] fiches de compte', error); return null; })
   ]);
+  // 10.57.2 : conversations, notes, journal et modération ; chacun facultatif (règles d'avant : section vide).
+  const optional = (label, query) => query.get().catch(error => { console.warn(`[Parcelles] ${label}`, error); return {docs: []}; });
+  const [thr, nts, log, rep, sug] = await Promise.all([
+    optional('conversations', db.collectionGroup('thread')),
+    optional('notes', db.collection('supportNotes')),
+    optional('journal', db.collection('adminLog').orderBy('at', 'desc').limit(300)),
+    optional('signalements', db.collection('forumReports')),
+    optional('suggestions', db.collection('forum').where('category', '==', 'suggestions'))
+  ]);
+  const reports = rep.docs.map(d => ({id: d.id, ...d.data()}));
+  const reported = new Map(await Promise.all([...new Set(reports.map(r => r.path))].map(async path => {
+    try { const d = await db.doc(path).get(); return [path, d.exists ? {id: d.id, ...d.data()} : null]; } catch { return [path, null]; }
+  })));
   data = {
     workspaces: ws.docs.map(d => ({id: d.id, ...d.data()})),
     members: mem.docs.filter(d => d.ref.parent.parent?.parent?.id === 'workspaces').map(d => ({workspaceId: d.ref.parent.parent.id, uid: d.id, ...d.data()})),
     messages: sup.docs.map(d => ({id: d.id, ...d.data()})),
-    profiles: prof ? prof.docs.map(d => ({uid: d.id, ...d.data()})) : []
+    profiles: prof ? prof.docs.map(d => ({uid: d.id, ...d.data()})) : [],
+    threads: thr.docs.filter(d => d.ref.parent.parent?.parent?.id === 'supportMessages').map(d => ({id: d.id, messageId: d.ref.parent.parent.id, ...d.data()})),
+    notes: nts.docs.map(d => ({id: d.id, ...d.data()})),
+    log: log.docs.map(d => ({id: d.id, ...d.data(), at: d.data().at?.toMillis?.() || 0})),
+    reports, reported,
+    suggestions: sug.docs.map(d => ({id: d.id, ...d.data()}))
   };
 }
 
@@ -131,6 +154,11 @@ function compute() {
   rows = buildClients(data.workspaces, data.members, {profiles: prof});
   contacts = buildContacts(rows, data.messages, prof);
   accounts = accountStats(data.members, prof);
+  threads = new Map();
+  for (const e of data.threads) { if (!threads.has(e.messageId)) threads.set(e.messageId, []); threads.get(e.messageId).push(e); }
+  noteText = new Map(data.notes.map(n => [n.id, n.note]));
+  const reportBadge = document.getElementById('report-count');
+  if (reportBadge) { reportBadge.hidden = !data.reports.length; reportBadge.textContent = String(data.reports.length); }
   messages = buildMessages(data.messages, contacts);
   const counts = supportCounts(messages), badge = document.getElementById('support-count');
   badge.hidden = !counts.nouveau;
@@ -156,7 +184,7 @@ function render() {
     if (b.dataset.tab === view.tab) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
   }
   const banner = DEMO ? html`<p class="note demo">Démonstration : données fictives, rien n’est lu ni écrit dans Firebase. <a href="./admin.html">Quitter</a></p>` : '';
-  const body = {dashboard: renderDashboard, clients: renderClients, contacts: renderContacts, support: renderSupport}[view.tab]();
+  const body = {dashboard: renderDashboard, clients: renderClients, contacts: renderContacts, support: renderSupport, moderation: renderModeration, journal: renderJournal}[view.tab]();
   paint(html`${banner}${body}`);
   if (view.tab === 'dashboard') bindChart();
   if (view.tab === 'support' && !DEMO) paintNotify();
@@ -271,8 +299,29 @@ function openClient(id) {
       ${r.members.map(m => html`<tr><td>${m.name || '—'}</td><td>${m.email ? html`<a href="mailto:${m.email}">${m.email}</a>` : '—'}</td><td>${roleLabel(m.role)}</td></tr>`)}
     </tbody></table></div>
     ${sameOwner.length ? html`<p class="muted">Autres exploitations du même propriétaire : ${sameOwner.map(x => x.name).join(', ')}.</p>` : ''}
+    ${clientActions(r)}
   </div>`);
   if (!dlg.open) dlg.showModal();
+}
+
+function clientActions(r) {
+  if (r.local) return r.subscription ? html`<p class="muted">Forfait gardé sur l’appareil de l’utilisateur : lui seul peut le modifier.</p>` : '';
+  const actions = availableActions(r);
+  const history = data.log.filter(e => e.target === `workspaces/${r.id}`);
+  return html`<section class="actions-box"><h2>Actions sur le forfait</h2>
+    ${actions.length ? html`<div class="msg-actions">
+      ${actions.includes('extend-trial') ? html`<button type="button" class="secondary" data-sub-action="extend-trial" data-row="${r.id}">Prolonger l’essai de 15 jours</button>` : ''}
+      ${actions.includes('offer-month') ? html`<button type="button" class="secondary" data-sub-action="offer-month" data-row="${r.id}">Offrir un mois</button>` : ''}
+    </div>
+    ${actions.includes('change-plan') ? html`<form class="plan-form" data-row="${r.id}"><label>Corriger le forfait
+        <select name="plan">${PLANS.map(p => html`<option value="${p.id}" ${raw(p.id === r.plan ? 'selected' : '')}>${p.name}</option>`)}</select></label>
+      <label>Périodicité <select name="cycle"><option value="monthly" ${raw(r.cycle === 'monthly' ? 'selected' : '')}>mensuel</option><option value="annual" ${raw(r.cycle === 'annual' ? 'selected' : '')}>annuel</option></select></label>
+      <button type="submit" class="secondary">Corriger</button></form>` : ''}
+    <p class="muted">Le propriétaire voit le changement dans « Mon forfait » à sa prochaine synchronisation. Chaque action est inscrite au journal.</p>`
+    : html`<p class="muted">${r.subscription ? 'Forfait résilié : aucune action.' : 'Aucun forfait : rien à modifier.'}</p>`}
+    <p class="error" id="sub-error"></p>
+    ${history.length ? html`<h2>Historique</h2><ul class="log-list">${history.map(e => html`<li><strong>${SUB_ACTIONS[e.action] || e.action}</strong> · ${when(e.at)}<small>${e.detail}</small></li>`)}</ul>` : ''}
+  </section>`;
 }
 
 function renderContacts() {
@@ -295,35 +344,89 @@ const SUPPORT_FILTERS = [['nouveau', 'Nouveaux'], ['en-cours', 'En cours'], ['re
 
 function renderSupport() {
   const counts = supportCounts(messages);
-  const list = messages.filter(m => view.supportFilter === 'all' || m.status === view.supportFilter);
+  const found = searchMessages(messages, view.supportQuery, {threads, notes: noteText});
+  const list = found.filter(m => view.supportFilter === 'all' || m.status === view.supportFilter);
   return html`<h1>Messages du support</h1>
     <div class="notify card"><div><strong>Notifications</strong><p class="muted" id="notify-state">${DEMO ? 'Indisponibles en démonstration.' : 'Vérification…'}</p></div>
       ${DEMO ? '' : html`<button type="button" class="secondary" data-act="notify" id="notify-btn" hidden>Me prévenir des nouveaux messages</button>`}</div>
-    <div class="chips" role="group" aria-label="Filtrer par statut">${SUPPORT_FILTERS.map(([id, label]) => html`<button type="button" data-support-filter="${id}" aria-pressed="${view.supportFilter === id}">${label} · ${counts[id]}</button>`)}</div>
+    <div class="tools"><input type="search" id="support-q" placeholder="Rechercher dans les messages, les réponses et les notes" value="${view.supportQuery}" aria-label="Rechercher dans le support"></div>
+    <div class="chips" role="group" aria-label="Filtrer par statut">${SUPPORT_FILTERS.map(([id, label]) => html`<button type="button" data-support-filter="${id}" aria-pressed="${view.supportFilter === id}">${label} · ${view.supportQuery ? found.filter(m => id === 'all' || m.status === id).length : counts[id]}</button>`)}</div>
     ${list.length ? html`<div class="msgs">${list.map(renderMessage)}</div>` : html`<p class="card empty">Aucun message ici.</p>`}`;
 }
+
+const when = time => time ? new Date(time).toLocaleString('fr-FR', {dateStyle: 'medium', timeStyle: 'short'}) : '';
 
 function renderMessage(m) {
   const subject = encodeURIComponent(`Parcelles : votre message (${topicLabel(m.topic).toLowerCase()})`);
   const quote = encodeURIComponent(`\n\n—\nVotre message du ${dateFr(m.createdAt)} :\n${m.body}`);
+  const thread = threadFor(m, threads.get(m.id) || []);
+  const note = noteText.get(m.id) || '';
   return html`<article class="msg" data-msg="${m.id}">
     <div class="msg-head"><strong>${topicLabel(m.topic)}</strong><span class="pill ${m.status}">${SUPPORT_LABELS[m.status] || m.status}</span>
-      <span class="muted">${new Date(m.createdAt || Date.now()).toLocaleString('fr-FR', {dateStyle: 'medium', timeStyle: 'short'})}</span></div>
+      <span class="muted">${when(m.createdAt || Date.now())}</span>${thread.length ? html`<span class="muted">· ${thread.length} échange${thread.length > 1 ? 's' : ''}</span>` : ''}</div>
     <p class="msg-body">${m.body}</p>
     <p class="msg-meta">${m.authorName || 'Compte'}${m.authorEmail ? ` · ${m.authorEmail}` : ''}${m.contactEmail && m.contactEmail !== m.authorEmail ? ` · répondre à ${m.contactEmail}` : ''} · version ${m.appVersion || '?'}${m.device ? ` · ${m.device}` : ''}</p>
-    ${m.reply ? html`<p class="reply"><strong>Votre réponse${m.repliedAt ? ` (${dateFr(m.repliedAt)})` : ''} :</strong> ${m.reply}</p>` : ''}
+    ${thread.length ? html`<ol class="thread">${thread.map(e => html`<li class="${e.by === 'admin' ? 'from-admin' : 'from-user'}"><p class="msg-meta">${e.by === 'admin' ? 'Vous' : m.authorName || 'L’utilisateur'} · ${when(e.createdAt)}</p><p class="msg-body">${e.body}</p></li>`)}</ol>` : ''}
+    ${note ? html`<p class="note-internal"><strong>Note interne :</strong> ${note}</p>` : ''}
     <div class="msg-actions">
       <div class="seg" role="group" aria-label="Statut">${Object.entries(SUPPORT_LABELS).map(([id, label]) => html`<button type="button" data-status="${id}" aria-pressed="${m.status === id}">${label}</button>`)}</div>
       ${isEmail(m.replyTo) ? html`<a class="secondary" href="mailto:${m.replyTo}?subject=${raw(subject)}&body=${raw(quote)}">Écrire par e-mail</a>` : ''}
-      <button type="button" class="secondary" data-act="toggle-reply">${m.reply ? 'Modifier la réponse' : 'Répondre dans l’appli'}</button>
+      <button type="button" class="secondary" data-act="toggle-form" data-form="reply">Répondre dans l’appli</button>
+      <button type="button" class="secondary" data-act="toggle-form" data-form="note">${note ? 'Modifier la note' : 'Note interne'}</button>
     </div>
-    <form class="reply-form" hidden>
+    <form class="reply-form" data-kind="reply" hidden>
       <label class="sr" for="reply-${m.id}">Réponse</label>
-      <textarea id="reply-${m.id}" name="reply" maxlength="4000" placeholder="La réponse s’affiche dans « Mes messages » de l’appli, et le message passe « Résolu ».">${m.reply || ''}</textarea>
+      <textarea id="reply-${m.id}" name="body" maxlength="4000" placeholder="La réponse s’ajoute à la conversation dans « Mes messages » de l’appli ; l’utilisateur peut vous répondre."></textarea>
+      <label class="check-line"><input type="checkbox" name="resolve" checked> Marquer « Résolu »</label>
       <p class="error" data-reply-error></p>
-      <div class="msg-actions"><button type="submit" class="primary">Enregistrer la réponse</button></div>
+      <div class="msg-actions"><button type="submit" class="primary">Envoyer la réponse</button></div>
+    </form>
+    <form class="reply-form" data-kind="note" hidden>
+      <label class="sr" for="note-${m.id}">Note interne</label>
+      <textarea id="note-${m.id}" name="body" maxlength="4000" placeholder="Visible seulement dans l’espace gérant.">${note}</textarea>
+      <p class="error" data-reply-error></p>
+      <div class="msg-actions"><button type="submit" class="secondary">Enregistrer la note</button></div>
     </form>
   </article>`;
+}
+
+// ——— Modération (10.57.2) ———
+const REPORT_REASON = {spam: 'Publicité ou spam', insulte: 'Propos insultants', hors: 'Hors sujet', autre: 'Autre'};
+function renderModeration() {
+  const sugg = [...data.suggestions].sort((a, b) => (b.votes || 0) - (a.votes || 0) || ms(b.createdAt) - ms(a.createdAt));
+  return html`<h1>Modération</h1>
+    <section class="card"><h2>Signalements (${data.reports.length})</h2>
+      ${data.reports.length ? html`<div class="msgs">${data.reports.map(r => {
+        const c = data.reported.get(r.path);
+        const label = c ? (c.title || String(c.body || '').slice(0, 60)) : r.path;
+        return html`<article class="msg" data-report="${r.id}" data-path="${r.path}" data-label="${label}">
+          <div class="msg-head"><strong>${REPORT_REASON[r.reason] || r.reason}</strong><span class="muted">${when(ms(r.createdAt))}</span>
+            ${c?.hidden ? html`<span class="pill canceled">Masqué</span>` : ''}</div>
+          ${c ? html`${c.title ? html`<p><strong>${c.title}</strong></p>` : ''}<p class="msg-body">${c.body}</p><p class="msg-meta">${c.authorName || 'Auteur'} · ${r.path.includes('/replies/') ? 'réponse' : 'sujet'}</p>`
+            : html`<p class="muted">Message déjà supprimé.</p>`}
+          <div class="msg-actions">
+            ${c ? html`<button type="button" class="secondary" data-mod="hide" data-hidden="${c.hidden ? '' : '1'}">${c.hidden ? 'Afficher' : 'Masquer'}</button>
+              <button type="button" class="secondary" data-mod="delete">Supprimer le message</button>` : ''}
+            <button type="button" class="secondary" data-mod="dismiss">Classer le signalement</button>
+          </div></article>`;
+      })}</div>` : html`<p class="muted">Aucun signalement en attente.</p>`}
+    </section>
+    <section class="card"><h2>Suggestions (${sugg.length})</h2>
+      ${sugg.length ? html`<div class="table-wrap"><table><thead><tr><th>Suggestion</th><th class="num">Soutiens</th><th>Statut</th></tr></thead><tbody>
+        ${sugg.map(t => html`<tr data-path="forum/${t.id}" data-label="${t.title}"><td><strong>${t.title}</strong>${t.hidden ? html` <span class="pill canceled">Masquée</span>` : ''}<small>${String(t.body || '').slice(0, 160)}</small></td>
+          <td class="num">${t.votes || 0}</td>
+          <td><select data-mod-status aria-label="Statut de « ${t.title} »"><option value="">Sans statut</option>${SUGGESTION_STATUSES.map(st => html`<option value="${st.id}" ${raw(t.status === st.id ? 'selected' : '')}>${st.label}</option>`)}</select></td></tr>`)}
+      </tbody></table></div>` : html`<p class="muted">Aucune suggestion.</p>`}
+    </section>`;
+}
+
+const LOG_LABELS = {...SUB_ACTIONS, 'forum-hide': 'Forum : visibilité', 'forum-delete': 'Forum : message supprimé', 'forum-dismiss': 'Signalement classé', 'forum-status': 'Suggestion : statut'};
+function renderJournal() {
+  return html`<h1>Journal du gérant</h1>
+    <p class="muted">Actions sur les forfaits et modération, les plus récentes d’abord (300 au plus). Le journal ne peut être ni modifié ni effacé.</p>
+    ${data.log.length ? html`<div class="table-wrap"><table><thead><tr><th>Date</th><th>Action</th><th>Sur</th><th>Détail</th></tr></thead><tbody>
+      ${data.log.map(e => html`<tr><td>${when(e.at)}</td><td>${LOG_LABELS[e.action] || e.action}</td><td>${e.label || e.target}</td><td>${e.detail}</td></tr>`)}
+    </tbody></table></div>` : html`<p class="card empty">Aucune action pour l’instant.</p>`}`;
 }
 
 // ——— Notifications des nouveaux messages (admin-sw.js, Worker /push/admin/*) ———
@@ -376,17 +479,78 @@ async function toggleNotify(button) {
   finally { button.disabled = false; }
 }
 
-// ——— Écritures (support seulement) ———
-async function updateMessage(id, patch) {
+// ——— Écritures du gérant ———
+const serverTime = () => DEMO ? Date.now() : fb.firestore.FieldValue.serverTimestamp();
+const myUid = () => me?.uid || 'demo';
+
+async function setStatus(id, status) {
+  if (!DEMO) await db.collection('supportMessages').doc(id).update({status});
+  Object.assign(data.messages.find(x => x.id === id), {status});
+  compute(); render();
+}
+
+/** Réponse : échange de la conversation et mise à jour du message dans un seul lot (règles : repliedAt = date serveur). */
+async function sendReply(id, body, resolve) {
   const m = data.messages.find(x => x.id === id);
-  if (!m) return;
+  const patch = {reply: body, repliedAt: serverTime(), repliedBy: myUid(), status: resolve ? 'resolu' : 'en-cours'};
+  const entry = {by: 'admin', uid: myUid(), body, createdAt: serverTime()};
+  let entryId = `local${Date.now()}`;
   if (!DEMO) {
-    const write = {...patch};
-    if ('reply' in patch) { write.repliedAt = fb.firestore.FieldValue.serverTimestamp(); write.repliedBy = me.uid; }
-    await db.collection('supportMessages').doc(id).update(write);
+    const ref = db.collection('supportMessages').doc(id), entryRef = ref.collection('thread').doc();
+    const batch = db.batch();
+    batch.update(ref, patch); batch.set(entryRef, entry);
+    await batch.commit();
+    entryId = entryRef.id;
   }
-  Object.assign(m, patch, 'reply' in patch ? {repliedAt: Date.now(), repliedBy: me?.uid || 'demo'} : {});
+  const now = Date.now();
+  Object.assign(m, {...patch, repliedAt: now});
+  data.threads.push({...entry, id: entryId, messageId: id, createdAt: now});
+  compute(); render();
+}
+
+async function saveNote(id, note) {
+  if (!DEMO) {
+    const ref = db.collection('supportNotes').doc(id);
+    if (note) await ref.set({note, updatedAt: serverTime(), updatedBy: myUid()}); else await ref.delete();
+  }
+  data.notes = data.notes.filter(n => n.id !== id);
+  if (note) data.notes.push({id, note});
+  compute(); render();
+}
+
+/** Action sur un forfait : forfait et journal dans un seul lot. */
+async function subscriptionAction(rowId, action, opts = {}) {
+  const r = rows.find(x => x.id === rowId);
+  const next = applySubscriptionAction(r.subscription, action, {uid: myUid(), ...opts});
+  const entry = logEntry(action, `workspaces/${r.id}`, r.name, describeChange(r.subscription, next));
+  if (!DEMO) {
+    const batch = db.batch();
+    batch.update(db.collection('workspaces').doc(r.id), {subscription: next, updatedAt: Date.now()});
+    batch.set(db.collection('adminLog').doc(), {...entry, at: serverTime(), by: myUid()});
+    await batch.commit();
+  }
+  Object.assign(data.workspaces.find(w => w.id === r.id), {subscription: next});
+  data.log.unshift({...entry, at: Date.now(), by: myUid()});
   compute();
+}
+
+/** Modération : masquer ou afficher, supprimer un message du forum, classer un signalement, statut d'une suggestion. */
+async function moderate(kind, payload) {
+  const {path, reportId, hidden, status, label} = payload;
+  if (!DEMO) {
+    const batch = db.batch();
+    if (kind === 'hide') batch.update(db.doc(path), {hidden});
+    if (kind === 'delete') batch.delete(db.doc(path));
+    if (kind === 'status') batch.update(db.doc(path), status ? {status} : {status: fb.firestore.FieldValue.delete()});
+    if (reportId && kind !== 'status') batch.delete(db.collection('forumReports').doc(reportId));
+    batch.set(db.collection('adminLog').doc(), {...logEntry(`forum-${kind}`, path, label, kind === 'hide' ? (hidden ? 'masqué' : 'affiché') : kind === 'status' ? (status || 'sans statut') : ''), at: serverTime(), by: myUid()});
+    await batch.commit();
+  }
+  if (reportId && kind !== 'status') data.reports = data.reports.filter(x => x.id !== reportId);
+  if (kind === 'hide') { const c = data.reported.get(path); if (c) c.hidden = hidden; }
+  if (kind === 'delete') data.reported.set(path, null);
+  if (kind === 'status') { const t = data.suggestions.find(x => `forum/${x.id}` === path); if (t) { if (status) t.status = status; else delete t.status; } }
+  data.log.unshift({...logEntry(`forum-${kind}`, path, label), at: Date.now(), by: myUid()});
   render();
 }
 
@@ -443,7 +607,24 @@ document.addEventListener('click', async event => {
   if (act === 'csv-contacts') return exportContacts();
   if (act === 'copy-emails') return copyEmails();
   if (act === 'notify') return toggleNotify(t.closest('button'));
-  if (act === 'toggle-reply') { const form = t.closest('.msg').querySelector('.reply-form'); form.hidden = !form.hidden; if (!form.hidden) form.querySelector('textarea').focus(); return; }
+  if (act === 'toggle-form') {
+    const msg = t.closest('.msg'), kind = t.closest('[data-form]').dataset.form;
+    for (const f of msg.querySelectorAll('.reply-form')) f.hidden = f.dataset.kind !== kind || !f.hidden;
+    msg.querySelector(`.reply-form[data-kind="${kind}"]:not([hidden]) textarea`)?.focus();
+    return;
+  }
+  const subAct = t.closest('[data-sub-action]');
+  if (subAct) return runSubAction(subAct.dataset.row, subAct.dataset.subAction, {}, subAct);
+  const mod = t.closest('[data-mod]');
+  if (mod) {
+    const card = mod.closest('[data-report]'), kind = mod.dataset.mod;
+    const payload = {path: card.dataset.path, reportId: card.dataset.report, label: card.dataset.label};
+    if (kind === 'delete' && !confirm('Supprimer définitivement ce message du forum ?')) return;
+    mod.disabled = true;
+    try { await moderate(kind === 'dismiss' ? 'dismiss' : kind, {...payload, hidden: Boolean(mod.dataset.hidden)}); }
+    catch (e) { mod.disabled = false; alertIn(card, e); }
+    return;
+  }
   const open = t.closest('tr[data-open]');
   if (open) return openClient(open.dataset.open);
   const st = t.closest('[data-client-state]');
@@ -455,7 +636,7 @@ document.addEventListener('click', async event => {
   const status = t.closest('[data-status]');
   if (status) {
     const id = status.closest('[data-msg]').dataset.msg;
-    try { await updateMessage(id, {status: status.dataset.status}); } catch (e) { alertIn(status.closest('.msg'), e); }
+    try { await setStatus(id, status.dataset.status); } catch (e) { alertIn(status.closest('.msg'), e); }
   }
 });
 
@@ -466,8 +647,8 @@ document.addEventListener('keydown', event => {
 
 document.addEventListener('input', event => {
   const id = event.target.id;
-  if (id !== 'client-q' && id !== 'contact-q') return;
-  if (id === 'client-q') view.clientQuery = event.target.value; else view.contactQuery = event.target.value;
+  if (!['client-q', 'contact-q', 'support-q'].includes(id)) return;
+  if (id === 'client-q') view.clientQuery = event.target.value; else if (id === 'contact-q') view.contactQuery = event.target.value; else view.supportQuery = event.target.value;
   const pos = event.target.selectionStart;
   render();
   const input = document.getElementById(id);
@@ -475,15 +656,42 @@ document.addEventListener('input', event => {
 });
 
 document.addEventListener('submit', async event => {
+  const planForm = event.target.closest('.plan-form');
+  if (planForm) {
+    event.preventDefault();
+    return runSubAction(planForm.dataset.row, 'change-plan', {plan: planForm.plan.value, cycle: planForm.cycle.value}, planForm.querySelector('button'));
+  }
   const form = event.target.closest('.reply-form');
   if (!form) return;
   event.preventDefault();
-  const check = validateReply(form.reply.value), out = form.querySelector('[data-reply-error]');
+  const id = form.closest('[data-msg]').dataset.msg, out = form.querySelector('[data-reply-error]'), kind = form.dataset.kind;
+  const value = form.body.value.trim();
+  const check = kind === 'note' ? {ok: value.length <= 4000, value, error: 'Note trop longue (4000 caractères au plus).'} : validateReply(value);
   if (!check.ok) { out.textContent = check.error; return; }
   const button = form.querySelector('button[type=submit]');
   button.disabled = true;
-  try { await updateMessage(form.closest('[data-msg]').dataset.msg, {reply: check.value, status: 'resolu'}); }
-  catch (e) { out.textContent = e?.code === 'permission-denied' ? 'Écriture refusée : règles Firestore de la 10.57 non déployées ?' : e?.message || 'Enregistrement impossible.'; button.disabled = false; }
+  try { if (kind === 'note') await saveNote(id, check.value); else await sendReply(id, check.value, form.resolve.checked); }
+  catch (e) { out.textContent = e?.code === 'permission-denied' ? 'Écriture refusée : règles Firestore à jour ?' : e?.message || 'Enregistrement impossible.'; button.disabled = false; }
+});
+
+const CONFIRM_ACTION = {'extend-trial': 'Prolonger l’essai de 15 jours ? Le premier débit et la fin de l’engagement reculent d’autant.',
+  'offer-month': 'Offrir un mois ? La fin de l’essai (donc chaque débit) et la fin de l’engagement reculent d’un mois.',
+  'change-plan': 'Corriger le forfait ? Les dates restent les mêmes.'};
+async function runSubAction(rowId, action, opts, button) {
+  if (!confirm(CONFIRM_ACTION[action])) return;
+  const out = document.getElementById('sub-error');
+  if (button) button.disabled = true;
+  try { await subscriptionAction(rowId, action, opts); render(); openClient(rowId); }
+  catch (e) { if (out) out.textContent = e?.code === 'permission-denied' ? 'Écriture refusée : règles Firestore à jour ?' : e?.message || 'Modification impossible.'; if (button) button.disabled = false; }
+}
+
+document.addEventListener('change', async event => {
+  const sel = event.target.closest('[data-mod-status]');
+  if (!sel) return;
+  const row = sel.closest('[data-path]');
+  sel.disabled = true;
+  try { await moderate('status', {path: row.dataset.path, status: sel.value, label: row.dataset.label}); }
+  catch (e) { alertIn(row.querySelector('td'), e); sel.disabled = false; }
 });
 
 function alertIn(el, error) {

@@ -1,5 +1,14 @@
 # Changelog
 
+## 10.57.2 · espace gérant : conversation du support, actions sur les forfaits, modération, journal — 2026-12-09
+
+- Support en conversation : chaque réponse du gérant s’ajoute à un fil (`supportMessages/{id}/thread`), « Marquer Résolu » au choix ; l’utilisateur voit tout le fil dans « Mes messages » et peut « Répondre » (le message repasse « Nouveau », même délai anti-spam de 30 s que le forum) ; le gérant est notifié de la relance (Worker `/push/support` avec `entryId`, relance relue : écrite par l’auteur, de moins de 10 minutes, annoncée une fois). Les réponses uniques de la 10.57.0 apparaissent comme premier échange.
+- Notes internes par message (`supportNotes`, jamais lues par l’auteur) et recherche dans les messages, les échanges et les notes (accents ignorés).
+- Fiche client › « Actions sur le forfait » (exploitations cloud) : « Prolonger l’essai de 15 jours » (essai en cours), « Offrir un mois » (essai ou abonné : fin d’essai, donc chaque débit, et fin d’engagement décalées d’un mois), « Corriger le forfait » (forfait et périodicité, dates gardées). Confirmation, puis forfait et journal écrits dans le même lot ; le propriétaire voit le changement à sa prochaine synchronisation. Un forfait local reste modifiable par l’utilisateur seul. Historique des actions dans la fiche.
+- Onglet « Modération » : signalements du forum avec le message signalé (Masquer / Afficher, Supprimer le message, Classer le signalement) et suggestions classées par soutiens avec leur statut (À l’étude, Prévu, Disponible, Pas retenu). Le gérant a désormais les droits des modérateurs.
+- Onglet « Journal » : actions du gérant (forfaits, modération), 300 dernières ; ni modifiables ni effaçables (`adminLog`).
+- Firestore : `thread`, `supportNotes`, `adminLog`, mise à jour du forfait par le gérant, relance de l’auteur. **Déployer `firestore.rules` et redéployer le Worker avec cette version.** Tests : `test-admin.mjs` (15), 3 tests de règles de plus.
+
 ## 10.57.1 · espace gérant : activité, forfaits locaux, notifications du support — 2026-12-09
 
 - Fiche de compte `profiles/{uid}` tenue par l’appli une fois connectée (`account-presence.js`, différé ; au plus toutes les 6 h, ou dès que les chiffres changent) : dernière visite (date serveur), version, forfait de l’exploitation locale, et par exploitation le nombre de parcelles et la surface. Aucune autre donnée agricole. Lue par son titulaire et le gérant ; adresse imposée = celle du compte connecté.

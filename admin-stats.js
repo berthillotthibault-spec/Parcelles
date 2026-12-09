@@ -249,6 +249,74 @@ export function toCsv(rows, columns) {
   return '﻿' + lines.join('\r\n');
 }
 
+// ——— 10.57.2 : actions du gérant sur un forfait (cloud seulement ; un forfait local reste sur l'appareil) ———
+export const SUB_ACTIONS = Object.freeze({
+  'extend-trial': 'Essai prolongé de 15 jours', 'offer-month': 'Un mois offert', 'change-plan': 'Forfait corrigé'
+});
+const stamp = (sub, uid, now) => ({...sub, declaredAt: now, declaredBy: uid});
+
+/** Actions possibles selon l'état : prolonger un essai en cours, offrir un mois (essai ou abonné), corriger le forfait. */
+export function availableActions(row, {now = Date.now()} = {}) {
+  if (!row?.subscription || row.local) return [];
+  const state = adminState(row.subscription, {now});
+  return [state === 'trial' && 'extend-trial', ['trial', 'active'].includes(state) && 'offer-month', state !== 'ended' && 'change-plan'].filter(Boolean);
+}
+
+/**
+ * Nouveau forfait après une action du gérant. L'essai prolongé et le mois offert décalent la fin de l'essai (donc le
+ * premier débit et tous les suivants) et la fin de l'engagement d'autant ; corriger garde toutes les dates.
+ */
+export function applySubscriptionAction(sub, action, {uid, now = Date.now(), plan, cycle, days = 15} = {}) {
+  if (!isSubscription(sub)) throw new Error('Aucun forfait à modifier.');
+  if (!uid) throw new Error('Gérant inconnu.');
+  let next;
+  if (action === 'extend-trial') {
+    if (adminState(sub, {now}) !== 'trial') throw new Error('L’essai n’est plus en cours.');
+    next = {...sub, trialEndsAt: sub.trialEndsAt + days * 86400000, commitmentEndsAt: sub.commitmentEndsAt + days * 86400000};
+  } else if (action === 'offer-month') {
+    if (!['trial', 'active'].includes(adminState(sub, {now}))) throw new Error('Mois offert : seulement pendant l’essai ou l’abonnement.');
+    next = {...sub, trialEndsAt: addMonths(sub.trialEndsAt, 1), commitmentEndsAt: addMonths(sub.commitmentEndsAt, 1)};
+  } else if (action === 'change-plan') {
+    if (!planById(plan)) throw new Error('Forfait inconnu.');
+    next = {...sub, plan, cycle: cycle === 'annual' ? 'annual' : 'monthly'};
+    if (next.plan === sub.plan && next.cycle === sub.cycle) throw new Error('Forfait inchangé.');
+  } else throw new Error('Action inconnue.');
+  next = stamp(next, uid, now);
+  if (!isSubscription(next)) throw new Error('Forfait incohérent.');
+  return next;
+}
+
+/** Ligne du journal du gérant (mêmes limites que firestore.rules adminLog). */
+export function logEntry(action, target, label = '', detail = '') {
+  return {action: text(action).slice(0, 40), target: text(target).slice(0, 200), label: text(label).slice(0, 200), detail: text(detail).slice(0, 1000)};
+}
+
+/** Résumé lisible d'un changement de forfait pour le journal. */
+export function describeChange(before, after) {
+  const plan = s => `${planById(s.plan)?.name || s.plan} ${s.cycle === 'annual' ? 'annuel' : 'mensuel'}`;
+  const parts = [];
+  if (before.plan !== after.plan || before.cycle !== after.cycle) parts.push(`${plan(before)} → ${plan(after)}`);
+  if (before.trialEndsAt !== after.trialEndsAt) parts.push(`fin d’essai ${dateFr(before.trialEndsAt)} → ${dateFr(after.trialEndsAt)}`);
+  if (before.commitmentEndsAt !== after.commitmentEndsAt) parts.push(`engagement jusqu’au ${dateFr(after.commitmentEndsAt)}`);
+  return parts.join(' ; ');
+}
+
+// ——— 10.57.2 : conversation du support ———
+/** Échanges d'un message, du plus ancien au plus récent ; l'ancienne réponse unique (10.57.0) compte comme le premier. */
+export function threadFor(message, entries = []) {
+  const list = entries.map(e => ({...e, createdAt: ms(e.createdAt)})).sort((a, b) => a.createdAt - b.createdAt);
+  if (message?.reply && !list.some(e => e.by === 'admin')) list.unshift({by: 'admin', body: message.reply, createdAt: ms(message.repliedAt), legacy: true});
+  return list;
+}
+
+/** Recherche dans les messages : texte, auteur, adresse, échanges et note interne ; accents et casse ignorés. */
+export function searchMessages(messages, query, {threads = new Map(), notes = new Map()} = {}) {
+  const q = fold(query);
+  if (!q) return messages;
+  return messages.filter(m => fold([m.body, m.authorName, m.authorEmail, m.contactEmail, m.topic, notes.get(m.id),
+    ...(threads.get(m.id) || []).map(e => e.body)].join(' ')).includes(q));
+}
+
 export const dateFr = time => time ? new Date(time).toLocaleDateString('fr-FR', {day: 'numeric', month: 'short', year: 'numeric'}) : '';
 
 /** Données fictives pour admin.html#demo (aucune donnée réelle). */
@@ -278,7 +346,8 @@ export function demoData({now = Date.now()} = {}) {
   });
   const messages = [
     {id: 'm1', uid: 'u3', topic: 'abonnement', body: 'Bonjour, peut-on passer à l’annuel en cours d’essai sans perdre les dates ?', appVersion: '10.56.0', device: 'iPhone', createdAt: now - 3 * 3600000, status: 'nouveau'},
-    {id: 'm2', uid: 'u1', topic: 'probleme', body: 'L’import du fichier PAC s’arrête à 80 % sur mon ordinateur.', contactEmail: 'marie.lefort@exemple.fr', appVersion: '10.56.0', device: 'Chrome · Mac', createdAt: now - 26 * 3600000, status: 'en-cours'},
+    {id: 'm2', uid: 'u1', topic: 'probleme', body: 'L’import du fichier PAC s’arrête à 80 % sur mon ordinateur.', contactEmail: 'marie.lefort@exemple.fr', appVersion: '10.56.0', device: 'Chrome · Mac', createdAt: now - 26 * 3600000, status: 'nouveau',
+      reply: 'Pouvez-vous m’envoyer le fichier ? Je regarde ça aujourd’hui.', repliedAt: now - 20 * 3600000, followUpAt: now - 2 * 3600000},
     {id: 'm3', uid: 'u4', topic: 'idee', body: 'Ce serait bien d’avoir la météo des 15 jours sur l’accueil.', appVersion: '10.55.0', createdAt: now - 5 * DAY, status: 'resolu',
       reply: 'Merci, c’est noté pour une prochaine version.', repliedAt: now - 4 * DAY}
   ];
@@ -295,5 +364,17 @@ export function demoData({now = Date.now()} = {}) {
     localSubscription: {plan: 'solo', cycle: 'monthly', startedAt: localStart, trialEndsAt: addMonths(localStart, 3), commitmentEndsAt: addMonths(localStart, 12), declaredAt: localStart}});
   profiles.push({uid: 'u11', email: 'nina.perrin@exemple.fr', displayName: 'Nina Perrin', createdAt: now - 2 * DAY, lastSeenAt: now - 2 * DAY, appVersion: '10.57.1',
     usage: {local: {parcels: 0, hectares: 0, at: now - 2 * DAY}}, localSubscription: null});
-  return {workspaces, members, messages, profiles};
+  const threads = [
+    {id: 't1', messageId: 'm2', by: 'admin', uid: 'demo', body: 'Pouvez-vous m’envoyer le fichier ? Je regarde ça aujourd’hui.', createdAt: now - 20 * 3600000},
+    {id: 't2', messageId: 'm2', by: 'user', uid: 'u1', body: 'C’est envoyé par e-mail, merci !', createdAt: now - 2 * 3600000}
+  ];
+  const notes = [{id: 'm2', note: 'Fichier PAC de 2 400 îlots : vérifier la mémoire de l’import.'}];
+  const log = [{at: now - 3 * DAY, by: 'demo', action: 'offer-month', target: 'workspaces/demo1', label: 'GAEC des Trois Chênes', detail: 'fin d’essai 23 juil. 2026 → 23 août 2026 ; engagement jusqu’au 18 juin 2027'}];
+  const suggestions = [
+    {id: 's1', title: 'Météo à 15 jours sur l’accueil', body: 'Pour prévoir les chantiers.', votes: 12, status: 'etude', hidden: false, createdAt: now - 9 * DAY},
+    {id: 's2', title: 'Export vers le logiciel du comptable', body: 'Un export FEC des factures.', votes: 7, hidden: false, createdAt: now - 4 * DAY}
+  ];
+  const reports = [{id: 'r1', path: 'forum/f1', reason: 'spam', reporterUid: 'u4', createdAt: now - 5 * 3600000}];
+  const reported = [['forum/f1', {id: 'f1', title: 'Vends tracteur pas cher', body: 'Contactez-moi sur ce site externe…', authorName: 'Promo42', hidden: false}]];
+  return {workspaces, members, messages, profiles, threads, notes, log, reports, suggestions, reported};
 }

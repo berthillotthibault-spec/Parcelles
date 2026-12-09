@@ -56,6 +56,7 @@ export function createHelpCenterUI({store, modal, toast, getSync, doc = globalTh
       paint();
     });
     r.addEventListener('submit', event => {
+      if (event.target.matches?.('[data-hc-form="followup"]')) { event.preventDefault(); sendFollowUp(event.target); return; }
       if (!event.target.matches?.('[data-hc-form="support"]')) return;
       event.preventDefault();
       sendSupport(event.target);
@@ -185,6 +186,37 @@ export function createHelpCenterUI({store, modal, toast, getSync, doc = globalTh
     }
   }
 
+  // 10.57.2 : relance dans la conversation ; le message repasse « Nouveau » (même délai anti-spam que le forum).
+  async function sendFollowUp(form) {
+    const err = form.querySelector('.form-error'), show = m => { if (err) { err.textContent = m; err.hidden = !m; } };
+    const body = String(form.body.value || '').trim(), button = form.querySelector('[type="submit"]');
+    if (!body) return show('Écrivez votre réponse.');
+    if (body.length > 4000) return show('Réponse trop longue (4000 caractères au plus).');
+    const wait = cooldownLeft(lastSentAt);
+    if (wait) return show(`Patientez encore ${wait} s avant un nouveau message.`);
+    if (!signedIn()) return show('Connectez-vous pour répondre.');
+    show('');
+    if (button) button.disabled = true;
+    try {
+      const now = globalThis.firebase.firestore.FieldValue.serverTimestamp(), uid = user().uid;
+      const ref = db().collection('supportMessages').doc(form.dataset.id), entry = ref.collection('thread').doc();
+      const batch = db().batch();
+      batch.set(db().doc(`forumThrottle/${uid}`), {lastPostAt: now});
+      batch.set(entry, {by: 'user', uid, body, createdAt: now});
+      batch.update(ref, {status: 'nouveau', followUpAt: now});
+      await batch.commit();
+      lastSentAt = Date.now();
+      import('./account-presence.js').then(m => m.markSupportAwaiting(uid)).catch(() => {});
+      const endpoint = String(globalThis.PARCELLES_PASSKEY_ENDPOINT || '').replace(/\/+$/, '');
+      if (endpoint) fetch(`${endpoint}/push/support`, {method: 'POST', headers: {'content-type': 'application/json'}, body: JSON.stringify({messageId: ref.id, entryId: entry.id})}).catch(() => {});
+      toast('Réponse envoyée au support.', 'success');
+      paint({focus: true});
+    } catch (error) {
+      show(String(error?.code || '').includes('permission-denied') ? 'Envoi refusé : patientez 30 s après un autre message, puis réessayez.' : error?.message || 'Envoi impossible.');
+      if (button) button.disabled = false;
+    }
+  }
+
   async function paintMine(el) {
     const head = html`<button type="button" class="hc-back" data-hc="support">‹ Écrire au support</button><h3 tabindex="-1">Mes messages</h3>`;
     if (!signedIn()) { el.innerHTML = String(html`${head}<p class="hc-empty">Connectez-vous pour retrouver vos messages.</p>`); return; }
@@ -193,12 +225,22 @@ export function createHelpCenterUI({store, modal, toast, getSync, doc = globalTh
       const list = snap.docs.map(d => ({id: d.id, ...d.data()}))
         .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
       const topic = id => SUPPORT_TOPICS.find(t => t.id === id)?.label || 'Message';
+      // 10.57.2 : conversation (thread/), lue seulement pour les messages qui ont déjà un échange.
+      const threads = new Map(await Promise.all(list.filter(m => m.repliedAt || m.followUpAt).map(async m => {
+        const t = await db().collection('supportMessages').doc(m.id).collection('thread').get().catch(() => ({docs: []}));
+        const entries = t.docs.map(d => d.data()).sort((a, b) => (a.createdAt?.toMillis?.() || 0) - (b.createdAt?.toMillis?.() || 0));
+        if (m.reply && !entries.some(e => e.by === 'admin')) entries.unshift({by: 'admin', body: m.reply, createdAt: m.repliedAt});
+        return [m.id, entries];
+      })));
       if (view.name !== 'mine' || !el.isConnected) return;
-      import('./account-presence.js').then(m => m.markSupportSeen(user().uid, {pending: list.some(x => !x.reply && x.status !== 'resolu')})).catch(() => {});
+      import('./account-presence.js').then(mod => mod.markSupportSeen(user().uid, {pending: list.some(x => x.status !== 'resolu')})).catch(() => {});
       el.innerHTML = String(html`${head}${list.length ? html`<ul class="hc-mine">${list.map(m => html`<li class="hc-msg">
         <p class="hc-msg-head"><strong>${topic(m.topic)}</strong><em class="hc-status" data-status="${m.status}">${SUPPORT_STATUS[m.status] || m.status}</em></p>
         <p class="hc-msg-body">${m.body}</p><p class="hc-note">${relativeTime(m.createdAt)}</p>
-        ${m.reply ? html`<div class="hc-reply"><p class="hc-note"><strong>Réponse de l’équipe</strong>${m.repliedAt ? html` · ${relativeTime(m.repliedAt)}` : ''}</p><p class="hc-msg-body">${m.reply}</p></div>` : ''}</li>`)}</ul>`
+        ${(threads.get(m.id) || []).map(e => html`<div class="hc-reply${e.by === 'admin' ? '' : ' is-mine'}"><p class="hc-note"><strong>${e.by === 'admin' ? 'Réponse de l’équipe' : 'Vous'}</strong>${e.createdAt ? html` · ${relativeTime(e.createdAt)}` : ''}</p><p class="hc-msg-body">${e.body}</p></div>`)}
+        ${m.reply ? html`<details class="hc-followup"><summary>Répondre</summary><form data-hc-form="followup" data-id="${m.id}" novalidate>
+          <label><span class="sr-only">Votre réponse</span><textarea name="body" rows="3" maxlength="4000" required placeholder="Votre réponse à l’équipe"></textarea></label>
+          <p class="form-error" hidden></p><button type="submit" class="primary">Envoyer</button></form></details>` : ''}</li>`)}</ul>`
         : html`<p class="hc-empty">Aucun message envoyé pour l’instant.</p>`}
         <p class="hc-note">La réponse s’affiche ici, ou arrive à l’adresse indiquée dans le message.</p>`);
     } catch (error) {

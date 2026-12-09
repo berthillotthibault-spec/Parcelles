@@ -115,6 +115,7 @@
     .msg{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:10px}
     .msg-head{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
     .msg-head strong{font-size:16px}
+    .msg p{margin:0}
     .msg-body{margin:0;white-space:pre-wrap}
     .msg-meta{margin:0;color:var(--muted);font-size:13px}
     .reply{border-left:3px solid var(--accent);padding:6px 12px;margin:0;white-space:pre-wrap}
@@ -123,6 +124,19 @@
     .seg button{min-height:38px;padding:0 12px;border:0;background:transparent;font-weight:600;font-size:14px}
     .seg button[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
     .reply-form{display:grid;gap:8px}
+    .thread{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+    .thread li{padding:8px 12px;border-radius:12px;background:var(--bg);border-left:3px solid var(--line)}
+    .thread li.from-admin{border-left-color:var(--accent)}
+    .thread .msg-meta{margin-bottom:2px}
+    .note-internal{margin:0;padding:8px 12px;border-radius:12px;background:var(--warn-bg);color:var(--warn)}
+    .check-line{display:flex;gap:8px;align-items:center;font-weight:600}
+    .check-line input{width:20px;height:20px;accent-color:var(--accent)}
+    select{min-height:40px;padding:0 10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+    .actions-box{display:grid;gap:10px;border-top:1px solid var(--line);padding-top:14px}
+    .plan-form{display:flex;gap:10px;flex-wrap:wrap;align-items:end}
+    .plan-form label{display:grid;gap:4px;font-weight:600;font-size:14px}
+    .log-list{margin:0;padding-left:18px;display:grid;gap:6px}
+    .log-list small{display:block;color:var(--muted)}
     .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
   </style>
 </head>
@@ -135,6 +149,8 @@
         <button type="button" data-tab="clients">Clients</button>
         <button type="button" data-tab="contacts">Contacts</button>
         <button type="button" data-tab="support">Support<span class="count" id="support-count" hidden></span></button>
+        <button type="button" data-tab="moderation">Modération<span class="count" id="report-count" hidden></span></button>
+        <button type="button" data-tab="journal">Journal</button>
       </nav>
       <div class="who" id="who" hidden></div>
     </div>

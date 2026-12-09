@@ -183,6 +183,11 @@ service cloud.firestore {
             && getAfter(memberPath(workspaceId, request.resource.data.ownerUid)).data.role == 'owner'
             && getAfter(memberPath(workspaceId, request.auth.uid)).data.role == 'manager'));
       allow delete: if isOwner(workspaceId);
+      // 10.57.2 : le gérant corrige le forfait (prolonger l'essai, offrir un mois, changer de forfait), rien d'autre ;
+      // l'action est inscrite dans adminLog par le même lot (admin.js).
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['subscription', 'updatedAt'])
+        && validSubscription(request.resource.data.subscription);
 
       match /members/{uid} {
         function roleChangeOnly() {
@@ -450,7 +455,11 @@ service cloud.firestore {
     // Lecture réservée aux comptes connectés ; un message masqué n'est lu que par son auteur et les modérateurs
     // (une liste doit donc filtrer hidden == false). Date serveur obligatoire, champs et longueurs contrôlés,
     // aucun message d'autrui modifiable ; le compteur de réponses n'avance que de 1, avec la réponse (même lot).
-    function isModerator() { return signedIn() && exists(/databases/$(database)/documents/forumModerators/$(request.auth.uid)); }
+    // 10.57.2 : le gérant (admins/{uid}) modère aussi le forum, les suggestions et les signalements.
+    function isModerator() {
+      return signedIn() && (exists(/databases/$(database)/documents/forumModerators/$(request.auth.uid))
+        || exists(/databases/$(database)/documents/admins/$(request.auth.uid)));
+    }
     function forumText(v, min, max) { return v is string && v.size() >= min && v.size() <= max; }
     function forumCategory(c) { return c in ['cultures', 'elevage', 'materiel', 'marches', 'reglementation', 'entraide', 'divers', 'suggestions']; }
     function forumReadable(d) { return signedIn() && (d.hidden == false || isModerator() || d.authorUid == request.auth.uid); }
@@ -563,6 +572,52 @@ service cloud.firestore {
             && request.resource.data.repliedAt == request.time
             && request.resource.data.repliedBy == request.auth.uid));
       allow delete: if isModerator() || isAdmin();
+      // 10.57.2 : relance de l'auteur (« Répondre » dans Mes messages) : le message repasse « Nouveau », même délai anti-spam.
+      allow update: if signedIn() && resource.data.uid == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'followUpAt'])
+        && request.resource.data.status == 'nouveau' && request.resource.data.followUpAt == request.time
+        && forumThrottled();
+
+      // 10.57.2 : conversation. Chaque échange est écrit dans le même lot que la mise à jour du message
+      // (repliedAt pour le gérant, followUpAt pour l'auteur). Lu par l'auteur et le gérant ; jamais modifié.
+      match /thread/{entryId} {
+        function parent() { return /databases/$(database)/documents/supportMessages/$(messageId); }
+        allow read: if signedIn() && (get(parent()).data.uid == request.auth.uid || isAdmin());
+        allow create: if signedIn()
+          && request.resource.data.keys().hasOnly(['by', 'uid', 'body', 'createdAt'])
+          && request.resource.data.keys().hasAll(['by', 'uid', 'body', 'createdAt'])
+          && request.resource.data.uid == request.auth.uid
+          && forumText(request.resource.data.body, 1, 4000)
+          && request.resource.data.createdAt == request.time
+          && ((request.resource.data.by == 'user' && get(parent()).data.uid == request.auth.uid
+                && getAfter(parent()).data.get('followUpAt', null) == request.time)
+            || (request.resource.data.by == 'admin' && isAdmin()
+                && getAfter(parent()).data.get('repliedAt', null) == request.time));
+        allow update: if false;
+        allow delete: if isAdmin();
+      }
+    }
+    // Conversations du support vues par le gérant d'un seul coup (collection group).
+    match /{path=**}/thread/{entryId} {
+      allow read: if isAdmin();
+    }
+
+    // 10.57.2 : notes internes du gérant sur un message (jamais lues par l'auteur) et journal des actions du gérant.
+    match /supportNotes/{messageId} {
+      allow read, delete: if isAdmin();
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['note', 'updatedAt', 'updatedBy'])
+        && forumText(request.resource.data.note, 0, 4000)
+        && request.resource.data.updatedAt == request.time && request.resource.data.updatedBy == request.auth.uid;
+    }
+    match /adminLog/{entryId} {
+      allow read: if isAdmin();
+      allow create: if isAdmin()
+        && request.resource.data.keys().hasOnly(['at', 'by', 'action', 'target', 'label', 'detail'])
+        && request.resource.data.at == request.time && request.resource.data.by == request.auth.uid
+        && forumText(request.resource.data.action, 1, 40) && forumText(request.resource.data.target, 1, 200)
+        && forumText(request.resource.data.label, 0, 200) && forumText(request.resource.data.detail, 0, 1000);
+      allow update, delete: if false;
     }
 
     match /forumReports/{reportId} {

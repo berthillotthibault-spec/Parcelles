@@ -1233,3 +1233,77 @@ test('fiche de compte : écrite par son titulaire (forme contrôlée, date serve
   await assertFails(getDocs(collection(as('carol'), 'profiles')));
   await assertFails(setDoc(doc(as('boss'), 'profiles', 'alice'), profile()), 'le gérant n’écrit pas la fiche d’un autre');
 });
+
+// --- 10.57.2 : conversation du support, notes, journal, forfait corrigé par le gérant, gérant modérateur ---
+test('conversation du support : gérant et auteur écrivent chacun dans le même lot que le message ; personne d’autre', async () => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'admins', 'boss'), {since: 1});
+    await setDoc(doc(db, 'supportMessages', 'msg1'), {uid: 'alice', topic: 'question', body: 'Comment importer mes parcelles ?', appVersion: '10.57.1', createdAt: Timestamp.now(), status: 'nouveau'});
+  });
+  const adminReply = (db, uid, {withParent = true, by = 'admin'} = {}) => {
+    const b = writeBatch(db), ref = doc(db, 'supportMessages', 'msg1');
+    if (withParent) b.update(ref, {reply: 'Menu Importer.', repliedAt: serverTimestamp(), repliedBy: uid, status: 'en-cours'});
+    b.set(doc(collection(ref, 'thread')), {by, uid, body: 'Menu Importer.', createdAt: serverTimestamp()});
+    return b.commit();
+  };
+  await assertFails(adminReply(as('boss'), 'boss', {withParent: false}), 'échange sans mise à jour du message');
+  await assertFails(adminReply(as('carol'), 'carol'), 'non-gérant');
+  await assertSucceeds(adminReply(as('boss'), 'boss'));
+  const followUp = (db, uid, {withThrottle = true, by = 'user'} = {}) => {
+    const b = writeBatch(db), ref = doc(db, 'supportMessages', 'msg1');
+    if (withThrottle) b.set(doc(db, 'forumThrottle', uid), {lastPostAt: serverTimestamp()});
+    b.set(doc(collection(ref, 'thread')), {by, uid, body: 'Toujours bloqué.', createdAt: serverTimestamp()});
+    b.update(ref, {status: 'nouveau', followUpAt: serverTimestamp()});
+    return b.commit();
+  };
+  await assertFails(followUp(as('alice'), 'alice', {withThrottle: false}), 'sans délai anti-spam');
+  await assertFails(followUp(as('alice'), 'alice', {by: 'admin'}), 'se faire passer pour le gérant');
+  await assertFails(followUp(as('bob'), 'bob'), 'message d’un autre');
+  await assertSucceeds(followUp(as('alice'), 'alice'));
+  await assertFails(updateDoc(doc(as('alice'), 'supportMessages', 'msg1'), {status: 'resolu', followUpAt: serverTimestamp()}), 'l’auteur ne clôt pas');
+  await assertSucceeds(getDocs(collection(as('alice'), 'supportMessages', 'msg1', 'thread')));
+  await assertFails(getDocs(collection(as('bob'), 'supportMessages', 'msg1', 'thread')), 'conversation d’autrui');
+  const {collectionGroup} = fs;
+  await assertSucceeds(getDocs(collectionGroup(as('boss'), 'thread')));
+  await assertFails(getDocs(collectionGroup(as('alice'), 'thread')));
+  const entries = await getDocs(collection(as('boss'), 'supportMessages', 'msg1', 'thread'));
+  await assertFails(updateDoc(doc(as('boss'), 'supportMessages', 'msg1', 'thread', entries.docs[0].id), {body: 'réécrit'}), 'échange jamais modifié');
+});
+
+test('notes internes et journal : réservés au gérant, journal ni modifié ni effacé', async () => {
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'admins', 'boss'), {since: 1}));
+  const note = uid => ({note: 'Client prioritaire', updatedAt: serverTimestamp(), updatedBy: uid});
+  await assertSucceeds(setDoc(doc(as('boss'), 'supportNotes', 'msg1'), note('boss')));
+  await assertFails(setDoc(doc(as('boss'), 'supportNotes', 'msg2'), note('autre')), 'auteur forgé');
+  await assertFails(getDoc(doc(as('alice'), 'supportNotes', 'msg1')), 'l’auteur du message ne lit pas la note');
+  const entry = uid => ({at: serverTimestamp(), by: uid, action: 'offer-month', target: 'workspaces/ws1', label: 'Ferme', detail: ''});
+  await assertSucceeds(setDoc(doc(as('boss'), 'adminLog', 'l1'), entry('boss')));
+  await assertFails(setDoc(doc(as('carol'), 'adminLog', 'l2'), entry('carol')), 'non-gérant');
+  await assertFails(setDoc(doc(as('boss'), 'adminLog', 'l3'), {...entry('boss'), at: Timestamp.fromMillis(1)}), 'date client');
+  await assertFails(updateDoc(doc(as('boss'), 'adminLog', 'l1'), {detail: 'effacé'}), 'journal non modifiable');
+  await assertFails(deleteDoc(doc(as('boss'), 'adminLog', 'l1')), 'journal non effaçable');
+  await assertSucceeds(getDocs(collection(as('boss'), 'adminLog')));
+});
+
+test('gérant : corrige le forfait d’une exploitation (forme contrôlée), rien d’autre ; modère le forum', async () => {
+  await env.withSecurityRulesDisabled(async ctx => {
+    const db = ctx.firestore();
+    await setDoc(doc(db, 'admins', 'boss'), {since: 1});
+    await setDoc(doc(db, 'forum', 'f1'), {title: 'Vends tracteur', body: 'Pub', category: 'divers', authorUid: 'x', authorName: 'Promo', createdAt: 1, lastReplyAt: 1, replyCount: 0, hidden: false, charter: 1});
+    await setDoc(doc(db, 'forum', 's1'), {title: 'Météo', body: '15 jours', category: 'suggestions', authorUid: 'x', authorName: 'Ana', createdAt: 1, lastReplyAt: 1, replyCount: 0, hidden: false, charter: 1});
+    await setDoc(doc(db, 'forumReports', 'r1'), {path: 'forum/f1', reason: 'spam', reporterUid: 'y', createdAt: 1});
+  });
+  const s = (extra = {}) => ({plan: 'pro', cycle: 'annual', startedAt: 1000, trialEndsAt: 2000, commitmentEndsAt: 3000, declaredAt: 5, declaredBy: 'boss', ...extra});
+  await assertSucceeds(updateDoc(doc(as('boss'), 'workspaces', WS), {subscription: s(), updatedAt: 9}));
+  await assertFails(updateDoc(doc(as('boss'), 'workspaces', WS), {subscription: s(), name: 'Autre'}), 'autre champ');
+  await assertFails(updateDoc(doc(as('boss'), 'workspaces', WS), {subscription: s({plan: 'gratuit'})}), 'forfait inconnu');
+  await assertFails(updateDoc(doc(as('boss'), 'workspaces', WS), {subscription: s({declaredBy: 'owner'})}), 'au nom d’un autre');
+  await assertFails(updateDoc(doc(as('carol'), 'workspaces', WS), {subscription: s({declaredBy: 'carol'})}), 'non-gérant');
+  await assertSucceeds(updateDoc(doc(as('boss'), 'forum', 'f1'), {hidden: true}), 'masquer');
+  await assertSucceeds(updateDoc(doc(as('boss'), 'forum', 's1'), {status: 'prevu'}), 'statut de suggestion');
+  await assertSucceeds(getDocs(collection(as('boss'), 'forumReports')));
+  await assertSucceeds(deleteDoc(doc(as('boss'), 'forumReports', 'r1')), 'classer');
+  await assertSucceeds(deleteDoc(doc(as('boss'), 'forum', 'f1')), 'supprimer');
+  await assertFails(updateDoc(doc(as('carol'), 'forum', 's1'), {status: 'fait'}), 'non-modérateur');
+});
