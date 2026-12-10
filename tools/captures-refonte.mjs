@@ -42,7 +42,9 @@ const APP_SCREENS = {
   // Phase 3 : centre d'aide, guide illustré, support, Découverte (premier et dernier écran), onglet Suggestions.
   aide: ['aide-centre', 'aide-guide', 'aide-recherche', 'aide-support', 'decouverte', 'decouverte-fin', 'suggestions'],
   // Phase 5 : écran de connexion, conditions du mot de passe, Connexion et sécurité (serveur des clés simulé).
-  compte: ['connexion', 'connexion-mdp', 'connexion-lien', 'connexion-securite']
+  compte: ['connexion', 'connexion-mdp', 'connexion-lien', 'connexion-securite'],
+  // 10.60 : planning de l'équipe (grille du jour) et ajout d'une entrée.
+  equipe: ['planning', 'planning-ajout']
 };
 // Écrans hors applis (Champs historique) et ancien écran « reglages » (réglages par le menu Plus).
 const LEGACY_SCREENS = ['saisie', 'fiche', 'reglages'];
@@ -258,6 +260,13 @@ const SCENES = {
     await tap(page, '#tp-day-open');
     await wait(900);
   },
+  // Planning de l'équipe (10.60) : vue Planning, bouton « Planning équipe », puis le « + » d'une case pour l'ajout.
+  planning: openTeamPlanning,
+  'planning-ajout': async page => {
+    await openTeamPlanning(page);
+    await tap(page, '#plan-body [data-team="plan-add"][data-hour="10"]');
+    await wait(900);
+  },
   // Réglages : Accueil, Paramètres, Données, Aide, puis Affichage (réglage « Style visuel »).
   'reglages-accueil': appScene('reglages'),
   'reglages-parametres': appScene('reglages', '[data-action="open-settings"]'),
@@ -327,6 +336,32 @@ async function seedChantierTP() {
   return true;
 }
 
+// Équipe de démonstration pour le planning : trois personnes, travaux confiés à des heures, une tâche à répartir.
+async function seedPlanning() {
+  const {Store} = await import('./state.js');
+  const {StorageService} = await import('./storage.js');
+  const s = new Store(new StorageService());
+  await s.init();
+  const today = new Date().toISOString().slice(0, 10);
+  await s.setPreferences({teamPeople: ['Paul', 'Marie', 'Lucas']});
+  const at = (name, startTime, endTime) => ({assigneeName: name, assigneeId: '', assignedAt: Date.now(), startTime, endTime});
+  await s.upsert('interventions', {id: 'w1', parcelId: 'p2', type: 'Récolte maïs', date: today, plannedDate: today, status: 'À faire', ...at('Paul', '08:30', '12:00'), equipmentId: 'm1'});
+  await s.upsert('interventions', {id: 'w2', parcelId: 'p1', type: 'Semis blé', date: today, plannedDate: today, status: 'À faire', ...at('Marie', '14:00', '17:00')});
+  await s.upsert('tasks', {id: 't2', title: 'Traite du matin', parcelId: '', dueDate: today, status: 'Terminée', ...at('Lucas', '06:00', '07:30')});
+  await s.upsert('tasks', {id: 't3', title: 'Aller chercher l’engrais', parcelId: '', dueDate: today, status: 'À faire', ...at('Lucas', '10:00', '11:00')});
+  await s.upsert('tasks', {id: 't4', title: 'Appeler le vétérinaire', parcelId: '', dueDate: today, status: 'À faire', ...at('Marie', '', '')});
+  return true;
+}
+async function openTeamPlanning(page) {
+  await page.waitForTimeout(2500);
+  await page.evaluate(async () => (await import('./app-context.js')).ctx.closeModal?.());
+  await tap(page, 'button.nav-item[data-view="work"]');
+  await wait(900);
+  await tap(page, '#view-work [data-team="planning"]');
+  await page.waitForSelector('#plan-body');
+  await wait(700);
+}
+
 async function newPage(browser, origin, style, screen, width) {
   const context = await browser.newContext({
     viewport: {width, height: 844}, deviceScaleFactor: 2, isMobile: width < 700, hasTouch: width < 700,
@@ -349,6 +384,7 @@ async function newPage(browser, origin, style, screen, width) {
   await setPrefs();
   await page.evaluate(seedDemoFarm).catch(() => {});
   if (screen.startsWith('tp-')) await page.evaluate(seedChantierTP).catch(() => {});
+  if (screen.startsWith('planning')) await page.evaluate(seedPlanning).catch(() => {});
   await setPrefs();
   await page.reload({waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 20000});

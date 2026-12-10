@@ -196,4 +196,8 @@ html[data-look="epure"].theme-dark:not(.theme-night){
 }
 html[data-look="epure"]:is(.plein-champ,.high-contrast):not(.theme-dark){--text-secondary:#424245;--text-tertiary:#515154;--muted-text:#3a3a3c;--border-subtle:#c7c7cc;--border-strong:#86868b;--chip-border:#86868b;--field-border:#515154}
 html[data-look="epure"].theme-dark:not(.theme-night):is(.plein-champ,.high-contrast){--text-secondary:#d1d1d6;--text-tertiary:#aeaeb2;--muted-text:#d1d1d6;--border-subtle:#48484a;--border-strong:#8e8e93;--chip-border:#8e8e93;--field-border:#98989d}
+/* 10.60.1 : couleur de chaque personne du planning de l’équipe (team-plan.css, avatars et cartes) ; texte posé dessus :
+   --on-accent (≥ 4,5:1, atténuées en Cabine de nuit). */
+:root{--team-c0:#34c759;--team-c1:#0a84ff;--team-c2:#ff9f0a;--team-c3:#bf5af2;--team-c4:#ff375f;--team-c5:#30b0c7}
+:root.theme-night{--team-c0:#338749;--team-c1:#4a7fb8;--team-c2:#b8823a;--team-c3:#9a68b8;--team-c4:#bd5f74;--team-c5:#3f8794}
 }

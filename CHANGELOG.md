@@ -1,5 +1,14 @@
 # Changelog
 
+## 10.60.1 · planning de l’équipe redessiné — 2026-12-10
+
+- Planning de l’équipe refait dans le style Épuré : jour dans une pastille (‹ jour ›, « Aujourd’hui », « Revenir à aujourd’hui »), résumé (personnes, travaux, à répartir), une puce par personne avec son avatar coloré à la place du menu « Afficher ».
+- Les travaux confiés à personne sont regroupés au-dessus, dans « À répartir » : on touche un travail pour le confier.
+- Sur grand écran, vrai agenda : chaque personne a sa couleur, une carte couvre toute sa durée (8 h 30 – 12 h occupe ses quatre heures), ligne rouge de l’heure actuelle, de 7 h à 19 h (élargi si un travail déborde). Les cases vides restent sans « + » tant qu’on ne les survole pas ; une case occupée ne se touche que par sa carte.
+- Sur téléphone, un agenda par personne (heure à gauche, travaux dans l’ordre de la journée) avec un bouton « + » pour lui ajouter une tâche, au lieu d’une grille où l’on ne voyait qu’une colonne.
+- Ajout au planning : « Qui s’en occupe ? » en puces avec avatars, début et fin côte à côte, dans l’ordre quoi / qui / quand puis parcelle. Bouton « Envoyer par SMS ».
+- Vérifié avec la sonde CVDS en clair, sombre et Cabine de nuit (390 et 1280 px) : aucun défaut de contraste, plus de cases d’ajout cachées sous les cartes (20 signalements « recouvert » avant, il ne reste que du contenu sous le pied de la fenêtre).
+
 ## 10.60.0 · planning de l’équipe, parcelle PAC dans les demandes d’ETA — 2026-12-09
 
 - Planning de l’équipe (onglet Travaux › « Planning équipe », ou Consignes & heures) : grille du jour avec une colonne par personne et une ligne par heure (6 h à 20 h, plus « Sans heure »). Un travail occupe les heures de son début à sa fin. La colonne « À répartir » montre les travaux du jour confiés à personne. Navigation jour par jour.

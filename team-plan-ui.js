@@ -23,36 +23,80 @@ export function createTeamPlanUI({store, state, modal, toast, bindChipChoices = 
   const hh = h => `${String(h).padStart(2, '0')}:00`;
   const people = () => planningPeople(data(), {members: getMembers(), identity: identity(), extra: prefs().teamPeople});
 
-  function planCard({kind, item, closed, start, end}) {
-    const time = item.startTime ? `${item.startTime.replace(':', ' h ')}${item.endTime ? ` – ${item.endTime.replace(':', ' h ')}` : ''}` : '';
-    const run = runningEntry(item);
-    const meta = [time, parcelName(item.parcelId), machineName(item.equipmentId)].filter(Boolean).join(' · ');
-    const span = start !== null && end - start > 1 ? ` style="--span:${end - start}"` : '';
-    return `<button type="button" class="eq-card is-${closed ? 'done' : run ? 'running' : 'todo'}${span ? ' is-long' : ''}"${span} data-team="plan-edit" data-kind="${kind}" data-id="${e(item.id)}"><strong>${e(itemTitle(item, kind))}</strong>${meta ? `<small>${e(meta)}</small>` : ''}${closed ? '<small class="eq-state">Terminé</small>' : run ? '<small class="eq-state">En cours</small>' : ''}</button>`;
+  // Couleur d’une personne : rang dans la liste de l’équipe (stable d’un jour à l’autre), six teintes en boucle.
+  const colorOf = name => {const i = people().findIndex(p => normalizeName(p.name) === normalizeName(name)); return `var(--team-c${(i < 0 ? 0 : i) % 6})`;};
+  const initials = name => String(name || '?').split(/[\s-]+/).filter(Boolean).slice(0, 2).map(w => w[0]).join('').toUpperCase() || '?';
+  const avatar = (name, loose = false) => loose ? '<span class="eq-avatar is-loose" aria-hidden="true">?</span>' : `<span class="eq-avatar" style="--p:${colorOf(name)}" aria-hidden="true">${e(initials(name))}</span>`;
+  // « 08:30 » → « 8 h 30 », « 12:00 » → « 12 h ».
+  const fmt = time => {const [h, m] = String(time || '').split(':'); return h ? `${Number(h)} h${m && m !== '00' ? ` ${m}` : ''}` : '';};
+  const timeRange = item => item.startTime ? `${fmt(item.startTime)}${item.endTime ? ` – ${fmt(item.endTime)}` : ''}` : '';
+  const ICON_DONE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  const tasksLabel = n => `${n} ${n > 1 ? 'tâches' : 'tâche'}`;
+
+  function planCard({kind, item, closed}, {name = '', loose = false, showTime = true, style = ''} = {}) {
+    const run = !closed && runningEntry(item);
+    const meta = [showTime ? timeRange(item) : '', parcelName(item.parcelId), machineName(item.equipmentId)].filter(Boolean).join(' · ');
+    const status = closed ? `<span class="eq-state">${ICON_DONE}Terminé</span>` : run ? '<span class="eq-state is-run"><i aria-hidden="true"></i>En cours</span>' : '';
+    const tone = loose ? ' is-loose' : closed ? ' is-done' : run ? ' is-running' : '';
+    return `<button type="button" class="eq-card${tone}" style="--p:${loose ? 'var(--warning)' : colorOf(name)};${style}" data-team="plan-edit" data-kind="${kind}" data-id="${e(item.id)}"><strong>${e(itemTitle(item, kind))}</strong>${meta ? `<small>${e(meta)}</small>` : ''}${status}</button>`;
   }
 
-  function planCell(col, hour, entries, busy = false) {
-    const add = canWrite() ? `<button type="button" class="eq-add" data-team="plan-add" data-who="${e(col.unassigned ? '' : col.name)}" data-hour="${hour ?? ''}" aria-label="Ajouter${col.unassigned ? '' : ` pour ${e(col.name)}`}${hour === null ? ' sans heure' : ` à ${hour} h`}">+</button>` : '';
-    return `<div class="eq-cell${busy ? ' is-busy' : ''}${entries.length ? ' has-items' : ''}" role="cell">${entries.map(planCard).join('')}${add}</div>`;
+  // Heures montrées : de 7 h (ou plus tôt si besoin) à 19 h (ou plus tard), dans les bornes de PLAN_HOURS.
+  function visibleHours(plan) {
+    let first = 7, last = 19;
+    for (const col of plan.columns) for (const h of plan.hours) for (const entry of col.slots[h]) {first = Math.min(first, entry.start); last = Math.max(last, entry.end);}
+    return plan.hours.filter(h => h >= first && h < last);
+  }
+
+  // Grand écran : agenda en grille, une colonne par personne ; une carte couvre toute sa durée.
+  function calendarHtml(cols, hours, day) {
+    const write = canWrite();
+    const rowOf = h => hours.indexOf(h) + 3;
+    const head = cols.map((c, i) => `<div class="eq-colhead" role="columnheader" style="grid-column:${i + 2}">${avatar(c.name)}<span class="eq-name"><strong>${e(c.name)}</strong><small>${c.count ? tasksLabel(c.count) : 'Libre'}</small></span></div>`).join('');
+    const allDay = cols.map((c, i) => `<div class="eq-allday" style="grid-column:${i + 2}">${c.none.map(entry => planCard(entry, {name: c.name})).join('')}${write ? `<button type="button" class="eq-slot is-day" data-team="plan-add" data-who="${e(c.name)}" data-hour="" aria-label="Ajouter pour ${e(c.name)}, dans la journée"><span aria-hidden="true">+</span></button>` : ''}</div>`).join('');
+    const labels = hours.map(h => `<span class="eq-hourlabel" style="grid-row:${rowOf(h)}">${h} h</span>`).join('');
+    // Pas de case d’ajout sous une carte : les heures déjà occupées ne se touchent que par la carte.
+    const taken = c => new Set(hours.filter(h => c.slots[h].length || c.busy.has(h)));
+    const slots = write ? cols.map((c, i) => {const busy = taken(c); return hours.filter(h => !busy.has(h)).map(h => `<button type="button" class="eq-slot" style="grid-row:${rowOf(h)};grid-column:${i + 2}" data-team="plan-add" data-who="${e(c.name)}" data-hour="${h}" aria-label="Ajouter pour ${e(c.name)} à ${h} h"><span aria-hidden="true">+</span></button>`).join('');}).join('') : '';
+    const lines = hours.map(h => `<span class="eq-line" style="grid-row:${rowOf(h)}" aria-hidden="true"></span>`).join('');
+    const cards = cols.map((c, i) => hours.filter(h => c.slots[h].length).map(h => {
+      const list = c.slots[h], end = Math.min(hours[hours.length - 1] + 1, Math.max(...list.map(x => x.end)));
+      return `<div class="eq-stack" style="grid-row:${rowOf(h)} / span ${Math.max(1, end - h)};grid-column:${i + 2}">${list.map(entry => planCard(entry, {name: c.name})).join('')}</div>`;
+    }).join('')).join('');
+    const clock = new Date(now());
+    const nowLine = day === today() && hours.includes(clock.getHours()) ? `<span class="eq-now" style="grid-row:${rowOf(clock.getHours())};--m:${(clock.getMinutes() / 60).toFixed(3)}" aria-hidden="true"><b>${fmt(`${clock.getHours()}:${String(clock.getMinutes()).padStart(2, '0')}`)}</b></span>` : '';
+    return `<div class="eq-calwrap"><div class="eq-cal" style="--cols:${cols.length};--rows:${hours.length}" aria-label="Planning du ${e(longDay(day))}"><span class="eq-corner" aria-hidden="true"></span>${head}<span class="eq-daylabel">Journée</span>${allDay}${lines}${labels}${slots}${cards}${nowLine}</div></div>`;
+  }
+
+  // Téléphone : un agenda par personne, travaux dans l’ordre de la journée.
+  function agendaHtml(cols) {
+    const write = canWrite();
+    return `<div class="eq-agenda">${cols.map(c => {
+      const entries = [...c.none, ...Object.values(c.slots).flat()].sort((a, b) => String(a.item.startTime || '').localeCompare(String(b.item.startTime || '')));
+      const rows = entries.map(entry => `<li><span class="eq-when">${entry.item.startTime ? `${e(fmt(entry.item.startTime))}${entry.item.endTime ? `<small>${e(fmt(entry.item.endTime))}</small>` : ''}` : '<small>Journée</small>'}</span>${planCard(entry, {name: c.name, showTime: false})}</li>`).join('');
+      return `<section class="eq-lane" aria-label="${e(c.name)}"><header class="eq-lanehead">${avatar(c.name)}<span class="eq-name"><strong>${e(c.name)}</strong><small>${c.count ? tasksLabel(c.count) : 'Libre ce jour-là'}</small></span>${write ? `<button type="button" class="eq-laneadd" data-team="plan-add" data-who="${e(c.name)}" data-hour="" aria-label="Ajouter pour ${e(c.name)}"><span aria-hidden="true">+</span></button>` : ''}</header>${rows ? `<ol class="eq-items">${rows}</ol>` : ''}</section>`;
+    }).join('')}</div>`;
   }
 
   function planningBody() {
     const day = planDay || today();
     const all = dayPlanning(data(), day, {people: people()});
     const plan = planPerson ? dayPlanning(data(), day, {people: people(), person: planPerson}) : all;
-    const options = all.people.map(p => `<option value="${e(p.name)}" ${normalizeName(p.name) === normalizeName(planPerson) ? 'selected' : ''}>${e(p.name)}${p.count ? ` (${p.count})` : ''}</option>`).join('');
-    const nav = `<div class="eq-toolbar"><div class="eq-nav"><button type="button" class="icon-button" data-team="plan-prev" aria-label="Jour précédent">‹</button><strong class="eq-day">${e(longDay(day))}</strong><button type="button" class="icon-button" data-team="plan-next" aria-label="Jour suivant">›</button>${day !== today() ? '<button type="button" class="text-button" data-team="plan-today">Aujourd’hui</button>' : ''}</div>
-      <label class="eq-filter">Afficher<select id="plan-person"><option value="">Tout le monde</option>${options}</select></label></div>`;
-    const cols = plan.columns;
-    if (!cols.length) return `${nav}<p class="team-empty">${planPerson ? 'Rien de prévu pour cette personne ce jour-là.' : 'Personne dans l’équipe pour l’instant : ajoutez une personne pour commencer le planning.'}</p>${addPersonHtml()}`;
-    const head = `<div class="eq-row eq-head" role="row"><span class="eq-hour" role="columnheader"><span class="sr-only">Heure</span></span>${cols.map(c => `<span role="columnheader" class="eq-person${c.unassigned ? ' is-loose' : ''}">${e(c.name)}${c.count ? ` <small>${c.count}</small>` : ''}</span>`).join('')}</div>`;
-    const none = `<div class="eq-row" role="row"><span class="eq-hour" role="rowheader">Sans heure</span>${cols.map(c => planCell(c, null, c.none)).join('')}</div>`;
-    const rows = plan.hours.map(h => `<div class="eq-row" role="row"><span class="eq-hour" role="rowheader">${hh(h)}</span>${cols.map(c => planCell(c, h, c.slots[h], c.busy.has(h))).join('')}</div>`).join('');
-    return `${nav}<div class="eq-scroll"><div class="eq-grid" role="table" aria-label="Planning du ${e(longDay(day))}" style="--cols:${cols.length}">${head}${none}${rows}</div></div>${planPerson ? '' : addPersonHtml()}`;
+    const loose = all.columns.find(c => c.unassigned);
+    const looseEntries = loose ? [...loose.none, ...Object.values(loose.slots).flat()] : [];
+    const total = all.columns.reduce((n, c) => n + c.count, 0);
+    const isToday = day === today();
+    const summary = [`${all.people.length} ${all.people.length > 1 ? 'personnes' : 'personne'}`, total ? `${total} ${total > 1 ? 'travaux' : 'travail'}` : 'rien de prévu', looseEntries.length ? `${looseEntries.length} à répartir` : ''].filter(Boolean).join(' · ');
+    const nav = `<div class="eq-top"><div class="eq-daynav"><button type="button" class="eq-arrow" data-team="plan-prev" aria-label="Jour précédent"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="eq-day"><small>${isToday ? 'Aujourd’hui' : day < today() ? 'Passé' : 'À venir'}</small><strong>${e(longDay(day))}</strong></span><button type="button" class="eq-arrow" data-team="plan-next" aria-label="Jour suivant"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>${isToday ? '' : '<button type="button" class="eq-today" data-team="plan-today">Revenir à aujourd’hui</button>'}<p class="eq-summary">${e(summary)}</p></div>`;
+    const chips = all.people.length > 1 ? `<div class="eq-people" role="group" aria-label="Afficher le planning de">${[{name: '', count: total}, ...all.people].map(p => `<button type="button" class="eq-chip" data-team="plan-person" data-who="${e(p.name)}" aria-pressed="${normalizeName(p.name) === normalizeName(planPerson)}">${p.name ? avatar(p.name) : ''}${p.name ? e(p.name) : 'Toute l’équipe'}${p.count ? ` <small>${p.count}</small>` : ''}</button>`).join('')}</div>` : '';
+    const tray = looseEntries.length && !planPerson ? `<section class="eq-tray" aria-label="À répartir"><h3>À répartir <small>Touchez un travail pour le confier à quelqu’un</small></h3><div class="eq-traylist">${looseEntries.map(entry => planCard(entry, {loose: true})).join('')}</div></section>` : '';
+    const cols = plan.columns.filter(c => !c.unassigned);
+    if (!cols.length) return `${nav}${chips}${tray}<div class="eq-empty"><strong>${planPerson ? 'Rien de prévu pour cette personne ce jour-là.' : 'Votre équipe est vide.'}</strong><span>${planPerson ? 'Touchez « Ajouter une tâche » pour lui confier un travail.' : 'Ajoutez les personnes qui travaillent avec vous pour leur répartir les travaux.'}</span></div>${planPerson ? '' : addPersonHtml()}`;
+    return `${nav}${chips}${tray}${calendarHtml(cols, visibleHours(plan), day)}${agendaHtml(cols)}${planPerson ? '' : addPersonHtml()}`;
   }
 
   function addPersonHtml() {
-    return canWrite() ? `<form id="plan-person-form" class="eq-person-form" novalidate><label>Ajouter une personne à l’équipe<span class="eq-inline"><input name="name" maxlength="60" autocomplete="off" placeholder="Ex. Paul"><button type="button" class="button secondary" data-team="plan-person-add">Ajouter</button></span></label><p class="form-error hidden" id="plan-person-error" role="alert"></p></form>` : '';
+    return canWrite() ? `<form id="plan-person-form" class="eq-person-form" novalidate><label for="plan-person-name">Ajouter une personne à l’équipe</label><span class="eq-inline"><input id="plan-person-name" name="name" maxlength="60" autocomplete="off" placeholder="Prénom, ex. Paul"><button type="button" class="button secondary" data-team="plan-person-add">Ajouter</button></span><p class="form-error hidden" id="plan-person-error" role="alert"></p></form>` : '';
   }
 
   async function openPlanning(day = '') {
@@ -60,7 +104,7 @@ export function createTeamPlanUI({store, state, modal, toast, bindChipChoices = 
     if (day) planDay = day;
     planDay = planDay || today();
     modal('Planning de l’équipe', 'Répartissez les travaux du jour entre les personnes', `<div id="plan-body" class="eq-body">${planningBody()}</div>`,
-      canWrite() ? `<button type="button" class="button primary" data-team="plan-add" data-who="${e(planPerson)}" data-hour="">Ajouter une tâche</button><button type="button" class="button secondary" data-msg="plan" data-date="${planDay}">Envoyer le planning (SMS)</button>` : '', 'large');
+      canWrite() ? `<button type="button" class="button primary" data-team="plan-add" data-who="${e(planPerson)}" data-hour="">Ajouter une tâche</button><button type="button" class="button secondary" data-msg="plan" data-date="${planDay}">Envoyer par SMS</button>` : '', 'large');
     if (!getMembers().length) loadMembers().then(list => {if (list.length) refreshPlanning();});
   }
   function refreshPlanning() {const body = doc.getElementById('plan-body'); if (body) body.innerHTML = planningBody();}
@@ -84,30 +128,33 @@ export function createTeamPlanUI({store, state, modal, toast, bindChipChoices = 
     const parcels = (data().parcelles || []).filter(p => p && !p.deletedAt && !p.archived).sort((a, b) => String(a.nom || '').localeCompare(String(b.nom || ''), 'fr'));
     const machines = (data().materiels || []).filter(m => m && !m.deletedAt);
     const types = PLAN_TYPES;
-    const whoOptions = `<option value="">À répartir (personne)</option>${list.map(p => `<option value="${e(p.name)}" data-uid="${e(p.id)}" ${normalizeName(p.name) === normalizeName(chosen) ? 'selected' : ''}>${e(p.name)}</option>`).join('')}${chosen && !list.some(p => normalizeName(p.name) === normalizeName(chosen)) ? `<option value="${e(chosen)}" selected>${e(chosen)}</option>` : ''}`;
+    const whoList = [...list.map(p => p.name), ...(chosen && !list.some(p => normalizeName(p.name) === normalizeName(chosen)) ? [chosen] : [])];
+    const whoChip = (value, label, icon) => `<button type="button" class="choice-chip eq-whochip${normalizeName(value) === normalizeName(chosen) ? ' is-on' : ''}" data-value="${e(value)}" aria-pressed="${normalizeName(value) === normalizeName(chosen)}">${icon}${e(label)}</button>`;
+    const whoChips = `<fieldset class="span-2 eq-whofield"><legend>Qui s’en occupe ?</legend><input type="hidden" name="who" value="${e(chosen)}"><div class="chip-choices" data-chip-target="who" role="group" aria-label="Personne">${whoChip('', 'À répartir', avatar('', true))}${whoList.map(n => whoChip(n, n, avatar(n))).join('')}</div></fieldset>`;
     const what = current
       ? `<p class="span-2 eq-what"><strong>${e(itemTitle(current, kind))}</strong>${current.parcelId ? ` · ${e(parcelName(current.parcelId))}` : ''}</p>`
       : `<fieldset class="span-2"><legend>Quel travail ? *</legend><input type="hidden" name="type" value="">
           <div class="chip-choices" data-chip-target="type" role="group" aria-label="Types de travail">${types.map(t => `<button type="button" class="choice-chip" data-value="${e(t)}" aria-pressed="false">${e(t)}</button>`).join('')}</div>
-          <label class="team-other">Autre travail (écrivez ce que vous voulez)<input name="typeOther" maxlength="120" autocomplete="off" list="recent-work-types" placeholder="Ex. Curer les fossés, aller chercher l’engrais…"></label></fieldset>
-        <label class="span-2">Parcelle<select name="parcelId"><option value="">Aucune (tâche libre)</option>${parcels.map(p => `<option value="${e(p.id)}">${e(p.nom || 'Parcelle')}</option>`).join('')}</select></label>`;
+          <label class="team-other">Autre travail (écrivez ce que vous voulez)<input name="typeOther" maxlength="120" autocomplete="off" list="recent-work-types" placeholder="Ex. Curer les fossés, aller chercher l’engrais…"></label></fieldset>`;
+    const parcelField = current ? '' : `<label class="span-2">Parcelle<select name="parcelId"><option value="">Aucune (tâche libre)</option>${parcels.map(p => `<option value="${e(p.id)}">${e(p.nom || 'Parcelle')}</option>`).join('')}</select></label>`;
     modal(current ? 'Modifier le planning' : 'Ajouter au planning', longDay(planDay || today()), `<form id="plan-entry-form" class="form-grid team-assign" novalidate>
       ${what}
-      <label class="span-2">Personne<select name="who">${whoOptions}</select></label>
-      <label>Début<input name="startTime" type="time" value="${e(start)}"></label>
-      <label>Fin<input name="endTime" type="time" value="${e(end)}"></label>
+      ${whoChips}
+      <div class="span-2 eq-times"><label>Début<input name="startTime" type="time" value="${e(start)}"></label><label>Fin<input name="endTime" type="time" value="${e(end)}"></label></div>
+      ${parcelField}
       ${machines.length ? `<label class="span-2">Matériel<select name="equipmentId"><option value="">Aucun</option>${machines.map(m => `<option value="${e(m.id)}" ${current?.equipmentId === m.id ? 'selected' : ''}>${e(m.nom || 'Matériel')}</option>`).join('')}</select></label>` : ''}
       <label class="span-2">Consigne<textarea name="instructions" rows="2" maxlength="1000" placeholder="Ex. Commencer par le bas, attention au fossé côté route.">${e(current?.instructions || '')}</textarea></label>
       <p class="span-2 form-error hidden" id="plan-entry-error" role="alert"></p></form>`,
     `<button type="button" class="button secondary" data-team="plan-back">Retour au planning</button>${current ? `<button type="button" class="button secondary" data-action="${kind === 'task' ? 'edit-task' : 'edit-work'}" data-id="${e(id)}">Ouvrir la fiche</button>` : ''}<button type="button" class="button primary" data-team="plan-save" data-kind="${e(kind)}" data-id="${e(id)}">Enregistrer</button>`, 'small');
     const form = doc.getElementById('plan-entry-form');
-    if (!current) {
+    if (current) bindChipChoices(form);
+    else {
       bindChipChoices(form);
-      form.addEventListener('click', event => {if (event.target.closest('.choice-chip')) form.elements.typeOther.value = '';});
+      form.addEventListener('click', event => {if (event.target.closest('[data-chip-target="type"] .choice-chip')) form.elements.typeOther.value = '';});
       form.elements.typeOther.addEventListener('input', () => {
         if (!form.elements.typeOther.value) return;
         form.elements.type.value = '';
-        for (const chip of form.querySelectorAll('.choice-chip')) {chip.classList.remove('is-on'); chip.setAttribute('aria-pressed', 'false');}
+        for (const chip of form.querySelectorAll('[data-chip-target="type"] .choice-chip')) {chip.classList.remove('is-on'); chip.setAttribute('aria-pressed', 'false');}
       });
     }
   }
@@ -117,8 +164,8 @@ export function createTeamPlanUI({store, state, modal, toast, bindChipChoices = 
     if (!form) return;
     const fail = (message, field) => {error.textContent = message; error.classList.remove('hidden'); field?.focus?.();};
     const day = planDay || today();
-    const whoSelect = form.elements.who, name = whoSelect.value;
-    const uid = whoSelect.selectedOptions[0]?.dataset.uid || '';
+    const name = form.elements.who.value;
+    const uid = people().find(p => normalizeName(p.name) === normalizeName(name))?.id || '';
     try {
       const slot = planSlot(form.elements.startTime.value, form.elements.endTime.value);
       let item;
@@ -152,11 +199,10 @@ export function createTeamPlanUI({store, state, modal, toast, bindChipChoices = 
     else if (action === 'plan-save') savePlanEntry(kind, id);
     else if (action === 'plan-back') openPlanning(planDay || today());
     else if (action === 'plan-person-add') addPerson();
-  });
-  doc?.addEventListener('change', event => {
-    if (event.target?.id !== 'plan-person') return;
-    planPerson = event.target.value; refreshPlanning();
-    doc.getElementById('plan-person')?.focus();
+    else if (action === 'plan-person') {
+      planPerson = control.dataset.who || ''; refreshPlanning();
+      [...doc.querySelectorAll('#plan-body [data-team="plan-person"]')].find(b => b.dataset.who === planPerson)?.focus();
+    }
   });
   doc?.addEventListener('keydown', event => {
     if (event.key !== 'Enter' || event.target?.tagName !== 'INPUT' || !event.target.closest?.('#plan-person-form')) return;

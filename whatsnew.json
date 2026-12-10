@@ -1,12 +1,22 @@
 {
   "versions": [
     {
+      "version": "10.60.1",
+      "date": "2026-12-10",
+      "title": "Planning de l’équipe redessiné",
+      "items": [
+        "Chaque personne a sa couleur : touchez-la en haut pour ne voir que son planning.",
+        "Les travaux à confier sont regroupés au-dessus, sur grand écran chaque carte couvre toute sa durée.",
+        "Sur téléphone, un agenda par personne avec un bouton + pour lui ajouter une tâche."
+      ]
+    },
+    {
       "version": "10.60.0",
       "date": "2026-12-09",
       "title": "Planning de l’équipe",
       "items": [
         "Travaux › « Planning équipe » : une colonne par personne, les tâches heure par heure dans la journée.",
-        "Le menu « Afficher » ne montre que le planning d’une personne.",
+        "Touchez une personne en haut pour ne voir que son planning.",
         "Touchez une case pour ajouter une tâche : Semis, Fertilisation… ou écrivez ce que vous voulez.",
         "Vos clients d’ETA peuvent montrer leur parcelle sur la carte PAC en faisant leur demande."
       ]
