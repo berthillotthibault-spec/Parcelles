@@ -109,7 +109,7 @@ export function createHerdHomeUI({store, state, modal, closeModal, toast, todayI
     const rows = moveDestinations(data, {fromParcelId: lot.parcelId, today});
     const body = html`<div class="herd-move">
       <label class="qw-field"><span>Date du déplacement</span><input id="herd-move-date" type="date" value="${today}" min="${lot.startDate}" max="${today}"></label>
-      <p class="herd-move-lead">Choisissez la destination.</p>
+      <p class="herd-move-lead">Choisissez la destination, ou <button type="button" class="text-button" data-action="herd-plan-move" data-id="${lot.id}">confiez ce déplacement</button> à quelqu’un.</p>
       ${rows.length ? rows.map(r => html`<button type="button" class="herd-dest" data-move-to="${r.parcel.id}">
         <span class="qw-dot" style="background:${cultureColor(r.parcel.culture || '')}" aria-hidden="true"></span>
         <span class="herd-event-text"><b>${r.parcel.nom}</b><small>${(Number(r.parcel.surfaceHa) || 0).toLocaleString('fr-FR', {maximumFractionDigits: 1})} ha · ${r.status}</small></span><span aria-hidden="true">›</span></button>`)
@@ -186,15 +186,19 @@ export function createHerdHomeUI({store, state, modal, closeModal, toast, todayI
   }
 
   // Vêlage et pesée se font depuis la fiche de l'animal (formulaires existants de herd-ui.js) : on choisit l'animal.
-  function openPick(kind) {
+  async function openPick(kind) {
     const today = todayIso();
+    // 10.61 : « Pesée » propose d'abord un lot entier.
+    let lots = [];
+    if (kind === 'weighing') { try { lots = (await import('./herd-lot-ui.js')).weighableLots(state(), today); } catch { /* module indisponible : choix par animal */ } }
     const animals = filterAnimals(state(), {status: 'present', today, sex: kind === 'calving' ? 'F' : ''});
-    const title = kind === 'calving' ? 'Vêlage : quelle mère ?' : 'Pesée : quel animal ?';
+    const title = kind === 'calving' ? 'Vêlage : quelle mère ?' : 'Pesée';
     const body = animals.length
-      ? html`<div class="herd-move">${animals.map(a => html`<button type="button" class="herd-dest" data-action="open-herd-animal" data-id="${a.id}">
+      ? html`<div class="herd-move">${lots.length ? html`<p class="herd-move-lead">Un lot entier</p>${lots.map(l => html`<button type="button" class="herd-dest" data-action="herd-weigh-lot" data-id="${l.id}">
+          <span class="herd-event-text"><b>${l.name}</b><small>${[plural(l.n, 'animal', 'animaux'), l.place].filter(Boolean).join(' · ')}</small></span><span aria-hidden="true">›</span></button>`)}<p class="herd-move-lead">Un seul animal</p>` : ''}${animals.map(a => html`<button type="button" class="herd-dest" data-action="open-herd-animal" data-id="${a.id}">
           <span class="herd-event-text"><b>${a.name || a.nationalId || 'Animal'}</b><small>${[a.nationalId, a.breed].filter(Boolean).join(' · ')}</small></span><span aria-hidden="true">›</span></button>`)}</div>`
       : html`<p class="herd-empty">Aucun animal enregistré.</p><p><button type="button" class="button primary" data-action="open-herd">Ouvrir le registre</button></p>`;
-    modal(title, kind === 'calving' ? 'La fiche s’ouvre : « Vêlage » y enregistre la naissance.' : 'La fiche s’ouvre : « Pesée » y enregistre le poids.', String(body), '', 'herd-move-sheet');
+    modal(title, kind === 'calving' ? 'La fiche s’ouvre : « Vêlage » y enregistre la naissance.' : 'Un lot entier d’un coup, ou un animal depuis sa fiche.', String(body), '', 'herd-move-sheet');
   }
 
   return {render, openMove, openPick};

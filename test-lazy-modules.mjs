@@ -202,6 +202,8 @@ function lazyIdentifiers() {
   // Module de logique pure lu à la demande (n° 147) : const {…}=lazy.get('x'), lazy.get('x').f(…) ou (await lazy.load('x')).f(…).
   for (const re of [/const \{[\w$,]+\}=lazy\.get\('(\w+)'\)/g, /lazy\.get\('(\w+)'\)\.[\w$]+\(/g, /\(await lazy\.load\('(\w+)'\)\)\.[\w$]+\(/g])
     for (const m of app.matchAll(re)) ids[m[1]].add(`logique:${m[1]}`);
+  // 10.61 : module ouvert par un module d'actions, toujours dans ctx.lazy.run('x', () => ctx.lazy.get('x')…).
+  for (const {source} of actionModules()) for (const m of source.matchAll(/ctx\.lazy\.run\('(\w+)', \(\) => ctx\.lazy\.get\('\1'\)/g)) ids[m[1]].add(`action:${m[1]}`);
   if (/createVoiceNotesUI\(\{[^}]*\blazy\b/.test(app)) for (const m of read('voice-notes-ui.js').matchAll(/host\.lazy\.need\('(\w+)'[^]*?host\.lazy\.get\('\1'\)/g)) ids[m[1]].add(`voice-notes-ui:${m[1]}`);
   return ids;
 }

@@ -21,7 +21,7 @@ const shortDate = iso => new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR',
 const decimal = h => (Math.round(h * 100) / 100).toLocaleString('fr-FR', {maximumFractionDigits: 2});
 const euro = v => Number(v).toLocaleString('fr-FR', {style: 'currency', currency: 'EUR'});
 
-export function createTeamWorkUI({store, state, modal, closeModal, toast, bindChipChoices = () => {}, sync = null, canWrite = () => true, openWorkForm = null, doc = globalThis.document, now = () => Date.now()} = {}) {
+export function createTeamWorkUI({store, state, modal, closeModal, toast, bindChipChoices = () => {}, sync = null, canWrite = () => true, openWorkForm = null, needsDetails = () => false, finishDetails = () => {}, teamPush = () => null, doc = globalThis.document, now = () => Date.now()} = {}) {
   let members = [];
   let sheetWeek = null;
   const data = () => state() || {};
@@ -136,6 +136,12 @@ export function createTeamWorkUI({store, state, modal, closeModal, toast, bindCh
           toast(TREATMENT_PRODUCT_MESSAGE, 'error');
           return;
         }
+        // 10.61 : pressage et déplacement de lot demandent un détail ; le pointage s'arrête, puis leur écran s'ouvre.
+        if (needsDetails(kind, item)) {
+          await store.upsert(collection(kind), {...done, status: item.status, plannedDate: item.plannedDate, date: item.date, completedAt: item.completedAt}, {label: `Pointage arrêté : ${itemTitle(item, kind)}`});
+          finishDetails(kind, getItem(kind, id));
+          return;
+        }
         await store.upsert(collection(kind), done, {label: `Terminé : ${itemTitle(item, kind)}`});
         toast(`Terminé : ${itemTitle(item, kind)}${shown(hours) ? ` · ${formatHours(hours)} pointées` : ''}.`, 'success', {label: 'Annuler', run: () => store.upsert(collection(kind), item, {label: 'Pointage restauré'})});
       }
@@ -178,10 +184,21 @@ export function createTeamWorkUI({store, state, modal, closeModal, toast, bindCh
   }
 
   function openTeam() {
-    modal('Consignes & heures', 'Travail confié, pointage et feuille d’heures', `<div id="team-body" class="team-body">${identityHtml()}<h3 class="team-h">Aujourd’hui</h3><div id="team-overview">${overviewHtml()}</div></div>`,
+    modal('Consignes & heures', 'Travail confié, pointage et feuille d’heures', `<div id="team-body" class="team-body">${identityHtml()}<h3 class="team-h">Aujourd’hui</h3><div id="team-overview">${overviewHtml()}</div>${teamPush()?.sectionHtml() || ''}</div>`,
       `<button type="button" class="button secondary team-wide" data-team="planning">Planning de l’équipe</button>${canWrite() ? `<button type="button" class="button primary team-wide" data-team="assign">Confier un travail</button><button type="button" class="button secondary team-wide" data-msg="plan" data-date="${today()}">Envoyer le planning (SMS)</button>` : ''}<button type="button" class="button secondary team-wide" data-team="sheet">Feuille d’heures</button>`, 'small');
     bindWho();
     loadMembers().then(() => {const form = doc.getElementById('team-who-form'); if (form && members.length) {form.outerHTML = identityHtml(); bindWho();}});
+  }
+
+  // 10.61 : notifications de l'équipe sur cet appareil (team-push.js).
+  async function togglePush(button, on) {
+    button.disabled = true;
+    try {
+      await (on ? teamPush().enable() : teamPush().disable());
+      toast(on ? 'Cet appareil sera prévenu.' : 'Cet appareil ne sera plus prévenu.', 'success');
+      const box = button.closest('.team-push');
+      if (box) box.outerHTML = teamPush().sectionHtml();
+    } catch (err) {button.disabled = false; toast(err?.message || 'Notifications indisponibles.', 'error');}
   }
 
   function bindWho() {
@@ -271,7 +288,7 @@ export function createTeamWorkUI({store, state, modal, closeModal, toast, bindCh
       if (!item) return fail('Ce travail n’existe plus.');
     }
     try {
-      const patched = assignPatch(item, {name, id: uid, instructions, by: identity(), now: now()});
+      const patched = assignPatch(item, {name, id: uid, instructions, by: identity(), byId: me().uid, now: now()});
       if (form.elements.equipmentId) patched.equipmentId = equipmentId;
       await store.upsert(collection(kind), patched, {label: `Confié à ${patched.assigneeName} : ${itemTitle(patched, kind)}`});
       closeModal();
@@ -293,7 +310,7 @@ export function createTeamWorkUI({store, state, modal, closeModal, toast, bindCh
   async function planModule() {
     if (!planUI) {
       const {createTeamPlanUI} = await import('./team-plan-ui.js');
-      planUI = createTeamPlanUI({store, state, modal, closeModal, toast, bindChipChoices, canWrite, doc, now, identity, loadMembers, getMembers: () => members, parcelName, machineName});
+      planUI = createTeamPlanUI({store, state, modal, closeModal, toast, bindChipChoices, canWrite, doc, now, identity, uid: () => me().uid, loadMembers, getMembers: () => members, parcelName, machineName});
     }
     return planUI;
   }
@@ -390,6 +407,7 @@ export function createTeamWorkUI({store, state, modal, closeModal, toast, bindCh
     else if (action === 'week-next') shiftWeek(7);
     else if (action === 'csv') exportCsv();
     else if (action === 'labor') reportLabor();
+    else if (action === 'push-on' || action === 'push-off') togglePush(control, action === 'push-on');
     else if (action === 'planning') openPlanning(control.dataset.date || today());
   });
   doc?.addEventListener('keydown', event => {

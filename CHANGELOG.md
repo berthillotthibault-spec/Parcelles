@@ -1,5 +1,16 @@
 # Changelog
 
+## 10.61.0 · bottes au champ, échéances d’entretien, lots et équipe prévenue — 2026-12-10
+
+- Bottes au champ (Carte › Outils › « Bottes », ou un repère « Tas de bottes ») : on pose un tas de paille, foin ou enrubannage sur la carte ou à sa position, avec son nombre de bottes. La bulle du tas propose l’itinéraire et « Rentrer » (tout ou partie), qui ajoute les bottes à un article de stock compté en bottes. Un tas vidé quitte la carte. Aucune règle Firestore à redéployer (entité `points`).
+- Terminer un pressage ou un enrubannage demande le produit et le nombre de bottes, prérempli par les tas posés, affiche les bottes par hectare et enregistre la récolte. Une récolte déjà saisie à la fauche (moins de 21 jours) est complétée, pas doublée. Nouveau type « Paille » dans les récoltes, jamais compté dans le bilan fourrager.
+- Entretien : une échéance par opération (vidange, graissage, courroies…), en heures, à une date ou en bottes pour une presse ; la première atteinte compte. Bloc « À prévoir » sur la fiche de l’engin. Le compteur de bottes avance avec les pressages terminés. `maintenanceDue` et `maintenanceDate` de l’engin suivent la prochaine échéance (accueil, calendrier, rappels).
+- Troupeau : « Pesée » propose un lot entier, avec le dernier poids et le gain quotidien calculé pendant la saisie. « Déplacer le lot » permet de confier le déplacement à quelqu’un (date, consigne) ; terminer la tâche déplace le lot.
+- Équipe : la personne à qui l’on confie un travail est prévenue, et celle qui l’a confié l’est quand il est terminé, même appli fermée (Consignes & heures › « Me prévenir sur cet appareil »). Il faut un compte sur l’exploitation. Worker à redéployer : routes `/push/team`, `/push/team/subscribe`, `/push/team/unsubscribe`.
+- Parcelles PAC/RPG : les contours se chargent en déplaçant la carte (à la place du rayon de 5 ou 10 km). Nouvelle couche « Image des cultures » (IGN), visible de loin. Un contour propose aussi « Ajouter et saisir un travail ».
+- Bulles de la carte : leur titre et leur croix ne passent plus sous la rangée légende et boutons (défaut trouvé par la sonde CVDS, tous types de repères).
+- Le formulaire d’entretien est sorti d’`app.js` (chargé à la demande). Vérifié par un parcours de 19 contrôles en clair, sombre et Cabine de nuit (390 et 1280 px) avec la sonde CVDS. Tests : `test-bottes-equipe.mjs`.
+
 ## 10.60.2 · planning de l’équipe dans la page — 2026-12-10
 
 - Le planning de l’équipe devient l’onglet « Équipe » de Planning, à côté d’Aujourd’hui, Planifiés, En retard et Historique : le tableau s’affiche dans la page (plus de fenêtre), donc plus grand et plus lisible. Le bouton « Planning équipe » de la barre d’outils disparaît ; celui de Consignes & heures ouvre l’onglet.

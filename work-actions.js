@@ -3,7 +3,7 @@
 import {ctx} from './app-context.js';
 import {isPending} from './home-priorities.js';
 import {addDays} from './wide-layout.js'; // étape 2 : report d’une tâche à demain (postpone-task)
-import {isGrazingType} from './quick-work.js';
+import {isGrazingType, isBalingType} from './quick-work.js';
 import {isTreatment} from './phyto.js';
 import {armCelebration} from './celebration-ui.js';
 
@@ -50,6 +50,18 @@ function finishToGrazing(w, control) {
   ctx.closeModal();
   ctx.openGrazingEntry({parcelIds: [w.parcelId].filter(Boolean), type: w.type, workId: w.id, note: w.note || '', date: ctx.todayIso(),
     finishPlain: () => workActions['finish-work']({id: w.id, control: {dataset: {noAnimals: '1'}, classList: {add() {}}}})});
+  return true;
+}
+
+// 10.61 : fins qui demandent un détail. Un pressage : nombre de bottes et produit ; un déplacement de lot confié : le
+// lot change de pré en même temps que la tâche se ferme. Aussi appelée par le pointage (« Mes tâches du jour »).
+export const needsFinishDetails = (kind, item) => (kind === 'task' ? Boolean(item?.moveLot) : isBalingType(item?.type));
+export function finishWithDetails(kind, item, control = null) {
+  if (control?.dataset?.plainFinish || !needsFinishDetails(kind, item)) return false;
+  ctx.closeModal();
+  if (kind === 'task') ctx.lazy.run('herdLot', () => ctx.lazy.get('herdLot').finishMove(item));
+  else ctx.lazy.run('baleStacks', () => ctx.lazy.get('baleStacks').finishBaling(item, {
+    openDetails: () => ctx.openWorkForm({...item, status: 'Terminé', plannedDate: item.plannedDate || item.date || '', date: ctx.todayIso()})}));
   return true;
 }
 
@@ -104,8 +116,8 @@ export const workActions = {
   // Terminer et rouvrir : la date d'échéance reste dans plannedDate (finish-work).
   async 'finish-work'({id, control}) {
     const w = work(id);
-    if (!w || !isPending(w) || finishing.has(`work:${id}`)) return; // double appui : déjà terminé ou en cours
-    if (finishToGrazing(w, control) || finishToForm(w)) return;
+    if (!w || !isPending(w) || finishing.has(`work:${id}`)) return; // double appui
+    if (finishToGrazing(w, control) || finishToForm(w) || finishWithDetails('work', w, control)) return;
     finishing.add(`work:${id}`);
     let doneWork, refocus;
     try {
@@ -138,7 +150,7 @@ export const workActions = {
   'map-multiple-task'() { const ids = [...ctx.parcelMap.selectedIds]; if (ids.length) ctx.openTaskForm(null, {parcelIds: ids}); },
   async 'finish-task'({id, control}) {
     const t = task(id);
-    if (!t || !isPending(t, 'task') || finishing.has(`task:${id}`)) return; // double appui : déjà terminée ou en cours
+    if (!t || !isPending(t, 'task') || finishing.has(`task:${id}`) || finishWithDetails('task', t, control)) return;
     finishing.add(`task:${id}`);
     let refocus;
     try {

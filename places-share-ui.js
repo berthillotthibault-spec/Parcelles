@@ -8,7 +8,7 @@ import {placesFor, shareText, publicShareDoc, shareId, shareUrl, SHARE_DAYS} fro
 import {escapeHtml as e, localDate, normalize} from './utils.js';
 import {icon} from './ui.js';
 import {html} from './safe-html.js';
-import {pointColor, dueLabel, todoPoints} from './map-points.js'; // phase 4
+import {pointColor, dueLabel, todoPoints, isBaleStack, balesLeft} from './map-points.js'; // phase 4
 import {haptic} from './motion.js';
 
 const TITLES = {point: 'Points repérés', parcel: 'Parcelles', work: 'Travaux à faire'};
@@ -164,7 +164,7 @@ export function clearTodoPoints() {
 // Liste des points repérés : appui long pour en sélectionner plusieurs, puis Partager, Carte ou Corbeille.
 export function openPointsList() {
   const data = ctx.state(), parcels = new Map(live(data, 'parcelles').map(p => [p.id, p.nom]));
-  const pts = live(data, 'points').sort((a, b) => String(a.type || '').localeCompare(String(b.type || ''), 'fr') || String(a.nom || a.name || '').localeCompare(String(b.nom || b.name || ''), 'fr'));
+  const pts = live(data, 'points').filter(p => !isBaleStack(p) || balesLeft(p)).sort((a, b) => String(a.type || '').localeCompare(String(b.type || ''), 'fr') || String(a.nom || a.name || '').localeCompare(String(b.nom || b.name || ''), 'fr'));
   const row = p => {
     const name = p.nom || p.name || p.type || 'Point', meta = [p.type && p.type !== name ? p.type : '', dueLabel(p), parcels.get(p.parcelId) || '', p.note || p.notes || ''].filter(Boolean).join(' · ');
     return `<button type="button" class="menu-row point-row" data-select="point" data-action="show-point" data-id="${e(p.id)}" data-search="${e(normalize(`${name} ${meta}`))}"><span class="point-row-icon" style="--point-color:${pointColor(p.type)}">${icon('flag', {size: 19})}</span><span><strong>${e(name)}</strong>${meta ? `<small>${e(meta)}</small>` : ''}</span></button>`;

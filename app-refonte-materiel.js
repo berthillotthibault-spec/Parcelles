@@ -14,7 +14,7 @@ function materielData(ctx) {
   const live = list => (list || []).filter(item => !item.deletedAt);
   const machines = live(s.materiels);
   const records = live(s.maintenanceRecords);
-  const rows = machines.map(m => buildEquipmentRow(m, records, {fmt: ctx.formatNumber, dateFr: ctx.localDate}));
+  const rows = machines.map(m => buildEquipmentRow(m, records, {fmt: ctx.formatNumber, dateFr: ctx.localDate, works: live(s.interventions)}));
   const consumption = fuelModule ? consumptionSummary(machines, id => fuelModule.consumption(s, id)) : null;
   return {s, machines, rows, counts: filterCounts(rows), consumption};
 }

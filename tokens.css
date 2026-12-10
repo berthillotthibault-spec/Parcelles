@@ -54,6 +54,7 @@
    Pour une couleur qui doit changer en mode sombre, utiliser un jeton sémantique (--surface, --brand…). */
 :root{
   --c-white:#fff;--c-black:#000;--c-app-ink:#111;--c-brand:#286a4a;--c-brand-deep:#17663f;--c-mint:#8fd1a8;--c-forest:#10261a;
+  --bale-paille:#e3b341;--bale-foin:#86a94b;--bale-enrubannage:#3f3f46;--map-chip:#1c1917;
   --c-ink:#1d2420;--c-sand:#c9c4b9;--c-sand-light:#e4dfd3;--c-chip:#e3dfd7;--c-mist:#edf1ee;--c-amber:#8a5a12;
   --c-umber:#5f4a22;--c-salmon:#f2b8a8;--c-lilac:#b79be0;--c-violet:#8056b3;--c-blue:#2f82b0;--c-green:#2f8054;
   /* n° 153 (jetons de couleur, suite) : couleurs codées en dur en double hors de tokens.css, mêmes valeurs dans tous les thèmes

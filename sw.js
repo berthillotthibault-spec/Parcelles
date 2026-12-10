@@ -1,4 +1,4 @@
-const BUILD='2026.12.10-v10.60.2';
+const BUILD='2026.12.10-v10.61.0';
 // Separate installations on the same host must not evict each other's files.
 const SCOPE=new URL(self.registration.scope).pathname;
 const PREFIX=`parcelles-${encodeURIComponent(SCOPE)}-`;
@@ -32,6 +32,8 @@ const CORE=[
  ,'./auto-update.js','./reference-status-ui.js','./rpg-culture-labels.js','./phyto-catalog-auto.js','./weather-freshness.js','./zv-detect.js','./reference-age.js','./fuel-price-ref.js','./doc-text.js','./conseils.js','./input-needs.js','./decision-feed.js','./decision-feedback.js','./grass-growth.js','./entry-guard.js','./margin-gap.js','./herd-watch.js','./cost-drift.js','./grazing-rotation.js','./smart-defaults.js','./gesture-rules.js','./weather-race.js','./gps-rates.js','./disease-window.js','./ndvi-peers.js','./billing-actions.js' // mises à jour automatiques et conseils (A0-A9, I1-I7)
  ,'./billing-hub.js','./billing-hub-ui.js','./billing-hub-catalog-ui.js','./billing-hub-settings-ui.js','./billing-hub.css','./billing-refonte-model.js','./lazy-styles.js' // v13 : centre Facturation, feuilles des écrans différés
  ,/* release */'./mcp-bridge.css','./mcp-bridge-ui.js','./mcp-tools.js'
+ ,/* release */'./bale-stacks.css','./herd-lot.css','./herd-lot-ui.js','./bale-stacks-ui.js','./bale-stacks.js','./maintenance-ui.js','./rpg-live.js','./team-push.js'
+ ,/* release */'./herd-lot.js'
 ];
 
 async function fetchWithTimeout(request,ms=4500){

@@ -5,7 +5,7 @@ import {saveFarmRecord} from './farm-records.js';
 import {referenceAgeBadge} from './reference-age.js';
 import {active} from './farm-memory.js';
 import {UGB_REFERENCES} from './grazing.js';
-import {FORAGE_KIND,FORAGE_REFERENCES,CUT_TYPES,forageType,forageRecords,forageBalance,winterSettings,needPerDay,lotsFromGrazing,validateForage,tonnesMs,cutCalendar} from './forage.js';
+import {FORAGE_KIND,FORAGE_REFERENCES,FEED_TYPES,CUT_TYPES,forageType,forageRecords,forageBalance,winterSettings,needPerDay,lotsFromGrazing,validateForage,tonnesMs,cutCalendar} from './forage.js';
 
 const n1=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:1}),n0=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0});
 const todayIso=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
@@ -47,7 +47,7 @@ ${days.length?'':'<div class="notice info">Sommes de températures indisponibles
     const recent=forageRecords(d).filter(r=>r.date>=`${w.start.slice(0,4)}-01-01`).slice(-12).reverse();
     modal('Bilan fourrager',`Hivernage du ${localDate(w.start)} au ${localDate(w.end)} · stocks en tonnes de matière sèche (t MS)`,`${gaugeHtml(b)}
 <div class="preview-summary"><div class="preview-stat"><strong>${n1.format(b.available)} t MS</strong><small>stock estimé${b.inventory?` (inventaire du ${e(localDate(b.inventory.date))})`:''}</small></div><div class="preview-stat"><strong>${n1.format(b.daily)} t MS/j</strong><small>besoin du troupeau</small></div><div class="preview-stat"><strong>${n1.format(b.remainingNeed)} t MS</strong><small>besoin restant · ${b.remainingDays} j</small></div><div class="preview-stat"><strong>${n1.format(b.consumed)} t MS</strong><small>consommé estimé</small></div></div>
-<h3>Stocks par type</h3><div class="stack-list">${FORAGE_REFERENCES.types.map(t=>`<div class="list-row"><div><strong>${e(t.label)}</strong><small>récoltes nettes de ${n0.format(w.lossPct)} % de pertes${w.includeStockItems?' + articles de stock':''}</small></div><strong>${n1.format(b.byType[t.key]||0)} t MS</strong></div>`).join('')}</div>
+<h3>Stocks par type</h3><div class="stack-list">${FEED_TYPES.map(t=>`<div class="list-row"><div><strong>${e(t.label)}</strong><small>récoltes nettes de ${n0.format(w.lossPct)} % de pertes${w.includeStockItems?' + articles de stock':''}</small></div><strong>${n1.format(b.byType[t.key]||0)} t MS</strong></div>`).join('')}</div>
 ${timelineHtml(b)}
 <h3>Calendrier de coupe de l’herbe</h3><div id="forage-calendar">${calendarHtml()}</div>
 <h3>Récoltes et inventaires</h3><div class="stack-list">${recent.length?recent.map(r=>`<div class="list-row"><div><strong>${r.entry==='inventory'?'Inventaire':e(forageType(r.type)?.label||'Fourrage')}${r.cut?` · ${r.cut}<sup>${ord(r.cut)}</sup> coupe`:''}</strong><small>${e(localDate(r.date))}${r.parcelId?` · ${e(names.get(r.parcelId)||'Parcelle')}`:''} · ${n1.format(r.tms)} t MS${r.mode==='bales'&&r.bales?` · ${n0.format(r.bales)} balles`:''}</small></div><button class="small-button" data-forage="edit" data-id="${e(r.id)}">Modifier</button></div>`).join(''):'<div class="empty-state">Aucune récolte de fourrage cette saison.</div>'}</div>

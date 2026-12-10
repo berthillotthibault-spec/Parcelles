@@ -8,6 +8,7 @@ import {convertQuantity} from './voice-notes.js';
 import {deletePublicWorksLog, savePublicWorksLog} from './public-works.js';
 import {FUEL_KIND, validateFill} from './fuel.js';
 import {saveFarmRecord} from './farm-records.js';
+import {machineDuePatch} from './materiel-refonte-model.js';
 
 const SEVERITIES=[['info','Information'],['warning','À surveiller'],['urgent','Urgent']];
 
@@ -67,7 +68,9 @@ export function createVoiceIntentsUI(kit){
       const previousMeter=m.currentMeter??null,raise=meter!==null&&(number(previousMeter)===null||meter>number(previousMeter));
       try{
         await store.upsert('maintenanceRecords',record,{label:`Entretien enregistré : ${m.nom}`});
-        if(raise)await store.upsert('materiels',{...store.get('materiels',equipmentId),currentMeter:meter},{label:`Compteur mis à jour : ${m.nom}`});
+        // 10.61 : l'entretien dicté clôt l'échéance de cette opération (machineDuePatch).
+        const fiche={...store.get('materiels',equipmentId),...(raise?{currentMeter:meter}:{})};
+        if(raise||fiche.duesFromRecords)await store.upsert('materiels',{...fiche,...machineDuePatch(fiche,active('maintenanceRecords').filter(r=>r.equipmentId===equipmentId))},{label:`Compteur mis à jour : ${m.nom}`});
       }catch(error){button.disabled=false;return kit.draftError(error.message||'Enregistrement impossible.');}
       kit.finish(`Entretien enregistré : ${type} · ${m.nom}${raise?` · compteur ${formatNumber(meter)} h`:''}.`,async()=>{
         await store.remove('maintenanceRecords',record.id);

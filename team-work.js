@@ -90,10 +90,10 @@ export function knownPeople(data = {}, {members = [], identity = ''} = {}) {
   return [...people.values()].sort((a, b) => b.score - a.score || a.name.localeCompare(b.name, 'fr'));
 }
 
-export function assignPatch(item, {name, id = '', instructions = '', by = '', now = Date.now()} = {}) {
+export function assignPatch(item, {name, id = '', instructions = '', by = '', byId = '', now = Date.now()} = {}) {
   const assigneeName = cleanName(name);
   if (!assigneeName) throw new Error('Champ obligatoire : personne.');
-  return {...item, assigneeName, assigneeId: id || '', instructions: String(instructions || '').trim().slice(0, 1000), assignedAt: now, assignedBy: cleanName(by)};
+  return {...item, assigneeName, assigneeId: id || '', instructions: String(instructions || '').trim().slice(0, 1000), assignedAt: now, assignedBy: cleanName(by), ...(byId ? {assignedById: byId} : {})};
 }
 
 export function unassignPatch(item) {

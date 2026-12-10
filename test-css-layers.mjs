@@ -104,7 +104,7 @@ const selectors = prelude => {
 test('feuilles différées : seulement des classes de leurs écrans ; ce qu’affichent l’accueil et la fiche client reste chargé', () => {
   const preludes = css => [...stripComments(css).matchAll(/([^{};]+)\{/g)].map(m => m[1].trim()).filter(p => !p.startsWith('@'));
   for (const {file} of lazySheets) {
-    for (const prelude of preludes(read(file))) for (const sel of selectors(prelude)) assert.match(sel, /\.(bd|bh|mk|fo|pricing|hc|dc|cr|mcp|eq)(-|\b)/, `${file} : « ${sel} » toucherait des éléments hors de ses écrans`); // mk-/fo- : appli Marchés et forum ; cr- : demandes des clients (10.55) ; eq- : planning de l’équipe (10.60) (10.44) ; hc-/dc- : centre d’aide et Découverte (phase 3) ; pricing- : offres et tarifs (10.46)
+    for (const prelude of preludes(read(file))) for (const sel of selectors(prelude)) assert.match(sel, /\.(bd|bh|mk|fo|pricing|hc|dc|cr|mcp|eq|bale|lot)(-|\b)/, `${file} : « ${sel} » toucherait des éléments hors de ses écrans`); // mk-/fo- : appli Marchés et forum ; cr- : demandes des clients (10.55) ; eq- : planning de l’équipe (10.60) (10.44) ; hc-/dc- : centre d’aide et Découverte (phase 3) ; pricing- : offres et tarifs (10.46)
   }
   // Classes bd-/bh- employées par les autres modules (accueil, fiche client) : définies dans une feuille d'index.html.
   const staticCss = linked.map(s => stripComments(read(s.file))).join('\n');

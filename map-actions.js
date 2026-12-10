@@ -3,6 +3,9 @@
 // d'app.js sans changement de comportement). Enregistrées par app.js dans actions.js.
 import {ctx} from './app-context.js';
 import {escapeHtml, formatNumber} from './utils.js';
+import {isBaleStack} from './map-points.js';
+
+const bales = (name, ...args) => ctx.lazy.run('baleStacks', () => ctx.lazy.get('baleStacks')[name](...args));
 
 export const mapActions = {
   'map-mode-keep'() { ctx.keepMapMode(); },
@@ -19,14 +22,19 @@ export const mapActions = {
     ctx.modal('Parcelles sélectionnées','', rows.join(''),'<button class="button secondary" data-action="close-modal">Fermer</button>');
   },
   'show-point'({id}) { const point=ctx.store.get('points',id); if(point){ctx.closeModal();ctx.switchView('map');ctx.parcelMap.focusPoint(id);} },
-  'add-rpg-parcel'({id}) { ctx.openRpgParcelForm(id); },
+  'add-rpg-parcel'({id, control}) { ctx.openRpgParcelForm(id, {thenWork: control?.dataset.then === 'work'}); },
   'add-cadastre-parcel'({id}) { ctx.openCadastreParcelForm(id); },
   async 'cadastre-owner'({id}) { await ctx.showCadastreOwner(id); },
   // 10.44 : bâtiments du cadastre sélectionnés -> repères « Bâtiment » ; propriétaire personne morale (modules différés).
   async 'buildings-save'() { await ctx.mapBuildingsAction('save'); },
   async 'buildings-clear'() { await ctx.mapBuildingsAction('clear'); },
   'share-map-point'({id}) { ctx.parcelMap.map?.closePopup(); ctx.sharePoints([id]); }, // 10.51.1 : partager un repère depuis sa fiche
-  'edit-map-point'({id}) { ctx.openMapPointEditor(id); },
+  'edit-map-point'({id}) { if (isBaleStack(ctx.store.get('points', id))) bales('openEdit', id); else ctx.openMapPointEditor(id); },
+  // 10.61 : tas de bottes au champ (bale-stacks-ui.js).
+  'bale-new'({id, control}) { ctx.closeModal(); bales('openNew', {parcelId: control?.dataset.parcelId || id || null}); },
+  'bale-haul'({id}) { ctx.closeModal(); bales('openHaul', id); },
+  'bale-list'() { ctx.closeModal(); bales('openList'); },
+  'bale-show'({id}) { bales('showOnMap', id); },
   'move-map-point'({id}) { ctx.startMapPointPlacement({id}); },
   'delete-map-point'({id}) {
     const point=ctx.store.get('points',id);

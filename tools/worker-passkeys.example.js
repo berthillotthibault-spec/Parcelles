@@ -30,6 +30,9 @@
 //   /push/subscribe     {idToken, workspaceId, subscription}  -> {ok}
 //   /push/unsubscribe   {idToken, workspaceId, endpoint}      -> {ok}
 //   /push/notify        {workspaceId, requestId}              -> {ok, sent}
+// 10.61 : travaux confiés et terminés, d'un membre de l'exploitation à un autre (liste push:team:<exploitation>) :
+//   /push/team/subscribe, /push/team/unsubscribe             comme ci-dessus, ouverts à tous les rôles
+//   /push/team          {idToken, workspaceId, kind: 'assigned' | 'done', to, itemId, title, body} -> {ok, sent}
 // Variables : VAPID_PUBLIC (clé publique brute en base64url, la même que PARCELLES_PUSH_PUBLIC_KEY de config.js),
 // VAPID_SUBJECT (défaut : adresse du site). Secret : VAPID_PRIVATE_JWK (clé privée ECDSA P-256 au format JWK).
 //
@@ -346,6 +349,47 @@ export async function pushUnsubscribe(env, body, opts = {}) {
   await kvPut(env, key, list.filter(x => !(x.endpoint === body.endpoint && x.uid === user.uid)));
   return {ok: true};
 }
+// --- 10.61 : notifications de l'équipe ---
+const TEAM_SENDERS = ['owner', 'manager', 'editor', 'operator'];
+async function activeMember(env, workspaceId, uid, opts) {
+  const member = await firestoreDoc(env, `workspaces/${workspaceId}/members/${uid}`, opts);
+  return member && !(member.memberExpiresAt && member.memberExpiresAt < Date.now()) ? member : null;
+}
+async function teamMember(env, {idToken, workspaceId}, opts) {
+  if (!validWorkspace(workspaceId)) throw new HttpError(400, 'Exploitation inconnue.');
+  const user = await verifyIdToken(env, idToken, opts), member = await activeMember(env, workspaceId, user.uid, opts);
+  if (!member) throw new HttpError(403, 'Vous ne faites plus partie de cette exploitation.');
+  return {user, member};
+}
+export async function teamSubscribe(env, body, opts = {}) {
+  const {user} = await teamMember(env, body, opts), sub = cleanSubscription(body.subscription), key = `push:team:${body.workspaceId}`;
+  const list = (await kvGet(env, key) || []).filter(x => x.endpoint !== sub.endpoint);
+  await kvPut(env, key, [{...sub, uid: user.uid, at: Date.now()}, ...list].slice(0, MAX_PUSH_SUBS * 2));
+  return {ok: true};
+}
+export async function teamUnsubscribe(env, body, opts = {}) {
+  const user = await verifyIdToken(env, body.idToken, opts), key = `push:team:${body.workspaceId}`;
+  if (!validWorkspace(body.workspaceId)) throw new HttpError(400, 'Exploitation inconnue.');
+  await kvPut(env, key, (await kvGet(env, key) || []).filter(x => !(x.endpoint === body.endpoint && x.uid === user.uid)));
+  return {ok: true};
+}
+// L'expéditeur et le destinataire sont relus dans les membres de l'exploitation ; le même événement n'est annoncé
+// qu'une fois par dix minutes. Sans destinataire (travail confié par un compte inconnu), le propriétaire est prévenu.
+export async function teamNotify(env, body, opts = {}) {
+  const {user, member} = await teamMember(env, body, opts), {workspaceId, kind, itemId} = body;
+  if (!TEAM_SENDERS.includes(member.role)) throw new HttpError(403, 'Votre rôle ne confie pas de travaux.');
+  if (!['assigned', 'done'].includes(kind) || !/^(interventions|tasks):[^\s<>"'`]{1,200}$/.test(String(itemId || ''))) throw new HttpError(400, 'Notification inconnue.');
+  if (body.to && !/^[A-Za-z0-9_-]{1,128}$/.test(String(body.to))) throw new HttpError(400, 'Destinataire inconnu.');
+  if (!body.to && kind === 'assigned') throw new HttpError(400, 'Destinataire inconnu.');
+  const to = body.to || (await firestoreDoc(env, `workspaces/${workspaceId}`, opts))?.ownerUid || '';
+  if (!to || to === user.uid) return {ok: true, sent: 0};
+  if (!await activeMember(env, workspaceId, to, opts)) throw new HttpError(404, 'Cette personne ne fait plus partie de l’exploitation.');
+  const sentKey = `push:sent:team:${workspaceId}:${kind}:${to}:${itemId}`.slice(0, 480);
+  if (await env.PASSKEYS.get(sentKey)) return {ok: true, sent: 0};
+  await env.PASSKEYS.put(sentKey, '1', {expirationTtl: 600});
+  return broadcast(env, `push:team:${workspaceId}`, {title: shortText(body.title, 100) || 'Parcelles', body: shortText(body.body, 180), tag: `equipe-${itemId}`.slice(0, 120),
+    url: './index.html#work'}, {...opts, only: to});
+}
 // Chiffrement aes128gcm (RFC 8291) pour une souscription {keys: {p256dh, auth}}.
 export async function encryptPush(sub, payload, {salt = crypto.getRandomValues(new Uint8Array(16)), serverKeys = null} = {}) {
   const uaPublic = b64urlDecode(sub.keys.p256dh), authSecret = b64urlDecode(sub.keys.auth);
@@ -394,7 +438,7 @@ export async function pushNotify(env, {workspaceId, requestId}, opts = {}) {
 async function broadcast(env, key, message, opts = {}) {
   const list = await kvGet(env, key) || [];
   let sent = 0; const gone = new Set();
-  await Promise.all(list.map(async sub => {
+  await Promise.all(list.filter(sub => !opts.only || sub.uid === opts.only).map(async sub => {
     try { const status = await sendPush(env, sub, message, opts); if (status === 404 || status === 410) gone.add(sub.endpoint); else if (status < 300) sent++; }
     catch { /* service de notification injoignable : les autres abonnés passent */ }
   }));
@@ -555,6 +599,7 @@ export async function accountDelete(env, body, opts = {}) {
     paths.push(`supportAccess/${w.id}`, `clientTags/${w.id}`, `workspaces/${w.id}`);
     files += await deletePrefix(env, `workspaces/${w.id}/`, opts);
     await env.PASSKEYS.delete(`push:ws:${w.id}`);
+    await env.PASSKEYS.delete(`push:team:${w.id}`);
   }
   for (const w of f.memberOf) paths.push(`workspaces/${w.id}/members/${uid}`);
   paths.push(...f.links.map(id => `users/${uid}/workspaces/${id}`), `users/${uid}`, `profiles/${uid}`, `supportAccess/local-${uid}`, `clientTags/local-${uid}`,
@@ -596,6 +641,7 @@ export async function accountSignOut(env, body, opts = {}) {
 const ROUTES = {'/register/options': registerOptions, '/register/verify': registerVerify, '/login/options': loginOptions, '/login/verify': loginVerify,
   '/credentials/list': listCredentials, '/credentials/delete': deleteCredential,
   '/push/subscribe': pushSubscribe, '/push/unsubscribe': pushUnsubscribe, '/push/notify': pushNotify,
+  '/push/team': teamNotify, '/push/team/subscribe': teamSubscribe, '/push/team/unsubscribe': teamUnsubscribe,
   '/push/admin/subscribe': adminSubscribe, '/push/admin/unsubscribe': adminUnsubscribe, '/push/support': supportNotify,
   '/admin/account/preview': accountPreview, '/admin/account/delete': accountDelete, '/admin/account/disable': accountDisable, '/admin/account/signout': accountSignOut};
 

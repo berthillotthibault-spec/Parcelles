@@ -12,7 +12,7 @@ loadSheet('team-plan.css');
 // Types proposés en raccourci ; « Autre travail » accepte n’importe quel intitulé.
 const PLAN_TYPES = BASE_TYPES.filter(t => t !== 'Observation');
 
-export function createTeamPlanUI({store, state, modal, closeModal = () => {}, toast, bindChipChoices = () => {}, canWrite = () => true, doc = globalThis.document, now = () => Date.now(), identity = () => '', loadMembers = async () => [], getMembers = () => [], parcelName = () => '', machineName = () => ''} = {}) {
+export function createTeamPlanUI({store, state, modal, closeModal = () => {}, toast, bindChipChoices = () => {}, canWrite = () => true, doc = globalThis.document, now = () => Date.now(), identity = () => '', uid: uidOf = () => '', loadMembers = async () => [], getMembers = () => [], parcelName = () => '', machineName = () => ''} = {}) {
   const data = () => state() || {};
   const prefs = () => data().preferences || {};
   const today = () => isoDay(new Date(now()));
@@ -208,7 +208,7 @@ export function createTeamPlanUI({store, state, modal, closeModal = () => {}, to
         ({kind, item} = newPlanEntry({type, parcelId: form.elements.parcelId.value, day, ...slot}));
       }
       const instructions = form.elements.instructions.value;
-      item = name ? assignPatch(item, {name, id: uid, instructions, by: identity(), now: now()}) : {...unassignPatch(item), instructions: String(instructions || '').trim().slice(0, 1000)};
+      item = name ? assignPatch(item, {name, id: uid, instructions, by: identity(), byId: uidOf(), now: now()}) : {...unassignPatch(item), instructions: String(instructions || '').trim().slice(0, 1000)};
       if (form.elements.equipmentId) item.equipmentId = form.elements.equipmentId.value;
       await store.upsert(collection(kind), item, {label: `Planning : ${itemTitle(item, kind)}${name ? ` (${name})` : ''}`});
       toast(name ? `${itemTitle(item, kind)} : confié à ${name}.` : `${itemTitle(item, kind)} : à répartir.`);

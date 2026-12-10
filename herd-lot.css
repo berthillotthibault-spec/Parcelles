@@ -1,0 +1,16 @@
+/* 10.61 — Pesée d'un lot entier et déplacement confié (feuille différée, lazy-styles.js). */
+@layer features{
+.lot-weigh.form-grid{grid-template-columns:minmax(0,1fr)}
+.lot-weigh-list{display:grid}
+.form-grid .lot-weigh-row{display:grid;grid-template-columns:minmax(0,1fr) auto 112px;align-items:center;gap:10px;min-height:64px;padding:8px 0;border-bottom:1px solid var(--border-subtle)}
+.lot-weigh-name{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
+.lot-weigh-name b{font-size:16px;color:var(--text-primary)}
+.lot-weigh-name small{color:var(--text-secondary);font-weight:400}
+.lot-weigh-gain{font-size:var(--fs-label);font-variant-numeric:tabular-nums;color:var(--text-secondary);white-space:nowrap}
+.lot-weigh-gain.is-down{color:var(--danger)}
+.lot-weigh-input{display:flex;align-items:center;gap:6px;color:var(--text-secondary)}
+.form-grid .lot-weigh-input input{width:84px;min-height:48px;padding:0 10px;text-align:right;font-variant-numeric:tabular-nums}
+.lot-weigh-sum{margin:0;font-weight:600}
+.lot-weigh-sum:empty{display:none}
+.lot-trip{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0;font-size:18px}
+}

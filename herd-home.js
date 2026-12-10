@@ -69,7 +69,12 @@ export function herdUpcoming(state, {today, horizon = 14}) {
     action: 'open-herd-animal', id: r.mother?.id || ''}));
   const health = healthReminders(state, {today}).filter(r => r.due && r.due <= until && r.status !== 'ok').map(r => ({
     date: String(r.due), title: String(r.label), sub: r.text || '', action: 'open-herd-health', id: ''}));
-  return [...calvings, ...bdni, ...health].sort((a, b) => a.date.localeCompare(b.date));
+  // 10.61 : déplacements de lots confiés ou prévus, retards compris (la tâche se ferme en faisant le déplacement).
+  const moves = live(state?.tasks).filter(t => t.moveLot && !['Terminé', 'Terminée', 'Annulé', 'Annulée'].includes(t.status) && String(t.dueDate || today) <= until).map(t => ({
+    date: String(t.dueDate || today).slice(0, 10), title: String(t.title || 'Déplacer un lot'),
+    sub: [t.dueDate && t.dueDate < today ? 'en retard' : '', t.assigneeName ? `confié à ${t.assigneeName}` : '', t.instructions || ''].filter(Boolean).join(' · '),
+    action: 'finish-task', id: t.id}));
+  return [...calvings, ...bdni, ...health, ...moves].sort((a, b) => a.date.localeCompare(b.date));
 }
 
 /**

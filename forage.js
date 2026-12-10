@@ -19,7 +19,9 @@ export const FORAGE_REFERENCES=Object.freeze({
     {key:'foin',label:'Foin',msPct:85,baleKg:280,density:null},
     {key:'enrubannage',label:'Enrubannage',msPct:55,baleKg:650,density:null},
     {key:'ensilage-herbe',label:'Ensilage d’herbe',msPct:30,baleKg:null,density:700},
-    {key:'ensilage-mais',label:'Ensilage de maïs',msPct:33,baleKg:null,density:750}
+    {key:'ensilage-mais',label:'Ensilage de maïs',msPct:33,baleKg:null,density:750},
+    // 10.61 : paille pressée, suivie comme récolte mais jamais comptée dans le fourrage disponible (litière).
+    {key:'paille',label:'Paille',msPct:88,baleKg:250,density:null,litter:true}
   ]),
   // Ingestion indicative en hivernage (kg de matière sèche par animal et par jour).
   needs:Object.freeze({'vache-laitiere':18,'vache-allaitante':13,'genisse-2ans':10,'genisse-1-2ans':7.5,'veau':4.5,'taureau':14,other:12}),
@@ -29,6 +31,7 @@ export const FORAGE_REFERENCES=Object.freeze({
   regrowth:550
 });
 export const forageType=key=>FORAGE_REFERENCES.types.find(t=>t.key===key)||null;
+export const FEED_TYPES=FORAGE_REFERENCES.types.filter(t=>!t.litter);
 export const CUT_TYPES=['ensilage-herbe','enrubannage','foin'];
 
 const num=v=>{if(v===null||v===undefined||String(v).trim()==='')return null;const n=Number(String(v).replace(/\s/g,'').replace(',','.'));return Number.isFinite(n)?n:null;};
@@ -104,8 +107,8 @@ export function forageBalance(state,{today}){
   const daily=r2(w.lots.reduce((s,l)=>s+needPerDay(l),0));
   const inventory=forageRecords(state,'inventory').filter(r=>r.date>=from&&r.date<=today).at(-1)||null;
   const baseDate=inventory?inventory.date:from;
-  const harvests=forageRecords(state,'harvest').filter(r=>r.date>=from&&r.date<=today&&(!inventory||r.date>inventory.date));
-  const byType=Object.fromEntries(FORAGE_REFERENCES.types.map(t=>[t.key,0]));
+  const harvests=forageRecords(state,'harvest').filter(r=>!forageType(r.type)?.litter&&r.date>=from&&r.date<=today&&(!inventory||r.date>inventory.date));
+  const byType=Object.fromEntries(FEED_TYPES.map(t=>[t.key,0]));
   for(const r of harvests)if(byType[r.type]!==undefined)byType[r.type]=r2(byType[r.type]+num(r.tms)*keep);
   const items=w.includeStockItems?forageStockItems(state):[];
   for(const i of items)byType[i.type]=r2(byType[i.type]+i.tms);

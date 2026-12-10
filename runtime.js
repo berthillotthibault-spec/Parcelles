@@ -34,6 +34,8 @@ const REQUIRED_ASSETS = [
   ,/* release */'./exploitation-transfer-ui.js','./exploitation-sync.js','./sync-exploitation.js'
   ,/* release */'./selection-ui.js','./selection.js','./places-share-ui.js','./map-points.js','./client-requests.js','./client-requests-ui.js','./client-requests.css','./team-plan.js','./team-plan-ui.js','./team-plan.css'
   ,/* release */'./mcp-bridge.css','./mcp-bridge-ui.js','./mcp-tools.js'
+  ,/* release */'./bale-stacks.css','./herd-lot.css','./herd-lot-ui.js','./bale-stacks-ui.js','./bale-stacks.js','./maintenance-ui.js','./rpg-live.js','./team-push.js','./account-presence.js','./support-access-ui.js','./support-access.js','./site-links.js','./announcements.js'
+  ,/* release */'./herd-lot.js'
 ];
 
 function sameOriginUrl(path){return new URL(path, location.href).href;}

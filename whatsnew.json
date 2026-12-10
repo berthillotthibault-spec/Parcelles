@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "10.61.0",
+      "date": "2026-12-10",
+      "title": "Bottes au champ et équipe prévenue",
+      "items": [
+        "Carte › Outils › « Bottes » : posez vos tas de paille ou de foin sur la carte, puis rentrez-les au stock.",
+        "Matériel : une échéance par opération, en heures, à une date ou en bottes pour la presse.",
+        "Troupeau : pesez un lot entier d’un coup et confiez le déplacement d’un lot à quelqu’un.",
+        "Carte : les parcelles PAC se chargent en vous déplaçant, avec une image des cultures visible de loin."
+      ]
+    },
+    {
       "version": "10.60.2",
       "date": "2026-12-10",
       "title": "Planning de l’équipe dans la page",

@@ -13,7 +13,7 @@ import {parcelIft,iftColor} from './ift.js';
 import {windToward,windTowardWater,compass,forecastAge} from './spray-window.js';
 import {baseLayerDefinition,CADASTRE_OVERLAY,normalizeCadastreOpacity,cadastreQueryUrl,parseCadastreResponse,cadastreReference,cadastreProcedureHtml} from './basemaps.js';
 import {ownerColorInfo} from './land.js'; // v7b n° 93
-import {visiblePoints,pointColor,normalizePointFilter,dueLabel} from './map-points.js'; // phase 4 : repères colorés, filtrés, échéance
+import {isBaleStack,balePinHtml,balesLeft,visiblePoints,pointColor,normalizePointFilter,dueLabel} from './map-points.js'; // phase 4 : repères colorés, filtrés, échéance
 import {soilColorInfo} from './soil-analysis.js'; // v8b n° 68
 import {INFRA_KIND,infraType} from './hedges.js'; // v8b n° 70
 import {NDVI_MODES,NDVI_CLASSES,NDVI_NO_DATA,ndviColorInfo,legendRank,ageRange,curtainPercent} from './ndvi-map.js'; // v9 n° 43
@@ -24,6 +24,7 @@ const CULTURE_PALETTE=['#287a4a','#4b8f6a','#7a9d44','#b08a32','#7f6bb2','#3f83a
 // Couleurs de culture de la maquette v3 (table CULT), avant la palette de repli.
 const DESIGN_CULTURE_COLORS=[['prairie temp','#9ccb83'],['prairie','#6fb37a'],['ble','#d9a441'],['colza','#e3d34a'],['mais','#e0873a'],['orge','#c7b06a'],['tournesol','#f0b429'],['jachere','#b3aa9b']];
 const NEUTRAL_PARCEL_COLOR='#4f6b57'; // 10.44 : contour unique quand « Colorer par » vaut « Aucune »
+const RPG_MAX_SHAPES=5000;
 const RPG_STYLE={color:'#805000',weight:2.5,opacity:1,fillColor:'#f6ce59',fillOpacity:.34,dashArray:'6 3'};
 
 export function cultureColor(culture=''){
@@ -31,11 +32,6 @@ export function cultureColor(culture=''){
 }
 // n° 90 : légende chiffrée des modes coût/marge — classes dans l'ordre des seuils, moyenne €/ha pondérée par la surface.
 function economicLegend(values,parcels,infoFor){const order=new Map(),sums=new Map();for(const p of parcels){const i=infoFor(p);order.set(i.label,i.order??99);const ha=Number(p.surfaceHa)>0?Number(p.surfaceHa):0;if(Number.isFinite(i.value)&&ha>0){const s=sums.get(i.label)||{v:0,ha:0};s.v+=i.value*ha;s.ha+=ha;sums.set(i.label,s);}}values.sort((a,b)=>(order.get(a.label)??99)-(order.get(b.label)??99));for(const g of values){const s=sums.get(g.label);if(s?.ha)g.extra=` · moy. ${new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0}).format(s.v/s.ha)} €/ha`;}}
-function bboxSquare(lat,lon,radiusKm){
-  const dLat=radiusKm/111.32,dLon=radiusKm/(111.32*Math.max(.2,Math.cos(lat*Math.PI/180)));
-  return{type:'Polygon',coordinates:[[[lon-dLon,lat-dLat],[lon+dLon,lat-dLat],[lon+dLon,lat+dLat],[lon-dLon,lat+dLat],[lon-dLon,lat-dLat]]]};
-}
-
 // v9 n° 43, v11 n° 52 : motif hachuré des parcelles sans donnée NDVI, en CanvasPattern (rendu canvas).
 let ndviHatch=null;
 function ndviHatchPattern(){if(ndviHatch)return ndviHatch;try{const c=document.createElement('canvas');c.width=c.height=8;const g=c.getContext('2d');g.fillStyle='#cfd1ca';g.fillRect(0,0,8,8);g.strokeStyle='#7d827a';g.lineWidth=2.2;g.beginPath();for(const o of [-8,0,8]){g.moveTo(o,8);g.lineTo(o+8,0);}g.stroke();ndviHatch=g.createPattern(c,'repeat');}catch{ndviHatch=null;}return ndviHatch||'#a6aaa2';}
@@ -44,7 +40,7 @@ export class ParcelMap{
   constructor({onSelect=null,onToast=null,onPointPlaced=null}={}){
     this.multiple=false;this.selectedIds=new Set();this.situations=new Map();this.onSelect=onSelect;this.onToast=onToast;this.onPointPlaced=onPointPlaced;
     this.map=null;this.layers={};this.baseLayer=null;this.baseLayerName=null;this.lastState={parcelles:[],points:[]};this.selectedId=null;this.watchId=null;this.gpsMarker=null;this.colorMode='culture';this.portance=new Map();this.rpgVisible=false;this.rpgData=null;this.pointPlacementHandler=null;this.polygonDraw=null;this.measure=null;this.followGps=false;this.unavailable=false;
-    this.suspendedPopups=new Map();this.pointMarkers=new Map();this.pointFilter='all';this.pointPlacementCancel=null;this.rpgFeatures=new Map();this.rpgLoadController=null;this.rpgLoadSequence=0;this.rpgProgress=null;
+    this.suspendedPopups=new Map();this.pointMarkers=new Map();this.pointFilter='all';this.pointPlacementCancel=null;this.rpgFeatures=new Map();this.rpgLoadController=null;this.rpgLoadSequence=0;
   }
 
   init(){
@@ -57,7 +53,7 @@ export class ParcelMap{
     // double click on the map. Pinch, wheel and +/- controls remain available.
     this.map=L.map('map',{zoomControl:false,preferCanvas:false,doubleClickZoom:false}).setView(DEFAULT_CENTER,12);
     L.control.zoom({position:'bottomright',zoomInTitle:'Zoom avant',zoomOutTitle:'Zoom arrière'}).addTo(this.map);L.control.scale({imperial:false,position:'bottomright'}).addTo(this.map); // n° 54 : échelle métrique
-    for(const [name,zIndex] of [['parcelHaloPane',408],['parcelPane',410],['mapPointPane',500],['editingPane',550]]){this.map.createPane(name).style.zIndex=String(zIndex);}
+    for(const [name,zIndex] of [['parcelHaloPane',408],['parcelPane',410],['mapPointPane',500],['balePane',655],['editingPane',550]]){this.map.createPane(name).style.zIndex=String(zIndex);}
     this.layers.parcels=L.featureGroup().addTo(this.map);this.layers.points=L.layerGroup().addTo(this.map);this.layers.rpg=L.layerGroup().addTo(this.map);this.layers.gps=L.layerGroup().addTo(this.map);this.layers.drawing=L.layerGroup().addTo(this.map);this.layers.measure=L.layerGroup().addTo(this.map);this.layers.labels=L.layerGroup().addTo(this.map);this.layers.parcelDecor=L.layerGroup().addTo(this.map);this.labelEntries=[];this.parcelLayers=new Map();this.map.getPane('parcelHaloPane').style.pointerEvents='none';this.vectorRenderer=L.canvas({padding:.15,pane:'parcelPane'});this.map.on('moveend resize',()=>this.scheduleLabels());this.map.on('zoomstart',()=>this.setZooming(true));this.map.on('zoomend',()=>this.setZooming(false));
     this.map.createPane('cadastrePane').style.zIndex='300';this.map.getPane('cadastrePane').style.pointerEvents='none';
     this.map.on('click',event=>this.handleCadastreClick(event));
@@ -263,8 +259,8 @@ export class ParcelMap{
     this.labelEntries=[];this.renderParcels(parcels);this.scheduleLabels();
     points.filter(point=>point.latitude!==null&&point.latitude!==undefined&&point.latitude!==''&&point.longitude!==null&&point.longitude!==undefined&&point.longitude!==''&&Number.isFinite(Number(point.latitude))&&Number.isFinite(Number(point.longitude))).forEach(point=>{
       if(point.geometry&&['Polygon','MultiPolygon'].includes(point.geometry.type))L.geoJSON(point.geometry,{pane:'parcelPane',renderer:this.vectorRenderer,interactive:false,style:()=>({color:'#824510',weight:2,dashArray:'5 4',fillColor:'#c98a4b',fillOpacity:.14})}).addTo(this.layers.points); // v6a n° 50 : zone mesurée
-      const color=pointColor(point.type),due=dueLabel(point),marker=L.circleMarker([Number(point.latitude),Number(point.longitude)],{pane:'mapPointPane',radius:11,color:'#fff',weight:3,fillColor:color,fillOpacity:1}).addTo(this.layers.points),id=escapeHtml(point.id),note=point.note??point.notes;
-      this.bindMapPopup(marker,`<div class="map-point-popup" style="--point-color:${color}"><strong>${escapeHtml(point.nom||point.name||point.type||'Point')}</strong><small class="map-point-type">${escapeHtml(point.type||'Point repéré')}${due?` · ${escapeHtml(due)}`:''}</small>${note?`<p>${escapeHtml(note)}</p>`:''}<div class="map-popup-actions"><button type="button" class="is-primary" data-action="share-map-point" data-id="${id}">Partager</button><button type="button" data-action="edit-map-point" data-id="${id}">Modifier</button><button type="button" data-action="move-map-point" data-id="${id}">Déplacer</button><button type="button" class="danger" data-action="delete-map-point" data-id="${id}">Supprimer</button></div></div>`,{maxWidth:320});
+      const color=pointColor(point.type),due=dueLabel(point),bales=isBaleStack(point),at=[Number(point.latitude),Number(point.longitude)],marker=(bales?L.marker(at,{pane:'balePane',title:`Tas de ${balesLeft(point)} bottes`,icon:L.divIcon({className:'bale-icon',html:balePinHtml(point),iconSize:[44,44],iconAnchor:[22,22]})}):L.circleMarker(at,{pane:'mapPointPane',radius:11,color:'#fff',weight:3,fillColor:color,fillOpacity:1})).addTo(this.layers.points),id=escapeHtml(point.id),note=point.note??point.notes;
+      this.bindMapPopup(marker,`<div class="map-point-popup" style="--point-color:${color}"><strong>${bales?`${balesLeft(point)} bottes de ${escapeHtml(point.product||'paille')}`:escapeHtml(point.nom||point.name||point.type||'Point')}</strong><small class="map-point-type">${escapeHtml(point.type||'Point repéré')}${due?` · ${escapeHtml(due)}`:''}</small>${note?`<p>${escapeHtml(note)}</p>`:''}<div class="map-popup-actions">${bales?`<button type="button" class="is-primary" data-action="bale-haul" data-id="${id}">Rentrer</button><a class="map-popup-link" href="https://www.google.com/maps/dir/?api=1&destination=${at.map(v=>v.toFixed(6))}" target="_blank" rel="noopener">Itinéraire</a>`:''}<button type="button"${bales?'':' class="is-primary"'} data-action="share-map-point" data-id="${id}">Partager</button><button type="button" data-action="edit-map-point" data-id="${id}">Modifier</button><button type="button" data-action="move-map-point" data-id="${id}">Déplacer</button>${bales?'':`<button type="button" class="danger" data-action="delete-map-point" data-id="${id}">Supprimer</button>`}</div></div>`,{maxWidth:320});
       this.pointMarkers.set(String(point.id),marker);
     });
     this.setLegend();this.drawWind();this.drawAgroInfra(state);this.drawNdviAlerts(parcels);this.orderVectorLayers();
@@ -300,8 +296,9 @@ export class ParcelMap{
   mapPopupPadding(){
     const style=typeof getComputedStyle==='function'&&document.documentElement?getComputedStyle(document.documentElement):null;
     const inset=Math.max(0,Number.parseFloat(style?.getPropertyValue('--map-top-inset'))||0);
-    const bar=document.querySelector('.map-topbar')?.getBoundingClientRect?.(),bounds=this.map?.getContainer?.()?.getBoundingClientRect?.();
-    const top=Math.max(80+inset,bar&&bounds?bar.bottom-bounds.top+10:0);
+    // 10.61 : la rangée légende + boutons prolonge la barre de recherche et cachait le titre des bulles.
+    const bars=[...(document.querySelectorAll?.('.map-topbar,.map-controls')||[])].map(el=>el.getBoundingClientRect()).filter(r=>r.height<90).map(r=>r.bottom),bounds=this.map?.getContainer?.()?.getBoundingClientRect?.();
+    const top=Math.max(80+inset,bars.length&&bounds?Math.max(...bars)-bounds.top+10:0);
     return{autoPanPaddingTopLeft:[12,top],autoPanPaddingBottomRight:[12,10]};
   }
   bindMapPopup(layer,content,options){
@@ -486,29 +483,28 @@ export class ParcelMap{
   setFollowGps(value){this.followGps=Boolean(value);return this.followGps;}
 
   cancelRpgLoad(){
-    this.rpgLoadSequence++;this.rpgLoadController?.abort();this.rpgLoadController=null;this.rpgProgress=null;
+    this.rpgLoadSequence++;this.rpgLoadController?.abort();this.rpgLoadController=null;
   }
 
-  async loadRpgNearby({latitude,longitude,radiusKm=5,year=2024,signal,onProgress}={}){
+  // 10.61 : zone visible (rpg-live.js). Les parcelles s'ajoutent à celles déjà affichées ; au-delà de RPG_MAX_SHAPES,
+  // ou si le millésime change, seules celles de la nouvelle zone restent (reset).
+  async loadRpgArea({geometry,year=2024,signal,onProgress}={}){
     this.init();if(!this.map)throw new Error('La carte n’est pas disponible sur cet appareil pour le moment.');
-    latitude=Number(latitude);longitude=Number(longitude);radiusKm=Number(radiusKm);year=Number(year);
-    if(!Number.isFinite(latitude)||Math.abs(latitude)>90||!Number.isFinite(longitude)||Math.abs(longitude)>180||!Number.isFinite(radiusKm)||radiusKm<=0)throw new Error('Coordonnées ou rayon RPG invalides.');
     this.cancelRpgLoad();const sequence=this.rpgLoadSequence,controller=new AbortController();this.rpgLoadController=controller;
     const abort=()=>controller.abort();signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();
     try{
-      // Progression mémorisée sur la carte : la feuille Couches peut être fermée puis rouverte pendant le chargement.
-      const data=await fetchRpgFeatures({geometry:bboxSquare(latitude,longitude,radiusKm),year,signal:controller.signal,onProgress:progress=>{if(sequence===this.rpgLoadSequence&&!controller.signal.aborted){this.rpgProgress={...progress,year};onProgress?.(progress);}}});
+      const data=await fetchRpgFeatures({geometry,year,signal:controller.signal,onProgress});
       if(controller.signal.aborted||sequence!==this.rpgLoadSequence)throw new DOMException('Chargement RPG annulé.','AbortError');
-      if(data?.type!=='FeatureCollection'||!Array.isArray(data.features))throw new Error('Réponse RPG inattendue.');
-      const loadedYear=Number(data.rpg?.year||year),features=new Map(data.features.map(feature=>[rpgFeatureId(feature,{year:loadedYear}),feature]));
-      // Préparer la géométrie complète avant de remplacer le dernier résultat valide.
-      const layer=this.createRpgLayer(data,loadedYear);this.replaceRpgLayer(layer);
-      this.rpgData=data;this.rpgYear=loadedYear;this.rpgFeatures=features;this.rpgVisible=true;this.setLegend();return features.size;
+      const loadedYear=Number(data.rpg?.year||year),incoming=new Map(data.features.map(feature=>[rpgFeatureId(feature,{year:loadedYear}),feature]));
+      const reset=!this.rpgData||this.rpgYear!==loadedYear||this.rpgFeatures.size+incoming.size>RPG_MAX_SHAPES,added=reset?incoming:new Map([...incoming].filter(([id])=>!this.rpgFeatures.has(id)));
+      const layer=this.createRpgLayer({type:'FeatureCollection',features:[...added.values()]},loadedYear);
+      if(reset)this.replaceRpgLayer(layer);else{layer.addTo(this.layers.rpg);layer.bringToBack?.();}
+      this.rpgYear=loadedYear;this.rpgFeatures=reset?incoming:new Map([...this.rpgFeatures,...added]);this.rpgData={type:'FeatureCollection',features:[...this.rpgFeatures.values()]};
+      this.rpgVisible=true;this.setLegend();return{received:incoming.size,added:added.size,reset};
     }finally{
-      signal?.removeEventListener('abort',abort);if(this.rpgLoadController===controller){this.rpgLoadController=null;this.rpgProgress=null;}
+      signal?.removeEventListener('abort',abort);if(this.rpgLoadController===controller)this.rpgLoadController=null;
     }
   }
-
   // Chargement RPG en cours (même hors de la feuille Couches) : l'interrupteur et la progression le reflètent.
   get rpgLoading(){return Boolean(this.rpgLoadController);}
 
@@ -528,7 +524,7 @@ export class ParcelMap{
       const p=feature.properties||{},id=rpgFeatureId(feature,{year}),code=p.CODE_CULTU||p.code_cultu,culture=code?rpgCultureLabel(code,code):(p.GROUPE_CULTURE||p.groupe_culture||'Culture non renseignée'),surface=p.SURF_PARC??p.surf_parc??p.SURFACE??p.surface;
       // 10.44 : fiche détaillée (champs publics du RPG anonymisé), construite à l'ouverture seulement.
       const details=()=>`<dl class="rpg-details">${rpgDetails(p,{year}).map(([k,v])=>`<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl>`;
-      this.bindMapPopup(layer,()=>`<div class="rpg-popup"><strong>Parcelle RPG · ${escapeHtml(year)}</strong><small>${escapeHtml(culture)}${surface!==undefined&&surface!==null&&Number(surface)>0?` · ${formatNumber(surface)} ha`:''}</small>${details()}<small class="cadastre-note">Données PAC publiques et anonymisées : le nom de l’exploitant n’est pas publié.</small><button type="button" data-action="add-rpg-parcel" data-id="${escapeHtml(id)}">Ajouter cette parcelle</button></div>`,{maxWidth:320,className:'map-pan-popup'});
+      this.bindMapPopup(layer,()=>`<div class="rpg-popup"><strong>Parcelle RPG · ${escapeHtml(year)}</strong><small>${escapeHtml(culture)}${surface!==undefined&&surface!==null&&Number(surface)>0?` · ${formatNumber(surface)} ha`:''}</small>${details()}<small class="cadastre-note">Données PAC publiques et anonymisées : le nom de l’exploitant n’est pas publié.</small><button type="button" data-action="add-rpg-parcel" data-id="${escapeHtml(id)}">Ajouter cette parcelle</button><button type="button" class="is-secondary" data-action="add-rpg-parcel" data-then="work" data-id="${escapeHtml(id)}">Ajouter et saisir un travail</button></div>`,{maxWidth:320,className:'map-pan-popup'});
       layer.on('mouseover',()=>layer.setStyle({weight:4,fillOpacity:.5}));layer.on('mouseout',()=>layer.setStyle(RPG_STYLE));
     }});
   }

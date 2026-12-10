@@ -72,3 +72,21 @@ html[data-view="map"]:has(#map-parcel-sheet:not(.is-empty)) .map-buildings-statu
 }
 /* 10.44 : bouton secondaire des bulles (contour) ; même couche que le style des boutons du thème (design-v3.css). */
 @layer theme{.parcel-popup button.is-secondary,.rpg-popup button.is-secondary{background:transparent;color:var(--brand,var(--c-brand-deep));border:1.5px solid currentColor}}
+/* 10.61 — Tas de bottes sur la carte (trois bottes et leur nombre) et état du chargement des parcelles PAC. */
+@layer features{
+.bale-icon{display:grid;place-items:center}
+.bale-pin{position:relative;display:grid;grid-template-columns:repeat(4,7px);justify-content:center;gap:2px;width:34px;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
+.bale-pin i{grid-column:span 2;height:11px;border:1.5px solid var(--c-white);border-radius:3px;background:var(--bale,var(--bale-paille))}
+.bale-pin i:first-of-type{grid-column:2/span 2}
+.bale-pin.is-foin{--bale:var(--bale-foin)}.bale-pin.is-enrubannage{--bale:var(--bale-enrubannage)}
+.bale-product .bale-pin i,.bale-totals .bale-pin i{border-color:var(--surface);outline:1px solid rgba(0,0,0,.25)}
+.bale-product .bale-pin,.bale-totals .bale-pin{filter:none}
+.bale-pin b{position:absolute;left:50%;top:100%;transform:translate(-50%,-3px);padding:1px 6px;border-radius:999px;background:var(--map-chip);color:var(--c-white);font:700 12px/1.35 var(--font-body,system-ui);white-space:nowrap}
+.map-popup-actions .map-popup-link{display:grid;place-items:center;min-height:44px;padding:10px 6px;border:1px solid var(--border-subtle);border-radius:999px;background:var(--surface-secondary);color:var(--text-primary);font-size:14px;font-weight:600;text-decoration:none}
+#rpg-live-state{position:absolute;z-index:30;left:50%;bottom:calc(16px + var(--map-sheet-h,0px));transform:translateX(-50%);max-width:calc(100% - 120px);margin:0;padding:8px 14px;border-radius:999px;background:var(--map-chip);color:var(--c-white);font-size:13px;font-weight:600;text-align:center;pointer-events:none}
+#rpg-live-state[hidden]{display:none}
+.ly-rpg-image{margin-top:12px;padding-top:12px;border-top:1px solid color-mix(in srgb,currentColor 15%,transparent)}
+.maintenance-next{margin:0;padding:12px;border:1px solid var(--border-subtle);border-radius:14px}
+.maintenance-next legend{padding:0 6px;font-size:var(--fs-label);font-weight:600}
+.team-push{display:grid;justify-items:start;gap:6px;margin-top:14px}
+}

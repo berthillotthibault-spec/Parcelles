@@ -358,6 +358,8 @@ export const isSoilBase = type => normalizeType(type) === 'travail du sol';
 /** @param {unknown} type */
 export const isMowCut = type => normalizeType(type) === 'fauche';
 /** @param {unknown} type */
+// 10.61 : travaux qui font des bottes ; leur fin demande le nombre et le produit (bale-stacks-ui.js).
+export const isBalingType = type => /(pressage|\bpresse|bottel|enrubann|round ?ball)/.test(normalizeType(type));
 export const isForageFollowup = type => /(fanage|andain|pressage|botte|enrubann|ensil)/.test(normalizeType(type));
 /** Récolte de grain (lot de récolte) : famille harvest hors ensilage. @param {string} type @param {string} [kind] */
 export const isGrainHarvest = (type, kind = '') => workFamily(type, kind) === 'harvest' && !/ensil/.test(normalizeType(type));

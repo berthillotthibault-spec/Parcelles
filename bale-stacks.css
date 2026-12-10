@@ -1,0 +1,13 @@
+/* 10.61 — Bottes au champ : formulaires des tas, liste, fin de pressage (feuille différée, lazy-styles.js).
+   La pastille de la carte (.bale-pin) est dans map.css, chargée au démarrage. */
+@layer features{
+.bale-products{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.bale-product{display:grid;justify-items:center;gap:6px;min-height:76px;padding:10px 2px;border:1px solid var(--border-subtle);border-radius:14px;background:var(--surface);color:var(--text-primary);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.bale-product.is-on{border-color:var(--text-primary);box-shadow:inset 0 0 0 1px var(--text-primary)}
+.bale-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px;margin-bottom:14px}
+.bale-totals>div{display:grid;justify-items:center;gap:2px;padding:12px 8px;border:1px solid var(--border-subtle);border-radius:14px;background:var(--surface)}
+.bale-totals strong{font-size:22px;line-height:1.2;color:var(--text-primary);font-variant-numeric:tabular-nums}
+.bale-totals small{color:var(--text-secondary)}
+.bale-row-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px}
+.bale-details{justify-self:start;min-height:44px}
+}

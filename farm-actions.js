@@ -15,6 +15,9 @@ export const farmActions = {
   'open-herd-view'() { ctx.closeModal(); ctx.switchView('herd'); },
   'open-planning'() { ctx.closeModal(); ctx.switchView('work'); },
   'herd-move'({id}) { ctx.closeModal(); ctx.openHerdMove(id); },
+  // 10.61 : pesée d'un lot entier et déplacement confié (herd-lot-ui.js).
+  'herd-weigh-lot'({id}) { ctx.closeModal(); ctx.lazy.run('herdLot', () => ctx.lazy.get('herdLot').openLotWeigh(id || '')); },
+  'herd-plan-move'({id}) { ctx.closeModal(); ctx.lazy.run('herdLot', () => ctx.lazy.get('herdLot').openPlanMove(id)); },
   'herd-pick'({control}) { ctx.closeModal(); ctx.openHerdPick(control.dataset.kind || 'weighing'); },
   'open-herd-economics'({control}) { ctx.herdEconomicsUI?.open({campaign:control.dataset.campaign||campaignFor()}); },
   'open-rotations'() { ctx.openRotations(); },
@@ -37,7 +40,10 @@ export const farmActions = {
   'report-breakdown-for'({id}) { ctx.reportBreakdownFor(id); },
   'new-equipment'() { ctx.closeModal(); ctx.openEquipmentForm(); },
   'edit-equipment'({id}) { ctx.closeModal(); ctx.openEquipmentForm(ctx.store.get('materiels',id)); },
-  'new-maintenance'({id, control}) { ctx.closeModal(); ctx.openMaintenanceForm(id,null,{returnTo:control.dataset.return==='list'?'list':'detail'}); },
+  'new-maintenance'({id, control}) {
+    ctx.closeModal();
+    ctx.openMaintenanceForm(id,null,{returnTo:control.dataset.return==='list'?'list':'detail',type:control.dataset.type||''});
+  },
   'edit-maintenance'({id}) { const r=ctx.store.get('maintenanceRecords',id); if(r){ctx.closeModal();ctx.openMaintenanceForm(r.equipmentId,r);} },
   'print-equipment-report'({id}) { openPrintableReport(equipmentReportHtml(ctx.state(),id)); },
   'open-clients'() { ctx.openClients(); },

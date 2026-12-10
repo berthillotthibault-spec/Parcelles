@@ -2,13 +2,16 @@
 // et filtre d'affichage. Module pur : aucun accès au DOM ni au stockage.
 
 export const TODO_POINT_TYPE = 'À faire';
-export const POINT_TYPES = ['À faire', 'Entrée de champ', 'Bâtiment', 'Fossé', 'Zone humide', 'Point d’eau', 'Cours d’eau', 'Arbre', 'Regard / équipement', 'Habitation', 'Rucher (contact apiculteur)', 'Établissement sensible', 'Autre'];
+// 10.61 : tas de bottes laissé au champ (bales, balesTotal, product) ; logique et écran dans bale-stacks*.js, chargés à la demande.
+export const BALE_POINT_TYPE = 'Tas de bottes';
+export const POINT_TYPES = ['À faire', BALE_POINT_TYPE, 'Entrée de champ', 'Bâtiment', 'Fossé', 'Zone humide', 'Point d’eau', 'Cours d’eau', 'Arbre', 'Regard / équipement', 'Habitation', 'Rucher (contact apiculteur)', 'Établissement sensible', 'Autre'];
 
 // Une couleur franche par type, lisible sur le plan comme sur la photo aérienne (disque cerclé de blanc).
 // Les types d'eau partagent la famille des bleus ; un type inconnu (import, ancienne version) garde l'ancien brun.
 export const DEFAULT_POINT_COLOR = '#824510';
 const POINT_COLORS = {
   'À faire': '#e0242f',
+  [BALE_POINT_TYPE]: '#a16207',
   'Entrée de champ': '#16a34a',
   'Bâtiment': '#57534e',
   'Fossé': '#0891b2',
@@ -31,6 +34,11 @@ export function isTodoPoint(point) {
   return String(point?.type || '').trim() === TODO_POINT_TYPE;
 }
 
+export const isBaleStack = point => String(point?.type || '').trim() === BALE_POINT_TYPE;
+/** Bottes encore au champ ; un tas vidé (tout rentré) n'est plus affiché mais garde son historique. */
+export const balesLeft = point => Math.max(0, Math.round(Number(point?.bales) || 0));
+export const balePinHtml = point => `<span class="bale-pin is-${['foin', 'enrubannage'].includes(point?.product) ? point.product : 'paille'}"><i></i><i></i><i></i><b>${balesLeft(point)}</b></span>`;
+
 const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** Échéance facultative d'un point « à faire » (AAAA-MM-JJ) ; null si absente ou invalide. */
 export function pointDueDate(point) {
@@ -52,7 +60,7 @@ export function normalizePointFilter(value) {
 export function visiblePoints(points, {filter = 'all', today = ''} = {}) {
   const wanted = normalizePointFilter(filter);
   if (wanted === 'none') return [];
-  return (points || []).filter(point => point && !point.deletedAt && !isExpiredPoint(point, today) && (wanted === 'all' || String(point.type || '').trim() === wanted));
+  return (points || []).filter(point => point && !point.deletedAt && !isExpiredPoint(point, today) && !(isBaleStack(point) && !balesLeft(point)) && (wanted === 'all' || String(point.type || '').trim() === wanted));
 }
 
 /** Types présents parmi les points affichables, dans l'ordre de POINT_TYPES puis les autres par ordre alphabétique. */
