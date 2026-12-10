@@ -105,6 +105,11 @@ export function createTeamWorkUI({store, state, modal, closeModal, toast, bindCh
   function renderWorkBar() {
     const bar = doc?.querySelector('#view-work .context-tools');
     if (!bar) return;
+    if (!bar.querySelector('[data-team="planning"]')) {
+      const plan = doc.createElement('button');
+      plan.type = 'button'; plan.className = 'small-button'; plan.dataset.team = 'planning'; plan.textContent = 'Planning équipe';
+      bar.append(plan);
+    }
     let button = bar.querySelector('[data-msg="plan"]');
     const day = canWrite() ? assignedDay() : '';
     if (!day) { button?.remove(); return; }
@@ -178,7 +183,7 @@ export function createTeamWorkUI({store, state, modal, closeModal, toast, bindCh
 
   function openTeam() {
     modal('Consignes & heures', 'Travail confié, pointage et feuille d’heures', `<div id="team-body" class="team-body">${identityHtml()}<h3 class="team-h">Aujourd’hui</h3><div id="team-overview">${overviewHtml()}</div></div>`,
-      `${canWrite() ? `<button type="button" class="button primary team-wide" data-team="assign">Confier un travail</button><button type="button" class="button secondary team-wide" data-msg="plan" data-date="${today()}">Envoyer le planning (SMS)</button>` : ''}<button type="button" class="button secondary team-wide" data-team="sheet">Feuille d’heures</button>`, 'small');
+      `<button type="button" class="button secondary team-wide" data-team="planning">Planning de l’équipe</button>${canWrite() ? `<button type="button" class="button primary team-wide" data-team="assign">Confier un travail</button><button type="button" class="button secondary team-wide" data-msg="plan" data-date="${today()}">Envoyer le planning (SMS)</button>` : ''}<button type="button" class="button secondary team-wide" data-team="sheet">Feuille d’heures</button>`, 'small');
     bindWho();
     loadMembers().then(() => {const form = doc.getElementById('team-who-form'); if (form && members.length) {form.outerHTML = identityHtml(); bindWho();}});
   }
@@ -286,6 +291,16 @@ export function createTeamWorkUI({store, state, modal, closeModal, toast, bindCh
     toast('Attribution retirée.', 'success', {label: 'Annuler', run: () => store.upsert(collection(kind), item, {label: 'Attribution restaurée'})});
   }
 
+  // Planning de l’équipe (10.60) : module chargé à l’ouverture, hors du budget de démarrage.
+  let planUI = null;
+  async function openPlanning(day = '') {
+    if (!planUI) {
+      const {createTeamPlanUI} = await import('./team-plan-ui.js');
+      planUI = createTeamPlanUI({store, state, modal, toast, bindChipChoices, canWrite, doc, now, identity, loadMembers, getMembers: () => members, parcelName, machineName});
+    }
+    planUI.open(day);
+  }
+
   // ——— Feuille d’heures ———
   function sheetBody() {
     const sheet = timesheet(data(), sheetWeek, {parcelName});
@@ -353,6 +368,7 @@ export function createTeamWorkUI({store, state, modal, closeModal, toast, bindCh
     else if (action === 'week-next') shiftWeek(7);
     else if (action === 'csv') exportCsv();
     else if (action === 'labor') reportLabor();
+    else if (action === 'planning') openPlanning(control.dataset.date || today());
   });
   doc?.addEventListener('keydown', event => {
     if (event.key !== 'Enter' || event.target?.tagName !== 'INPUT') return;
@@ -362,5 +378,5 @@ export function createTeamWorkUI({store, state, modal, closeModal, toast, bindCh
     if (form.id === 'team-who-form') saveWho(); else reportLabor();
   });
 
-  return {renderHome, renderWorkBar, open: openTeam, openAssign, openSheet};
+  return {renderHome, renderWorkBar, open: openTeam, openAssign, openSheet, openPlanning};
 }

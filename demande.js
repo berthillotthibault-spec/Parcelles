@@ -5,6 +5,8 @@
 import {LINKS, REQUESTS, STATUSES, CANCELLABLE, WORK_KINDS, buildRequest, requestCommit, cancelCommit, newRequestId,
   fromRestDoc, restBase, validToken, validRequestId, parseHash} from './client-requests.js';
 import {html} from './safe-html.js';
+import {fetchRpgFeatures, rpgFeatureToParcel, setRpgLatestYear} from './rpg.js';
+import {ignWmtsUrl, IGN_ATTRIBUTION} from './basemaps.js';
 
 const $ = id => document.getElementById(id);
 const cfg = globalThis.PARCELLES_FIREBASE_CONFIG || {};
@@ -13,6 +15,7 @@ const dateFr = d => new Intl.DateTimeFormat('fr-FR', {weekday: 'long', day: 'num
 const agoFr = ms => new Intl.DateTimeFormat('fr-FR', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'}).format(new Date(ms));
 const todayIso = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 let token = '', link = null, timer = 0, position = null, prefill = null;
+let rpg = null; // carte des parcelles PAC (RPG) : {map, layer, picked: Map<id, parcelle>, controller, timer}
 
 const keyOf = t => `parcelles:demandes:${t}`;
 const mine = () => { try { return JSON.parse(localStorage.getItem(keyOf(token)) || '[]').filter(x => validRequestId(x?.id)); } catch { return []; } };
@@ -60,6 +63,10 @@ function render() {
         <div class="parcels" id="parcels">${parcels.map(p => html`<label data-name="${String(p.name).toLowerCase()}"><input type="checkbox" name="parcelIds" value="${p.id}"><span>${p.name}<small>${[p.culture, p.areaHa ? `${String(p.areaHa).replace('.', ',')} ha` : ''].filter(Boolean).join(' · ')}</small></span></label>`)}</div>
         <p class="hint">Cochez une ou plusieurs parcelles, ou décrivez le lieu ci-dessous.</p></fieldset>` : ''}
       <label class="field"><span>${parcels.length ? 'Autre lieu ou précision' : 'Où ?'}</span><textarea name="place" maxlength="200" rows="2" placeholder="Nom du champ, lieu-dit, accès…"></textarea></label>
+      <div class="rpg"><button type="button" class="secondary" id="rpg-open" aria-expanded="false">Montrer la parcelle sur la carte (PAC)</button>
+        <div id="rpg-box" hidden><p class="hint">Rapprochez-vous de votre parcelle puis touchez-la (plusieurs possibles). Les contours viennent du registre parcellaire graphique (RPG) de la PAC.</p>
+        <div id="rpg-map" class="rpg-map" role="application" aria-label="Carte des parcelles PAC"></div>
+        <p class="hint" id="rpg-state" aria-live="polite"></p></div></div>
       <div><button type="button" class="secondary" id="locate">Ajouter ma position</button> <span class="hint" id="locate-state" aria-live="polite"></span></div>
       <label class="field"><span>Date souhaitée</span><input type="date" name="wishedDate" min="${todayIso()}"><span class="hint">Laissez vide : dès que possible.</span></label>
       <label class="check"><input type="checkbox" name="urgent"> C’est urgent</label>
@@ -79,6 +86,7 @@ function render() {
     for (const row of $('parcels').children) row.hidden = Boolean(q) && !row.dataset.name.includes(q);
   });
   $('locate').addEventListener('click', locate);
+  $('rpg-open').addEventListener('click', openRpg);
   f.addEventListener('submit', submit);
   applyPrefill(f);
 }
@@ -113,7 +121,8 @@ async function submit(event) {
     work: chosen === 'Autre' ? (f.elements.otherWork.value.trim() || '') : chosen,
     parcelIds: [...f.querySelectorAll('input[name="parcelIds"]:checked')].map(x => x.value),
     place: f.elements.place.value, wishedDate: f.elements.wishedDate.value, urgent: f.elements.urgent.checked,
-    note: f.elements.note.value, contact: f.elements.contact.value, lat: position?.lat, lng: position?.lng
+    note: f.elements.note.value, contact: f.elements.contact.value, lat: position?.lat, lng: position?.lng,
+    areaHa: rpg?.picked.size ? rpgArea() : undefined
   };
   const {ok, errors, doc} = buildRequest(values, link, {token, today: todayIso()});
   if (!ok) { $('errors').textContent = errors.join(' '); return; }
@@ -130,13 +139,133 @@ async function submit(event) {
     remember({ws: link.workspaceId, id});
     notifyEta(id);
     try { localStorage.setItem('parcelles:demande-contact', doc.contact); } catch { /* navigation privée */ }
-    f.reset(); position = null; $('locate-state').textContent = ''; $('other-work').hidden = true;
+    f.reset(); position = null; $('locate-state').textContent = ''; if (rpg) { rpg.picked.clear(); rpgPaint(); $('rpg-state').textContent = ''; } $('other-work').hidden = true;
     f.elements.contact.value = doc.contact;
     $('done').textContent = `Demande envoyée à ${link.etaName}. Vous verrez ci-dessous quand elle sera vue puis planifiée.`;
     refreshMine();
   } catch {
     $('errors').textContent = 'Pas de connexion : la demande n’est pas partie. Vos réponses sont gardées, réessayez quand le réseau revient.';
   } finally { button.disabled = false; button.textContent = 'Envoyer la demande'; }
+}
+
+// Carte des parcelles PAC (RPG, Géoplateforme IGN) : le client touche sa parcelle au lieu de la décrire.
+// Le choix remplit les champs déjà prévus par la demande (lieu, surface, position) : rien de plus n'est envoyé.
+const RPG_MIN_ZOOM = 14, RPG_MAX_PICK = 10;
+const haFr = v => `${(Math.round(v * 100) / 100).toLocaleString('fr-FR')} ha`;
+const rpgArea = () => Math.round([...rpg.picked.values()].reduce((s, p) => s + (Number(p.surfaceHa) || 0), 0) * 100) / 100;
+
+function loadLeaflet() {
+  if (globalThis.L) return Promise.resolve(globalThis.L);
+  if (!document.querySelector('link[data-leaflet]')) {
+    const css = document.createElement('link'); css.rel = 'stylesheet'; css.href = './leaflet.min.css'; css.dataset.leaflet = '';
+    document.head.append(css);
+  }
+  return new Promise((resolve, reject) => {
+    const script = document.createElement('script'); script.src = './leaflet.min.js';
+    script.onload = () => (globalThis.L ? resolve(globalThis.L) : reject(new Error('Carte indisponible')));
+    script.onerror = () => reject(new Error('Carte indisponible'));
+    document.head.append(script);
+  });
+}
+
+function rpgStart() {
+  if (position) return {center: [position.lat, position.lng], zoom: 16};
+  const known = (link.parcels || []).filter(p => Number.isFinite(p.lat) && Number.isFinite(p.lng));
+  if (known.length) {
+    const lat = known.reduce((s, p) => s + p.lat, 0) / known.length, lng = known.reduce((s, p) => s + p.lng, 0) / known.length;
+    return {center: [lat, lng], zoom: 15};
+  }
+  return null;
+}
+
+async function openRpg() {
+  const button = $('rpg-open'), box = $('rpg-box');
+  const show = box.hidden;
+  box.hidden = !show; button.setAttribute('aria-expanded', String(show));
+  if (!show || rpg) { rpg?.map.invalidateSize(); return; }
+  $('rpg-state').textContent = 'Chargement de la carte…';
+  let L;
+  try { L = await loadLeaflet(); } catch { $('rpg-state').textContent = 'La carte n’a pas pu être chargée. Décrivez le lieu ci-dessus.'; return; }
+  const map = L.map('rpg-map', {zoomControl: true, attributionControl: true});
+  L.tileLayer(ignWmtsUrl({layer: 'ORTHOIMAGERY.ORTHOPHOTOS', format: 'image/jpeg'}), {maxNativeZoom: 19, maxZoom: 20, attribution: IGN_ATTRIBUTION}).addTo(map);
+  const layer = L.geoJSON(null, {style: () => ({color: '#ffd60a', weight: 2, fillOpacity: 0.08}), onEachFeature: (feature, shape) => shape.on('click', () => rpgToggle(feature))}).addTo(map);
+  const year = new Date().getFullYear() - 1;
+  setRpgLatestYear(year);
+  rpg = {map, layer, picked: new Map(), features: new Map(), year, controller: null, timer: 0};
+  map.on('moveend', () => { clearTimeout(rpg.timer); rpg.timer = setTimeout(rpgLoad, 500); });
+  const start = rpgStart();
+  if (start) map.setView(start.center, start.zoom);
+  else {
+    map.setView([46.6, 2.4], 6);
+    $('rpg-state').textContent = 'Recherche de votre position…';
+    navigator.geolocation?.getCurrentPosition(p => map.setView([p.coords.latitude, p.coords.longitude], 16),
+      () => { $('rpg-state').textContent = `Rapprochez-vous de votre parcelle (zoom) pour afficher les contours.`; }, {timeout: 10000, maximumAge: 300000});
+  }
+}
+
+async function rpgLoad() {
+  const {map} = rpg;
+  if (map.getZoom() < RPG_MIN_ZOOM) { $('rpg-state').textContent = rpgSummary() || 'Rapprochez-vous de votre parcelle (zoom) pour afficher les contours.'; return; }
+  rpg.controller?.abort();
+  const controller = rpg.controller = new AbortController();
+  const b = map.getBounds(), w = b.getWest(), s = b.getSouth(), e = b.getEast(), n = b.getNorth();
+  $('rpg-state').textContent = 'Chargement des parcelles PAC…';
+  try {
+    const collection = await fetchRpgFeatures({geometry: {type: 'Polygon', coordinates: [[[w, s], [e, s], [e, n], [w, n], [w, s]]]}, year: rpg.year, signal: controller.signal});
+    if (controller !== rpg.controller) return;
+    rpg.year = collection.rpg?.year || rpg.year;
+    for (const feature of collection.features) {
+      let parcel; try { parcel = rpgFeatureToParcel(feature, {year: rpg.year}); } catch { continue; }
+      if (rpg.features.has(parcel.sourceId)) continue;
+      feature.properties = {...feature.properties, __id: parcel.sourceId};
+      rpg.features.set(parcel.sourceId, parcel);
+      rpg.layer.addData(feature);
+    }
+    rpgPaint();
+    $('rpg-state').textContent = rpgSummary() || (collection.features.length ? 'Touchez votre parcelle.' : 'Aucune parcelle PAC déclarée ici.');
+  } catch (error) {
+    if (error?.name === 'AbortError') return;
+    $('rpg-state').textContent = 'Les parcelles PAC n’ont pas pu être chargées. Réessayez en bougeant la carte, ou décrivez le lieu.';
+  }
+}
+
+function rpgToggle(feature) {
+  const id = feature.properties?.__id, parcel = rpg.features.get(id);
+  if (!parcel) return;
+  if (rpg.picked.has(id)) rpg.picked.delete(id);
+  else if (rpg.picked.size >= RPG_MAX_PICK) { $('rpg-state').textContent = `${RPG_MAX_PICK} parcelles au plus par demande.`; return; }
+  else rpg.picked.set(id, parcel);
+  rpgPaint(); rpgApply();
+  $('rpg-state').textContent = rpgSummary() || 'Touchez votre parcelle.';
+}
+
+function rpgPaint() {
+  rpg?.layer.eachLayer(shape => {
+    const on = rpg.picked.has(shape.feature?.properties?.__id);
+    shape.setStyle(on ? {color: '#34c759', weight: 3, fillOpacity: 0.35} : {color: '#ffd60a', weight: 2, fillOpacity: 0.08});
+  });
+}
+
+const rpgLabel = p => `n° ${p.rpgId}${p.culture ? `, ${p.culture}` : ''}, ${haFr(p.surfaceHa)}`;
+function rpgSummary() {
+  if (!rpg?.picked.size) return '';
+  const list = [...rpg.picked.values()];
+  return `${list.length > 1 ? `${list.length} parcelles PAC choisies` : 'Parcelle PAC choisie'} : ${list.map(rpgLabel).join(' ; ')}${list.length > 1 ? ` (total ${haFr(rpgArea())})` : ''}.`;
+}
+
+// Lieu = parcelles PAC choisies (le texte saisi à la main est gardé après) ; position = centre de la sélection.
+function rpgApply() {
+  const f = $('ask'); if (!f) return;
+  const own = f.elements.place.value.split('\n').filter(line => !line.startsWith('Parcelle PAC ') && !line.startsWith('Parcelles PAC ')).join('\n').trim();
+  const list = [...rpg.picked.values()];
+  const line = list.length ? `${list.length > 1 ? 'Parcelles' : 'Parcelle'} PAC ${rpg.year} : ${list.map(rpgLabel).join(' ; ')}` : '';
+  f.elements.place.value = [line, own].filter(Boolean).join('\n').slice(0, 200);
+  if (list.length) {
+    const bounds = globalThis.L.featureGroup(rpg.layer.getLayers().filter(s => rpg.picked.has(s.feature?.properties?.__id))).getBounds();
+    const c = bounds.getCenter();
+    position = {lat: c.lat, lng: c.lng};
+    $('locate-state').textContent = 'Position de la parcelle ajoutée.';
+  }
 }
 
 // Notification à l'ETA même appli fermée (Worker, Web Push) : sans effet si le Worker n'est pas configuré.

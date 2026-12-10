@@ -5,6 +5,7 @@ import {
   isMine, myAgenda, knownPeople, assignPatch, unassignPatch, startPunch, finishPunch, runningEntry, punchedHours,
   timesheet, timesheetCsv, weekStart, weekDays, formatHours, laborCostCandidates, applyLaborCost, normalizeName
 } from './team-work.js';
+import {dayPlanning, planningPeople, planSlot, newPlanEntry, hourOf} from './team-plan.js';
 
 const at = (day, hh, mm = 0) => new Date(`${day}T${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}:00`).getTime();
 const TODAY = '2026-10-07';
@@ -162,4 +163,44 @@ test('laborCostCandidates / applyLaborCost : seulement les coûts vides, total a
   assert.equal(manual.cost, 100, 'total saisi à la main non modifié');
   assert.equal(applyLaborCost({timeLog: log, operatorCost: 5}, 20), null);
   assert.equal(applyLaborCost({timeLog: []}, 20), null);
+});
+
+test('dayPlanning : colonnes par personne, heures, « Sans heure », « À répartir », filtre', () => {
+  const data = base();
+  data.interventions.push({id: 'w8', parcelId: 'p1', type: 'Semis', status: 'À faire', plannedDate: TODAY, startTime: '08:30', endTime: '11:00', assigneeName: 'Marie'});
+  data.interventions.push({id: 'w9', parcelId: 'p2', type: 'Épandage', status: 'À faire', plannedDate: TODAY});
+  data.tasks.push({id: 't2', title: 'Curer les fossés', dueDate: TODAY, startTime: '14:00', status: 'À faire', assigneeName: 'Léa'});
+  const people = planningPeople(data, {extra: ['Léa', 'Hugo']});
+  assert.deepEqual(people.slice(0, 2).map(p => p.name), ['Léa', 'Hugo']);
+  const plan = dayPlanning(data, TODAY, {people});
+  const col = name => plan.columns.find(c => c.name === name);
+  assert.equal(plan.columns[0].unassigned, true);
+  assert.deepEqual(plan.columns[0].none.map(r => r.item.id), ['w9']);
+  assert.deepEqual(col('Marie').slots[8].map(r => r.item.id), ['w8']);
+  assert.ok(col('Marie').busy.has(9) && col('Marie').busy.has(10) && !col('Marie').busy.has(11));
+  assert.deepEqual(col('Marie').none.map(r => r.item.id), ['w5']);
+  assert.deepEqual(col('Léa').slots[14].map(r => r.item.id), ['t2']);
+  assert.equal(col('Hugo').count, 0);
+  assert.ok(!col('Paul').none.some(r => r.item.id === 'w6'), 'corbeille exclue');
+  assert.ok(col('Paul').none.some(r => r.item.id === 'w4' && r.closed));
+  const only = dayPlanning(data, TODAY, {people, person: 'lea'});
+  assert.deepEqual(only.columns.map(c => c.name), ['Léa']);
+  assert.ok(only.people.length > 1, 'le sélecteur garde toutes les personnes');
+});
+
+test('planSlot et newPlanEntry : heures valides, travail sur parcelle ou tâche libre', () => {
+  assert.equal(hourOf('07:45'), 7);
+  assert.equal(hourOf('25:00'), null);
+  assert.deepEqual(planSlot('08:00', ''), {startTime: '08:00', endTime: ''});
+  assert.throws(() => planSlot('10:00', '09:00'), /fin/);
+  assert.throws(() => planSlot('', '09:00'), /début/);
+  const work = newPlanEntry({type: 'Semis', parcelId: 'p1', day: TODAY, startTime: '08:00', endTime: '12:00'});
+  assert.equal(work.kind, 'work');
+  assert.equal(work.item.plannedDate, TODAY);
+  assert.equal(work.item.status, 'À faire');
+  const task = newPlanEntry({type: '  Aller chercher   l’engrais ', day: TODAY});
+  assert.equal(task.kind, 'task');
+  assert.equal(task.item.title, 'Aller chercher l’engrais');
+  assert.equal(task.item.dueDate, TODAY);
+  assert.throws(() => newPlanEntry({type: ' '}), /obligatoire/);
 });

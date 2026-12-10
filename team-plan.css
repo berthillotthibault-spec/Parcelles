@@ -1,0 +1,36 @@
+/* Planning de l'équipe (team-plan-ui.js, 10.60) : feuille différée, liée à la première ouverture (lazy-styles.js). */
+@layer features{
+.eq-body{display:grid;gap:12px}
+.eq-toolbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 16px}
+.eq-nav{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.eq-day{font-size:16px;font-weight:650;color:var(--text-primary);text-transform:capitalize;min-width:12ch;text-align:center}
+.eq-filter{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;color:var(--text-secondary)}
+.eq-filter select{min-height:44px;max-width:60vw}
+.eq-scroll{overflow:auto;max-height:65vh;border:1px solid var(--chip-border);border-radius:16px;background:var(--surface)}
+.eq-grid{display:grid;grid-template-columns:64px repeat(var(--cols),minmax(150px,1fr));min-width:max-content}
+.eq-row{display:contents}
+.eq-head>span{position:sticky;top:0;z-index:2;background:var(--surface-secondary)}
+.eq-hour,.eq-person{padding:8px;border-bottom:1px solid var(--chip-border);font-size:13px}
+.eq-hour{position:sticky;left:0;z-index:1;background:var(--surface-secondary);font-weight:600;color:var(--text-secondary);font-variant-numeric:tabular-nums}
+.eq-head .eq-hour{z-index:3}
+.eq-person{font-weight:650;color:var(--text-primary);border-left:1px solid var(--chip-border);overflow-wrap:anywhere}
+.eq-person small{margin-left:4px;padding:1px 7px;border-radius:999px;background:var(--surface);font-size:11px;color:var(--text-secondary)}
+.eq-person.is-loose{color:var(--warning,var(--text-primary))}
+.eq-cell{display:grid;align-content:start;gap:4px;min-height:48px;padding:4px;border-left:1px solid var(--chip-border);border-bottom:1px solid var(--chip-border)}
+.eq-cell.is-busy{background:var(--brand-soft)}
+.eq-card{display:grid;gap:1px;width:100%;padding:6px 8px;border:1px solid var(--chip-border);border-left:4px solid var(--brand);border-radius:10px;background:var(--surface);color:var(--text-primary);text-align:left;font:inherit;cursor:pointer}
+.eq-card strong{font-size:13px;font-weight:650;overflow-wrap:anywhere}
+.eq-card small{font-size:11px;color:var(--text-secondary)}
+.eq-card.is-running{background:var(--brand-soft)}
+.eq-card.is-done{opacity:.65}
+.eq-card.is-done strong{text-decoration:line-through}
+.eq-card:focus-visible,.eq-add:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.eq-add{min-height:32px;border:1px dashed transparent;border-radius:10px;background:transparent;color:var(--text-secondary);font:inherit;font-size:18px;cursor:pointer;opacity:.35}
+.eq-cell:hover .eq-add,.eq-add:focus-visible{opacity:1;border-color:var(--chip-border)}
+.eq-cell.has-items .eq-add{min-height:24px;font-size:14px}
+@media (hover:none){.eq-add{opacity:.6}}
+.eq-person-form label{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--text-primary)}
+.eq-inline{display:flex;gap:8px}
+.eq-inline input{flex:1;min-width:0}
+.eq-what{margin:0;font-size:15px;color:var(--text-primary)}
+}

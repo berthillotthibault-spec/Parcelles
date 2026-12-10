@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "10.60.0",
+      "date": "2026-12-09",
+      "title": "Planning de l’équipe",
+      "items": [
+        "Travaux › « Planning équipe » : une colonne par personne, les tâches heure par heure dans la journée.",
+        "Le menu « Afficher » ne montre que le planning d’une personne.",
+        "Touchez une case pour ajouter une tâche : Semis, Fertilisation… ou écrivez ce que vous voulez.",
+        "Vos clients d’ETA peuvent montrer leur parcelle sur la carte PAC en faisant leur demande."
+      ]
+    },
+    {
       "version": "10.59.0",
       "date": "2026-12-09",
       "title": "Le site de Parcelles",

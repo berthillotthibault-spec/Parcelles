@@ -1,5 +1,12 @@
 # Changelog
 
+## 10.60.0 · planning de l’équipe, parcelle PAC dans les demandes d’ETA — 2026-12-09
+
+- Planning de l’équipe (onglet Travaux › « Planning équipe », ou Consignes & heures) : grille du jour avec une colonne par personne et une ligne par heure (6 h à 20 h, plus « Sans heure »). Un travail occupe les heures de son début à sa fin. La colonne « À répartir » montre les travaux du jour confiés à personne. Navigation jour par jour.
+- Menu déroulant « Afficher » : tout le monde, ou une seule personne pour ne voir que son planning.
+- Toucher une case vide ajoute une tâche pour cette personne à cette heure. On choisit Semis, Traitement, Fertilisation… ou on écrit ce que l’on veut sur la ligne « Autre travail ». Avec une parcelle, c’est un travail prévu ; sans parcelle, une tâche libre. Toucher une tâche permet de la confier à quelqu’un d’autre, de changer ses heures ou sa consigne. « Ajouter une personne » complète l’équipe (préférence `teamPeople`).
+- Demande de travail à une ETA (`demande.html`) : « Montrer la parcelle sur la carte (PAC) » affiche la photo aérienne IGN avec les contours du RPG. Le client touche sa ou ses parcelles (10 au plus) : numéro PAC, culture et surface remplissent le lieu, la surface et la position de la demande. Les champs envoyés ne changent pas, donc rien à redéployer côté règles Firestore.
+
 ## 10.59.0 · site vitrine (phase 10) — 2026-12-09
 
 - Nouveau site vitrine, servi à `/Parcelles/site/` (dossier `site/`, hors de l’appli et de son cache hors connexion) : héros « Parcelles » avec un téléphone qui suit la souris et montre une saisie en vidéo, bandeaux de 20 captures qui glissent avec la page, texte révélé lettre par lettre, les 8 applis, trois usages en cartes empilées (grandes cultures, élevage, ETA et travaux publics) avec vidéos, tarifs, aide (infographies de la Découverte et guides, tirés de l’appli), vos données et RGPD, contact. Mouvements inspirés d’un modèle « portfolio 3D » (fond noir, police Kanit, titres géants en dégradé), écrits sans bibliothèque et coupés si l’on réduit les animations.
