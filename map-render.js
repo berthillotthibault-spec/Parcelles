@@ -29,7 +29,7 @@ export function planParcelLayers(previous,parcels){
 // Style complet d'une parcelle. dashArray et lineCap toujours présents pour qu'un setStyle efface l'état précédent.
 export function parcelStyle({selected=false,color='#4d8f67',fill=null,reentry=false,late=false,hatch=false,overlay=false,focus=null,label=''}={}){
   const dash=reentry&&!selected?{dashArray:'7 5',lineCap:'round'}:late?{dashArray:'1 7',lineCap:'round'}:{dashArray:null,lineCap:'round'};
-  return legendStyle({color:selected?'#092c1c':reentry?'#b3261e':late?'#c33b36':color,weight:selected?5:3,opacity:1,...dash,fill:true,fillColor:fill||color,fillOpacity:overlay?0:hatch?.7:(selected?.52:(globalThis.document?.documentElement?.dataset?.style==='champ'?.5:.3))},{focus,label});
+  return legendStyle({color:selected?'#092c1c':reentry?'#b3261e':late?'#c33b36':color,weight:selected?5:3,opacity:1,...dash,fill:true,fillColor:fill||color,fillOpacity:overlay?0:hatch?.7:(selected?.6:(globalThis.document?.documentElement?.dataset?.style==='champ'?.5:.45))},{focus,label});
 }
 
 // Signature d'un style : évite un setStyle (et un redessin) quand rien ne change.

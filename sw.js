@@ -1,4 +1,4 @@
-const BUILD='2026.12.10-v10.61.0';
+const BUILD='2026.12.11-v10.61.1';
 // Separate installations on the same host must not evict each other's files.
 const SCOPE=new URL(self.registration.scope).pathname;
 const PREFIX=`parcelles-${encodeURIComponent(SCOPE)}-`;
@@ -34,6 +34,7 @@ const CORE=[
  ,/* release */'./mcp-bridge.css','./mcp-bridge-ui.js','./mcp-tools.js'
  ,/* release */'./bale-stacks.css','./herd-lot.css','./herd-lot-ui.js','./bale-stacks-ui.js','./bale-stacks.js','./maintenance-ui.js','./rpg-live.js','./team-push.js'
  ,/* release */'./herd-lot.js'
+ ,/* release */'./crop-colors.js'
 ];
 
 async function fetchWithTimeout(request,ms=4500){

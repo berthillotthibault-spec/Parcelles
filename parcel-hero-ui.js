@@ -2,10 +2,10 @@
 import {cachedSilhouette,rotationFrieze} from './parcel-silhouette.js';
 import {escapeHtml as e,campaignFor} from './utils.js';
 
-export function createParcelHeroUI({cultureAccent}){
+export function createParcelHeroUI({cultureColor}){
   // Avatar de ligne : silhouette réelle colorée par la culture, initiales à défaut de contour.
   function avatar(p,initials){
-    const color=cultureAccent(p.culture),d=cachedSilhouette(p,44);
+    const color=cultureColor(p.culture),d=cachedSilhouette(p,44);
     if(!d)return `<span class="crop-dot" style="background:${color}" aria-hidden="true">${e(initials)}</span>`;
     return `<span class="crop-dot has-shape" style="--shape:${color}" aria-hidden="true"><svg viewBox="0 0 44 44" width="44" height="44" focusable="false"><path d="${d}"/></svg></span>`;
   }
@@ -19,11 +19,11 @@ export function createParcelHeroUI({cultureAccent}){
     if(!rotation){hero.querySelector('.hero-rotation')?.remove();return;}
     const frieze=rotationFrieze(p,(data?.rotations||[]),campaignFor(),3);
     let row=hero.querySelector('.hero-rotation');if(!row){row=document.createElement('ol');row.className='hero-rotation';row.setAttribute('aria-label','Rotation sur trois campagnes');hero.append(row);}
-    row.innerHTML=frieze.map(c=>`<li class="${c.current?'is-current':''}${c.culture?'':' is-empty'}" style="--rot:${c.culture?cultureAccent(c.culture):'transparent'}"><small>${e(c.campaignId)}</small><strong title="${e(c.culture||'Non renseignée')}">${e(c.culture||'—')}</strong></li>`).join('');
+    row.innerHTML=frieze.map(c=>`<li class="${c.current?'is-current':''}${c.culture?'':' is-empty'}" style="--rot:${c.culture?cultureColor(c.culture):'transparent'}"><small>${e(c.campaignId)}</small><strong title="${e(c.culture||'Non renseignée')}">${e(c.culture||'—')}</strong></li>`).join('');
   }
   // Frise de rotation seule : la fiche la place dans le groupe « Mémoire et pilotage » (n° 58).
   function friezeHtml(p,data){
-    return `<ol class="hero-rotation" aria-label="Rotation sur trois campagnes">${rotationFrieze(p,(data?.rotations||[]),campaignFor(),3).map(c=>`<li class="${c.current?'is-current':''}${c.culture?'':' is-empty'}" style="--rot:${c.culture?cultureAccent(c.culture):'transparent'}"><small>${e(c.campaignId)}</small><strong title="${e(c.culture||'Non renseignée')}">${e(c.culture||'—')}</strong></li>`).join('')}</ol>`;
+    return `<ol class="hero-rotation" aria-label="Rotation sur trois campagnes">${rotationFrieze(p,(data?.rotations||[]),campaignFor(),3).map(c=>`<li class="${c.current?'is-current':''}${c.culture?'':' is-empty'}" style="--rot:${c.culture?cultureColor(c.culture):'transparent'}"><small>${e(c.campaignId)}</small><strong title="${e(c.culture||'Non renseignée')}">${e(c.culture||'—')}</strong></li>`).join('')}</ol>`;
   }
   return{avatar,mount,friezeHtml};
 }

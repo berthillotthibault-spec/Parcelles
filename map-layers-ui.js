@@ -1,5 +1,6 @@
 // Plus › Couches de la carte : panneau chargé à l’ouverture (allègement d’app.js, palier 1), hors du démarrage.
 import {escapeHtml, formatNumber} from './utils.js';
+import {cropKey} from './crop-colors.js';
 import {BASE_LAYERS, normalizeBaseLayer, normalizeCadastreOpacity} from './basemaps.js';
 import {mapEconomics} from './pilotage.js';
 import {isTreatment} from './phyto.js';
@@ -26,7 +27,8 @@ export function createMapLayersUI({state, store, active, modal, toast, getMap = 
     <p class="ly-label">Colorer par</p><div class="ly-chips">${colorModes.map(([k,l])=>chip('color',k,l,mode===k)).join('')}</div>
     <div id="ly-ndvi-wrap"${['ndvi','ndvitrend'].includes(mode)?'':' hidden'}>${satelliteUI.ndviControls()}</div>
     <div class="ly-rpg"><div class="ly-rpg-head"><span class="ly-rpg-icon"></span><span class="ly-rpg-text"><strong>Parcelles PAC/RPG ${parcelMap.rpgYear||onboardingRpgYears()[0]}</strong><small>Les contours se chargent en déplaçant la carte, de près</small></span>${sw('rpg',Boolean(parcelMap.rpgVisible),`Parcelles PAC/RPG ${parcelMap.rpgYear||onboardingRpgYears()[0]}`)}</div>
-      <div class="ly-rpg-head ly-rpg-image"><span class="ly-rpg-text"><strong>Image des cultures</strong><small>Les cultures en couleurs, même de loin (IGN)</small></span>${sw('rpgimage',Boolean(prefs.mapRpgImage),'Image des cultures PAC')}</div></div>
+      <div class="ly-rpg-head ly-rpg-image"><span class="ly-rpg-text"><strong>Image des cultures</strong><small>Les cultures en couleurs, même de loin (IGN)</small></span>${sw('rpgimage',Boolean(prefs.mapRpgImage),'Image des cultures PAC')}</div>
+      <details class="ly-crops"><summary>Couleurs des cultures</summary><ul>${cropKey().map(([label,color])=>`<li><i style="background:${color}"></i>${escapeHtml(label)}</li>`).join('')}</ul><p>L’image IGN garde ses propres couleurs.</p></details></div>
     <p class="ly-label">Fond de carte</p><div class="ly-bases" role="radiogroup" aria-label="Fond de carte">${BASE_LAYERS.map(layer=>`<button type="button" class="ly-base${base===layer.id?' is-on':''}" data-ly="base" data-value="${layer.id}" role="radio" aria-checked="${base===layer.id}"><i class="ly-thumb is-${layer.id}"></i><strong>${escapeHtml(layer.label)}</strong><small>${escapeHtml(layer.hint)}</small></button>`).join('')}</div>
     <div class="ly-cadastre"><div class="ly-row"><span><strong>Cadastre</strong><small>Limites, sections et numéros (IGN). Touchez la carte pour la référence.</small></span>${sw('cadastre',cadastreOn,'Afficher le cadastre')}</div>
       <label class="ly-opacity${cadastreOn?'':' hidden'}" id="cadastre-opacity-field"><span>Opacité du cadastre <output id="cadastre-opacity-value">${cadastreOpacity} %</output></span><input type="range" id="cadastre-opacity" min="20" max="100" step="10" value="${cadastreOpacity}" aria-label="Opacité du cadastre"></label>

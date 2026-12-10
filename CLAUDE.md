@@ -75,6 +75,8 @@ Showcase site (10.59, phase 10): `site/`, page `site/accueil.html` (`site/index.
 
 Bales, maintenance, lots, team push (10.61): a bale stack is a `points` entity of type `Tas de bottes` (`bales` left, `balesTotal`, `product`, `hauls`), logic in `bale-stacks.js` + `bale-stacks-ui.js` (lazy, key `baleStacks`); hauling feeds a stock item in unit `bottes`, never the forage balance (tonnes), and forage type `paille` has `litter:true` (excluded from `forageBalance`). `finish-work` / `finish-task` / punch finish go through `finishWithDetails` (`work-actions.js`) for baling works and for lot-move tasks (`task.moveLot`, `herd-lot-ui.js`); `data-plain-finish` skips it. Maintenance records written by `maintenance-ui.js` carry `multiDue:true` with `nextDue` (h), `nextDate`, `nextBales`; the latest record per operation counts, and `machineDuePatch` derives the machine's `maintenanceDue` / `maintenanceDate`. RPG follows the viewport (`rpg-live.js` → `ParcelMap.loadRpgArea`, zoom ≥ 14). Team notifications: `team-push.js` watches local store events on items with `assigneeId` and posts to the Worker (`/push/team*`, KV `push:team:<workspace>`); `assignedById` is set by `assignPatch`: redeploy the Worker after changing it.
 
+Crop colours (10.61.1): one table, `crop-colors.js` (`cultureColor`), for the map, lists, charts and RPG outlines; `test-crop-colors.mjs` enforces a minimum perceptual gap between common crops. Never redefine them elsewhere.
+
 Service-worker caching makes stale files likely in a normal browser: use a private window or `Plus › Mes données › Diagnostic` (Mise à jour / Nettoyer cache).
 
 ## Architecture

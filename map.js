@@ -13,6 +13,7 @@ import {parcelIft,iftColor} from './ift.js';
 import {windToward,windTowardWater,compass,forecastAge} from './spray-window.js';
 import {baseLayerDefinition,CADASTRE_OVERLAY,normalizeCadastreOpacity,cadastreQueryUrl,parseCadastreResponse,cadastreReference,cadastreProcedureHtml} from './basemaps.js';
 import {ownerColorInfo} from './land.js'; // v7b n° 93
+import {cultureColor} from './crop-colors.js';
 import {isBaleStack,balePinHtml,balesLeft,visiblePoints,pointColor,normalizePointFilter,dueLabel} from './map-points.js'; // phase 4 : repères colorés, filtrés, échéance
 import {soilColorInfo} from './soil-analysis.js'; // v8b n° 68
 import {INFRA_KIND,infraType} from './hedges.js'; // v8b n° 70
@@ -20,16 +21,14 @@ import {NDVI_MODES,NDVI_CLASSES,NDVI_NO_DATA,ndviColorInfo,legendRank,ageRange,c
 import {planParcelLayers,parcelStyle,styleKey,geometryBox,labelHasRoom,etatCarte,mapLayersActiveCount} from './map-render.js'; // v11 n° 52
 
 const DEFAULT_CENTER=[46.31,4.95];
-const CULTURE_PALETTE=['#287a4a','#4b8f6a','#7a9d44','#b08a32','#7f6bb2','#3f83a8','#bd6f4a','#699b8a','#9a6d3f','#557a9c','#8c7a3f','#a36d8e'];
-// Couleurs de culture de la maquette v3 (table CULT), avant la palette de repli.
-const DESIGN_CULTURE_COLORS=[['prairie temp','#9ccb83'],['prairie','#6fb37a'],['ble','#d9a441'],['colza','#e3d34a'],['mais','#e0873a'],['orge','#c7b06a'],['tournesol','#f0b429'],['jachere','#b3aa9b']];
 const NEUTRAL_PARCEL_COLOR='#4f6b57'; // 10.44 : contour unique quand « Colorer par » vaut « Aucune »
+// 10.61.1 : un contour PAC prend la couleur de sa culture ; le trait sombre en tirets le distingue de vos parcelles.
+const rpgCulture=p=>{const code=p?.CODE_CULTU||p?.code_cultu;return code?rpgCultureLabel(code,code):(p?.GROUPE_CULTURE||p?.groupe_culture||'');};
+const rpgColor=feature=>cultureColor(rpgCulture(feature?.properties)||'Sans culture');
 const RPG_MAX_SHAPES=5000;
-const RPG_STYLE={color:'#805000',weight:2.5,opacity:1,fillColor:'#f6ce59',fillOpacity:.34,dashArray:'6 3'};
+const RPG_STYLE={color:'#3b2a12',weight:1.5,opacity:1,fillOpacity:.5,dashArray:'6 3'};
 
-export function cultureColor(culture=''){
-  const key=normalize(culture);const known=DESIGN_CULTURE_COLORS.find(([prefix])=>key.startsWith(prefix));if(known)return known[1];let hash=0;for(let i=0;i<key.length;i++)hash=(hash*31+key.charCodeAt(i))>>>0;return CULTURE_PALETTE[hash%CULTURE_PALETTE.length];
-}
+export {cultureColor};
 // n° 90 : légende chiffrée des modes coût/marge — classes dans l'ordre des seuils, moyenne €/ha pondérée par la surface.
 function economicLegend(values,parcels,infoFor){const order=new Map(),sums=new Map();for(const p of parcels){const i=infoFor(p);order.set(i.label,i.order??99);const ha=Number(p.surfaceHa)>0?Number(p.surfaceHa):0;if(Number.isFinite(i.value)&&ha>0){const s=sums.get(i.label)||{v:0,ha:0};s.v+=i.value*ha;s.ha+=ha;sums.set(i.label,s);}}values.sort((a,b)=>(order.get(a.label)??99)-(order.get(b.label)??99));for(const g of values){const s=sums.get(g.label);if(s?.ha)g.extra=` · moy. ${new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0}).format(s.v/s.ha)} €/ha`;}}
 // v9 n° 43, v11 n° 52 : motif hachuré des parcelles sans donnée NDVI, en CanvasPattern (rendu canvas).
@@ -520,12 +519,12 @@ export class ParcelMap{
   }
 
   createRpgLayer(data,year=this.rpgYear||2024){
-    return L.geoJSON(data,{pane:'parcelPane',renderer:this.vectorRenderer,style:RPG_STYLE,onEachFeature:(feature,layer)=>{
+    return L.geoJSON(data,{pane:'parcelPane',renderer:this.vectorRenderer,style:feature=>({...RPG_STYLE,fillColor:rpgColor(feature)}),onEachFeature:(feature,layer)=>{
       const p=feature.properties||{},id=rpgFeatureId(feature,{year}),code=p.CODE_CULTU||p.code_cultu,culture=code?rpgCultureLabel(code,code):(p.GROUPE_CULTURE||p.groupe_culture||'Culture non renseignée'),surface=p.SURF_PARC??p.surf_parc??p.SURFACE??p.surface;
       // 10.44 : fiche détaillée (champs publics du RPG anonymisé), construite à l'ouverture seulement.
       const details=()=>`<dl class="rpg-details">${rpgDetails(p,{year}).map(([k,v])=>`<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl>`;
       this.bindMapPopup(layer,()=>`<div class="rpg-popup"><strong>Parcelle RPG · ${escapeHtml(year)}</strong><small>${escapeHtml(culture)}${surface!==undefined&&surface!==null&&Number(surface)>0?` · ${formatNumber(surface)} ha`:''}</small>${details()}<small class="cadastre-note">Données PAC publiques et anonymisées : le nom de l’exploitant n’est pas publié.</small><button type="button" data-action="add-rpg-parcel" data-id="${escapeHtml(id)}">Ajouter cette parcelle</button><button type="button" class="is-secondary" data-action="add-rpg-parcel" data-then="work" data-id="${escapeHtml(id)}">Ajouter et saisir un travail</button></div>`,{maxWidth:320,className:'map-pan-popup'});
-      layer.on('mouseover',()=>layer.setStyle({weight:4,fillOpacity:.5}));layer.on('mouseout',()=>layer.setStyle(RPG_STYLE));
+      layer.on('mouseover',()=>layer.setStyle({weight:4,fillOpacity:.7}));layer.on('mouseout',()=>layer.setStyle(RPG_STYLE));
     }});
   }
 

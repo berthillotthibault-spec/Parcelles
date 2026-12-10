@@ -1,5 +1,13 @@
 # Changelog
 
+## 10.61.1 · couleurs des cultures bien distinctes — 2026-12-11
+
+- Nouvelle palette des cultures : blé doré, orge brune, maïs rouge orangé, colza jaune vif, tournesol framboise, prairie permanente vert foncé, prairie temporaire vert clair, luzerne turquoise, soja violet, pois bleu… (avant : cinq jaunes orangés et deux verts voisins). L’écart minimal entre cultures courantes est contrôlé par `test-crop-colors.mjs`, en aplat et posé sur la photo aérienne.
+- Une seule table (`crop-colors.js`) pour la carte, les listes, l’assolement, la fiche et les plans ; `app.js` et `map.js` en avaient chacun une copie.
+- Contours PAC/RPG : chaque parcelle prend la couleur de sa culture (ils étaient tous jaunes), avec un trait sombre en tirets pour les distinguer des vôtres. Rappel des couleurs dans Couches › « Couleurs des cultures ».
+- Les tests de la 10.61.0 (`test-bottes-equipe.mjs`) étaient absents de `npm test` : ajoutés.
+- Remplissage des parcelles un peu plus soutenu sur la carte. L’image des cultures de l’IGN garde ses propres couleurs.
+
 ## 10.61.0 · bottes au champ, échéances d’entretien, lots et équipe prévenue — 2026-12-10
 
 - Bottes au champ (Carte › Outils › « Bottes », ou un repère « Tas de bottes ») : on pose un tas de paille, foin ou enrubannage sur la carte ou à sa position, avec son nombre de bottes. La bulle du tas propose l’itinéraire et « Rentrer » (tout ou partie), qui ajoute les bottes à un article de stock compté en bottes. Un tas vidé quitte la carte. Aucune règle Firestore à redéployer (entité `points`).

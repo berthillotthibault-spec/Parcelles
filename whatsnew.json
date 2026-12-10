@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.61.1",
+      "date": "2026-12-11",
+      "title": "Des couleurs de cultures bien distinctes",
+      "items": [
+        "Chaque culture a sa couleur franche : blé doré, orge brune, maïs rouge orangé, colza jaune vif, prairie verte…",
+        "Les parcelles PAC de la carte prennent la couleur de leur culture.",
+        "Le rappel des couleurs est dans Carte › Couches › « Couleurs des cultures »."
+      ]
+    },
+    {
       "version": "10.61.0",
       "date": "2026-12-10",
       "title": "Bottes au champ et équipe prévenue",

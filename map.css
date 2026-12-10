@@ -72,6 +72,8 @@ html[data-view="map"]:has(#map-parcel-sheet:not(.is-empty)) .map-buildings-statu
 }
 /* 10.44 : bouton secondaire des bulles (contour) ; même couche que le style des boutons du thème (design-v3.css). */
 @layer theme{.parcel-popup button.is-secondary,.rpg-popup button.is-secondary{background:transparent;color:var(--brand,var(--c-brand-deep));border:1.5px solid currentColor}}
+/* 10.61.1 — En-tête de fiche teinté par la culture : texte secondaire plus foncé, lisible sur chaque teinte. */
+@layer theme{html #view-parcel .detail-hero :is(#parcel-detail-eyebrow,#parcel-detail-subtitle){color:color-mix(in srgb,var(--text-primary) 78%,var(--bg))}}
 /* 10.61 — Tas de bottes sur la carte (trois bottes et leur nombre) et état du chargement des parcelles PAC. */
 @layer features{
 .bale-icon{display:grid;place-items:center}
@@ -86,6 +88,9 @@ html[data-view="map"]:has(#map-parcel-sheet:not(.is-empty)) .map-buildings-statu
 #rpg-live-state{position:absolute;z-index:30;left:50%;bottom:calc(16px + var(--map-sheet-h,0px));transform:translateX(-50%);max-width:calc(100% - 120px);margin:0;padding:8px 14px;border-radius:999px;background:var(--map-chip);color:var(--c-white);font-size:13px;font-weight:600;text-align:center;pointer-events:none}
 #rpg-live-state[hidden]{display:none}
 .ly-rpg-image{margin-top:12px;padding-top:12px;border-top:1px solid color-mix(in srgb,currentColor 15%,transparent)}
+.ly-crops{margin-top:10px;font-size:13px}.ly-crops summary{min-height:44px;display:flex;align-items:center;font-weight:600;cursor:pointer}
+.ly-crops ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;margin:0 0 8px;padding:0;list-style:none}
+.ly-crops li{display:flex;align-items:center;gap:8px}.ly-crops i{flex:none;width:16px;height:16px;border-radius:4px;box-shadow:inset 0 0 0 1px rgba(0,0,0,.25)}.ly-crops p{margin:0}
 .maintenance-next{margin:0;padding:12px;border:1px solid var(--border-subtle);border-radius:14px}
 .maintenance-next legend{padding:0 6px;font-size:var(--fs-label);font-weight:600}
 .team-push{display:grid;justify-items:start;gap:6px;margin-top:14px}

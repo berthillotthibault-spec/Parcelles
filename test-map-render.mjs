@@ -41,20 +41,20 @@ test('500 parcelles inchangées : aucune recréation', () => {
 
 test('style : tirets explicites pour qu\'un setStyle efface l\'état précédent', () => {
   const normal=parcelStyle({color:'#287a4a'});
-  assert.equal(normal.dashArray,null);assert.equal(normal.fillColor,'#287a4a');assert.equal(normal.fillOpacity,.3);assert.equal(normal.weight,3);
+  assert.equal(normal.dashArray,null);assert.equal(normal.fillColor,'#287a4a');assert.equal(normal.fillOpacity,.45);assert.equal(normal.weight,3);
   const late=parcelStyle({color:'#287a4a',late:true});
   assert.equal(late.dashArray,'1 7');assert.equal(late.color,'#c33b36');
   const reentry=parcelStyle({color:'#287a4a',reentry:true});
   assert.equal(reentry.dashArray,'7 5');assert.equal(reentry.color,'#b3261e');
   const selected=parcelStyle({color:'#287a4a',selected:true,reentry:true});
-  assert.equal(selected.dashArray,null);assert.equal(selected.color,'#092c1c');assert.equal(selected.weight,5);assert.equal(selected.fillOpacity,.52);
+  assert.equal(selected.dashArray,null);assert.equal(selected.color,'#092c1c');assert.equal(selected.weight,5);assert.equal(selected.fillOpacity,.6);
   assert.equal(parcelStyle({overlay:true}).fillOpacity,0);
   assert.equal(parcelStyle({hatch:true,fill:{motif:true}}).fillOpacity,.7);
 });
 
 test('style : catégorie isolée, les autres sont atténuées', () => {
   const dim=parcelStyle({color:'#287a4a',focus:'Blé'});
-  assert.equal(dim.opacity,DIMMED_OPACITY);assert.ok(Math.abs(dim.fillOpacity-.3*DIMMED_OPACITY)<1e-9);
+  assert.equal(dim.opacity,DIMMED_OPACITY);assert.ok(Math.abs(dim.fillOpacity-.45*DIMMED_OPACITY)<1e-9);
 });
 
 test('signature de style : stable, sensible aux changements, motif accepté', () => {
