@@ -1,5 +1,12 @@
 # Changelog
 
+## 10.60.2 · planning de l’équipe dans la page — 2026-12-10
+
+- Le planning de l’équipe devient l’onglet « Équipe » de Planning, à côté d’Aujourd’hui, Planifiés, En retard et Historique : le tableau s’affiche dans la page (plus de fenêtre), donc plus grand et plus lisible. Le bouton « Planning équipe » de la barre d’outils disparaît ; celui de Consignes & heures ouvre l’onglet.
+- Une seule grille pour tout le monde, sur téléphone comme sur grand écran : une colonne par salarié, une ligne par heure, chaque travail en bloc plein à la couleur de la personne (heure, travail, parcelle, matériel). Sur téléphone, trois personnes tiennent à l’écran, les suivantes en faisant glisser le tableau.
+- Toucher le nom d’une personne en tête de colonne n’affiche que son planning ; le toucher à nouveau (ou « Toute l’équipe ») revient à tout le monde. « Ajouter une tâche » est à côté du jour ; « À répartir » tient sur une ligne.
+- Les cinq onglets tiennent sur téléphone sans points de suspension. Vérifié avec la sonde CVDS (clair, sombre, Cabine de nuit, 390 et 1280 px) : aucun défaut sur la grille en grand écran.
+
 ## 10.60.1 · planning de l’équipe redessiné — 2026-12-10
 
 - Planning de l’équipe refait dans le style Épuré : jour dans une pastille (‹ jour ›, « Aujourd’hui », « Revenir à aujourd’hui »), résumé (personnes, travaux, à répartir), une puce par personne avec son avatar coloré à la place du menu « Afficher ».

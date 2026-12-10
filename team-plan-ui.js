@@ -1,5 +1,6 @@
 // 10.60 — Planning de l’équipe : grille du jour, une colonne par personne, une ligne par heure, filtre sur
-// une personne, ajout d’une tâche par type courant ou intitulé libre. Ouvert depuis team-work-ui.js (import()).
+// une personne, ajout d’une tâche par type courant ou intitulé libre. Chargé par team-work-ui.js (import()).
+// 10.60.2 : affiché dans la page (onglet « Équipe » de Planning, mount()), même grille sur téléphone et grand écran.
 import {assignPatch, unassignPatch, runningEntry, itemTitle, normalizeName, isoDay} from './team-work.js';
 import {planningPeople, dayPlanning, planSlot, newPlanEntry} from './team-plan.js';
 import {BASE_TYPES} from './quick-work.js';
@@ -11,13 +12,13 @@ loadSheet('team-plan.css');
 // Types proposés en raccourci ; « Autre travail » accepte n’importe quel intitulé.
 const PLAN_TYPES = BASE_TYPES.filter(t => t !== 'Observation');
 
-export function createTeamPlanUI({store, state, modal, toast, bindChipChoices = () => {}, canWrite = () => true, doc = globalThis.document, now = () => Date.now(), identity = () => '', loadMembers = async () => [], getMembers = () => [], parcelName = () => '', machineName = () => ''} = {}) {
+export function createTeamPlanUI({store, state, modal, closeModal = () => {}, toast, bindChipChoices = () => {}, canWrite = () => true, doc = globalThis.document, now = () => Date.now(), identity = () => '', loadMembers = async () => [], getMembers = () => [], parcelName = () => '', machineName = () => ''} = {}) {
   const data = () => state() || {};
   const prefs = () => data().preferences || {};
   const today = () => isoDay(new Date(now()));
   const collection = kind => (kind === 'task' ? 'tasks' : 'interventions');
   const getItem = (kind, id) => store.get(collection(kind), id);
-  let planDay = null, planPerson = '';
+  let planDay = null, planPerson = '', mounted = null;
   const longDay = iso => new Date(`${iso}T12:00:00`).toLocaleDateString('fr-FR', {weekday: 'long', day: 'numeric', month: 'long'});
   const shiftDay = (iso, n) => {const d = new Date(`${iso}T12:00:00`); d.setDate(d.getDate() + n); return isoDay(d);};
   const hh = h => `${String(h).padStart(2, '0')}:00`;
@@ -33,12 +34,13 @@ export function createTeamPlanUI({store, state, modal, toast, bindChipChoices = 
   const ICON_DONE = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 8.5l3 3 6-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const tasksLabel = n => `${n} ${n > 1 ? 'tâches' : 'tâche'}`;
 
-  function planCard({kind, item, closed}, {name = '', loose = false, showTime = true, style = ''} = {}) {
+  function planCard({kind, item, closed}, {name = '', loose = false, showTime = true} = {}) {
     const run = !closed && runningEntry(item);
-    const meta = [showTime ? timeRange(item) : '', parcelName(item.parcelId), machineName(item.equipmentId)].filter(Boolean).join(' · ');
+    const time = showTime ? timeRange(item) : '';
+    const meta = [parcelName(item.parcelId), machineName(item.equipmentId)].filter(Boolean).join(' · ');
     const status = closed ? `<span class="eq-state">${ICON_DONE}Terminé</span>` : run ? '<span class="eq-state is-run"><i aria-hidden="true"></i>En cours</span>' : '';
     const tone = loose ? ' is-loose' : closed ? ' is-done' : run ? ' is-running' : '';
-    return `<button type="button" class="eq-card${tone}" style="--p:${loose ? 'var(--warning)' : colorOf(name)};${style}" data-team="plan-edit" data-kind="${kind}" data-id="${e(item.id)}"><strong>${e(itemTitle(item, kind))}</strong>${meta ? `<small>${e(meta)}</small>` : ''}${status}</button>`;
+    return `<button type="button" class="eq-card${tone}" style="--p:${loose ? 'var(--warning)' : colorOf(name)}" data-team="plan-edit" data-kind="${kind}" data-id="${e(item.id)}">${time ? `<span class="eq-time">${e(time)}</span>` : ''}<strong>${e(itemTitle(item, kind))}</strong>${meta ? `<small>${e(meta)}</small>` : ''}${status}</button>`;
   }
 
   // Heures montrées : de 7 h (ou plus tôt si besoin) à 19 h (ou plus tard), dans les bornes de PLAN_HOURS.
@@ -52,7 +54,8 @@ export function createTeamPlanUI({store, state, modal, toast, bindChipChoices = 
   function calendarHtml(cols, hours, day) {
     const write = canWrite();
     const rowOf = h => hours.indexOf(h) + 3;
-    const head = cols.map((c, i) => `<div class="eq-colhead" role="columnheader" style="grid-column:${i + 2}">${avatar(c.name)}<span class="eq-name"><strong>${e(c.name)}</strong><small>${c.count ? tasksLabel(c.count) : 'Libre'}</small></span></div>`).join('');
+    // En-tête de colonne : toucher un nom n’affiche que cette personne, le toucher à nouveau rend toute l’équipe.
+    const head = cols.map((c, i) => {const only = Boolean(planPerson); return `<div class="eq-colhead" role="columnheader" style="grid-column:${i + 2}"><button type="button" class="eq-colbtn" data-team="plan-person" data-who="${only ? '' : e(c.name)}" aria-pressed="${only}" title="${only ? 'Revoir toute l’équipe' : `Ne voir que ${e(c.name)}`}">${avatar(c.name)}<span class="eq-name"><strong>${e(c.name)}</strong><small>${c.count ? tasksLabel(c.count) : 'Libre'}</small></span></button></div>`;}).join('');
     const allDay = cols.map((c, i) => `<div class="eq-allday" style="grid-column:${i + 2}">${c.none.map(entry => planCard(entry, {name: c.name})).join('')}${write ? `<button type="button" class="eq-slot is-day" data-team="plan-add" data-who="${e(c.name)}" data-hour="" aria-label="Ajouter pour ${e(c.name)}, dans la journée"><span aria-hidden="true">+</span></button>` : ''}</div>`).join('');
     const labels = hours.map(h => `<span class="eq-hourlabel" style="grid-row:${rowOf(h)}">${h} h</span>`).join('');
     // Pas de case d’ajout sous une carte : les heures déjà occupées ne se touchent que par la carte.
@@ -68,16 +71,6 @@ export function createTeamPlanUI({store, state, modal, toast, bindChipChoices = 
     return `<div class="eq-calwrap"><div class="eq-cal" style="--cols:${cols.length};--rows:${hours.length}" aria-label="Planning du ${e(longDay(day))}"><span class="eq-corner" aria-hidden="true"></span>${head}<span class="eq-daylabel">Journée</span>${allDay}${lines}${labels}${slots}${cards}${nowLine}</div></div>`;
   }
 
-  // Téléphone : un agenda par personne, travaux dans l’ordre de la journée.
-  function agendaHtml(cols) {
-    const write = canWrite();
-    return `<div class="eq-agenda">${cols.map(c => {
-      const entries = [...c.none, ...Object.values(c.slots).flat()].sort((a, b) => String(a.item.startTime || '').localeCompare(String(b.item.startTime || '')));
-      const rows = entries.map(entry => `<li><span class="eq-when">${entry.item.startTime ? `${e(fmt(entry.item.startTime))}${entry.item.endTime ? `<small>${e(fmt(entry.item.endTime))}</small>` : ''}` : '<small>Journée</small>'}</span>${planCard(entry, {name: c.name, showTime: false})}</li>`).join('');
-      return `<section class="eq-lane" aria-label="${e(c.name)}"><header class="eq-lanehead">${avatar(c.name)}<span class="eq-name"><strong>${e(c.name)}</strong><small>${c.count ? tasksLabel(c.count) : 'Libre ce jour-là'}</small></span>${write ? `<button type="button" class="eq-laneadd" data-team="plan-add" data-who="${e(c.name)}" data-hour="" aria-label="Ajouter pour ${e(c.name)}"><span aria-hidden="true">+</span></button>` : ''}</header>${rows ? `<ol class="eq-items">${rows}</ol>` : ''}</section>`;
-    }).join('')}</div>`;
-  }
-
   function planningBody() {
     const day = planDay || today();
     const all = dayPlanning(data(), day, {people: people()});
@@ -87,12 +80,18 @@ export function createTeamPlanUI({store, state, modal, toast, bindChipChoices = 
     const total = all.columns.reduce((n, c) => n + c.count, 0);
     const isToday = day === today();
     const summary = [`${all.people.length} ${all.people.length > 1 ? 'personnes' : 'personne'}`, total ? `${total} ${total > 1 ? 'travaux' : 'travail'}` : 'rien de prévu', looseEntries.length ? `${looseEntries.length} à répartir` : ''].filter(Boolean).join(' · ');
-    const nav = `<div class="eq-top"><div class="eq-daynav"><button type="button" class="eq-arrow" data-team="plan-prev" aria-label="Jour précédent"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="eq-day"><small>${isToday ? 'Aujourd’hui' : day < today() ? 'Passé' : 'À venir'}</small><strong>${e(longDay(day))}</strong></span><button type="button" class="eq-arrow" data-team="plan-next" aria-label="Jour suivant"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>${isToday ? '' : '<button type="button" class="eq-today" data-team="plan-today">Revenir à aujourd’hui</button>'}<p class="eq-summary">${e(summary)}</p></div>`;
+    const nav = `<div class="eq-top"><div class="eq-daynav"><button type="button" class="eq-arrow" data-team="plan-prev" aria-label="Jour précédent"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3L5 8l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><span class="eq-day"><small>${isToday ? 'Aujourd’hui' : day < today() ? 'Passé' : 'À venir'}</small><strong>${e(longDay(day))}</strong></span><button type="button" class="eq-arrow" data-team="plan-next" aria-label="Jour suivant"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div>${isToday ? '' : '<button type="button" class="eq-today" data-team="plan-today">Revenir à aujourd’hui</button>'}<p class="eq-summary">${e(summary)}</p>${mounted && planPerson ? '<button type="button" class="eq-today" data-team="plan-person" data-who="">Toute l’équipe</button>' : ''}${actionsHtml()}</div>`;
     const chips = all.people.length > 1 ? `<div class="eq-people" role="group" aria-label="Afficher le planning de">${[{name: '', count: total}, ...all.people].map(p => `<button type="button" class="eq-chip" data-team="plan-person" data-who="${e(p.name)}" aria-pressed="${normalizeName(p.name) === normalizeName(planPerson)}">${p.name ? avatar(p.name) : ''}${p.name ? e(p.name) : 'Toute l’équipe'}${p.count ? ` <small>${p.count}</small>` : ''}</button>`).join('')}</div>` : '';
-    const tray = looseEntries.length && !planPerson ? `<section class="eq-tray" aria-label="À répartir"><h3>À répartir <small>Touchez un travail pour le confier à quelqu’un</small></h3><div class="eq-traylist">${looseEntries.map(entry => planCard(entry, {loose: true})).join('')}</div></section>` : '';
+    const tray = looseEntries.length && !planPerson ? `<section class="eq-tray" aria-label="À répartir"><h2>À répartir <small>${looseEntries.length}</small></h2><div class="eq-traylist">${looseEntries.map(entry => planCard(entry, {loose: true})).join('')}</div></section>` : '';
     const cols = plan.columns.filter(c => !c.unassigned);
-    if (!cols.length) return `${nav}${chips}${tray}<div class="eq-empty"><strong>${planPerson ? 'Rien de prévu pour cette personne ce jour-là.' : 'Votre équipe est vide.'}</strong><span>${planPerson ? 'Touchez « Ajouter une tâche » pour lui confier un travail.' : 'Ajoutez les personnes qui travaillent avec vous pour leur répartir les travaux.'}</span></div>${planPerson ? '' : addPersonHtml()}`;
-    return `${nav}${chips}${tray}${calendarHtml(cols, visibleHours(plan), day)}${agendaHtml(cols)}${planPerson ? '' : addPersonHtml()}`;
+    if (!cols.length) return `${nav}${mounted ? '' : chips}${tray}<div class="eq-empty"><strong>${planPerson ? 'Rien de prévu pour cette personne ce jour-là.' : 'Votre équipe est vide.'}</strong><span>${planPerson ? 'Touchez « Ajouter une tâche » pour lui confier un travail.' : 'Ajoutez les personnes qui travaillent avec vous pour leur répartir les travaux.'}</span></div>${planPerson ? '' : addPersonHtml()}`;
+    return `${nav}${mounted ? '' : chips}${tray}${calendarHtml(cols, visibleHours(plan), day)}${planPerson ? '' : addPersonHtml()}`;
+  }
+
+  // Dans la page, les actions de la fenêtre (Ajouter, SMS) passent sous l’en-tête.
+  function actionsHtml() {
+    if (!mounted || !canWrite()) return '';
+    return `<button type="button" class="eq-addbtn" data-team="plan-add" data-who="${e(planPerson)}" data-hour=""><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span class="eq-addlabel">Ajouter une tâche</span></button>`;
   }
 
   function addPersonHtml() {
@@ -108,6 +107,36 @@ export function createTeamPlanUI({store, state, modal, toast, bindChipChoices = 
     if (!getMembers().length) loadMembers().then(list => {if (list.length) refreshPlanning();});
   }
   function refreshPlanning() {const body = doc.getElementById('plan-body'); if (body) body.innerHTML = planningBody();}
+
+  // Onglet « Équipe » de Planning : le tableau occupe la page ; rappelé à chaque rendu de la vue Travaux.
+  async function mount(root, day = '') {
+    if (!root) return;
+    await loadSheet('team-plan.css');
+    if (day) planDay = day;
+    planDay = planDay || today();
+    const first = mounted !== root || !root.querySelector('#plan-body');
+    mounted = root;
+    if (first) {
+      root.innerHTML = '<div id="plan-body" class="eq-body is-page"></div>';
+      if (!getMembers().length) loadMembers().then(list => {if (list.length) refreshPlanning();});
+    }
+    const keep = doc.activeElement && root.contains(doc.activeElement) ? doc.activeElement : null;
+    const scroller = root.querySelector('.eq-calwrap'), pos = scroller ? [scroller.scrollLeft, scroller.scrollTop] : null;
+    refreshPlanning();
+    const next = root.querySelector('.eq-calwrap');
+    if (next && pos) [next.scrollLeft, next.scrollTop] = pos;
+    else if (next && first) scrollToMorning(next);
+    if (keep?.dataset?.team) root.querySelector(`[data-team="${keep.dataset.team}"]${keep.dataset.who !== undefined ? `[data-who="${CSS.escape(keep.dataset.who)}"]` : ''}`)?.focus?.();
+  }
+  // Première ouverture : la grille commence à l’heure actuelle (ou au premier travail du matin).
+  // Sans tâche « Journée » et si le premier travail est hors de vue, la grille commence juste au-dessus de lui.
+  function scrollToMorning(wrap) {
+    if (wrap.querySelector('.eq-allday .eq-card')) return;
+    const head = wrap.querySelector('.eq-colhead'), marks = [...wrap.querySelectorAll('.eq-stack, .eq-now')].map(el => el.offsetTop);
+    if (!head || !marks.length || Math.min(...marks) + 80 <= wrap.clientHeight) return;
+    wrap.scrollTop = Math.max(0, Math.min(...marks) - head.offsetHeight - 24);
+  }
+  const inPage = () => Boolean(mounted && mounted.isConnected && doc.getElementById('plan-body')?.closest('.eq-body.is-page'));
 
   async function addPerson() {
     const form = doc.getElementById('plan-person-form'), error = doc.getElementById('plan-person-error');
@@ -145,7 +174,7 @@ export function createTeamPlanUI({store, state, modal, toast, bindChipChoices = 
       ${machines.length ? `<label class="span-2">Matériel<select name="equipmentId"><option value="">Aucun</option>${machines.map(m => `<option value="${e(m.id)}" ${current?.equipmentId === m.id ? 'selected' : ''}>${e(m.nom || 'Matériel')}</option>`).join('')}</select></label>` : ''}
       <label class="span-2">Consigne<textarea name="instructions" rows="2" maxlength="1000" placeholder="Ex. Commencer par le bas, attention au fossé côté route.">${e(current?.instructions || '')}</textarea></label>
       <p class="span-2 form-error hidden" id="plan-entry-error" role="alert"></p></form>`,
-    `<button type="button" class="button secondary" data-team="plan-back">Retour au planning</button>${current ? `<button type="button" class="button secondary" data-action="${kind === 'task' ? 'edit-task' : 'edit-work'}" data-id="${e(id)}">Ouvrir la fiche</button>` : ''}<button type="button" class="button primary" data-team="plan-save" data-kind="${e(kind)}" data-id="${e(id)}">Enregistrer</button>`, 'small');
+    `<button type="button" class="button secondary" data-team="plan-back">${inPage() ? 'Annuler' : 'Retour au planning'}</button>${current ? `<button type="button" class="button secondary" data-action="${kind === 'task' ? 'edit-task' : 'edit-work'}" data-id="${e(id)}">Ouvrir la fiche</button>` : ''}<button type="button" class="button primary" data-team="plan-save" data-kind="${e(kind)}" data-id="${e(id)}">Enregistrer</button>`, 'small');
     const form = doc.getElementById('plan-entry-form');
     if (current) bindChipChoices(form);
     else {
@@ -183,7 +212,7 @@ export function createTeamPlanUI({store, state, modal, toast, bindChipChoices = 
       if (form.elements.equipmentId) item.equipmentId = form.elements.equipmentId.value;
       await store.upsert(collection(kind), item, {label: `Planning : ${itemTitle(item, kind)}${name ? ` (${name})` : ''}`});
       toast(name ? `${itemTitle(item, kind)} : confié à ${name}.` : `${itemTitle(item, kind)} : à répartir.`);
-      openPlanning(day);
+      if (inPage()) {closeModal(); refreshPlanning();} else openPlanning(day);
     } catch (err) {fail(err?.message || 'Enregistrement impossible.');}
   }
 
@@ -197,7 +226,7 @@ export function createTeamPlanUI({store, state, modal, toast, bindChipChoices = 
     else if (action === 'plan-add') openPlanEntry({who: control.dataset.who || '', hour: control.dataset.hour ?? ''});
     else if (action === 'plan-edit') openPlanEntry({kind, id});
     else if (action === 'plan-save') savePlanEntry(kind, id);
-    else if (action === 'plan-back') openPlanning(planDay || today());
+    else if (action === 'plan-back') {if (inPage()) closeModal(); else openPlanning(planDay || today());}
     else if (action === 'plan-person-add') addPerson();
     else if (action === 'plan-person') {
       planPerson = control.dataset.who || ''; refreshPlanning();
@@ -209,5 +238,5 @@ export function createTeamPlanUI({store, state, modal, toast, bindChipChoices = 
     event.preventDefault(); addPerson();
   });
 
-  return {open: (day = '') => {planPerson = ''; return openPlanning(day);}};
+  return {open: (day = '') => {planPerson = ''; return openPlanning(day);}, mount};
 }

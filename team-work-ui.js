@@ -105,11 +105,7 @@ export function createTeamWorkUI({store, state, modal, closeModal, toast, bindCh
   function renderWorkBar() {
     const bar = doc?.querySelector('#view-work .context-tools');
     if (!bar) return;
-    if (!bar.querySelector('[data-team="planning"]')) {
-      const plan = doc.createElement('button');
-      plan.type = 'button'; plan.className = 'small-button'; plan.dataset.team = 'planning'; plan.textContent = 'Planning équipe';
-      bar.append(plan);
-    }
+    bar.querySelector('[data-team="planning"]')?.remove(); // 10.60.2 : remplacé par l’onglet « Équipe »
     let button = bar.querySelector('[data-msg="plan"]');
     const day = canWrite() ? assignedDay() : '';
     if (!day) { button?.remove(); return; }
@@ -292,13 +288,39 @@ export function createTeamWorkUI({store, state, modal, closeModal, toast, bindCh
   }
 
   // Planning de l’équipe (10.60) : module chargé à l’ouverture, hors du budget de démarrage.
+  // 10.60.2 : le tableau s’affiche dans la page, onglet « Équipe » de Planning (workTab, appelé par renderWork).
   let planUI = null;
-  async function openPlanning(day = '') {
+  async function planModule() {
     if (!planUI) {
       const {createTeamPlanUI} = await import('./team-plan-ui.js');
-      planUI = createTeamPlanUI({store, state, modal, toast, bindChipChoices, canWrite, doc, now, identity, loadMembers, getMembers: () => members, parcelName, machineName});
+      planUI = createTeamPlanUI({store, state, modal, closeModal, toast, bindChipChoices, canWrite, doc, now, identity, loadMembers, getMembers: () => members, parcelName, machineName});
     }
-    planUI.open(day);
+    return planUI;
+  }
+  // Ouvre l’onglet « Équipe » par les mêmes contrôles que l’utilisateur (vue Planning, puis l’onglet) ;
+  // sans eux (tests, page sans la vue Travaux), le planning s’ouvre en fenêtre.
+  async function openPlanning(day = '') {
+    const nav = doc?.querySelector('button[data-view="work"]'), tab = doc?.querySelector('#work-tabs [data-work-tab="team"]');
+    if (nav && tab) {closeModal?.(); nav.click(); tab.click(); return;}
+    (await planModule()).open(day);
+  }
+  async function renderPlanning(root, day = '') {
+    (await planModule()).mount(root, day);
+  }
+  // Onglet « Équipe » de Planning (appelé par renderWork) : masque la liste, ses filtres et l’avis de retard,
+  // affiche le tableau. Renvoie true si l’onglet est actif (le reste du rendu de la liste est alors inutile).
+  function workTab(active) {
+    const q = sel => doc?.querySelector(sel);
+    const list = q('#work-list');
+    for (const el of [q('#view-work .compact-toolbar'), q('#work-filter-summary'), list?.closest('.wide-work') || list]) if (el) el.style.display = active ? 'none' : '';
+    const root = q('#work-team');
+    if (!root) return false;
+    root.hidden = !active;
+    if (!active) return false;
+    q('#work-priority-notice')?.classList.add('hidden');
+    renderPlanning(root);
+    renderWorkBar();
+    return true;
   }
 
   // ——— Feuille d’heures ———
@@ -378,5 +400,5 @@ export function createTeamWorkUI({store, state, modal, closeModal, toast, bindCh
     if (form.id === 'team-who-form') saveWho(); else reportLabor();
   });
 
-  return {renderHome, renderWorkBar, open: openTeam, openAssign, openSheet, openPlanning};
+  return {renderHome, renderWorkBar, open: openTeam, openAssign, openSheet, openPlanning, renderPlanning, workTab};
 }

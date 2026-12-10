@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.60.2",
+      "date": "2026-12-10",
+      "title": "Planning de l’équipe dans la page",
+      "items": [
+        "Planning › onglet « Équipe » : tous vos salariés sur le même tableau, une colonne chacun, une ligne par heure.",
+        "Chaque travail est un bloc à la couleur de la personne, touchez une case vide pour en ajouter un.",
+        "Touchez un nom en haut d’une colonne pour ne voir que son planning."
+      ]
+    },
+    {
       "version": "10.60.1",
       "date": "2026-12-10",
       "title": "Planning de l’équipe redessiné",

@@ -260,7 +260,7 @@ const SCENES = {
     await tap(page, '#tp-day-open');
     await wait(900);
   },
-  // Planning de l'équipe (10.60) : vue Planning, bouton « Planning équipe », puis le « + » d'une case pour l'ajout.
+  // Planning de l'équipe (10.60.2) : vue Planning, onglet « Équipe », puis le « + » d'une case pour l'ajout.
   planning: openTeamPlanning,
   'planning-ajout': async page => {
     await openTeamPlanning(page);
@@ -357,8 +357,8 @@ async function openTeamPlanning(page) {
   await page.evaluate(async () => (await import('./app-context.js')).ctx.closeModal?.());
   await tap(page, 'button.nav-item[data-view="work"]');
   await wait(900);
-  await tap(page, '#view-work [data-team="planning"]');
-  await page.waitForSelector('#plan-body');
+  await tap(page, '#work-tabs [data-work-tab="team"]');
+  await page.waitForSelector('#work-team #plan-body .eq-cal');
   await wait(700);
 }
 

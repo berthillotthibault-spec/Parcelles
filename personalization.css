@@ -12,7 +12,7 @@
 .work-priority-notice{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 14px;margin-bottom:14px;border:1px solid color-mix(in srgb,var(--warning) 45%,var(--border-subtle));border-radius:14px;background:color-mix(in srgb,var(--warning) 9%,var(--surface))}
 .work-priority-notice>span{display:flex;align-items:center;gap:8px;font-size:13px}
 .work-priority-notice .text-button{white-space:nowrap}
-#work-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;max-width:620px}
+#work-tabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));width:100%;max-width:760px}
 #work-tabs button{font-size:13px}
 .work-tab-count{font-size:10px;background:var(--brand-soft);color:var(--brand);padding:2px 4px;border-radius:5px}
 .work-tab-count:empty{display:none}
@@ -98,4 +98,6 @@ body.gloves .bh-home-main{min-height:var(--a11y-hit)}
 .client-billing[open]>.form-grid{margin-top:8px}
 /* Retard (accueil, travaux, carte, tâches, facturation) */
 .is-late{color:var(--danger)}
+/* 10.60.2 : cinq onglets (« Équipe ») : sur téléphone chaque onglet prend la largeur de son libellé, sans points de suspension. */
+@media(max-width:600px){#work-tabs{grid-template-columns:repeat(5,auto)}#work-tabs button{padding:0 3px}}
 }
