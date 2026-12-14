@@ -3,7 +3,7 @@
 // lien actif, un envoi toutes les 20 s). Les identifiants des demandes envoyées depuis cet appareil sont gardés
 // ici (localStorage) : ils servent de clé de lecture pour suivre l'avancement et annuler.
 import {LINKS, REQUESTS, STATUSES, CANCELLABLE, WORK_KINDS, buildRequest, requestCommit, cancelCommit, newRequestId,
-  fromRestDoc, restBase, validToken, validRequestId, parseHash} from './client-requests.js';
+  fromRestDoc, restBase, validToken, validRequestId, parseHash, rpgRequestEntry} from './client-requests.js';
 import {html} from './safe-html.js';
 import {fetchRpgFeatures, rpgFeatureToParcel, setRpgLatestYear} from './rpg.js';
 import {ignWmtsUrl, IGN_ATTRIBUTION} from './basemaps.js';
@@ -122,7 +122,8 @@ async function submit(event) {
     parcelIds: [...f.querySelectorAll('input[name="parcelIds"]:checked')].map(x => x.value),
     place: f.elements.place.value, wishedDate: f.elements.wishedDate.value, urgent: f.elements.urgent.checked,
     note: f.elements.note.value, contact: f.elements.contact.value, lat: position?.lat, lng: position?.lng,
-    areaHa: rpg?.picked.size ? rpgArea() : undefined
+    areaHa: rpg?.picked.size ? rpgArea() : undefined,
+    rpgParcels: rpg?.picked.size ? [...rpg.picked.values()].map(p => rpgRequestEntry(p, rpg.year)) : []
   };
   const {ok, errors, doc} = buildRequest(values, link, {token, today: todayIso()});
   if (!ok) { $('errors').textContent = errors.join(' '); return; }

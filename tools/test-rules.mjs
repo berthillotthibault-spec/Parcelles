@@ -1115,6 +1115,12 @@ test('demandes clients : envoi sans compte par un lien actif, une fois toutes le
   await assertFails(askBatch(anon, 'ReqReqReqReqReqReqR6'), 'second envoi dans les 20 s');
   await env.withSecurityRulesDisabled(async ctx => { await updateDoc(doc(ctx.firestore(), 'clientLinks', LINK), {lastRequestAt: Timestamp.fromMillis(Date.now() - 60000)}); });
   await assertSucceeds(askBatch(anon, 'ReqReqReqReqReqReqR7'));
+  // 10.61.2 : parcelles PAC touchées sur la carte (champ facultatif, 1 à 10 entrées).
+  const pac = {rpgId: '12345', year: 2024, culture: 'Blé', code: 'BTH', group: '1', commune: 'Bourg', areaHa: 3.2, geometry: '{"type":"Polygon","coordinates":[]}'};
+  const unlock = () => env.withSecurityRulesDisabled(async ctx => { await updateDoc(doc(ctx.firestore(), 'clientLinks', LINK), {lastRequestAt: Timestamp.fromMillis(Date.now() - 60000)}); });
+  await unlock(); await assertFails(askBatch(anon, 'ReqReqReqReqReqReqP1', askData({rpgParcels: []})), 'liste PAC vide');
+  await unlock(); await assertFails(askBatch(anon, 'ReqReqReqReqReqReqP2', askData({rpgParcels: Array(11).fill(pac)})), 'plus de 10 parcelles PAC');
+  await unlock(); await assertSucceeds(askBatch(anon, 'ReqReqReqReqReqReqP3', askData({parcelIds: [], parcelNames: [], rpgParcels: [pac]})));
   await seedLink({active: false});
   await assertFails(askBatch(anon, 'ReqReqReqReqReqReqR8'), 'lien arrêté');
 });

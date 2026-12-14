@@ -397,7 +397,7 @@ service cloud.firestore {
         function requestLink(token) { return /databases/$(database)/documents/clientLinks/$(token); }
         function text(v, max) { return v is string && v.size() <= max; }
         function validRequest(d) {
-          return d.keys().hasOnly(['v','linkToken','clientId','clientName','work','parcelIds','parcelNames','place','lat','lng','areaHa','wishedDate','urgent','note','contact','status','createdAt','updatedAt'])
+          return d.keys().hasOnly(['v','linkToken','clientId','clientName','work','parcelIds','parcelNames','place','lat','lng','areaHa','wishedDate','urgent','note','contact','status','createdAt','updatedAt','rpgParcels'])
             && d.keys().hasAll(['v','linkToken','clientId','clientName','work','parcelIds','parcelNames','place','lat','lng','areaHa','wishedDate','urgent','note','contact','status','createdAt','updatedAt'])
             && d.v == 1 && d.linkToken is string
             && text(d.work, 80) && d.work.size() >= 2 && text(d.place, 200) && text(d.note, 1000) && text(d.contact, 120)
@@ -405,7 +405,8 @@ service cloud.firestore {
             && d.parcelIds is list && d.parcelIds.size() <= 50 && d.parcelNames is list && d.parcelNames.size() <= 50
             && (d.lat == null || (d.lat is number && d.lat >= -90 && d.lat <= 90))
             && (d.lng == null || (d.lng is number && d.lng >= -180 && d.lng <= 180))
-            && (d.areaHa == null || (d.areaHa is number && d.areaHa >= 0 && d.areaHa <= 100000));
+            && (d.areaHa == null || (d.areaHa is number && d.areaHa >= 0 && d.areaHa <= 100000))
+            && (!('rpgParcels' in d) || (d.rpgParcels is list && d.rpgParcels.size() >= 1 && d.rpgParcels.size() <= 10));
         }
         function handler() { return isMember(workspaceId) && memberRole(workspaceId) in ['owner','manager','editor']; }
         allow get: if true;

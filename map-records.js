@@ -38,7 +38,7 @@ function resolveOwnership(store,settings){
     }else if(newClientName){
       requireWrite(store,'clients','create');
       newClient=normalizeEntity('clients',{name:newClientName,source:'local'});clientId=newClient.id;
-    }else throw new Error('Sélectionnez un client ou renseignez le nom du nouveau client.');
+    }else if(!(settings.allowNoClient&&ownershipType==='service'))throw new Error('Sélectionnez un client ou renseignez le nom du nouveau client.');
   }
   return{ownershipType,clientId,newClient};
 }

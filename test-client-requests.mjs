@@ -159,3 +159,26 @@ test('Worker : annonce d’une demande aux abonnés de l’ETA, une seule fois, 
   await assert.rejects(pushNotify(env, {workspaceId: '../x', requestId: id}, {fetchImpl, now}), /Demande inconnue/);
   await assert.rejects(pushSubscribe(env, {idToken: 'pas-un-jeton', workspaceId: 'ws1', subscription: {}}, {fetchImpl}), /Session/);
 });
+
+test('parcelles PAC de la demande (10.61.2) : contour en texte, même identifiant RPG que la carte', async () => {
+  const {rpgRequestEntry, rpgRequestFeature, rpgRequestLabel} = await import('./client-requests.js');
+  const {rpgFeatureToParcel, rpgFeatureId} = await import('./rpg.js');
+  const raw = {type: 'Feature', id: 'f1', properties: {id_parcel: '12345', code_cultu: 'BTH', surf_parc: 3.21, lib_commune: 'Bourg'}, geometry: square(4.1234567, 46.7654321)};
+  const parcel = rpgFeatureToParcel(raw, {year: 2024});
+  const entry = rpgRequestEntry(parcel, 2024);
+  let r = buildRequest({work: 'Semis', place: 'Parcelle PAC 2024 : n° 12345', rpgParcels: [entry, entry, {rpgId: '', year: 2024}]}, link, {token: 't', today: '2026-12-08'});
+  assert.equal(r.ok, true);
+  assert.equal(r.doc.rpgParcels.length, 1, 'doublon et entrée sans identifiant écartés');
+  const stored = fromRestDoc({name: 'x/y', fields: Object.fromEntries(Object.entries(r.doc).map(([k, v]) => [k, toRest(v)]))}).rpgParcels[0];
+  assert.equal(typeof stored.geometry, 'string');
+  assert.equal(JSON.parse(stored.geometry).coordinates[0][0][0], 4.123457, 'coordonnées arrondies à 6 décimales');
+  const feature = rpgRequestFeature(stored);
+  assert.equal(rpgFeatureId(feature, {year: stored.year}), rpgFeatureId(raw, {year: 2024}));
+  assert.equal(rpgFeatureToParcel(feature, {year: 2024}).surfaceHa, 3.21);
+  assert.match(rpgRequestLabel(stored), /^n° 12345, .+, 3,21 ha$/);
+  assert.equal(rpgRequestFeature({...stored, geometry: '{'}), null);
+  r = buildRequest({work: 'Semis', place: 'ici'}, link, {token: 't', today: '2026-12-08'});
+  assert.equal('rpgParcels' in r.doc, false, 'champ absent sans parcelle PAC (règles : facultatif)');
+  const big = buildRequest({work: 'Semis', place: 'ici', rpgParcels: [{...entry, geometry: {type: 'Polygon', coordinates: [Array.from({length: 2000}, (_, i) => [4 + i / 1e4, 46.123456])]}}]}, link, {token: 't', today: '2026-12-08'});
+  assert.equal(big.doc.rpgParcels[0].geometry, '', 'contour trop lourd abandonné');
+});

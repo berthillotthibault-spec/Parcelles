@@ -28,7 +28,7 @@ export const WORK_KINDS = Object.freeze(['Labour', 'Déchaumage', 'Semis', 'Épa
 // Rôles qui créent, mettent à jour ou arrêtent un lien et traitent les demandes (mêmes valeurs que firestore.rules).
 export const LINK_ROLES = Object.freeze(['owner', 'manager', 'editor']);
 export const LIMITS = Object.freeze({work: 80, place: 200, note: 1000, contact: 120, etaNote: 500, name: 120,
-  parcels: 50, linkParcels: 300});
+  parcels: 50, linkParcels: 300, rpg: 10, rpgGeometry: 20000});
 export const THROTTLE_MS = 20000;
 
 export const canHandle = role => LINK_ROLES.includes(role);
@@ -81,6 +81,7 @@ export function buildRequest(values = {}, link = {}, {token = '', today = new Da
   const given = num(values.areaHa);
   const sum = chosen.reduce((s, p) => s + (Number(p.areaHa) || 0), 0);
   const areaHa = given !== null && given >= 0 && given <= 100000 ? round(given, 2) : (sum ? round(sum, 2) : null);
+  const rpgParcels = cleanRpgParcels(values.rpgParcels);
   const doc = {
     v: 1, linkToken: String(token), clientId: String(link.clientId || ''), clientName: clip(link.clientName, LIMITS.name),
     work, parcelIds: ids, parcelNames: chosen.map(p => clip(p.name, LIMITS.name)), place,
@@ -88,8 +89,44 @@ export function buildRequest(values = {}, link = {}, {token = '', today = new Da
     wishedDate, urgent: values.urgent === true || values.urgent === 'on',
     note: clip(values.note, LIMITS.note), contact: clip(values.contact, LIMITS.contact), status: 'nouvelle'
   };
+  if (rpgParcels.length) doc.rpgParcels = rpgParcels;
   return {ok: !errors.length, errors, doc};
 }
+
+// --- Parcelles PAC (RPG) touchées par le client sur la carte de demande.html (10.61.2) ---
+// Gardées dans la demande (champ facultatif rpgParcels, 10 au plus) avec leur contour, en texte JSON (Firestore refuse
+// les tableaux imbriqués) : l'ETA peut y enregistrer le travail sans les rattacher au client, ou les rattacher.
+const roundCoords = c => Array.isArray(c) ? c.map(roundCoords) : (Number.isFinite(c) ? round(c, 6) : c);
+const VALID_TYPES = new Set(['Polygon', 'MultiPolygon']);
+function cleanRpgParcels(list) {
+  const out = [], seen = new Set();
+  for (const p of [].concat(list || [])) {
+    if (!p || typeof p !== 'object') continue;
+    const rpgId = clip(p.rpgId, 60), year = Number(p.year);
+    if (!rpgId || !Number.isInteger(year) || year < 2015 || year > 2100 || seen.has(`${year}:${rpgId}`)) continue;
+    let geometry = typeof p.geometry === 'string' ? p.geometry : '';
+    if (!geometry && p.geometry && VALID_TYPES.has(p.geometry.type)) geometry = JSON.stringify({type: p.geometry.type, coordinates: roundCoords(p.geometry.coordinates)});
+    if (geometry.length > LIMITS.rpgGeometry) geometry = '';
+    const areaHa = num(p.areaHa);
+    seen.add(`${year}:${rpgId}`);
+    out.push({rpgId, year, culture: clip(p.culture, 60), code: clip(p.code, 10), group: clip(p.group, 10), commune: clip(p.commune, 80),
+      areaHa: areaHa !== null && areaHa >= 0 && areaHa <= 100000 ? round(areaHa, 2) : null, geometry});
+    if (out.length >= LIMITS.rpg) break;
+  }
+  return out;
+}
+// Parcelle convertie par rpgFeatureToParcel (page de demande) → entrée de la demande.
+export const rpgRequestEntry = (p, year) => ({rpgId: p.rpgId, year: p.rpgYear || year, culture: p.culture, code: p.rpgCodeCulture,
+  group: p.rpgCodeGroup, commune: p.commune, areaHa: p.surfaceHa, geometry: p.geometry});
+// Entrée de la demande → entité GeoJSON lue par addRpgParcel (même identifiant source que l'ajout depuis la carte), ou null.
+export function rpgRequestFeature(e) {
+  if (!e?.rpgId || !e.geometry) return null;
+  let geometry; try { geometry = JSON.parse(e.geometry); } catch { return null; }
+  if (!VALID_TYPES.has(geometry?.type) || !Array.isArray(geometry.coordinates)) return null;
+  return {type: 'Feature', properties: {id_parcel: String(e.rpgId), code_cultu: e.code || '', nom_cultu: e.culture || '', code_group: e.group || '',
+    lib_commune: e.commune || '', ...(Number.isFinite(e.areaHa) ? {surf_parc: e.areaHa} : {})}, geometry};
+}
+export const rpgRequestLabel = e => `n° ${e.rpgId}${e.culture ? `, ${e.culture}` : ''}${Number.isFinite(e.areaHa) ? `, ${String(e.areaHa).replace('.', ',')} ha` : ''}`;
 
 // --- API REST de Firestore (page publique, sans SDK) ---
 export function toRest(v) {

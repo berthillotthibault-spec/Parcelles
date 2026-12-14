@@ -113,3 +113,15 @@ test('accroches : accueil, liste vide, cache hors connexion', ()=>{
   const sw=fs.readFileSync(new URL('./sw.js',import.meta.url),'utf8');
   for(const file of ['./rpg-onboarding.js','./rpg-onboarding-ui.js'])assert.ok(sw.includes(`'${file}'`),file);
 });
+
+test('parcelle PAC d’une demande de client (10.61.2) : « Prestation » sans client permise sur demande, puis rattachée', async()=>{
+  const {addRpgParcel}=await import('./map-records.js');
+  const store=await newStore();
+  await assert.rejects(addRpgParcel(store,feature(7),{year:2024,ownershipType:'service'}),/client/);
+  const {parcel,created}=await addRpgParcel(store,feature(7),{year:2024,ownershipType:'service',allowNoClient:true});
+  assert.equal(created,true);assert.equal(parcel.clientId,null);assert.equal(parcel.ownershipType,'service');
+  const again=await addRpgParcel(store,feature(7),{year:2024,ownershipType:'service',newClientName:'GAEC',allowNoClient:true});
+  assert.equal(again.created,false,'déjà présente : pas de doublon');assert.equal(again.parcel.id,parcel.id);
+  const c=await addRpgParcel(store,feature(8),{year:2024,ownershipType:'service',newClientName:'GAEC du Pré'});
+  assert.equal(store.get('clients',c.parcel.clientId).name,'GAEC du Pré');
+});

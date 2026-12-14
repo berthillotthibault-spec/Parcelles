@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.61.2 · parcelles PAC des demandes de clients — 2026-12-14
+
+- Quand le client touche ses parcelles sur la carte PAC de sa page de demande, la demande garde ces parcelles (identifiant, culture, surface, contour ; 10 au plus) dans un champ facultatif `rpgParcels`, le contour en texte JSON arrondi au micromètre de degré (20 000 caractères au plus par parcelle).
+- Côté ETA, la demande liste les parcelles PAC. « Planifier » enregistre le travail directement sur elles : elles sont ajoutées à l’exploitation en « Prestation », sans client (une parcelle déjà présente n’est pas recréée). « Rattacher à {client} » les rattache au client de la demande ; si sa fiche a disparu, un client du même nom est repris ou créé avec le nom de la demande. Le lien de demande du client est mis à jour.
+- `firestore.rules` à redéployer avant de publier la page de demande : sans cela, une demande avec parcelles PAC est refusée. Les anciennes pages (sans le champ) restent acceptées.
+
 ## 10.61.1 · couleurs des cultures bien distinctes — 2026-12-11
 
 - Nouvelle palette des cultures : blé doré, orge brune, maïs rouge orangé, colza jaune vif, tournesol framboise, prairie permanente vert foncé, prairie temporaire vert clair, luzerne turquoise, soja violet, pois bleu… (avant : cinq jaunes orangés et deux verts voisins). L’écart minimal entre cultures courantes est contrôlé par `test-crop-colors.mjs`, en aplat et posé sur la photo aérienne.

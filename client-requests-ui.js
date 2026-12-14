@@ -7,7 +7,8 @@
 // Le jeton du lien est gardé sur la fiche client (requestLink), donc synchronisé entre les appareils de l'ETA.
 import {ctx} from './app-context.js';
 import {LINKS, REQUESTS, ETA_STATUSES, FILTERS, TO_HANDLE, canHandle, newToken, linkUrl, linkDoc, filterRequests,
-  workPrefill, reconcile, etaUpdate, linkMessage, tokenFromText, providerUrl, addProvider, linkParcels, restBase, fromRestDoc, validToken} from './client-requests.js';
+  workPrefill, reconcile, etaUpdate, linkMessage, tokenFromText, providerUrl, addProvider, linkParcels, restBase, fromRestDoc, validToken, rpgRequestFeature, rpgRequestLabel} from './client-requests.js';
+import {rpgFeatureId} from './rpg.js';
 import {localDate, formatNumber} from './utils.js';
 import {html} from './safe-html.js';
 import {isPending} from './home-priorities.js';
@@ -145,7 +146,8 @@ async function markSeen() {
   for (const r of fresh) await setStatus(r.id, {status: 'vue'}).catch(() => {});
 }
 function where(r) {
-  const parts = [r.parcelNames?.length ? r.parcelNames.join(', ') : '', r.place].filter(Boolean);
+  const pac = !r.parcelNames?.length && r.rpgParcels?.length;
+  const parts = [r.parcelNames?.length ? r.parcelNames.join(', ') : '', pac ? String(r.place || '').split('\n').filter(l => !/^Parcelles? PAC /.test(l)).join(' ') : r.place].filter(Boolean);
   return parts.join(' · ') || 'Lieu non précisé';
 }
 function rowHtml(r) {
@@ -160,8 +162,14 @@ function rowHtml(r) {
     phone.replace(/\D/g, '').length >= 6 && html`<a class="small-button" href="tel:${phone}">Appeler</a>`,
     gps && html`<a class="small-button" href="${gps}" target="_blank" rel="noopener">Position</a>`
   ].filter(Boolean);
+  const pac = !r.parcelIds?.length ? rpgState(r) : [];
+  const pacOwner = pac.length && canHandle(role()) && r.status !== 'refusee' && r.status !== 'annulee'
+    && pac.some(x => x.feature && x.parcel?.clientId !== clientFor(r).id);
+  if (pacOwner) actions.push(html`<button class="small-button" data-cr="attach" data-id="${r.id}">Rattacher à ${r.clientName}</button>`);
   return html`<article class="list-row cr-row${r.urgent ? ' is-urgent' : ''}" data-id="${r.id}">
     <div class="cr-main"><strong>${r.work} · ${r.clientName}${r.urgent ? html` <span class="cr-badge is-urgent">Urgent</span>` : ''}</strong>
+      ${pac.length ? html`<small class="cr-pac">${pac.length > 1 ? 'Parcelles PAC' : 'Parcelle PAC'} : ${pac.map(x => rpgRequestLabel(x.e) + (x.parcel ? ` (${x.parcel.nom}${x.parcel.clientId ? '' : ', sans client'})` : ''))
+        .join(' ; ')}</small>` : ''}
       <small>${where(r)}${r.areaHa ? ` · ${formatNumber(r.areaHa)} ha` : ''} · ${when}</small>
       ${r.note ? html`<small class="cr-note">« ${r.note} »</small>` : ''}
       <small><span class="cr-badge is-${r.status}">${status}</span> · reçue ${ago(r.createdAt)}${r.contact ? ` · ${r.contact}` : ''}</small>
@@ -211,12 +219,65 @@ async function onInboxClick(event) {
     return;
   }
   if (what === 'plan') plan(r);
+  if (what === 'attach') {
+    b.disabled = true;
+    try {
+      const {attached} = await ensureRpgParcels(r, {attach: true});
+      ctx.toast(attached ? `${plural(attached, 'parcelle rattachée', 'parcelles rattachées')} à ${r.clientName}.` : `Les parcelles sont déjà à ${r.clientName}.`, 'success');
+    } catch (error) { ctx.toast(error?.message || 'Rattachement impossible.', 'error'); }
+    renderInbox(box);
+  }
+}
+// --- Parcelles PAC choisies par le client sur sa carte (10.61.2) ---
+// Chaque entrée de la demande, sa parcelle déjà dans l'appli (même identifiant RPG que l'ajout depuis la carte) ou null.
+function rpgState(r) {
+  const parcels = ctx.active('parcelles');
+  return (r.rpgParcels || []).map(e => {
+    const feature = rpgRequestFeature(e);
+    let sourceId = ''; try { sourceId = feature ? rpgFeatureId(feature, {year: e.year}) : ''; } catch { sourceId = ''; }
+    return {e, feature, parcel: sourceId ? parcels.find(p => p.sourceId === sourceId) || null : null};
+  });
+}
+const sameName = (a, b) => String(a || '').trim().toLocaleLowerCase('fr') === String(b || '').trim().toLocaleLowerCase('fr');
+// Client de la demande : sa fiche, sinon un client du même nom, sinon {name} à créer (nom donné dans la demande).
+function clientFor(r) {
+  const own = ctx.store.get('clients', r.clientId);
+  if (own && !own.deletedAt) return own;
+  return ctx.active('clients').find(c => sameName(c.name, r.clientName)) || {id: '', name: r.clientName || 'Client'};
+}
+// Crée les parcelles PAC absentes (« Prestation », sans client, sauf attach) ; attach : les rattache au client de la demande.
+async function ensureRpgParcels(r, {attach = false} = {}) {
+  const {addRpgParcel} = await import('./map-records.js');
+  let client = attach ? clientFor(r) : null;
+  if (client && !client.id) client = await ctx.store.upsert('clients', {name: client.name, source: 'local'}, {label: `Client créé : ${client.name}`});
+  const ids = []; let created = 0, attached = 0;
+  for (const {e, feature, parcel} of rpgState(r)) {
+    if (!feature) continue;
+    let p = parcel;
+    if (!p) {
+      const result = await addRpgParcel(ctx.store, feature, {year: e.year, nom: `RPG ${e.rpgId} · ${r.clientName}`, ownershipType: 'service',
+        clientId: client?.id || '', allowNoClient: true});
+      p = result.parcel; if (result.created) { created++; if (client) attached++; }
+    } else if (client && p.clientId !== client.id) {
+      p = await ctx.store.upsert('parcelles', {id: p.id, clientId: client.id, ownershipType: p.ownershipType === 'own' ? 'service' : p.ownershipType},
+        {label: `Parcelle rattachée à ${client.name} : ${p.nom}`});
+      attached++;
+    }
+    ids.push(p.id);
+  }
+  if (!ids.length) throw new Error('Le contour des parcelles PAC n’a pas été transmis : précisez la parcelle à la main.');
+  if (client?.requestLink?.token && client.requestLink.active !== false && attached) updateLinkParcels(ctx.store.get('clients', client.id)).catch(() => {});
+  return {ids, created, attached};
 }
 // Planifier : formulaire de travail prérempli (« À faire » à la date souhaitée) ; à l'enregistrement, la demande passe
 // « Planifiée » avec la date et le travail, que le client voit.
-function plan(r) {
+async function plan(r) {
+  let rpgIds = [];
+  if (!r.parcelIds?.length && r.rpgParcels?.length) {
+    try { rpgIds = (await ensureRpgParcels(r)).ids; } catch (error) { ctx.toast(error?.message || 'Parcelles PAC indisponibles.', 'error'); }
+  }
   const data = ctx.state(), today = ctx.todayIso();
-  const parcels = (r.parcelIds || []).map(id => ctx.parcelById(id, data)).filter(Boolean);
+  const parcels = (rpgIds.length ? rpgIds : r.parcelIds || []).map(id => ctx.parcelById(id, data)).filter(Boolean);
   const own = ctx.active('parcelles', data).filter(p => p.clientId === r.clientId);
   const prefill = workPrefill(r, {today});
   const done = async work => {

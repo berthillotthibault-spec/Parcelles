@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.61.2",
+      "date": "2026-12-14",
+      "title": "Les parcelles PAC des demandes de vos clients",
+      "items": [
+        "Quand un client touche ses parcelles sur la carte PAC de sa demande, vous les retrouvez dans la demande.",
+        "« Planifier » enregistre le travail sur ces parcelles sans avoir à les rattacher au client.",
+        "« Rattacher à… » les relie au client, avec le nom donné dans la demande."
+      ]
+    },
+    {
       "version": "10.61.1",
       "date": "2026-12-11",
       "title": "Des couleurs de cultures bien distinctes",
