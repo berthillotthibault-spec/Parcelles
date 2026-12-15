@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.61.3 · demandes des clients sur téléphone — 2026-12-15
+
+- Écran « Demandes des clients » : les boutons d’une demande (Voir le travail, Appeler, Position, Rattacher à…) passent à la ligne au lieu de sortir de l’écran ; « Rattacher à… » était caché. La règle générale `.stack-list>.list-row>div:last-child:has(>.small-button){flex:none}` de `design-v3.css` l’emportait sur `client-requests.css` (?v=2).
+- Une demande faite sur une parcelle PAC n’affiche plus « Lieu non précisé ».
+- Page de demande du client : sur iPhone, le champ « Date souhaitée » dépassait du cadre (contrôle natif de Safari). Même correctif que dans l’appli. Vérifié avec la sonde CVDS à 390 px, en clair et en sombre.
+
 ## 10.61.2 · parcelles PAC des demandes de clients — 2026-12-14
 
 - Quand le client touche ses parcelles sur la carte PAC de sa page de demande, la demande garde ces parcelles (identifiant, culture, surface, contour ; 10 au plus) dans un champ facultatif `rpgParcels`, le contour en texte JSON arrondi au micromètre de degré (20 000 caractères au plus par parcelle).

@@ -148,7 +148,7 @@ async function markSeen() {
 function where(r) {
   const pac = !r.parcelNames?.length && r.rpgParcels?.length;
   const parts = [r.parcelNames?.length ? r.parcelNames.join(', ') : '', pac ? String(r.place || '').split('\n').filter(l => !/^Parcelles? PAC /.test(l)).join(' ') : r.place].filter(Boolean);
-  return parts.join(' · ') || 'Lieu non précisé';
+  return parts.join(' · ') || (pac ? '' : 'Lieu non précisé');
 }
 function rowHtml(r) {
   const handle = canHandle(role()) && TO_HANDLE.includes(r.status);
@@ -170,7 +170,7 @@ function rowHtml(r) {
     <div class="cr-main"><strong>${r.work} · ${r.clientName}${r.urgent ? html` <span class="cr-badge is-urgent">Urgent</span>` : ''}</strong>
       ${pac.length ? html`<small class="cr-pac">${pac.length > 1 ? 'Parcelles PAC' : 'Parcelle PAC'} : ${pac.map(x => rpgRequestLabel(x.e) + (x.parcel ? ` (${x.parcel.nom}${x.parcel.clientId ? '' : ', sans client'})` : ''))
         .join(' ; ')}</small>` : ''}
-      <small>${where(r)}${r.areaHa ? ` · ${formatNumber(r.areaHa)} ha` : ''} · ${when}</small>
+      <small>${[where(r), r.areaHa ? `${formatNumber(r.areaHa)} ha` : '', when].filter(Boolean).join(' · ')}</small>
       ${r.note ? html`<small class="cr-note">« ${r.note} »</small>` : ''}
       <small><span class="cr-badge is-${r.status}">${status}</span> · reçue ${ago(r.createdAt)}${r.contact ? ` · ${r.contact}` : ''}</small>
       ${r.etaNote ? html`<small>Votre mot : ${r.etaNote}</small>` : ''}
@@ -366,7 +366,7 @@ function renderClientSection(box, clientId) {
         ${client.email ? html`<button type="button" class="small-button" data-crs="mail">Par e-mail</button>` : ''}
         ${navigator.share ? html`<button type="button" class="small-button" data-crs="share">Partager</button>` : ''}
         ${handle ? html`<button type="button" class="small-button" data-crs="refresh">Mettre à jour ses parcelles</button><button type="button" class="small-button danger" data-crs="stop">Arrêter le lien</button>` : ''}</div>
-      ${mine.length ? html`<div class="stack-list">${mine.map(r => html`<button type="button" class="list-row is-button" data-crs="inbox"><div><strong>${r.work}</strong><small>${where(r)} · ${ETA_STATUSES[r.status] || r.status} · ${ago(r.createdAt)}</small></div><b>›</b></button>`)}</div>`
+      ${mine.length ? html`<div class="stack-list">${mine.map(r => html`<button type="button" class="list-row is-button" data-crs="inbox"><div><strong>${r.work}</strong><small>${where(r) || 'Parcelle PAC'} · ${ETA_STATUSES[r.status] || r.status} · ${ago(r.createdAt)}</small></div><b>›</b></button>`)}</div>`
     : html`<p class="form-note">Aucune demande reçue pour l’instant.</p>`}`;
   }
   box.hidden = false;

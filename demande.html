@@ -42,6 +42,8 @@
     .parcels input{width:20px;height:20px;accent-color:var(--accent);flex:none}
     .parcels small{color:var(--muted);display:block}
     input[type=text],input[type=tel],input[type=date],input[type=search],textarea{width:100%;min-height:44px;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit}
+    /* iOS Safari : le champ date natif garde sa largeur propre et déborde (même correctif que design-v3.css). */
+    input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:start}input[type=date]::-webkit-date-and-time-value{text-align:start;margin:0;min-height:1.2em}
     textarea{min-height:88px;resize:vertical}
     .check{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:600}
     .check input{width:22px;height:22px;accent-color:var(--accent)}

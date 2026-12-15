@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.61.3",
+      "date": "2026-12-15",
+      "title": "Demandes des clients plus lisibles sur téléphone",
+      "items": [
+        "Les boutons d’une demande passent à la ligne : « Rattacher à… » n’est plus caché.",
+        "Une demande faite sur une parcelle PAC n’affiche plus « Lieu non précisé ».",
+        "Sur iPhone, la date souhaitée ne dépasse plus du formulaire de demande."
+      ]
+    },
+    {
       "version": "10.61.2",
       "date": "2026-12-14",
       "title": "Les parcelles PAC des demandes de vos clients",

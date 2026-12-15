@@ -12,7 +12,7 @@ export const LAZY_SHEETS = Object.freeze({
   'markets.css': '2',
   'pricing.css': '1',
   'help-center.css': '1',
-  'client-requests.css': '1',
+  'client-requests.css': '2',
   'mcp-bridge.css': '1',
   'team-plan.css': '3',
   'bale-stacks.css': '1',

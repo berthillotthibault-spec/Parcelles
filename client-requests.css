@@ -11,7 +11,8 @@
 .cr-main{display:grid;gap:4px;flex:1 1 260px;min-width:0}
 .cr-note{font-style:italic}
 .cr-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.cr-row>.cr-actions{flex:1 1 100%;min-width:0}
+/* Plus précis (0,5,1) que .stack-list>.list-row>div:last-child:has(>.small-button){flex:none} (design-v3.css, 0,4,1) : les boutons passent à la ligne. */
+.stack-list>.list-row.cr-row>div.cr-actions:last-child,.cr-row>.cr-actions{flex:1 1 100%;min-width:0;justify-content:flex-start}
 .cr-actions a.small-button{display:inline-flex;align-items:center;text-decoration:none}
 .cr-link{display:grid;gap:6px;font-weight:600}
 .cr-link input{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--border-subtle,var(--line));border-radius:12px;background:transparent;color:inherit;font:inherit;font-weight:400}
