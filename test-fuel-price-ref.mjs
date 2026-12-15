@@ -41,9 +41,13 @@ test('URL avec et sans département', () => {
 });
 
 test('fuelSuggestion', () => {
+  const quote = {price: 2.2289, maj: '2026-11-11T14:16:32+00:00', kind: 'gazole-routier'};
   assert.equal(
-    fuelSuggestion({price: 2.2289, maj: '2026-11-11T14:16:32+00:00', kind: 'gazole-routier'}),
+    fuelSuggestion(quote, {now: Date.parse('2026-11-12T12:00:00Z')}),
     'Gazole routier du moment : 2,23 €/L TTC au 11/11 (le GNR est moins cher)');
+  assert.equal(
+    fuelSuggestion(quote, {now: Date.parse('2027-06-01T12:00:00Z')}),
+    'Gazole routier du moment : 2,23 €/L TTC au 11/11/2026 (le GNR est moins cher)');
   assert.equal(
     fuelSuggestion({price: 2.1, dept: '21', maj: null, kind: 'gazole-routier'}),
     'Gazole routier du moment (dép. 21) : 2,10 €/L TTC (le GNR est moins cher)');
