@@ -16,7 +16,13 @@ export const LAZY_SHEETS = Object.freeze({
   'mcp-bridge.css': '1',
   'team-plan.css': '3',
   'bale-stacks.css': '1',
-  'herd-lot.css': '1'
+  'herd-lot.css': '1',
+  'phyto-register.css': '1',
+  'field-access.css': '1',
+  'machine-sheets.css': '1',
+  'duer.css': '1',
+  'live-site.css': '1',
+  'bsv.css': '1'
 });
 export const LOAD_TIMEOUT = 2500;
 // Feuille chargée au démarrage avant laquelle les feuilles différées s'insèrent (la dernière d'index.html).

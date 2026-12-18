@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Parcelles · Terrain</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="terrain.css">
+  <script src="config.js"></script>
+</head>
+<body>
+  <header class="tp-top">
+    <span class="tp-brand">Parcelles</span>
+    <span class="tp-net" id="tp-net" aria-live="polite"></span>
+  </header>
+  <main id="tp-main" class="tp-main" tabindex="-1">
+    <section class="tp-card"><p class="tp-note" role="status">Chargement…</p></section>
+  </main>
+  <noscript><p class="tp-card">Cette page a besoin de JavaScript.</p></noscript>
+  <script type="module" src="terrain.js"></script>
+</body>
+</html>

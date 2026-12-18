@@ -275,7 +275,9 @@ export function createWorkFormUI(ctx) {
     const metrics = () => ({areaHa: entity.surfaceWorked, dose: toNullableNumber(entity.dose), duration: entity.duration});
     if (v.status !== 'Terminé' && !entity.plannedMetrics) entity.plannedMetrics = metrics();
     if (v.status === 'Terminé') entity.actualMetrics = metrics();
-    const saved = await ctx.store.upsert('interventions', entity, {label: `Travail ${item.id ? 'modifié' : 'enregistré'} : ${v.type}`});
+    // Motif d'une correction de traitement enregistré (saisi dans phyto-ui guardWork) : gardé au registre.
+    const revisionReason = entity.revisionReason || ''; delete entity.revisionReason;
+    const saved = await ctx.store.upsert('interventions', entity, {label: `Travail ${item.id ? 'modifié' : 'enregistré'} : ${v.type}`, reason: revisionReason});
     draft.clear();
     try { onSaved?.(saved); } catch { /* le rappel ne bloque pas l'enregistrement */ }
     if (v.status === 'Terminé' && (!source.id || duplicate || source.status !== 'Terminé')) ctx.habitsUI?.afterFinish(saved);

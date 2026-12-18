@@ -1,0 +1,47 @@
+/* 10.62 : page terrain.html (accès sans compte, fiches machine). Page autonome : jetons de tokens.css, aucune couleur en dur.
+   Classes tp- uniquement. Mobile d’abord (360 px), cibles de 44 px, focus visible, clair et sombre (classe theme-dark). */
+html{-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;background:var(--color-bg);color:var(--color-text);font-family:var(--font-sans,system-ui,sans-serif);font-size:17px;line-height:1.45}
+.tp-top{position:sticky;top:0;z-index:1;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2,8px);
+  padding:var(--space-3,12px) var(--space-4,16px);background:var(--color-surface);border-bottom:1px solid var(--border-subtle)}
+.tp-brand{font-weight:700;font-family:var(--font-display,inherit)}
+.tp-net{font-size:.9rem;color:var(--color-warning,var(--muted-text))}
+.tp-net:empty{display:none}
+.tp-main{max-width:560px;margin:0 auto;padding:var(--space-3,12px) var(--space-3,12px) var(--space-6,32px);display:grid;gap:var(--space-3,12px)}
+.tp-main:focus{outline:none}
+.tp-card,.tp-sheet-page,.tp-sheet{display:grid;gap:var(--space-2,8px);padding:var(--space-4,16px);background:var(--color-surface);
+  border:1px solid var(--border-subtle);border-radius:var(--radius-lg,12px)}
+.tp-card h1,.tp-head h1,.tp-sheet-page h1{margin:0;font-size:1.4rem;line-height:1.2}
+.tp-sheet h2,.tp-sheet-part h2{margin:0;font-size:1.1rem}
+.tp-sheet-part h3{margin:0;font-size:1rem}
+.tp-head{display:grid;gap:var(--space-1,4px)}
+.tp-note{margin:0;color:var(--muted-text)}
+.tp-banner{margin:0;padding:var(--space-2,8px) var(--space-3,12px);border-radius:var(--radius-md,8px);background:var(--color-primary-soft);color:var(--color-text)}
+.tp-status{margin:0;font-weight:600;color:var(--color-text)}
+.tp-error{margin:0;color:var(--color-danger);font-weight:600}
+.tp-error[hidden]{display:none}
+.tp-tabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:var(--space-2,8px)}
+.tp-tab{min-height:44px;padding:var(--space-2,8px);border:1px solid var(--border-strong,var(--border-subtle));border-radius:var(--radius-md,8px);
+  background:var(--color-surface);color:var(--color-text);font:inherit;font-weight:600;cursor:pointer}
+.tp-tab[aria-selected="true"]{background:var(--color-primary);color:var(--on-accent,#fff);border-color:var(--color-primary)}
+.tp-panel{display:grid;gap:var(--space-3,12px)}
+.tp-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2,8px)}
+.tp-item{display:grid;gap:var(--space-2,8px);padding:var(--space-3,12px);background:var(--color-surface);border:1px solid var(--border-subtle);border-radius:var(--radius-md,8px)}
+.tp-item small{display:block;color:var(--muted-text)}
+.tp-item p{margin:0}
+.tp-actions{display:flex;flex-wrap:wrap;gap:var(--space-2,8px)}
+.tp-btn{min-height:44px;min-width:44px;padding:var(--space-2,8px) var(--space-4,16px);border:1px solid var(--color-primary);border-radius:var(--radius-md,8px);
+  background:var(--color-primary);color:var(--on-accent,#fff);font:inherit;font-weight:600;text-decoration:none;text-align:center;cursor:pointer}
+.tp-btn:disabled{opacity:.6;cursor:default}
+.tp-ghost{background:transparent;color:var(--color-text);border-color:var(--border-strong,var(--border-subtle))}
+.tp-field{display:grid;gap:var(--space-1,4px);font-weight:600}
+.tp-field input,.tp-field textarea{min-height:44px;padding:var(--space-2,8px);border:1px solid var(--border-strong,var(--border-subtle));border-radius:var(--radius-md,8px);
+  background:var(--color-bg);color:var(--color-text);font:inherit;font-size:17px}
+.tp-form{display:grid;gap:var(--space-2,8px)}
+.tp-inline{padding:var(--space-2,8px);border-top:1px dashed var(--border-subtle)}
+.tp-foot{display:flex;justify-content:center;padding-top:var(--space-2,8px)}
+.tp-sheet-part{display:grid;gap:var(--space-1,4px);padding-top:var(--space-3,12px);border-top:1px solid var(--border-subtle)}
+.tp-body p{margin:0 0 var(--space-2,8px)}
+a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{outline:var(--focus-ring,2px solid currentColor);outline-offset:2px}
+@media (prefers-reduced-motion:no-preference){.tp-tab,.tp-btn{transition:background-color 120ms ease}}
+[hidden]{display:none!important}

@@ -229,6 +229,36 @@ export const HELP = {
     'Face ID ou l’empreinte peuvent remplacer le code ; le code reste toujours possible.',
     'C’est une protection de l’écran, pas un chiffrement : pour un fichier protégé, faites une sauvegarde chiffrée.'
   ], link: {label: 'Mes données', action: 'open-data-center'}, tip: 'Astuce : notez votre code en lieu sûr.'},
+  'legal-register': {match: /^Registre officiel/i, title: 'Registre officiel 2027', points: [
+    'Il reprend vos traitements terminés avec les champs demandés par le ministère.',
+    'Ce qui manque (SIRET, îlot, commune, bio) se complète sur place.',
+    'Le fichier pour logiciel répond à la règle ; le PDF sert à relire ou à envoyer au client.'
+  ], link: {label: 'Registre phyto', action: 'open-phyto-register'}, tip: 'Astuce : les traitements de 2027 doivent être en version électronique avant le 31 janvier 2028.'},
+  'field-access': {match: /^(Accès sans compte|Retours du terrain)/i, title: 'Accès sans compte', points: [
+    'Envoyez le lien par message, et dites le code à 6 chiffres de vive voix.',
+    'La personne voit son travail, ses fiches et le chantier, jamais le reste de la ferme.',
+    'L’accès s’arrête à l’heure choisie, ou tout de suite avec « Arrêter ».'
+  ], tip: 'Astuce : un nouveau code remplace l’ancien en un geste.'},
+  'machine-sheets': {match: /^Fiches et consignes/i, title: 'Fiches et consignes', points: [
+    'Une fiche par réglage, consigne de sécurité ou protocole, rangée par machine.',
+    'Publiée, elle s’ouvre en scannant le QR de la machine, sans compte.',
+    '« J’ai lu » montre qui a lu la dernière version.'
+  ], tip: 'Astuce : toute personne qui a le QR peut lire la fiche ; n’y mettez ni code ni numéro de téléphone.'},
+  duer: {match: /^Document unique/i, title: 'Document unique', points: [
+    'Cochez vos activités, puis notez chaque risque : fréquence, gravité, mesures en place et prévues.',
+    '« Enregistrer une version » fige le document avec sa date.',
+    'Gardez le PDF de chaque version hors de l’application : elles se conservent 40 ans.'
+  ], tip: 'Astuce : refaites le point après un accident, un nouvel engin ou un nouveau bâtiment.'},
+  'live-site': {match: /^Chantiers? en direct/i, title: 'Chantier en direct', points: [
+    'Chacun prend un poste : machine, benne, silo ou observateur.',
+    'La position n’est partagée qu’avec votre accord, et s’arrête en un geste.',
+    'Les pesées s’additionnent par parcelle ; à la clôture, la récolte est déclarée et le bilan sort en PDF.'
+  ], tip: 'Astuce : gardez l’écran allumé, un téléphone verrouillé n’envoie plus sa position.'},
+  bsv: {match: /^Bulletin de santé du végétal/i, title: 'Bulletin de santé du végétal', points: [
+    'Les bulletins officiels de votre région, triés pour vos cultures.',
+    'Touchez un bulletin pour ouvrir le PDF sur le site de l’État.',
+    '« Me prévenir » signale un nouveau bulletin à l’ouverture de Parcelles.'
+  ], tip: 'Astuce : le bulletin donne la pression régionale ; allez voir votre parcelle avant de décider.'},
   stock: {match: /^(Stocks|Mouvement de stock)/i, title: 'Stocks', points: [
     'Suivez semences, engrais et produits : entrées, sorties et valeur.',
     'Un seuil d’alerte prévient avant la rupture.',

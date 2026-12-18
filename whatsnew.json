@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "10.62.0",
+      "date": "2026-12-18",
+      "title": "Registre 2027, équipe sans compte et chantier en direct",
+      "items": [
+        "Registre phyto officiel : champs du ministère, fichiers CSV, XML et JSON, corrections avec motif, envoi au client d’une ETA.",
+        "Un code à 6 chiffres donne à un saisonnier son travail, ses fiches et le chantier, sans compte.",
+        "Chantier en direct : postes, carte commune, appel de benne, à l’aide, pesées et bilan PDF.",
+        "Fiches par QR sur les machines, document unique et bulletins de santé du végétal de votre région."
+      ]
+    },
+    {
       "version": "10.61.3",
       "date": "2026-12-15",
       "title": "Demandes des clients plus lisibles sur téléphone",

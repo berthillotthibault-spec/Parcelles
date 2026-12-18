@@ -51,6 +51,8 @@ function openNotificationEntity(entity, id) {
   else if(entity==='interventions')ctx.openWorkForm(ctx.store.get('interventions',id));
   else if(entity==='materiels')ctx.openEquipmentDetail(id);
   else if(entity==='regulated')ctx.lazy.run('regulatedOps',()=>ctx.regulatedOps().open());
+  else if(entity==='duer')ctx.lazy.run('duer',()=>ctx.lazy.get('duer').openDuer());
+  else if(entity==='bsv')ctx.lazy.run('bsv',()=>ctx.lazy.get('bsv').openBsv());
   else if(entity==='stockItems')ctx.openStock();
   else if(entity==='grazingSessions')ctx.openGrazingForm(ctx.store.get('grazingSessions',id));
   else if(entity==='observations')ctx.openObservations();

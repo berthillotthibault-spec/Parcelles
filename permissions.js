@@ -66,6 +66,16 @@ const herdOperatorOk=operation=>['animals','animalEvents'].includes(operation.en
 // L'opérateur terrain enregistre les mises au pré et les sorties, sans suppression. Même règle que firestore.rules (herdOperatorDoc).
 const grazingOperatorOk=operation=>operation.entity==='grazingSessions'&&operation.action!=='delete'&&!(operation.record||operation.payload)?.deletedAt&&!operation.previous?.deletedAt;
 const ACCOUNTANT_ENTITIES=new Set(['clients','documents','stockItems','stockMovements','products','maintenanceRecords']);
+// 10.62 : fiches d'exploitation de gestion (fiches machine, fiche générale, DUER et ses versions) : propriétaire,
+// responsable, collaborateur seulement (lecture pour tous). Même liste que firestore.rules (managementKind).
+export const MANAGEMENT_KINDS=new Set(['machineSheet','sheetPage','duer','duerVersion']);
+// Accusé de lecture d'une fiche (readAck) : la gestion écrit tout (import d'un accusé terrain) ; l'opérateur ou la
+// comptabilité n'écrivent que le leur (authorUid = eux, avant comme après). Même règle que firestore.rules (readAckKind).
+export const READ_ACK_KIND='readAck';
+const readAckOk=(role,operation)=>kindOf(operation)!==READ_ACK_KIND||MANAGEMENT_ROLES.has(normalizeRole(role))
+  ||!!operation.uid&&(operation.record||operation.payload)?.authorUid===operation.uid&&(!operation.previous||operation.previous.authorUid===operation.uid);
+// Une version du DUER est créée une fois : jamais modifiée ni mise à la corbeille (même règle que firestore.rules).
+const duerVersionOk=operation=>kindOf(operation)!=='duerVersion'||!operation.previous&&!['delete','purge','restore'].includes(operation.action);
 
 // n° 129 : fil de commentaires par parcelle (« Préco : fongicide T2 la semaine prochaine »). Tout rôle qui écrit
 // commente ; hors gestion, on n'écrit que ses propres commentaires (authorUid), jamais ceux d'autrui. La gestion
@@ -134,10 +144,11 @@ export function canMutate(role,operation={}){
   // n° 129 : commentaires de parcelle. Hors gestion, l'auteur met aussi le sien à la corbeille (sans le droit « delete »).
   if(operation.entity===COMMENT_ENTITY&&!MANAGEMENT_ROLES.has(normalized))return ['write','delete'].includes(capability)&&roleCan(normalized,'write')&&commentOk(normalized,operation);
   if(!roleCan(normalized,capability))return false;
+  if(!duerVersionOk(operation))return false;
   if(['owner','manager','editor'].includes(normalized))return true;
-  if(normalized==='operator')return meterOnlyOperation(operation)||herdOperatorOk(operation)||grazingOperatorOk(operation)||OPERATOR_ENTITIES.has(operation.entity)&&!(operation.entity==='integrationImports'&&(financeRecord(operation)||DIRECTORY_KINDS.has(kindOf(operation))||!messageOk(normalized,operation)));
+  if(normalized==='operator')return meterOnlyOperation(operation)||herdOperatorOk(operation)||grazingOperatorOk(operation)||OPERATOR_ENTITIES.has(operation.entity)&&!(operation.entity==='integrationImports'&&(financeRecord(operation)||DIRECTORY_KINDS.has(kindOf(operation))||MANAGEMENT_KINDS.has(kindOf(operation))||!messageOk(normalized,operation)||!readAckOk(normalized,operation)));
   // Réglages de facturation (exploitation.invoicing, propres à l’appareil, jamais synchronisés) : la comptabilité les tient.
-  if(normalized==='accountant')return ACCOUNTANT_ENTITIES.has(operation.entity)||operation.entity==='exploitation'&&financeRecord(operation)||operation.entity==='integrationImports'&&(financeRecord(operation)||MESSAGE_LOG_KINDS.has(kindOf(operation))&&messageOk(normalized,operation));
+  if(normalized==='accountant')return ACCOUNTANT_ENTITIES.has(operation.entity)||operation.entity==='exploitation'&&financeRecord(operation)||operation.entity==='integrationImports'&&(financeRecord(operation)||MESSAGE_LOG_KINDS.has(kindOf(operation))&&messageOk(normalized,operation)||kindOf(operation)===READ_ACK_KIND&&readAckOk(normalized,operation));
   return false;
 }
 

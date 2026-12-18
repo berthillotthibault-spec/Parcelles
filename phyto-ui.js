@@ -8,6 +8,7 @@ import {
   DRE_CHOICES,PHYTO_MENTIONS,PHYTO_CATEGORIES,PHYTO_DISCLAIMER,LABEL_REMINDER,withdrawalLabel
 } from './phyto.js';
 import {workWindow,windowWarnings,windTowardWater,forecastAge,compass,LEGAL_WIND_TEXT} from './spray-window.js';
+import {changedRegisterFields,isRegisteredWork,isRegisterTreatment,REVISION_LABELS} from './phyto-revisions.js';
 
 const field=(label,name,value,attrs='')=>`<label>${label}<input name="${name}" value="${e(value??'')}" ${attrs}></label>`;
 const numField=(label,name,value)=>field(label,name,value,'type="number" min="0" step="any" inputmode="decimal"');
@@ -101,13 +102,16 @@ function createPhytoUIInner({store,modal,closeModal,toast,openPrintableReport,ge
   function enhanceWorkForm(form,item){
     if(!form||form.querySelector('.phyto-panel'))return;
     const el=form.elements,amm=el.amm?.closest('label');if(!amm)return;
-    amm.insertAdjacentHTML('afterend',`<label>Cible (si traitement)<input name="target" list="phyto-targets" value="${e(item.target||'')}" placeholder="Septoriose, adventices…"></label><label>Stade<input name="stage" value="${e(item.stage||'')}" placeholder="BBCH 32, 3 feuilles…"></label><datalist id="phyto-targets"></datalist>`);
+    amm.insertAdjacentHTML('afterend',`<label>Cible (si traitement)<input name="target" list="phyto-targets" value="${e(item.target||'')}" placeholder="Septoriose, adventices…"></label><label>Stade<input name="stage" value="${e(item.stage||'')}" placeholder="BBCH 32, 3 feuilles…"></label><label>Stade BBCH (2 chiffres)<input name="bbch" inputmode="numeric" maxlength="2" pattern="[0-9]{2}" value="${e(item.bbch||'')}" placeholder="32"></label><label>Mode d’application<input name="applicationMode" value="${e(item.applicationMode||'')}" placeholder="Pulvérisation, buse à injection…"></label><label class="phyto-per-volume">Volume de bouillie<input name="sprayVolume" inputmode="decimal" value="${e(item.sprayVolume??'')}" placeholder="300"></label><label class="phyto-per-volume">Unité de bouillie<input name="sprayVolumeUnit" value="${e(item.sprayVolumeUnit||'L/ha')}"></label><datalist id="phyto-targets"></datalist>`);
     const grid=form.querySelector('.form-grid');
+    const reentry=item.earlyReentry||{};
+    grid.insertAdjacentHTML('beforeend',`<details class="phyto-reentry span-2"${reentry.at?' open':''}><summary>Rentrée anticipée (facultatif)</summary><div class="form-grid"><label>Date et heure de la rentrée<input type="datetime-local" name="reentryAt" value="${e(String(reentry.at||'').slice(0,16))}"></label><label>Lieu<input name="reentryPlace" value="${e(reentry.place||'')}"></label><label>Motif<input name="reentryReason" value="${e(reentry.reason||'')}"></label><label>Mesures de protection des travailleurs<input name="reentryMeasures" value="${e(reentry.measures||'')}"></label></div></details>`);
     grid.insertAdjacentHTML('beforeend','<div class="phyto-panel span-2 hidden" aria-live="polite"></div>');
     const panel=form.querySelector('.phyto-panel');
     let autoWeather=!item.weatherSnapshot;
     const refresh=()=>{
       const work=workFromForm(form,item),treatment=isTreatment(work);
+      form.querySelectorAll('.phyto-per-volume').forEach(l=>{l.hidden=!/hl$/i.test(String(work.doseUnit||'').replace(/\s+/g,''));});
       if(treatment&&autoWeather&&el.weatherSnapshot&&!el.weatherSnapshot.checked&&getWeather())el.weatherSnapshot.checked=true;
       const result=checkTreatment(store.state,work,{catalog:catalog(),...treatmentContext(work)});
       panel.classList.toggle('hidden',!result.applies);
@@ -140,6 +144,8 @@ function createPhytoUIInner({store,modal,closeModal,toast,openPrintableReport,ge
    */
   async function guardWork(form,entity){
     const reason=String(entity.phytoOverrideReason||'').trim();delete entity.phytoOverrideReason;
+    composeReentry(entity);
+    if(!guardRevision(form,entity))return false;
     if(!isTreatment(entity)){delete entity.phytoOverride;return true;}
     if(entity.weatherSnapshot&&entity.date&&entity.startTime){
       const win=weatherWindow(entity);if(win)entity.weatherSnapshot={...entity.weatherSnapshot,window:win};
@@ -163,6 +169,43 @@ function createPhytoUIInner({store,modal,closeModal,toast,openPrintableReport,ge
     return true;
   }
 
+  /** Rentrée anticipée : champs à plat du formulaire -> objet earlyReentry {at, place, reason, measures}. */
+  function composeReentry(entity){
+    if(!('reentryAt' in entity))return;
+    const at=String(entity.reentryAt||'').trim().slice(0,16);
+    const place=String(entity.reentryPlace||'').trim(),reason=String(entity.reentryReason||'').trim(),measures=String(entity.reentryMeasures||'').trim();
+    for(const key of ['reentryAt','reentryPlace','reentryReason','reentryMeasures'])delete entity[key];
+    entity.earlyReentry=at?{at,place,reason,measures}:null;
+    // Volume de bouillie : seulement quand la dose est exprimée par volume de bouillie (L/hL, kg/hL).
+    if(!/hl$/i.test(String(entity.doseUnit||'').replace(/\s+/g,''))){entity.sprayVolume=null;entity.sprayVolumeUnit='';}
+    if(!/^\d{2}$/.test(String(entity.bbch||'').trim()))entity.bbch='';else entity.bbch=String(entity.bbch).trim();
+  }
+
+  /**
+   * Traitement déjà enregistré dont un champ du registre change : motif obligatoire (inline).
+   * Le motif part dans entity.revisionReason, consommé par l'enregistrement (work-form-ui).
+   */
+  function guardRevision(form,entity){
+    const text=String(entity.phytoRevisionReason||'').trim();delete entity.phytoRevisionReason;delete entity.revisionReason;
+    const stored=entity.id?store.get('interventions',entity.id):null;
+    const revisable=Boolean(stored)&&(isRegisteredWork(stored)||(isRegisterTreatment(stored)&&(stored.phytoRevisions||[]).length>0));
+    const changed=revisable?changedRegisterFields(stored,entity):[];
+    if(!changed.length)return true;
+    if(!text){
+      let box=form.querySelector('.phyto-revision');
+      if(!box){
+        form.querySelector('.phyto-panel')?.insertAdjacentHTML('afterend',`<div class="phyto-revision span-2" role="alert"><p><strong>Traitement déjà enregistré modifié.</strong> Indiquez pourquoi : l’ancienne valeur reste visible au registre.</p><label>Motif de la correction *<textarea name="phytoRevisionReason" rows="2" placeholder="Ex. dose relue sur l’étiquette"></textarea></label><p class="form-error" hidden></p></div>`);
+        box=form.querySelector('.phyto-revision');
+      }
+      box.hidden=false;
+      const err=box.querySelector('.form-error');err.textContent=`Motif obligatoire : ${changed.map(f=>REVISION_LABELS[f]||f).join(', ')}.`;err.hidden=false;
+      form.closest('details')?.setAttribute('open','');box.scrollIntoView?.({block:'center'});box.querySelector('textarea')?.focus();
+      return false;
+    }
+    entity.revisionReason=text;
+    return true;
+  }
+
   // ---- Accueil : délais de rentrée en cours -------------------------------------------------------
   function renderHome(data){
     const anchor=$('#next-action');if(!anchor)return;
@@ -179,7 +222,8 @@ function createPhytoUIInner({store,modal,closeModal,toast,openPrintableReport,ge
     const rows=registerRows(data,current,{catalog:catalog()});
     modal('Registre phytosanitaire',registerSummary(current,rows),
       registerBodyHtml({campaigns,current,rows,disclaimer:PHYTO_DISCLAIMER}),
-      `<button class="button secondary" data-action="close-modal">Fermer</button><button class="button secondary" id="phyto-register-csv">CSV</button><button class="button primary" id="phyto-register-pdf">PDF imprimable</button>`,'page',{back:'Réglementaire'});
+      `<button class="button secondary" data-action="close-modal">Fermer</button><button class="button secondary" id="phyto-register-csv">CSV</button><button class="button secondary" id="phyto-legal-open">Registre 2027 (format officiel)</button><button class="button primary" id="phyto-register-pdf">PDF imprimable</button>`,'page',{back:'Réglementaire'});
+    $('#phyto-legal-open').onclick=()=>import('./phyto-register-ui.js').then(m=>m.openLegalRegister({year:new Date().getFullYear()}));
     document.querySelectorAll('[data-phyto-campaign]').forEach(b=>b.onclick=()=>openRegister(b.dataset.phytoCampaign));
     $('#phyto-register-csv').onclick=()=>{downloadBlob(`registre-phyto-${current.replace('/','-')}.csv`,new Blob([registerCsv(registerRows(store.state,current,{catalog:catalog()}))],{type:'text/csv;charset=utf-8'}));toast('Registre CSV téléchargé.');};
     $('#phyto-register-pdf').onclick=()=>{

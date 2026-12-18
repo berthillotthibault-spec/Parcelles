@@ -142,6 +142,7 @@ export function createTeamRolesUI({sync, state, modal, closeModal, toast, copyTe
       <section class="tr-section"><h3>Membres <span class="tr-count">${members.length}</span></h3>${members.length ? `<ul class="tr-list">${members.map(m => memberRow(m, role, ro, activityByUser)).join('')}</ul>` : '<div class="empty-state">Liste des membres indisponible pour le moment.</div>'}</section>
       ${inviteFormHtml(role, ro)}
       ${invitesHtml(role, ro)}
+      ${fieldAccessHtml(role)}
       <section class="tr-section"><h3>Qui peut faire quoi</h3>${matrixHtml(role)}<p class="form-note">Ces droits s’appliquent aussi sur le serveur : un grade ne peut pas les contourner depuis un autre appareil.</p></section>
       ${journalHtml()}
     </div>`;
@@ -179,6 +180,14 @@ export function createTeamRolesUI({sync, state, modal, closeModal, toast, copyTe
         catch (error) { err.textContent = error.message; err.classList.remove('hidden'); submit.disabled = false; }
       };
     }
+  }
+
+  // 10.62 : accès sans compte (ouvrier, chauffeur) : entrée vers field-access-ui.js (actions globales).
+  function fieldAccessHtml(role) {
+    if (!['owner', 'manager', 'editor'].includes(role)) return '';
+    return `<section class="tr-section"><h3>Accès sans compte</h3><p class="form-note">Donner un accès du jour à quelqu’un qui n’a pas de compte : un lien et un code à 6 chiffres donné de vive voix.</p>
+      <div class="tr-field-actions"><button class="button secondary" data-action="open-field-access">Donner un accès</button>
+      <button class="button secondary" data-action="open-field-reports">Retours du terrain</button></div></section>`;
   }
 
   const member = id => cache.members.find(m => (m.id || m.uid) === id);

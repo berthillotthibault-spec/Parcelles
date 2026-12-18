@@ -101,3 +101,15 @@ test('plein daté dans le futur refusé quand la date du jour est fournie', () =
   assert.match(validateFill({date: '2027-05-01', litres: 1000}, {entry: 'tank', today: '2026-11-08'}).error, /futur/);
   assert.ok(validateFill({date: '2026-11-08', litres: 1000}, {entry: 'tank', today: '2026-11-08'}).value);
 });
+
+test('étiquette d’engin avec fiche publiée : terrain.html#fiche, sans changer les anciens liens', () => {
+  const base = 'https://exemple.github.io/Parcelles/';
+  const token = 'abcdefghijklmnopqrstuvwx';
+  assert.equal(qrLink(base, 'equipment', 'm1', {page: token}), `${base}terrain.html#fiche/${token}`);
+  assert.equal(qrLink(base, 'equipment', 'm1', {page: ''}), base + '#equipment/m1/log');
+  assert.equal(qrLink(base, 'equipment', 'm1'), base + '#equipment/m1/log');
+  assert.equal(qrLink(base, 'point', 'p1', {page: token}), base + '#point/p1');
+  assert.deepEqual(parseQrRoute('#equipment/m1/log'), {kind: 'equipment', id: 'm1', log: true});
+  const bytes = labelSheetPdf([{kind: 'equipment', id: 'm1', name: 'Tracteur', page: token}], {base});
+  assert.ok(new TextDecoder('latin1').decode(bytes).startsWith('%PDF-1.4'));
+});

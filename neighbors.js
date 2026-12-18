@@ -45,8 +45,11 @@ export function neighborSummary(rows=[]){
 }
 
 // Colza en floraison : stade saisi (floraison, F1, BBCH 60-69) ou, sans stade, mars à mai.
-export function needsBeeReminder(parcel,{stage='',date=''}={}){
+export function needsBeeReminder(parcel,{stage='',date='',bbch=''}={}){
   if(!normalize(parcel?.culture||'').includes('colza'))return false;
+  // Stade BBCH à deux chiffres (champ bbch) : prioritaire sur le texte du stade.
+  const code=String(bbch??'').trim();
+  if(/^\d{2}$/.test(code))return /^6\d$/.test(code);
   const s=normalize(stage||'');
   if(s){if(/fleur|florai|\bf[12]\b|bbch ?6\d/.test(s))return true;return false;}
   const m=Number(String(date||'').slice(5,7));return m>=3&&m<=5;

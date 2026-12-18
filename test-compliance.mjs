@@ -13,8 +13,10 @@ const sq=(x,y,d=.004)=>({type:'Polygon',coordinates:[[[x,y],[x+d,y],[x+d,y+d],[x
 function farm(extra={}){
   const s=emptyState();
   s.exploitation.nom='GAEC des Noues';
+  // Registre 2027 : SIRET de l’exploitation et mode de conduite de la parcelle sont obligatoires.
+  s.exploitation.invoicing={siret:'12345678901234'};
   s.parcelles=[
-    {id:'p1',nom:'Les Noues',culture:'Blé tendre',surfaceHa:11.3,geometry:sq(5.13,46.34)},
+    {id:'p1',nom:'Les Noues',culture:'Blé tendre',surfaceHa:11.3,bio:false,geometry:sq(5.13,46.34)},
     {id:'p2',nom:'Grand Champ',culture:'Maïs grain',surfaceHa:8.2,geometry:sq(5.14,46.34)},
     {id:'p3',nom:'Le Pré Bas',culture:'Prairie permanente',surfaceHa:4.6}
   ];
@@ -61,7 +63,7 @@ test('registre phyto : champs essentiels manquants → à corriger, avec lien ve
   assert.equal(c.status,'ko');
   assert.match(c.detail,/1 traitement incomplet sur 2/);
   assert.deepEqual(c.items.map(i=>[i.action,i.id]),[['edit-work','w2']]);
-  assert.match(c.items[0].note,/Produit/);
+  assert.match(c.items[0].note,/nom du produit/);
   // Opérateurs et Certiphyto
   assert.deepEqual(phytoOperators(s,TODAY),['Paul']);
   let cert=byId(complianceChecks(s,{today:TODAY}),'certiphyto');

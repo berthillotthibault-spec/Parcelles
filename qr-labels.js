@@ -10,8 +10,10 @@ export function appBaseUrl(href) {
   url.pathname = url.pathname.replace(/[^/]*$/, '');
   return url.href;
 }
-export function qrLink(base, kind, id, {log = true} = {}) {
+// page : jeton d’une fiche publiée (10.62), sinon liens inchangés.
+export function qrLink(base, kind, id, {log = true, page = ''} = {}) {
   const safe = encodeURIComponent(String(id || ''));
+  if (kind === 'equipment' && page) return `${base}terrain.html#fiche/${encodeURIComponent(page)}`;
   return kind === 'point' ? `${base}#point/${safe}` : `${base}#equipment/${safe}${log ? '/log' : ''}`;
 }
 // « equipment/<id> », « equipment/<id>/log », « point/<id> » → {kind, id, log} ou null.
@@ -37,7 +39,7 @@ export function labelSheetPdf(items, {base, farm = '', accent = '#1f5a3d', cols 
     if (!slot) page = doc.addPage();
     const x = margin + (slot % cols) * w, y = margin + Math.floor(slot / cols) * h;
     page.rect(x + 4, y + 4, w - 8, h - 8, {stroke: '#b8beb9', lineWidth: 0.5, radius: 8});
-    const q = encodeQR(qrLink(base, item.kind, item.id)), cell = qrSize / q.size, qx = x + (w - qrSize) / 2, qy = y + 16;
+    const q = encodeQR(qrLink(base, item.kind, item.id, {page: item.page || ''})), cell = qrSize / q.size, qx = x + (w - qrSize) / 2, qy = y + 16;
     for (const [rx, ry, rw] of qrRuns(q.modules)) page.rect(qx + rx * cell, qy + ry * cell, rw * cell + 0.05, cell + 0.05, {fill: '#000000'});
     let ty = qy + qrSize + 18;
     for (const line of wrapText(item.name || 'Sans nom', 'helvB', 12, w - 24).slice(0, 2)) { page.text(line, x + w / 2, ty, {font: 'helvB', size: 12, color: accent, align: 'center'}); ty += 14; }

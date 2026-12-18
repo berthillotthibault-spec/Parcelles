@@ -3,7 +3,7 @@
 // évalué avec les données saisies est marqué « Non suivi », jamais « À jour ».
 import {campaignFor,escapeHtml,formatNumber,isoDate,localDate,normalize,toNumber,localIso} from './utils.js';
 import {active,completed} from './farm-memory.js';
-import {phytosanitaryRegister} from './advanced-economics.js';
+import {legalRegisterEntries, LEGAL_CORE_MISSING} from './phyto-register.js'; // registre 2027 : même source que l'export officiel
 import {parcelFollowupScore} from './harvest-traceability.js';
 import {hasInAppPlan,nitrogenComplianceChecks} from './nitrogen.js';
 import {herdHealthComplianceChecks} from './herd-health.js';
@@ -11,7 +11,7 @@ import {pendingBdni,animalLabel} from './home-priorities.js'; // n° 79
 import {pacComplianceChecks,bcae7Parcel} from './pac.js';
 import {coverComplianceChecks} from './covers.js';
 import {phytoComplianceCheck} from './phyto.js';
-import {adminDeadlinesCheck} from './regulated-ops.js'; // v8a n° 72
+import {adminDeadlinesCheck,duerComplianceCheck} from './regulated-ops.js'; // v8a n° 72 ; 10.62 : document unique
 
 export const COMPLIANCE_DISCLAIMER='Établi à partir des données saisies dans Parcelles : ne vaut pas attestation de conformité. Les règles varient selon le département (programme d’actions nitrates, arrêtés locaux) ; vérifiez auprès de votre DDT ou de votre conseiller.';
 
@@ -27,7 +27,7 @@ export const COMPLIANCE_DEFAULTS=Object.freeze({
 export const STATUS_LABELS=Object.freeze({ko:'À corriger',warn:'À vérifier',unknown:'Non suivi',ok:'À jour',na:'Non concerné'});
 const STATUS_ORDER=['ko','warn','unknown','ok','na'];
 
-const CORE_PHYTO_FIELDS=['Parcelle','Date','Produit','Dose'];
+const CORE_PHYTO_FIELDS=LEGAL_CORE_MISSING; // libellés du registre 2027 (phyto-register.js)
 const FERTILIZATION=/ferti|azote|azot|engrais|ammonitrate|uree|solution n|lisier|fumier|digestat|epandage|compost|fiente|purin/;
 const SPRAYER=/pulve|pulverisateur|atomiseur|sprayer|rampe/;
 const HARVEST=/recolte|moisson|battage|ensilage|arrachage/;
@@ -73,12 +73,12 @@ export function addYears(date,years){
 }
 
 function phytoCheck(state,campaign){
-  const rows=phytosanitaryRegister(state).filter(r=>completed(r.work)&&workCampaign(r.work)===campaign);
+  const rows=legalRegisterEntries(state).filter(r=>completed(r.work)&&workCampaign(r.work)===campaign);
   if(!rows.length)return check('phyto','Registre phytosanitaire','na',`Aucun traitement enregistré pour la campagne ${campaign}.`);
   const incomplete=rows.filter(r=>r.missing.length);
   const core=incomplete.filter(r=>r.missing.some(m=>CORE_PHYTO_FIELDS.includes(m)));
   const status=core.length?'ko':incomplete.length?'warn':'ok';
-  const detail=incomplete.length?`${plural(incomplete.length,'traitement incomplet','traitements incomplets')} sur ${rows.length}${core.length?` (dont ${formatNumber(core.length)} sans produit, dose, date ou parcelle)`:''}.`:`${plural(rows.length,'traitement complet','traitements complets')} pour la campagne ${campaign}.`;
+  const detail=incomplete.length?`${plural(incomplete.length,'traitement incomplet','traitements incomplets')} sur ${rows.length}${core.length?` (dont ${formatNumber(core.length)} sans produit, dose, date, lieu)`:''}.`:`${plural(rows.length,'traitement complet','traitements complets')} pour la campagne ${campaign}.`;
   return check('phyto','Registre phytosanitaire',status,detail,{items:incomplete.map(r=>({label:`${localDate(r.work.date)} · ${r.parcel?.nom||'Parcelle inconnue'} · ${r.work.product||r.work.type||'Traitement'}`,note:`Manque : ${r.missing.join(', ')}`,action:'edit-work',id:r.work.id})),action:incomplete.length?null:{type:'register',label:'Voir la traçabilité'}});
 }
 
@@ -117,7 +117,7 @@ function sprayerCheck(state,settings,today,hasPhyto){
 /** Opérateurs ayant appliqué un traitement sur les 12 derniers mois. */
 export function phytoOperators(state,today=Date.now()){
   const since=isoDate(new Date(toDay(today).getTime()-365*dayMs)),names=new Map();
-  for(const r of phytosanitaryRegister(state)){
+  for(const r of legalRegisterEntries(state)){
     if(!completed(r.work)||String(r.work.date||'')<since)continue;
     const nom=String(r.work.operator||'').trim();if(nom&&!names.has(normalize(nom)))names.set(normalize(nom),nom);
   }
@@ -206,7 +206,7 @@ export function complianceChecks(state,{today=localIso(),zvAuto}={}){
   // Seule une parcelle détectée en zone (sans refus explicite) bascule le réglage : un résolveur vide ne change rien.
   const detected=typeof zvAuto==='function'&&active(state,'parcelles').some(p=>p.zoneVulnerable!==false&&zvAuto(p.id)?.inZone===true);
   const base=complianceSettings(state),settings=detected&&!base.zoneVulnerable?{...base,zoneVulnerable:true}:base,campaign=campaignFor(today);
-  const hasPhyto=phytosanitaryRegister(state).some(r=>completed(r.work));
+  const hasPhyto=legalRegisterEntries(state).some(r=>completed(r.work));
   return[
     phytoCheck(state,campaign),
     phytoControlsCheck(state,today),
@@ -215,6 +215,7 @@ export function complianceChecks(state,{today=localIso(),zvAuto}={}){
     sprayerCheck(state,settings,today,hasPhyto),
     certiphytoCheck(state,settings,today,hasPhyto),
     adminDeadlinesCheck(state,{today}), // v8a n° 72
+    ...[duerComplianceCheck(state,{today})].filter(Boolean), // 10.62
     coverCheck(state,settings,today),
     ...coverComplianceChecks(state,{today}), // v5b n° 74
     bdniCheck(state,today),
@@ -252,7 +253,7 @@ export function parcelsPlanSvg(parcels,{width=640,height=420}={}){
 export function controlDossierHtml(state,{today=localIso()}={}){
   const e=escapeHtml,campaign=campaignFor(today),checks=complianceChecks(state,{today}),summary=complianceSummary(checks),settings=complianceSettings(state);
   const farm=state?.exploitation||{},parcels=ownParcels(state),area=parcels.reduce((s,p)=>s+toNumber(p.surfaceHa),0);
-  const phyto=phytosanitaryRegister(state).filter(r=>completed(r.work)&&workCampaign(r.work)===campaign).sort((a,b)=>String(a.work.date).localeCompare(String(b.work.date)));
+  const phyto=legalRegisterEntries(state).filter(r=>completed(r.work)&&workCampaign(r.work)===campaign).sort((a,b)=>String(a.work.date).localeCompare(String(b.work.date)));
   const ferti=active(state,'interventions').filter(w=>completed(w)&&workCampaign(w)===campaign&&FERTILIZATION.test(normalize(`${w.type||''} ${w.product||''}`))).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
   const parcelName=id=>active(state,'parcelles').find(p=>p.id===id)?.nom||'—';
   const docs=active(state,'documents').slice().sort((a,b)=>String(b.documentDate||'').localeCompare(String(a.documentDate||'')));

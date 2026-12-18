@@ -217,7 +217,7 @@ test('signature ECDSA DER -> r|s, y compris entiers courts', () => {
 
 test('jeton d’identification Firebase : vérifié avec la clé Google, sinon refusé', async () => {
   const {env, idToken, service} = await makeEnv();
-  assert.deepEqual(await verifyIdToken(env, await idToken('u9')), {uid: 'u9', email: 'u9@exemple.fr'});
+  assert.deepEqual(await verifyIdToken(env, await idToken('u9')), {uid: 'u9', email: 'u9@exemple.fr', field: false});
   await assert.rejects(verifyIdToken(env, await idToken('u9', {key: service.privateKey})), /Session invalide/);
 });
 

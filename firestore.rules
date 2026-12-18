@@ -1,7 +1,12 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() { return request.auth != null; }
+    // 10.62 : session « terrain » (code à 6 chiffres, terrain.html) : uid field_<accessId>_<20 caractères>, jeton
+    // émis par le Worker avec la revendication field. Une telle session n'est jamais un compte connecté : aucune
+    // règle qui exige signedIn() ne s'ouvre pour elle (même si le même uid obtenait un jour un autre jeton).
+    function isField() { return request.auth != null && request.auth.uid.matches('^field_.*$'); }
+    function fieldUid() { return request.auth != null && request.auth.uid.matches('^field_[A-Za-z0-9]{24}_[A-Za-z0-9]{20}$'); }
+    function signedIn() { return request.auth != null && !isField(); }
     function memberPath(workspaceId, uid) { return /databases/$(database)/documents/workspaces/$(workspaceId)/members/$(uid); }
     // n° 129 : accès limité dans le temps. memberExpiresAt (ms) facultatif sur le membre : absent ou null = illimité
     // (membres existants inchangés) ; une fois la date passée, le membre n'est plus membre pour aucune règle.
@@ -64,15 +69,22 @@ service cloud.firestore {
         || (d.entityType == 'documents' && d.payload.category in ['Analyse de sol','Analyse','Plan / carte','Photo / constat','Réglementaire']);
     }
     // vetTreatments (carnet sanitaire, n° 76) : propriétaire, responsable et collaborateur seulement.
+    // 10.62 : fiches d'exploitation (integrationImports, payload.farmKind). Fiches de sécurité, réglages, DUER et
+    // ses versions : gestion seulement (propriétaire, responsable, collaborateur). Un accusé de lecture (readAck) :
+    // tout membre de gestion, et l'opérateur ou la comptabilité seulement pour le sien (payload.authorUid).
+    function managementKind(d) { return d.payload is map && d.payload.get('farmKind', '') in ['machineSheet','sheetPage','duer','duerVersion']; }
+    function readAckKind(d) { return d.payload is map && d.payload.get('farmKind', '') == 'readAck'; }
+    function ownReadAck(d) { return d.payload.get('authorUid', '') == request.auth.uid; }
     function canWriteData(workspaceId, entityType, d) {
       let role = memberRole(workspaceId);
       return isMember(workspaceId) && (role in ['owner','manager','editor']
         || parcelCommentWritable(role, entityType, d)
         || (role == 'operator' && (entityType in ['interventions','tasks','observations','fieldSessions','chantiers','points','photos','documents','routeSessions','gpsTracks']
-          || (entityType == 'integrationImports' && !financeKind(d) && !directoryKind(d) && (!messageLogKind(d) || messageWritable(role, d)))
+          || (entityType == 'integrationImports' && !financeKind(d) && !directoryKind(d) && !managementKind(d) && (!readAckKind(d) || ownReadAck(d)) && (!messageLogKind(d) || messageWritable(role, d)))
           || herdOperatorDoc(entityType, d)))
         || (role == 'accountant' && (entityType in ['clients','documents','stockItems','stockMovements','products','maintenanceRecords']
           || (entityType == 'integrationImports' && financeKind(d))
+          || (entityType == 'integrationImports' && readAckKind(d) && ownReadAck(d))
           || (entityType == 'integrationImports' && messageLogKind(d) && messageWritable(role, d)))));
     }
     function invitePath(token) { return /databases/$(database)/documents/invites/$(token); }
@@ -324,11 +336,14 @@ service cloud.firestore {
         // pas une confidentialité (ARCHITECTURE.md §4, « Lecture »).
         // resource == null : lecture d'un document absent (pushPending lit la version distante avant la création).
         allow read: if isMember(workspaceId) && (memberRole(workspaceId) != 'advisor' || resource == null || advisorReadable(resource.data));
+        // 10.62 : une version du DUER (duerVersion) est créée une fois, jamais modifiée ni supprimée (registre légal).
         allow create, update: if canWriteData(workspaceId, request.resource.data.entityType, request.resource.data)
           && (resource == null || canWriteData(workspaceId, resource.data.entityType, resource.data))
+          && !(resource != null && resource.data.payload is map && resource.data.payload.get('farmKind', '') == 'duerVersion')
           && validEntityDoc(workspaceId, docId);
         allow update: if operatorMeterUpdate(workspaceId) && validEntityDoc(workspaceId, docId);
-        allow delete: if isOwner(workspaceId);
+        allow delete: if isOwner(workspaceId)
+          && !(resource.data.payload is map && resource.data.payload.get('farmKind', '') == 'duerVersion');
         // 10.58.2 : le gérant lit et corrige les fiches pendant l'aide à distance (jamais de suppression du document).
         allow read: if supportGranted(workspaceId);
         allow create, update: if supportGranted(workspaceId) && validEntityDoc(workspaceId, docId);
@@ -436,6 +451,225 @@ service cloud.firestore {
           && request.resource.data.status == 'annulee'
           && request.resource.data.updatedAt == request.time;
         allow delete: if isMember(workspaceId) && memberRole(workspaceId) in ['owner','manager'];
+      }
+
+      // ——— 10.62 : accès terrain sans compte (terrain.html, code à 6 chiffres) ———
+      // Une session terrain (uid field_<accessId>_…) n'a que ce que le Worker a donné (fieldAccess) : active, non
+      // expirée, avec le périmètre demandé. Ces règles relisent fieldAccess à chaque requête : une révocation coupe tout de suite.
+      function fieldAccessPath(accessId) { return /databases/$(database)/documents/workspaces/$(workspaceId)/fieldAccess/$(accessId); }
+      function fieldAccessId() { return request.auth.uid.split('_')[1]; }
+      function fieldDoc() { return get(fieldAccessPath(fieldAccessId())).data; }
+      function fieldOk(scope) {
+        return fieldUid() && exists(fieldAccessPath(fieldAccessId())) && fieldDoc().active == true
+          && fieldDoc().expiresAt > request.time.toMillis() && scope in fieldDoc().scopes;
+      }
+      // Fiche de travail publiée (board) : jamais de client, de prix, de téléphone ni de facture (contrôle côté application).
+      function boardOk(b) {
+        return b is map && b.keys().hasOnly(['farmName','day','items','sheets','docs','publishedAt'])
+          && b.get('farmName', '') is string && b.get('farmName', '').size() <= 120
+          && b.get('day', '') is string && b.get('day', '').size() <= 10
+          && b.get('items', []) is list && b.get('items', []).size() <= 60
+          && b.get('sheets', []) is list && b.get('sheets', []).size() <= 60
+          && b.get('docs', []) is list && b.get('docs', []).size() <= 5
+          && (!('publishedAt' in b) || b.publishedAt is number);
+      }
+      function boardFine(b) { return b.keys().size() == 0 || boardOk(b); }
+      // Fin d'accès posée par le responsable : jamais après la sienne (memberExpiresAt), 366 jours au plus.
+      function withinOwnFieldExpiry(expiresAt) {
+        return get(memberPath(workspaceId, request.auth.uid)).data.get('memberExpiresAt', null) == null
+          || (expiresAt <= get(memberPath(workspaceId, request.auth.uid)).data.memberExpiresAt);
+      }
+
+      match /fieldAccess/{accessId} {
+        function accessShape(d) {
+          return d.keys().hasOnly(['v','label','scopes','siteId','active','expiresAt','board','createdBy','createdAt','updatedAt'])
+            && d.v == 1 && d.label is string && d.label.size() >= 1 && d.label.size() <= 60
+            && d.scopes is list && d.scopes.size() >= 1 && d.scopes.hasOnly(['board','site'])
+            && d.siteId is string && d.siteId.size() <= 80 && d.active is bool
+            && d.expiresAt is number && d.board is map && boardFine(d.board);
+        }
+        function changedOnly(fields) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields); }
+        // Créé et supprimé par le Worker seul (le lot de création porte aussi fieldSecrets).
+        allow create, delete: if false;
+        allow read: if (isMember(workspaceId) && memberRole(workspaceId) in ['owner','manager','editor'])
+          || (fieldUid() && fieldAccessId() == accessId);
+        // Responsable (propriétaire compris) : libellé, arrêt, fin, site, fiche de travail. Fin plafonnée.
+        allow update: if isTeamManager(workspaceId)
+          && changedOnly(['label','active','expiresAt','siteId','scopes','board','updatedAt'])
+          && accessShape(request.resource.data)
+          && request.resource.data.updatedAt == request.time
+          && request.resource.data.expiresAt <= request.time.toMillis() + 366 * 86400000
+          && withinOwnFieldExpiry(request.resource.data.expiresAt);
+        // Collaborateur : seulement la fiche de travail publiée et sa date.
+        allow update: if isMember(workspaceId) && memberRole(workspaceId) == 'editor'
+          && changedOnly(['board','updatedAt'])
+          && accessShape(request.resource.data)
+          && request.resource.data.updatedAt == request.time;
+      }
+
+      // Signalements de la session terrain (pointage, travail fait, note, accusé) : traités par la gestion.
+      match /fieldReports/{reportId} {
+        allow read: if (isMember(workspaceId) && memberRole(workspaceId) in ['owner','manager','editor'])
+          || (fieldUid() && resource.data.authorUid == request.auth.uid);
+        allow create: if reportId.matches('^[A-Za-z0-9]{20,24}$')
+          && fieldOk('board')
+          && request.resource.data.keys().hasOnly(['v','kind','accessId','authorUid','authorName','refId','refVersion','text','minutes','clientAt','createdAt','status'])
+          && request.resource.data.keys().hasAll(['v','kind','accessId','authorUid','authorName','refId','refVersion','text','minutes','clientAt','createdAt','status'])
+          && request.resource.data.v == 1
+          && request.resource.data.kind in ['hours','done','note','ack']
+          && request.resource.data.accessId == fieldAccessId()
+          && request.resource.data.authorUid == request.auth.uid
+          && request.resource.data.authorName is string && request.resource.data.authorName.size() >= 1 && request.resource.data.authorName.size() <= 60
+          && request.resource.data.refId is string && request.resource.data.refId.size() <= 200
+          && request.resource.data.refVersion is int && request.resource.data.refVersion >= 0
+          && request.resource.data.text is string && request.resource.data.text.size() <= 1000
+          && request.resource.data.minutes is int && request.resource.data.minutes >= 0 && request.resource.data.minutes <= 1440
+          && request.resource.data.clientAt is number
+          && request.resource.data.createdAt == request.time
+          && request.resource.data.status == 'new';
+        allow update: if isMember(workspaceId) && memberRole(workspaceId) in ['owner','manager','editor']
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','handledBy','updatedAt'])
+          && request.resource.data.status in ['accepted','refused']
+          && request.resource.data.handledBy == request.auth.uid
+          && request.resource.data.updatedAt == request.time;
+        allow delete: if isMember(workspaceId) && memberRole(workspaceId) in ['owner','manager'];
+      }
+
+      // Chantiers en direct (ensilage, moisson) : le site, sa position partagée, les postes, les événements et les pesées.
+      // Lecture : membres sauf le conseiller, et la session terrain du chantier. Écriture : gestion pour le site ;
+      // chacun pour son poste et sa position (clé à son uid), jamais pour un autre.
+      function sitePath(siteId) { return /databases/$(database)/documents/workspaces/$(workspaceId)/liveSites/$(siteId); }
+      function siteMember() { return isMember(workspaceId) && memberRole(workspaceId) != 'advisor'; }
+      function siteManager() { return isMember(workspaceId) && memberRole(workspaceId) in ['owner','manager','editor']; }
+      function siteWriter() { return isMember(workspaceId) && memberRole(workspaceId) in ['owner','manager','editor','operator','accountant']; }
+      function siteRead(siteId) { return siteMember() || (fieldOk('site') && fieldDoc().siteId == siteId); }
+      function siteWrite(siteId) { return siteWriter() || (fieldOk('site') && fieldDoc().siteId == siteId); }
+      function siteOpenNow(siteId) { return get(sitePath(siteId)).data.status == 'open'; }
+      function siteOpenAfter(siteId) { return getAfter(sitePath(siteId)).data.status == 'open'; }
+      function siteClosedAfter(siteId) { return getAfter(sitePath(siteId)).data.status == 'closed'; }
+
+      match /liveSites/{siteId} {
+        function instantOk(t) { return t is number && t > request.time.toMillis() - 172800000 && t <= request.time.toMillis() + 300000; }
+        function postOk(q) {
+          return q is map && q.keys().hasOnly(['name','post','equipment','at']) && q.keys().hasAll(['name','post','equipment','at'])
+            && q.name is string && q.name.size() >= 1 && q.name.size() <= 60
+            && q.post in ['machine','benne','silo','observateur']
+            && q.equipment is string && q.equipment.size() <= 80
+            && instantOk(q.at);
+        }
+        function positionOk(p) {
+          return p is map && p.keys().hasOnly(['lat','lng','acc','hdg','at','consentAt']) && p.keys().hasAll(['lat','lng','acc','hdg','at','consentAt'])
+            && p.lat is number && p.lat >= -90 && p.lat <= 90 && p.lng is number && p.lng >= -180 && p.lng <= 180
+            && (p.acc == null || (p.acc is number && p.acc >= 0 && p.acc <= 100000))
+            && (p.hdg == null || (p.hdg is number && p.hdg >= 0 && p.hdg <= 360))
+            && instantOk(p.at) && p.consentAt is number && p.consentAt > 0 && p.consentAt <= p.at;
+        }
+        function siteShapeOk(d) {
+          return d.keys().hasOnly(['v','title','crop','kind','parcels','silo','posts','status','createdBy','createdAt','updatedAt','closedAt','purgeAt'])
+            && d.keys().hasAll(['v','title','crop','kind','parcels','silo','posts','status','createdBy','createdAt','updatedAt','closedAt','purgeAt'])
+            && d.v == 1 && d.title is string && d.title.size() >= 1 && d.title.size() <= 120
+            && d.crop is string && d.crop.size() <= 80 && d.kind in ['ensilage','moisson','autre']
+            && d.parcels is list && d.parcels.size() <= 60
+            && (d.silo == null || (d.silo is map && d.silo.keys().hasOnly(['label','lat','lng']) && d.silo.lat is number && d.silo.lng is number))
+            && d.posts is map && d.status in ['open','closed'] && d.createdBy is string;
+        }
+        allow read: if siteRead(siteId);
+        // Création : gestion, site ouvert, sans poste ; le même lot crée live/positions.
+        allow create: if siteManager() && siteShapeOk(request.resource.data)
+          && request.resource.data.status == 'open' && request.resource.data.createdBy == request.auth.uid
+          && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time
+          && request.resource.data.closedAt == null && request.resource.data.purgeAt == null
+          && request.resource.data.posts.size() == 0;
+        // Clôture : date du serveur, suppression prévue dans 29 à 31 jours (le Worker purge après).
+        allow update: if siteManager() && resource.data.status == 'open' && siteShapeOk(request.resource.data)
+          && request.resource.data.status == 'closed'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','closedAt','purgeAt','updatedAt'])
+          && request.resource.data.closedAt == request.time && request.resource.data.updatedAt == request.time
+          && request.resource.data.purgeAt is timestamp
+          && request.resource.data.purgeAt > request.time + duration.value(29, 'd')
+          && request.resource.data.purgeAt < request.time + duration.value(31, 'd');
+        // Réouverture : repart sans date de suppression.
+        allow update: if siteManager() && resource.data.status == 'closed' && siteShapeOk(request.resource.data)
+          && request.resource.data.status == 'open'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','closedAt','purgeAt','updatedAt'])
+          && request.resource.data.closedAt == null && request.resource.data.purgeAt == null
+          && request.resource.data.updatedAt == request.time;
+        // Poste : seule la clé de son propre uid change (prise, retrait), site ouvert.
+        allow update: if siteWrite(siteId) && resource.data.status == 'open' && request.resource.data.status == 'open'
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['posts'])
+          && request.resource.data.posts.diff(resource.data.posts).affectedKeys().hasOnly([request.auth.uid])
+          && (!(request.auth.uid in request.resource.data.posts) || postOk(request.resource.data.posts[request.auth.uid]));
+        allow delete: if isMember(workspaceId) && memberRole(workspaceId) in ['owner','manager'];
+
+        // Position partagée : un seul document par chantier ; chacun écrit sa clé p.<uid> (dernière position seulement).
+        match /live/{docId} {
+          allow read: if siteRead(siteId) && docId == 'positions';
+          allow create: if siteManager() && docId == 'positions' && siteOpenAfter(siteId)
+            && request.resource.data.keys().hasOnly(['p','updatedAt']) && request.resource.data.p is map && request.resource.data.p.size() == 0
+            && request.resource.data.updatedAt == request.time;
+          allow update: if siteWrite(siteId) && docId == 'positions' && siteOpenNow(siteId)
+            && request.resource.data.keys().hasOnly(['p','updatedAt']) && request.resource.data.updatedAt == request.time
+            && request.resource.data.p.diff(resource.data.p).affectedKeys().hasOnly([request.auth.uid])
+            && (!(request.auth.uid in request.resource.data.p) || positionOk(request.resource.data.p[request.auth.uid]));
+          // Supprimée par celui qui clôt le chantier, dans le même lot.
+          allow delete: if siteManager() && docId == 'positions' && siteClosedAfter(siteId);
+        }
+
+        // Événements (benne, prise, aide, résolu, note) : création seule, par son auteur, sur un site ouvert.
+        match /events/{eventId} {
+          allow read: if siteRead(siteId);
+          allow create: if siteWrite(siteId) && siteOpenNow(siteId) && eventId.matches('^[A-Za-z0-9_-]{6,60}$')
+            && request.resource.data.keys().hasOnly(['v','type','by','byName','refId','lat','lng','note','clientAt','createdAt'])
+            && request.resource.data.keys().hasAll(['v','type','by','byName','refId','lat','lng','note','clientAt','createdAt'])
+            && request.resource.data.v == 1 && request.resource.data.type in ['benne','prise','aide','resolu','note']
+            && request.resource.data.by == request.auth.uid
+            && request.resource.data.byName is string && request.resource.data.byName.size() >= 1 && request.resource.data.byName.size() <= 60
+            && request.resource.data.refId is string && request.resource.data.refId.size() <= 200
+            && (request.resource.data.lat == null || (request.resource.data.lat is number && request.resource.data.lat >= -90 && request.resource.data.lat <= 90))
+            && (request.resource.data.lng == null || (request.resource.data.lng is number && request.resource.data.lng >= -180 && request.resource.data.lng <= 180))
+            && request.resource.data.note is string && request.resource.data.note.size() <= 300
+            && request.resource.data.clientAt is number
+            && request.resource.data.createdAt == request.time;
+          allow update, delete: if false;
+        }
+
+        // Pesées (tickets) : création par le pesage, annulation seulement par la gestion, jamais de suppression.
+        match /tickets/{ticketId} {
+          allow read: if siteRead(siteId);
+          allow create: if siteWrite(siteId) && siteOpenNow(siteId) && ticketId.matches('^[A-Za-z0-9_-]{6,60}$')
+            && request.resource.data.keys().hasOnly(['v','parcelId','parcelName','grossKg','tareKg','netKg','humidity','number','by','byName','clientAt','createdAt','hasPhoto','cancelled'])
+            && request.resource.data.keys().hasAll(['v','parcelId','parcelName','grossKg','tareKg','netKg','humidity','number','by','byName','clientAt','createdAt','hasPhoto','cancelled'])
+            && request.resource.data.v == 1
+            && request.resource.data.parcelId is string && request.resource.data.parcelId.size() <= 80
+            && request.resource.data.parcelName is string && request.resource.data.parcelName.size() <= 120
+            && request.resource.data.grossKg is number && request.resource.data.grossKg >= 0 && request.resource.data.grossKg <= 100000
+            && request.resource.data.tareKg is number && request.resource.data.tareKg >= 0 && request.resource.data.tareKg <= 100000
+            && request.resource.data.netKg is number && request.resource.data.netKg > 0 && request.resource.data.netKg <= 100000
+            && (request.resource.data.humidity == null || (request.resource.data.humidity is number && request.resource.data.humidity >= 0 && request.resource.data.humidity <= 100))
+            && request.resource.data.number is string && request.resource.data.number.size() <= 40
+            && request.resource.data.by == request.auth.uid
+            && request.resource.data.byName is string && request.resource.data.byName.size() >= 1 && request.resource.data.byName.size() <= 60
+            && request.resource.data.clientAt is number
+            && request.resource.data.createdAt == request.time
+            && request.resource.data.hasPhoto is bool
+            && request.resource.data.cancelled == false;
+          allow update: if siteManager() && resource.data.cancelled == false
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['cancelled','cancelledBy','updatedAt'])
+            && request.resource.data.cancelled == true && request.resource.data.cancelledBy == request.auth.uid
+            && request.resource.data.updatedAt == request.time;
+          allow delete: if false;
+        }
+
+        // Photo du ticket (JPEG 260 Ko au plus, en blob : Storage est désactivé). Créée par celui qui a pesé.
+        match /ticketPhotos/{ticketId} {
+          allow read: if siteRead(siteId);
+          allow create: if siteWrite(siteId) && siteOpenNow(siteId)
+            && request.resource.data.keys().hasOnly(['jpeg','by','createdAt'])
+            && request.resource.data.jpeg is bytes && request.resource.data.jpeg.size() > 0 && request.resource.data.jpeg.size() <= 260000
+            && request.resource.data.by == request.auth.uid && request.resource.data.createdAt == request.time
+            && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/liveSites/$(siteId)/tickets/$(ticketId)).data.by == request.auth.uid;
+          allow update, delete: if false;
+        }
       }
     }
 
@@ -748,6 +982,34 @@ service cloud.firestore {
       allow delete: if signedIn() && resource.data.ownerUid == request.auth.uid;
       allow update: if false;
     }
+
+    // 10.62 : fiches machine par lien (terrain.html#fiche/<jeton>). Lues sans compte tant qu'elles sont actives ; liste interdite.
+    // Écrites par la gestion de l'exploitation (propriétaire, responsable, collaborateur).
+    match /publicSheets/{token} {
+      function sheetManager(ws) { return isMember(ws) && memberRole(ws) in ['owner','manager','editor']; }
+      function sheetPageShape(d) {
+        return d.keys().hasOnly(['v','workspaceId','equipmentId','machineName','farmName','sheets','active','createdAt','createdBy','updatedAt'])
+          && d.keys().hasAll(['v','workspaceId','equipmentId','machineName','farmName','sheets','active','createdAt','createdBy','updatedAt'])
+          && d.v == 1 && d.workspaceId is string && d.equipmentId is string && d.equipmentId.size() <= 80
+          && d.machineName is string && d.machineName.size() <= 120 && d.farmName is string && d.farmName.size() <= 120
+          && d.sheets is list && d.sheets.size() <= 30 && d.active is bool && d.createdBy is string;
+      }
+      allow get: if resource.data.active == true;
+      allow list: if false;
+      allow create: if token.matches('^[A-Za-z0-9]{24}$')
+        && sheetManager(request.resource.data.workspaceId)
+        && sheetPageShape(request.resource.data)
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+      allow update: if sheetManager(resource.data.workspaceId)
+        && sheetPageShape(request.resource.data)
+        && request.resource.data.workspaceId == resource.data.workspaceId
+        && request.resource.data.createdBy == resource.data.createdBy && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if sheetManager(resource.data.workspaceId);
+    }
+    // 10.62 : fieldSecrets/{accessId} (code haché, compteurs, uid des sessions terrain) n'a AUCUNE règle : refusé à tous
+    // les clients, lu et écrit seulement par le Worker (compte de service).
 
     // Phase 7 : lien de demande d'un client d'ETA (client-requests.js). Lisible par quiconque a le jeton ;
     // créé, mis à jour et supprimé par le propriétaire, un responsable ou un collaborateur de l'exploitation.

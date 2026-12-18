@@ -36,6 +36,15 @@
 // Variables : VAPID_PUBLIC (clé publique brute en base64url, la même que PARCELLES_PUSH_PUBLIC_KEY de config.js),
 // VAPID_SUBJECT (défaut : adresse du site). Secret : VAPID_PRIVATE_JWK (clé privée ECDSA P-256 au format JWK).
 //
+// 10.62 : accès terrain sans compte (terrain.html) et chantier en direct. Code à 6 chiffres haché (HMAC), compteur à
+// vie de 50 essais par code, session Firebase d'uid field_<accessId>_<20> (jeton avec la revendication field) :
+//   /field/create       {idToken, workspaceId, label, expiresAt, scopes, siteId} -> {ok, accessId, code, expiresAt}
+//   /field/code         {idToken, workspaceId, accessId}                         -> {ok, code} (nouveau code, compteur remis à zéro)
+//   /field/join         {accessId, code}                                         -> {token, workspaceId, accessId, label, expiresAt}
+//   /field/revoke       {idToken, workspaceId, accessId}                         -> {ok, sessions}
+//   /push/site          {idToken, workspaceId, siteId, eventId}                  -> {ok, sent} (aide, benne)
+// Les sessions terrain sont refusées par toutes les autres routes (verifyIdToken, sauf allowField).
+// Purge quotidienne : scheduled() (déclencheur cron, PASSKEYS_SETUP.md), 45 sous-requêtes au plus par exécution.
 // Variables : RP_ID (défaut berthillotthibault-spec.github.io), ALLOWED_ORIGINS (défaut https://berthillotthibault-spec.github.io),
 // FIREBASE_PROJECT_ID (défaut : project_id du compte de service). Liaison KV : PASSKEYS. Secret : FIREBASE_SERVICE_ACCOUNT.
 
@@ -184,7 +193,7 @@ async function googleKeys(fetchImpl = fetch, now = Date.now()) {
   jwksCache = {at: now, keys: (await res.json()).keys || []};
   return jwksCache.keys;
 }
-export async function verifyIdToken(env, idToken, {fetchImpl = fetch, now = Date.now()} = {}) {
+export async function verifyIdToken(env, idToken, {fetchImpl = fetch, now = Date.now(), allowField = false} = {}) {
   let jwt; try { jwt = decodeJwt(idToken); } catch (e) { throw e instanceof HttpError ? e : new HttpError(401, 'Session expirée : reconnectez-vous.'); }
   const {header, payload} = jwt, project = projectId(env), sec = now / 1000;
   if (header.alg !== 'RS256') throw new HttpError(401, 'Session invalide.');
@@ -193,13 +202,15 @@ export async function verifyIdToken(env, idToken, {fetchImpl = fetch, now = Date
   const key = await crypto.subtle.importKey('jwk', {...jwk, ext: true}, {name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256'}, false, ['verify']);
   if (!await crypto.subtle.verify('RSASSA-PKCS1-v1_5', key, jwt.signature, jwt.signed)) throw new HttpError(401, 'Session invalide.');
   if (payload.aud !== project || payload.iss !== `https://securetoken.google.com/${project}` || !payload.sub || payload.exp < sec || payload.iat > sec + 300) throw new HttpError(401, 'Session expirée : reconnectez-vous.');
-  return {uid: payload.sub, email: payload.email || ''};
+  // 10.62 : une session terrain (uid field_…) n'accède à aucune route de compte, de clé, de push ni d'administration.
+  if (!allowField && isFieldUid(payload.sub)) throw new HttpError(403, 'Cette action n’est pas ouverte aux accès terrain.');
+  return {uid: payload.sub, email: payload.email || '', field: isFieldUid(payload.sub)};
 }
 function pemToPkcs8(pem) { return b64urlDecode(String(pem).replace(/-----[^-]+-----/g, '').replace(/\s+/g, '').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')); }
-export async function customToken(env, uid, now = Date.now()) {
+export async function customToken(env, uid, now = Date.now(), claims = {passkey: true}) {
   const account = serviceAccount(env), iat = Math.floor(now / 1000);
   const head = b64urlEncode(enc.encode(JSON.stringify({alg: 'RS256', typ: 'JWT'})));
-  const body = b64urlEncode(enc.encode(JSON.stringify({iss: account.client_email, sub: account.client_email, aud: TOKEN_AUDIENCE, iat, exp: iat + 3600, uid, claims: {passkey: true}})));
+  const body = b64urlEncode(enc.encode(JSON.stringify({iss: account.client_email, sub: account.client_email, aud: TOKEN_AUDIENCE, iat, exp: iat + 3600, uid, claims})));
   const key = await crypto.subtle.importKey('pkcs8', pemToPkcs8(account.private_key), {name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256'}, false, ['sign']);
   const sig = new Uint8Array(await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, enc.encode(`${head}.${body}`)));
   return `${head}.${body}.${b64urlEncode(sig)}`;
@@ -315,7 +326,8 @@ export async function googleAccessToken(env, {fetchImpl = fetch, now = Date.now(
 }
 const restValue = v => !v || typeof v !== 'object' ? null : 'stringValue' in v ? v.stringValue : 'integerValue' in v ? Number(v.integerValue)
   : 'doubleValue' in v ? v.doubleValue : 'booleanValue' in v ? v.booleanValue : 'timestampValue' in v ? Date.parse(v.timestampValue)
-    : 'arrayValue' in v ? (v.arrayValue.values || []).map(restValue) : null;
+    : 'arrayValue' in v ? (v.arrayValue.values || []).map(restValue)
+      : 'mapValue' in v ? Object.fromEntries(Object.entries(v.mapValue.fields || {}).map(([k, x]) => [k, restValue(x)])) : null;
 export async function firestoreDoc(env, path, {fetchImpl = fetch} = {}) {
   const res = await fetchImpl(`https://firestore.googleapis.com/v1/projects/${projectId(env)}/databases/(default)/documents/${path}`,
     {headers: {authorization: `Bearer ${await googleAccessToken(env, {fetchImpl})}`}});
@@ -585,7 +597,9 @@ export async function accountPreview(env, body, opts = {}) {
   const f = await accountFootprint(env, body.uid, opts);
   return {ok: true, exists: Boolean(user), email: user?.email || '', disabled: Boolean(user?.disabled), owned: f.owned, memberOf: f.memberOf, messages: f.messages.length, passkeys: f.passkeys};
 }
-const WORKSPACE_SUBS = ['data', 'members', 'settings', 'numbers', 'devices', 'audit', 'clientRequests'];
+const WORKSPACE_SUBS = ['data', 'members', 'settings', 'numbers', 'devices', 'audit', 'clientRequests', 'fieldAccess', 'fieldReports'];
+// 10.62 : chantiers en direct, avec leurs sous-collections (listDocs n'est pas récursif).
+const SITE_SUBS = ['events', 'tickets', 'ticketPhotos', 'live'];
 /** Suppression complète, reprise possible si elle s'interrompt : documents, fichiers, clés d'accès, puis compte de connexion. */
 export async function accountDelete(env, body, opts = {}) {
   const {admin, user} = await controlTarget(env, body, opts);
@@ -593,9 +607,15 @@ export async function accountDelete(env, body, opts = {}) {
   if (String(body.confirmEmail || '').trim().toLowerCase() !== expected) throw new HttpError(400, 'Confirmation incorrecte : saisissez l’adresse exacte du compte.');
   const f = await accountFootprint(env, uid, opts), paths = [], notes = [];
   let files = 0;
+  const fieldUids = [];
   for (const w of f.owned) {
     for (const sub of WORKSPACE_SUBS) paths.push(...await listDocs(env, `workspaces/${w.id}/${sub}`, opts));
-    for (const c of ['invites', 'clientLinks']) paths.push(...(await runQuery(env, {collection: c, field: 'workspaceId', value: w.id}, opts)).map(d => d.path));
+    for (const site of await listDocs(env, `workspaces/${w.id}/liveSites`, opts)) {
+      paths.push(site);
+      for (const sub of SITE_SUBS) paths.push(...await listDocs(env, `${site}/${sub}`, opts));
+    }
+    for (const c of ['invites', 'clientLinks', 'publicSheets', 'fieldSecrets']) paths.push(...(await runQuery(env, {collection: c, field: 'workspaceId', value: w.id}, opts)).map(d => d.path));
+    fieldUids.push(...(await runQuery(env, {collection: 'fieldSecrets', field: 'workspaceId', value: w.id}, opts)).flatMap(d => d.uids || []));
     paths.push(`supportAccess/${w.id}`, `clientTags/${w.id}`, `workspaces/${w.id}`);
     files += await deletePrefix(env, `workspaces/${w.id}/`, opts);
     await env.PASSKEYS.delete(`push:ws:${w.id}`);
@@ -614,6 +634,7 @@ export async function accountDelete(env, body, opts = {}) {
   catch { notes.push('réponses du forum à supprimer à la main (index manquant)'); }
   files += await deletePrefix(env, `supportCopies/${uid}/`, opts);
   const documents = await deletePaths(env, [...new Set(paths)], opts);
+  for (const fieldUid of fieldUids) await deleteAuthUser(env, fieldUid, opts).catch(() => notes.push('session terrain à supprimer à la main'));
   for (const id of await kvGet(env, `user:${uid}`) || []) await env.PASSKEYS.delete(`cred:${id}`);
   await env.PASSKEYS.delete(`user:${uid}`);
   if (user) await gjson(env, `${IDT(env)}/accounts:delete`, {method: 'POST', body: JSON.stringify({localId: uid})}, opts, 'Suppression du compte');
@@ -638,12 +659,244 @@ export async function accountSignOut(env, body, opts = {}) {
   return {ok: true};
 }
 
+// --- 10.62 : accès terrain sans compte (terrain.html) et chantier en direct ---
+// Le code à 6 chiffres n'est jamais stocké : fieldSecrets/{accessId} garde mac = HMAC-SHA256(clé dérivée du compte de
+// service, « accessId|code »). attempts compte les comparaisons à vie (50 au plus, sans remise à zéro par succès) et
+// s'incrémente AVANT la comparaison, dans la même écriture atomique : deux essais simultanés ne sont jamais plus de 50.
+// Aucun compteur dans KV (quota d'écritures partagé avec la connexion par clé d'accès).
+const FIELD_MAX_ATTEMPTS = 50, FIELD_MAX_SESSIONS = 20, FIELD_MAX_DAYS = 366, FIELD_PURGE_AFTER_MS = 7 * 86400000;
+const SITE_STALE_MS = 48 * 3600000, SITE_PURGE_DAYS = 30, FIELD_BUDGET = 45, FIELD_IP_WINDOW = 10 * 60000, FIELD_IP_MAX = 30;
+const FIELD_DENIED = 'Code ou lien incorrect.', FIELD_LOCKED = 'Trop d’essais : demandez un nouveau code.';
+const FIELD_ENDED = 'Cet accès n’est plus ouvert : demandez un nouveau lien.';
+const B62 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
+const fieldHits = new Map();
+
+export function isFieldUid(uid) { return String(uid || '').startsWith('field_'); }
+/** Identifiant d'accès d'une session terrain (uid field_<accessId>_<20>), '' sinon. */
+export function fieldAccessIdOf(uid) { const m = /^field_([A-Za-z0-9]{24})_[A-Za-z0-9]{20}$/.exec(String(uid || '')); return m ? m[1] : ''; }
+/** Caractères base62 tirés sans biais : un octet à 248 ou plus (multiple de 62 à 4 près) est refusé. */
+export function randomBase62(n) {
+  let out = '';
+  while (out.length < n) for (const b of crypto.getRandomValues(new Uint8Array(n * 2))) if (b < 248 && out.length < n) out += B62[b % 62];
+  return out;
+}
+/** Six chiffres sans biais : un entier de 32 bits au-delà de 4 294 000 000 (multiple de 10^6) est refusé. */
+export function randomDigits6() {
+  for (;;) { const x = crypto.getRandomValues(new Uint32Array(1))[0]; if (x < 4294000000) return String(x % 1000000).padStart(6, '0'); }
+}
+async function fieldKey(env) {
+  const seed = await sha256(enc.encode(`parcelles-field:${serviceAccount(env).private_key}`));
+  return crypto.subtle.importKey('raw', seed, {name: 'HMAC', hash: 'SHA-256'}, false, ['sign']);
+}
+export async function fieldMac(env, accessId, code) {
+  const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await fieldKey(env), enc.encode(`${accessId}|${code}`)));
+  return [...sig].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+/** Comparaison à durée constante (les chaînes de longueurs différentes sont refusées sans sortie anticipée). */
+export function sameText(a, b) {
+  const x = String(a ?? ''), y = String(b ?? '');
+  let diff = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) diff |= (x.charCodeAt(i) || 0) ^ (y.charCodeAt(i) || 0);
+  return diff === 0;
+}
+/** Premier filtre, par isolat et par adresse : 30 essais par 10 minutes. Le compteur de fond est dans Firestore. */
+export function fieldIpAllowed(ip, now = Date.now()) {
+  const key = String(ip || 'inconnu');
+  const hit = fieldHits.get(key);
+  if (!hit || now - hit.at > FIELD_IP_WINDOW) { if (fieldHits.size > 5000) fieldHits.clear(); fieldHits.set(key, {at: now, n: 1}); return true; }
+  hit.n++;
+  return hit.n <= FIELD_IP_MAX;
+}
+/** Valeur Firestore (REST) : chaînes, nombres, booléens, listes, tables, dates (Date -> timestamp). */
+export function fsValue(v) {
+  if (v === null || v === undefined) return {nullValue: null};
+  if (typeof v === 'string') return {stringValue: v};
+  if (typeof v === 'boolean') return {booleanValue: v};
+  if (Number.isInteger(v)) return {integerValue: String(v)};
+  if (typeof v === 'number') return {doubleValue: v};
+  if (Array.isArray(v)) return {arrayValue: {values: v.map(fsValue)}};
+  if (v instanceof Date) return {timestampValue: v.toISOString()};
+  return {mapValue: {fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fsValue(x)]))}};
+}
+const fsFields = fields => Object.fromEntries(Object.entries(fields).map(([k, v]) => [k, fsValue(v)]));
+const docName = (env, path) => `projects/${projectId(env)}/databases/(default)/documents/${path}`;
+const fieldDocPath = (workspaceId, accessId) => `workspaces/${workspaceId}/fieldAccess/${accessId}`;
+const validAccessId = id => /^[A-Za-z0-9]{24}$/.test(String(id || ''));
+async function commitWrites(env, writes, opts, what) { return gjson(env, `${FS(env)}:commit`, {method: 'POST', body: JSON.stringify({writes})}, opts, what); }
+/** Requête Firestore : filtres ET (champ, opérateur, valeur), toutes collections de ce nom si allDescendants. */
+async function queryDocs(env, {collection, allDescendants = false, filters, limit = 10}, opts) {
+  const conds = filters.map(([field, op, value]) => ({fieldFilter: {field: {fieldPath: field}, op, value: fsValue(value)}}));
+  const where = conds.length === 1 ? conds[0] : {compositeFilter: {op: 'AND', filters: conds}};
+  const out = await gjson(env, `${FS(env)}:runQuery`, {method: 'POST', body: JSON.stringify({structuredQuery: {from: [{collectionId: collection, allDescendants}], where, limit}})}, opts, 'Recherche Firestore');
+  return (out || []).filter(r => r.document).map(r => ({path: relPath(r.document.name), ...docFields(r.document)}));
+}
+async function deleteAuthUser(env, uid, opts) {
+  await gjson(env, `${IDT(env)}/accounts:delete`, {method: 'POST', body: JSON.stringify({localId: uid})}, opts, 'Suppression de la session terrain');
+}
+/** Compte de la session : +1 à chaque comparaison, renvoyé par la même écriture (atomique). */
+async function incrementAttempts(env, accessId, opts) {
+  const out = await commitWrites(env, [{transform: {document: docName(env, `fieldSecrets/${accessId}`), fieldTransforms: [{fieldPath: 'attempts', increment: {integerValue: '1'}}]},
+    currentDocument: {exists: true}}], opts, 'Vérification du code');
+  return Number(out?.writeResults?.[0]?.transformResults?.[0]?.integerValue ?? Infinity);
+}
+
+/** Crée l'accès (responsable ou propriétaire) : fieldSecrets + fieldAccess dans un même lot, code affiché une seule fois. */
+export async function fieldCreate(env, body, opts = {}) {
+  const {user, member} = await teamMember(env, body, opts);
+  if (!['owner', 'manager'].includes(member.role)) throw new HttpError(403, 'Seuls le propriétaire et le responsable donnent un accès terrain.');
+  const now = opts.now || Date.now(), ws = body.workspaceId;
+  const label = shortText(body.label, 60);
+  if (!label) throw new HttpError(400, 'Donnez un nom à cet accès.');
+  const scopes = [...new Set(Array.isArray(body.scopes) ? body.scopes : [])].filter(s => ['board', 'site'].includes(s));
+  if (!scopes.length) throw new HttpError(400, 'Choisissez au moins un périmètre.');
+  const siteId = String(body.siteId || '');
+  if (!/^[A-Za-z0-9_-]{0,80}$/.test(siteId) || (scopes.includes('site') && !siteId)) throw new HttpError(400, 'Chantier inconnu.');
+  let expiresAt = Math.min(Number(body.expiresAt) || 0, now + FIELD_MAX_DAYS * 86400000);
+  if (member.memberExpiresAt) expiresAt = Math.min(expiresAt, member.memberExpiresAt);
+  if (!(expiresAt > now)) throw new HttpError(400, 'Date de fin invalide.');
+  const accessId = randomBase62(24), code = randomDigits6();
+  await commitWrites(env, [
+    {update: {name: docName(env, `fieldSecrets/${accessId}`), fields: fsFields({workspaceId: ws, mac: await fieldMac(env, accessId, code), attempts: 0, sessions: 0, uids: [], expiresAt})},
+      currentDocument: {exists: false}},
+    {update: {name: docName(env, fieldDocPath(ws, accessId)), fields: fsFields({v: 1, label, scopes, siteId, active: true, expiresAt, board: {}, createdBy: user.uid})},
+      currentDocument: {exists: false}, updateTransforms: [{fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME'}, {fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME'}]}
+  ], opts, 'Création de l’accès');
+  return {ok: true, accessId, code, expiresAt};
+}
+
+/** Nouveau code pour un accès encore ouvert : mac remplacé, compteur remis à zéro (les sessions déjà ouvertes restent). */
+export async function fieldNewCode(env, body, opts = {}) {
+  const {member} = await teamMember(env, body, opts);
+  if (!['owner', 'manager'].includes(member.role)) throw new HttpError(403, 'Seuls le propriétaire et le responsable donnent un code.');
+  if (!validAccessId(body.accessId)) throw new HttpError(404, 'Accès inconnu.');
+  const secret = await firestoreDoc(env, `fieldSecrets/${body.accessId}`, opts);
+  if (!secret || secret.workspaceId !== body.workspaceId) throw new HttpError(404, 'Accès inconnu.');
+  const access = await firestoreDoc(env, fieldDocPath(body.workspaceId, body.accessId), opts);
+  if (!access) throw new HttpError(404, 'Accès inconnu.');
+  if (!access.active || !(access.expiresAt > (opts.now || Date.now()))) throw new HttpError(410, 'Cet accès n’est plus ouvert : créez-en un autre.');
+  const code = randomDigits6();
+  await commitWrites(env, [{update: {name: docName(env, `fieldSecrets/${body.accessId}`), fields: fsFields({mac: await fieldMac(env, body.accessId, code), attempts: 0})},
+    updateMask: {fieldPaths: ['mac', 'attempts']}, currentDocument: {exists: true}}], opts, 'Nouveau code');
+  return {ok: true, code};
+}
+
+/** Ouverture d'une session terrain avec le code. Ordre : filtre par adresse, lecture du secret, compteur (atomique),
+ * comparaison, puis état de l'accès (410) et plafond de sessions. Lien inconnu et mauvais code : même réponse. */
+export async function fieldJoin(env, body, opts = {}) {
+  const accessId = String(body.accessId || ''), code = String(body.code || '').replace(/\s/g, '');
+  if (!validAccessId(accessId) || !/^\d{6}$/.test(code)) throw new HttpError(403, FIELD_DENIED);
+  const now = opts.now || Date.now();
+  if (!fieldIpAllowed(opts.ip, now)) throw new HttpError(429, FIELD_LOCKED);
+  const secret = await firestoreDoc(env, `fieldSecrets/${accessId}`, opts);
+  if (!secret || !secret.workspaceId) throw new HttpError(403, FIELD_DENIED);
+  if ((secret.attempts || 0) >= FIELD_MAX_ATTEMPTS) throw new HttpError(429, FIELD_LOCKED);
+  if (await incrementAttempts(env, accessId, opts) > FIELD_MAX_ATTEMPTS) throw new HttpError(429, FIELD_LOCKED);
+  if (!sameText(await fieldMac(env, accessId, code), secret.mac)) throw new HttpError(403, FIELD_DENIED);
+  const access = await firestoreDoc(env, fieldDocPath(secret.workspaceId, accessId), opts);
+  if (!access || !access.active || !(access.expiresAt > now)) throw new HttpError(410, FIELD_ENDED);
+  if ((secret.sessions || 0) >= FIELD_MAX_SESSIONS) throw new HttpError(429, 'Trop d’appareils ouverts : demandez un nouveau code.');
+  const uid = `field_${accessId}_${randomBase62(20)}`;
+  await commitWrites(env, [{transform: {document: docName(env, `fieldSecrets/${accessId}`), fieldTransforms: [
+    {fieldPath: 'sessions', increment: {integerValue: '1'}},
+    {fieldPath: 'uids', appendMissingElements: {values: [{stringValue: uid}]}}]}, currentDocument: {exists: true}}], opts, 'Ouverture de la session');
+  return {token: await customToken(env, uid, now, {field: true}), workspaceId: secret.workspaceId, accessId, label: access.label, expiresAt: access.expiresAt};
+}
+
+/** Arrêt immédiat : active à faux (les règles relisent l'accès), comptes de session supprimés. */
+export async function fieldRevoke(env, body, opts = {}) {
+  const {member} = await teamMember(env, body, opts);
+  if (!['owner', 'manager'].includes(member.role)) throw new HttpError(403, 'Seuls le propriétaire et le responsable arrêtent un accès.');
+  if (!validAccessId(body.accessId)) throw new HttpError(404, 'Accès inconnu.');
+  const secret = await firestoreDoc(env, `fieldSecrets/${body.accessId}`, opts);
+  if (!secret || secret.workspaceId !== body.workspaceId) throw new HttpError(404, 'Accès inconnu.');
+  await commitWrites(env, [{update: {name: docName(env, fieldDocPath(body.workspaceId, body.accessId)), fields: fsFields({active: false})},
+    updateMask: {fieldPaths: ['active']}, updateTransforms: [{fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME'}], currentDocument: {exists: true}}], opts, 'Arrêt de l’accès');
+  const uids = secret.uids || [];
+  for (const uid of uids) await deleteAuthUser(env, uid, opts).catch(() => { /* purge quotidienne : nouvelle tentative */ });
+  return {ok: true, sessions: uids.length};
+}
+
+/** Chantier : signalement d'une aide ou d'une benne prête, aux personnes concernées (jamais à l'auteur). */
+export async function pushSite(env, body, opts = {}) {
+  const ws = body.workspaceId, siteId = String(body.siteId || ''), eventId = String(body.eventId || '');
+  if (!validWorkspace(ws) || !/^[A-Za-z0-9_-]{1,80}$/.test(siteId) || !/^[A-Za-z0-9_-]{6,60}$/.test(eventId)) throw new HttpError(400, 'Événement inconnu.');
+  const user = await verifyIdToken(env, body.idToken, {...opts, allowField: true});
+  const now = opts.now || Date.now();
+  if (isFieldUid(user.uid)) {
+    const accessId = fieldAccessIdOf(user.uid), access = accessId && await firestoreDoc(env, fieldDocPath(ws, accessId), opts);
+    if (!access || !access.active || !(access.expiresAt > now) || !(access.scopes || []).includes('site') || access.siteId !== siteId) throw new HttpError(403, 'Cet accès ne donne pas ce chantier.');
+  } else {
+    const member = await activeMember(env, ws, user.uid, opts);
+    if (!member || ['viewer', 'advisor'].includes(member.role)) throw new HttpError(403, 'Votre rôle ne voit pas ce chantier.');
+  }
+  const site = await firestoreDoc(env, `workspaces/${ws}/liveSites/${siteId}`, opts);
+  if (!site || site.status !== 'open') throw new HttpError(404, 'Chantier inconnu ou clos.');
+  const event = await firestoreDoc(env, `workspaces/${ws}/liveSites/${siteId}/events/${eventId}`, opts);
+  if (!event || !['aide', 'benne'].includes(event.type) || !(event.createdAt > now - NOTIFY_WINDOW)) return {ok: true, sent: 0};
+  const sentKey = `push:sent:site:${eventId}`;
+  if (await env.PASSKEYS.get(sentKey)) return {ok: true, sent: 0};
+  const posts = site.posts || {};
+  const wanted = event.type === 'aide' ? [site.createdBy, ...Object.keys(posts)] : Object.keys(posts).filter(uid => posts[uid]?.post === 'benne');
+  const recipients = new Set();
+  for (const uid of [...new Set(wanted.filter(Boolean))].filter(uid => uid !== event.by && !isFieldUid(uid)).slice(0, 20)) {
+    const member = await activeMember(env, ws, uid, opts);
+    if (member && member.role !== 'advisor' && member.role !== 'viewer') recipients.add(uid);
+  }
+  await env.PASSKEYS.put(sentKey, '1', {expirationTtl: 600});
+  const message = {title: event.type === 'aide' ? 'Chantier · aide demandée' : 'Chantier · benne prête',
+    body: shortText([event.byName, event.note].filter(Boolean).join(' : '), 160), tag: `chantier-${eventId}`.slice(0, 120), url: `./#chantier-direct/${siteId}`};
+  const list = await kvGet(env, `push:team:${ws}`) || [];
+  let sent = 0; const gone = new Set();
+  await Promise.all(list.filter(sub => recipients.has(sub.uid)).map(async sub => {
+    try { const status = await sendPush(env, sub, message, opts); if (status === 404 || status === 410) gone.add(sub.endpoint); else if (status < 300) sent++; }
+    catch { /* service de notification injoignable : les autres abonnés passent */ }
+  }));
+  if (gone.size) await kvPut(env, `push:team:${ws}`, list.filter(x => !gone.has(x.endpoint)));
+  return {ok: true, sent};
+}
+
+/** Purge quotidienne (scheduled) : arrête les chantiers ouverts depuis plus de 48 h, supprime ceux dont la date est passée
+ * (sous-collections puis chantier), puis les accès terrain expirés depuis 7 jours (comptes de session compris).
+ * Au plus FIELD_BUDGET sous-requêtes : le reste passe à l'exécution suivante. */
+export async function fieldPurge(env, {now = Date.now(), fetchImpl = fetch} = {}) {
+  const budget = {used: 0};
+  const opts = {now, fetchImpl: (url, init) => { budget.used++; return fetchImpl(url, init); }};
+  const stats = {stopped: 0, sitesPurged: 0, accessPurged: 0};
+  for (const site of await queryDocs(env, {collection: 'liveSites', allDescendants: true, filters: [['status', 'EQUAL', 'open'], ['updatedAt', 'LESS_THAN', new Date(now - SITE_STALE_MS)]], limit: 10}, opts)) {
+    if (budget.used >= FIELD_BUDGET - 4) break;
+    await commitWrites(env, [
+      {update: {name: docName(env, site.path), fields: fsFields({status: 'closed', purgeAt: new Date(now + SITE_PURGE_DAYS * 86400000)})}, updateMask: {fieldPaths: ['status', 'purgeAt']},
+        updateTransforms: [{fieldPath: 'closedAt', setToServerValue: 'REQUEST_TIME'}, {fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME'}], currentDocument: {exists: true}},
+      {delete: docName(env, `${site.path}/live/positions`)}], opts, 'Fermeture du chantier');
+    stats.stopped++;
+  }
+  for (const site of await queryDocs(env, {collection: 'liveSites', allDescendants: true, filters: [['purgeAt', 'LESS_THAN', new Date(now)]], limit: 5}, opts)) {
+    if (budget.used >= FIELD_BUDGET - 12) break;
+    const paths = [];
+    for (const sub of SITE_SUBS) paths.push(...await listDocs(env, `${site.path}/${sub}`, opts));
+    let complete = true;
+    for (let i = 0; i < paths.length; i += 400) {
+      if (budget.used >= FIELD_BUDGET - 2) { complete = false; break; }
+      await deletePaths(env, paths.slice(i, i + 400), opts);
+    }
+    if (complete && budget.used < FIELD_BUDGET - 1) { await deletePaths(env, [site.path], opts); stats.sitesPurged++; }
+  }
+  for (const secret of await queryDocs(env, {collection: 'fieldSecrets', filters: [['expiresAt', 'LESS_THAN', now - FIELD_PURGE_AFTER_MS]], limit: 10}, opts)) {
+    if (budget.used >= FIELD_BUDGET - 4) break;
+    for (const uid of secret.uids || []) await deleteAuthUser(env, uid, opts).catch(() => { /* compte déjà absent */ });
+    await deletePaths(env, [secret.path, fieldDocPath(secret.workspaceId, secret.path.split('/')[1])], opts);
+    stats.accessPurged++;
+  }
+  return {...stats, requests: budget.used};
+}
+
 const ROUTES = {'/register/options': registerOptions, '/register/verify': registerVerify, '/login/options': loginOptions, '/login/verify': loginVerify,
   '/credentials/list': listCredentials, '/credentials/delete': deleteCredential,
   '/push/subscribe': pushSubscribe, '/push/unsubscribe': pushUnsubscribe, '/push/notify': pushNotify,
   '/push/team': teamNotify, '/push/team/subscribe': teamSubscribe, '/push/team/unsubscribe': teamUnsubscribe,
   '/push/admin/subscribe': adminSubscribe, '/push/admin/unsubscribe': adminUnsubscribe, '/push/support': supportNotify,
-  '/admin/account/preview': accountPreview, '/admin/account/delete': accountDelete, '/admin/account/disable': accountDisable, '/admin/account/signout': accountSignOut};
+  '/admin/account/preview': accountPreview, '/admin/account/delete': accountDelete, '/admin/account/disable': accountDisable, '/admin/account/signout': accountSignOut,
+  '/field/create': fieldCreate, '/field/code': fieldNewCode, '/field/join': fieldJoin, '/field/revoke': fieldRevoke, '/push/site': pushSite};
 
 function cors(origin) {
   return origin ? {'access-control-allow-origin': origin, 'access-control-allow-methods': 'POST, GET, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'Origin'} : {vary: 'Origin'};
@@ -651,6 +904,10 @@ function cors(origin) {
 const json = (body, status, origin) => new Response(JSON.stringify(body), {status, headers: {'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...cors(origin)}});
 
 export default {
+  // 10.62 : purge quotidienne (chantiers, accès terrain expirés), déclenchée par [triggers] crons (PASSKEYS_SETUP.md).
+  scheduled(controller, env, ctx) {
+    ctx.waitUntil(fieldPurge(env).catch(error => console.error('Purge terrain :', error?.message || error)));
+  },
   async fetch(request, env) {
     const url = new URL(request.url), originHeader = request.headers.get('origin') || '';
     const origin = origins(env).includes(originHeader) ? originHeader : null;
@@ -662,7 +919,7 @@ export default {
     if (!env.PASSKEYS) return json({error: 'Clés d’accès non configurées sur le serveur.'}, 503, origin);
     try {
       const body = await request.json().catch(() => { throw new HttpError(400, 'Requête illisible.'); });
-      return json(await route(env, body || {}), 200, origin);
+      return json(await route(env, body || {}, {ip: request.headers.get('cf-connecting-ip') || ''}), 200, origin);
     } catch (error) {
       return json({error: error instanceof HttpError ? error.message : 'Erreur du serveur des clés d’accès.'}, error instanceof HttpError ? error.status : 500, origin);
     }

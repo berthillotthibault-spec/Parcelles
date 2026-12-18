@@ -7,6 +7,7 @@ import {routeUrl} from './utils.js';
 import {icon} from './ui.js';
 import {FUEL_KIND, validateFill} from './fuel.js';
 import {saveFarmRecord} from './farm-records.js';
+import {activePageToken} from './machine-sheets.js';
 
 const LABEL_POINT_TYPES = /entree|eau|abreuv|portail|regard|equipement|autre/;
 const fold = v => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -21,6 +22,9 @@ export function qrFuelFill(m, {liters, meter = null, cost = null, fromTank = tru
 export function createEquipmentQrUI(deps) {
   const {store, state, active, modal, closeModal, toast, escapeHtml: e, todayIso, formatNumber, openMaintenanceForm, openEquipmentDetail, openAttachmentForm, openObservationForm, openMapPointEditor, showPoint} = deps;
   const base = () => appBaseUrl(location.href);
+  // Fiches et consignes (10.62) : module différé, chargé au toucher seulement.
+  const openSheetsScreen = id => import('./machine-sheets-ui.js')
+    .then(m => m.openMachineSheets(id)).catch(() => toast('Fiches indisponibles pour le moment.', 'error'));
   const $ = id => document.getElementById(id);
   const fail = (id, message) => { const el = $(id); if (el) { el.textContent = message; el.classList.remove('hidden'); } };
   const guard = fn => async (...args) => { try { await fn(...args); } catch (error) { toast(error?.message || 'Enregistrement impossible.', 'error'); } };
@@ -43,12 +47,15 @@ export function createEquipmentQrUI(deps) {
         <button class="qr-sheet-button" id="qr-fuel">${icon('package',{size:28})}<strong>Plein</strong><small>Litres et compteur</small></button>
         <button class="qr-sheet-button" id="qr-maintenance">${icon('tools',{size:28})}<strong>Entretien</strong><small>Vidange, graissage…</small></button>
         <button class="qr-sheet-button is-alert" id="qr-breakdown">${icon('camera',{size:28})}<strong>Panne + photo</strong><small>Signaler un problème</small></button>
+        <button class="qr-sheet-button" id="qr-sheets">${icon('files',{size:28})}<strong>Fiches et consignes</strong>
+          <small>Réglages, sécurité, entretien</small></button>
       </div>`,
       `<button class="button secondary" data-action="close-modal">Fermer</button><button class="button secondary" id="qr-detail">Fiche matériel</button>`, 'small');
     $('qr-meter').onclick = () => openMeter(id);
     $('qr-fuel').onclick = () => openFuel(id);
     $('qr-maintenance').onclick = () => openMaintenanceForm(id, null, {returnTo: 'detail'});
     $('qr-breakdown').onclick = () => openBreakdown(id);
+    $('qr-sheets').onclick = () => openSheetsScreen(id);
     $('qr-detail').onclick = () => openEquipmentDetail(id);
   }
   const back = (id, message) => { closeModal(); toast(message, 'success'); openSheet(id); };
@@ -134,7 +141,7 @@ export function createEquipmentQrUI(deps) {
 
   const itemFor = (kind, id) => {
     const x = store.get(kind === 'point' ? 'points' : 'materiels', id);
-    return x ? {kind, id, name: kind === 'point' ? x.nom || x.name || x.type || 'Point' : x.nom || 'Matériel', subtitle: kind === 'point' ? `${x.type || 'Point'} · scanner pour ouvrir` : undefined} : null;
+    return x ? {kind, id, name: kind === 'point' ? x.nom || x.name || x.type || 'Point' : x.nom || 'Matériel', subtitle: kind === 'point' ? `${x.type || 'Point'} · scanner pour ouvrir` : undefined, page: kind === 'point' ? '' : activePageToken(x)} : null;
   };
   function printItems(items) {
     const farm = state().exploitation?.nom || state().exploitation?.name || '';
@@ -146,8 +153,8 @@ export function createEquipmentQrUI(deps) {
   function openLabel(kind, id) {
     const item = itemFor(kind, id);
     if (!item) return;
-    const url = qrLink(base(), kind, id), nfc = typeof window !== 'undefined' && 'NDEFReader' in window;
-    modal('Étiquette QR', item.name, `<div class="qr-preview">${qrSvg(url, {label: `QR code : ${item.name}`})}</div><p class="form-note qr-url">${e(url)}</p><p class="form-note">Le lien ne contient que l’identifiant interne : sans l’application et le compte de l’exploitation, rien n’est visible.</p>${nfc ? '<p class="form-note">Sur Android, vous pouvez aussi écrire ce lien sur un tag NFC.</p>' : ''}`,
+    const url = qrLink(base(), kind, id, {page: item.page}), nfc = typeof window !== 'undefined' && 'NDEFReader' in window;
+    modal('Étiquette QR', item.name, `<div class="qr-preview">${qrSvg(url, {label: `QR code : ${item.name}`})}</div><p class="form-note qr-url">${e(url)}</p><p class="form-note">${item.page ? 'Cette étiquette ouvre la fiche publiée : elle se lit sans compte, par quiconque la scanne. Si vous arrêtez la page, elle n’affiche plus rien.' : 'Scanner ouvre l’engin dans l’application : il faut le compte de l’exploitation. Pour une fiche lisible sans compte, publiez-la dans « Fiches et consignes ».'}</p>${nfc ? '<p class="form-note">Sur Android, vous pouvez aussi écrire ce lien sur un tag NFC.</p>' : ''}`,
       `<button class="button secondary" data-action="close-modal">Fermer</button>${nfc ? '<button class="button secondary" id="qr-nfc">Écrire sur un tag NFC</button>' : ''}<button class="button secondary" id="qr-all">Toutes les étiquettes</button><button class="button primary" id="qr-print-one">Imprimer</button>`, 'small');
     $('qr-print-one').onclick = guard(() => printItems([item]));
     $('qr-all').onclick = () => openPicker();

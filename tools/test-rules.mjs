@@ -1440,3 +1440,230 @@ storageTest('aide à distance : copie locale déposée par son titulaire, lue pa
   await assertFails(st.getDownloadURL(copyRef(boss)), 'accord échu');
   await assertSucceeds(st.deleteObject(copyRef(boss)), 'le gérant efface la copie');
 });
+
+// ——— 10.62 : accès terrain sans compte, chantiers en direct, fiches machine, DUER et accusés de lecture ———
+const {Bytes} = fs;
+const ACC = 'AbCdEfGhIjKlMnOpQrStUvWx';           // 24 caractères base62
+const FUID = `field_${ACC}_0123456789abcdefghij`;  // session terrain : field_<accessId>_<20>
+const SITE = 'site1';
+const fieldDb = () => env.authenticatedContext(FUID).firestore();
+const anonDb = () => env.unauthenticatedContext().firestore();
+const siteRef = (db, id = SITE) => doc(db, 'workspaces', WS, 'liveSites', id);
+const posRef = (db, id = SITE) => doc(db, 'workspaces', WS, 'liveSites', id, 'live', 'positions');
+const accessRef = (db, id = ACC) => doc(db, 'workspaces', WS, 'fieldAccess', id);
+const seedAdmin = fn => env.withSecurityRulesDisabled(ctx => fn(ctx.firestore()));
+const openSite = (over = {}) => ({v: 1, title: 'Ensilage maïs', crop: 'maïs', kind: 'ensilage', parcels: [], silo: null, posts: {}, status: 'open',
+  createdBy: 'owner', createdAt: Timestamp.now(), updatedAt: Timestamp.now(), closedAt: null, purgeAt: null, ...over});
+async function seedField(access = {}, site = {}) {
+  await seedAdmin(async db => {
+    await setDoc(accessRef(db), {v: 1, label: 'Ensilage', scopes: ['board', 'site'], siteId: SITE, active: true, expiresAt: Date.now() + 3 * DAY,
+      board: {}, createdBy: 'owner', createdAt: Timestamp.now(), updatedAt: Timestamp.now(), ...access});
+    await setDoc(siteRef(db), openSite(site));
+    await setDoc(posRef(db), {p: {}, updatedAt: Timestamp.now()});
+  });
+}
+const post = (extra = {}) => ({name: 'Léa', post: 'machine', equipment: 'Ensileuse', at: Date.now(), ...extra});
+const pos = (extra = {}) => ({lat: 48.1, lng: 2.3, acc: 8, hdg: null, at: Date.now(), consentAt: Date.now() - 1000, ...extra});
+const evData = (by, extra = {}) => ({v: 1, type: 'aide', by, byName: 'Léa', refId: '', lat: null, lng: null, note: 'Pneu crevé', clientAt: Date.now(), createdAt: serverTimestamp(), ...extra});
+const tkData = (by, extra = {}) => ({v: 1, parcelId: 'p1', parcelName: 'Champ du puits', grossKg: 12000, tareKg: 4000, netKg: 8000, humidity: 14.2, number: 'T-01',
+  by, byName: 'Léa', clientAt: Date.now(), createdAt: serverTimestamp(), hasPhoto: false, cancelled: false, ...extra});
+
+test('session terrain : aucune porte des comptes (espace, profil, utilisateur, partage, aide, limite anti-spam, membres, données)', async () => {
+  const db = fieldDb();
+  await assertFails(setDoc(doc(db, 'workspaces', 'wsPirate'), {ownerUid: FUID, name: 'Pirate', createdAt: 1, updatedAt: 1}), 'créer un espace');
+  await assertFails(setDoc(doc(db, 'users', FUID), {a: 1}), 'users');
+  await assertFails(setDoc(doc(db, 'profiles', FUID), {appVersion: '10.62.0', lastSeenAt: serverTimestamp()}), 'profil');
+  await assertFails(setDoc(doc(db, 'publicShares', ACC), share(FUID)), 'partage');
+  await assertFails(setDoc(doc(db, 'supportAccess', 'local-' + FUID), {uid: FUID, workspaceId: null, expiresAt: Date.now() + 1000, diagnostic: {}, copy: false, grantedAt: serverTimestamp()}), 'aide à distance');
+  await assertFails(setDoc(doc(db, 'forumThrottle', FUID), {lastPostAt: serverTimestamp()}), 'anti-spam');
+  await assertFails(getDoc(doc(db, 'workspaces', WS)), 'lire l’espace');
+  await assertFails(getDoc(doc(db, 'workspaces', WS, 'members', 'owner')), 'lire les membres');
+  await assertFails(getDoc(dataRef(db, 'interventions__w1')), 'lire data/');
+  await assertFails(getDoc(doc(db, 'workspaces', WS, 'audit', 'a1')), 'lire le journal');
+  await assertFails(setDoc(doc(db, 'workspaces', WS, 'data', 'interventions__w2'), remoteDoc(FUID, {entityId: 'w2', modifiedBy: FUID})), 'écrire data/');
+});
+
+test('secrets par code : refusés à tous, gestion et anonymes compris', async () => {
+  await seedField();
+  await assertFails(getDoc(doc(fieldDb(), 'fieldSecrets', ACC)), 'session terrain');
+  await assertFails(getDoc(doc(ownerDb(), 'fieldSecrets', ACC)), 'propriétaire');
+  await assertFails(getDoc(doc(anonDb(), 'fieldSecrets', ACC)), 'anonyme');
+  await assertFails(setDoc(doc(ownerDb(), 'fieldSecrets', ACC), {workspaceId: WS, mac: 'x', attempts: 0, sessions: 0, expiresAt: 1}), 'écrire');
+});
+
+test('session terrain : lit son seul accès ; ne le modifie pas', async () => {
+  await seedField();
+  await assertSucceeds(getDoc(accessRef(fieldDb())), 'son accès');
+  await assertFails(getDoc(accessRef(fieldDb(), 'BBBBBBBBBBBBBBBBBBBBBBBB')), 'accès d’autrui');
+  await assertFails(updateDoc(accessRef(fieldDb()), {active: true, updatedAt: serverTimestamp()}), 'se réactiver');
+});
+
+test('chantier : lu tant que l’accès est ouvert, pour son seul chantier ; refusé une fois arrêté, échu ou hors périmètre', async () => {
+  await seedField();
+  await assertSucceeds(getDoc(siteRef(fieldDb())), 'accès ouvert');
+  await seedField({active: false});
+  await assertFails(getDoc(siteRef(fieldDb())), 'arrêté');
+  await seedField({expiresAt: Date.now() - 1000});
+  await assertFails(getDoc(siteRef(fieldDb())), 'échu');
+  await seedField({siteId: 'autre'});
+  await assertFails(getDoc(siteRef(fieldDb())), 'autre chantier');
+  await seedField({scopes: ['board']});
+  await assertFails(getDoc(siteRef(fieldDb())), 'sans le périmètre chantier');
+});
+
+test('chantier : un poste ne s’écrit que sous son propre uid, sans date antérieure de trois jours', async () => {
+  await seedField();
+  await assertSucceeds(updateDoc(siteRef(fieldDb()), {posts: {[FUID]: post()}}), 'son poste');
+  await seedField();
+  await assertFails(updateDoc(siteRef(fieldDb()), {posts: {owner: post()}}), 'poste d’autrui');
+  await seedField();
+  await assertFails(updateDoc(siteRef(fieldDb()), {posts: {[FUID]: post({at: Date.now() - 3 * DAY})}}), 'date antérieure');
+  await seedField({}, {status: 'closed', closedAt: Timestamp.now(), purgeAt: Timestamp.fromMillis(Date.now() + 30 * DAY)});
+  await assertFails(updateDoc(siteRef(fieldDb()), {posts: {[FUID]: post()}}), 'chantier clos');
+});
+
+test('position partagée : chacun ne met à jour que sa clé, avec consentement et sur un chantier ouvert', async () => {
+  await seedField();
+  await assertSucceeds(updateDoc(posRef(fieldDb()), {p: {[FUID]: pos()}, updatedAt: serverTimestamp()}), 'sa position');
+  await seedField();
+  await assertFails(updateDoc(posRef(fieldDb()), {p: {owner: pos()}, updatedAt: serverTimestamp()}), 'position d’un autre');
+  await seedField();
+  const {consentAt, ...sansConsentement} = pos();
+  await assertFails(updateDoc(posRef(fieldDb()), {p: {[FUID]: sansConsentement}, updatedAt: serverTimestamp()}), 'sans consentement');
+  await seedField({}, {status: 'closed', closedAt: Timestamp.now(), purgeAt: Timestamp.fromMillis(Date.now() + 30 * DAY)});
+  await assertFails(updateDoc(posRef(fieldDb()), {p: {[FUID]: pos()}, updatedAt: serverTimestamp()}), 'chantier clos');
+});
+
+test('événements et pesées : créés par soi-même avec l’heure du serveur, jamais modifiés ni supprimés', async () => {
+  await seedField();
+  const ev = doc(fieldDb(), 'workspaces', WS, 'liveSites', SITE, 'events', 'ev-0001');
+  await assertSucceeds(setDoc(ev, evData(FUID)), 'aide signalée');
+  await assertFails(setDoc(doc(fieldDb(), 'workspaces', WS, 'liveSites', SITE, 'events', 'ev-0002'), evData('owner')), 'au nom d’un autre');
+  await assertFails(setDoc(doc(fieldDb(), 'workspaces', WS, 'liveSites', SITE, 'events', 'ev-0003'), evData(FUID, {createdAt: Date.now()})), 'heure du téléphone');
+  await assertFails(updateDoc(ev, {note: 'modifié'}), 'modifier');
+  await assertFails(deleteDoc(ev), 'effacer');
+  const tk = doc(fieldDb(), 'workspaces', WS, 'liveSites', SITE, 'tickets', 'tk-000001');
+  await assertSucceeds(setDoc(tk, tkData(FUID)), 'pesée');
+  await assertFails(setDoc(doc(fieldDb(), 'workspaces', WS, 'liveSites', SITE, 'tickets', 'tk-000002'), tkData(FUID, {netKg: 0})), 'poids net nul');
+  await assertFails(setDoc(doc(fieldDb(), 'workspaces', WS, 'liveSites', SITE, 'tickets', 'tk-000003'), tkData(FUID, {cancelled: true})), 'pesée annulée d’entrée');
+  await assertFails(updateDoc(tk, {cancelled: true, cancelledBy: FUID, updatedAt: serverTimestamp()}), 'annulation par le terrain');
+  await assertSucceeds(updateDoc(doc(mgDb(), 'workspaces', WS, 'liveSites', SITE, 'tickets', 'tk-000001'), {cancelled: true, cancelledBy: 'mg', updatedAt: serverTimestamp()}), 'annulation par le responsable');
+});
+
+test('photo de pesée : créée avec sa pesée dans le même lot, 260 Ko au plus', async () => {
+  await seedField();
+  const db = fieldDb(), base = ['workspaces', WS, 'liveSites', SITE, 'tickets'];
+  const batch = (id, bytes) => {
+    const b = writeBatch(db);
+    b.set(doc(db, ...base, id), tkData(FUID, {hasPhoto: true}));
+    b.set(doc(db, ...base, id, 'photo'), {}); // placeholder remplacé ci-dessous
+    return b;
+  };
+  const photo = (id, n) => {
+    const b = writeBatch(db);
+    b.set(doc(db, ...base, id), tkData(FUID, {hasPhoto: true}));
+    b.set(doc(db, 'workspaces', WS, 'liveSites', SITE, 'ticketPhotos', id), {jpeg: Bytes.fromUint8Array(new Uint8Array(n)), by: FUID, createdAt: serverTimestamp()});
+    return b.commit();
+  };
+  await assertSucceeds(photo('tk-000010', 1000), 'photo légère');
+  await assertFails(photo('tk-000011', 270000), 'photo trop lourde');
+  await assertFails(setDoc(doc(db, 'workspaces', WS, 'liveSites', SITE, 'ticketPhotos', 'tk-000012'), {jpeg: Bytes.fromUint8Array(new Uint8Array(10)), by: FUID, createdAt: serverTimestamp()}), 'sans pesée');
+  void batch;
+});
+
+test('chantier : création et clôture à la gestion, suppression prévue dans 29 à 31 jours, réouverture sans date', async () => {
+  const site = {...openSite(), createdBy: 'owner', createdAt: serverTimestamp(), updatedAt: serverTimestamp(), parcels: [{id: 'p1', name: 'Champ', lat: 48, lng: 2, ha: 3}]};
+  await assertSucceeds(setDoc(siteRef(ownerDb(), 'site2'), site), 'création par le propriétaire');
+  await assertFails(setDoc(siteRef(as('op', 'op@ex.fr'), 'site3'), {...site, createdBy: 'op'}), 'création par l’opérateur');
+  await assertFails(setDoc(siteRef(ownerDb(), 'site4'), {...site, posts: {owner: post()}}), 'poste à la création');
+  const close = (db, over = {}) => updateDoc(siteRef(db, 'site2'), {status: 'closed', closedAt: serverTimestamp(), purgeAt: Timestamp.fromMillis(Date.now() + 30 * DAY), updatedAt: serverTimestamp(), ...over});
+  await assertFails(close(as('op', 'op@ex.fr')), 'clôture par l’opérateur');
+  await assertFails(close(mgDb(), {purgeAt: Timestamp.fromMillis(Date.now() + DAY)}), 'suppression dans un jour');
+  await assertFails(close(mgDb(), {closedAt: Timestamp.fromMillis(Date.now())}), 'date de clôture posée par le téléphone');
+  await assertSucceeds(close(mgDb()), 'clôture par le responsable');
+  await assertSucceeds(updateDoc(siteRef(ownerDb(), 'site2'), {status: 'open', closedAt: null, purgeAt: null, updatedAt: serverTimestamp()}), 'réouverture');
+  await assertFails(updateDoc(siteRef(ownerDb(), 'site2'), {status: 'open', closedAt: serverTimestamp(), purgeAt: null, updatedAt: serverTimestamp()}), 'réouverture avec date');
+  await assertSucceeds(updateDoc(siteRef(as('op', 'op@ex.fr'), 'site2'), {posts: {op: post({name: 'Marc', post: 'benne'})}}), 'poste de l’opérateur');
+  await assertFails(updateDoc(siteRef(as('vw', 'vw@ex.fr'), 'site2'), {posts: {vw: post()}}), 'poste du lecteur');
+  await assertSucceeds(getDoc(siteRef(as('vw', 'vw@ex.fr'), 'site2')), 'lecture seule');
+  await assertFails(getDoc(siteRef(as('adv', 'adv@ex.fr'), 'site2')), 'conseiller');
+});
+
+test('chantier : la position est supprimée dans le lot qui clôt le chantier', async () => {
+  await seedField();
+  const db = mgDb(), b = writeBatch(db);
+  b.update(siteRef(db), {status: 'closed', closedAt: serverTimestamp(), purgeAt: Timestamp.fromMillis(Date.now() + 30 * DAY), updatedAt: serverTimestamp()});
+  b.delete(posRef(db));
+  await assertSucceeds(b.commit(), 'clôture et effacement');
+});
+
+test('accès terrain : le responsable règle libellé, arrêt et fin (plafonnée) ; le collaborateur ne publie que la fiche de travail', async () => {
+  await seedField();
+  await assertSucceeds(updateDoc(accessRef(ownerDb()), {label: 'Moisson', updatedAt: serverTimestamp()}), 'libellé');
+  await assertFails(updateDoc(accessRef(ownerDb()), {expiresAt: Date.now() + 400 * DAY, updatedAt: serverTimestamp()}), 'plus de 366 jours');
+  await seedField();
+  await assertFails(updateDoc(accessRef(ownerDb()), {board: {farmName: 'EARL', day: '2026-12-18', items: [], sheets: [], docs: [], publishedAt: 1, client: 'Dupont'}, updatedAt: serverTimestamp()}), 'champ inconnu dans la fiche');
+  await seedAdmin(db => setDoc(doc(db, 'workspaces', WS, 'members', 'mg'), {uid: 'mg', email: 'mg@ex.fr', role: 'manager', joinedAt: 1, inviteToken: 'old-mg', memberExpiresAt: Date.now() + 5 * DAY}, {merge: true}));
+  await assertFails(updateDoc(accessRef(mgDb()), {expiresAt: Date.now() + 10 * DAY, updatedAt: serverTimestamp()}), 'au-delà de son propre accès');
+  await assertSucceeds(updateDoc(accessRef(mgDb()), {expiresAt: Date.now() + 2 * DAY, updatedAt: serverTimestamp()}), 'dans son accès');
+  await assertSucceeds(updateDoc(accessRef(as('ed', 'ed@ex.fr')), {board: {farmName: 'EARL', day: '2026-12-18', items: [{ref: 'tasks:t1', title: 'Ensilage', parcel: 'Champ', lat: null, lng: null, date: '2026-12-18', note: ''}], sheets: [], docs: [], publishedAt: 5}, updatedAt: serverTimestamp()}), 'collaborateur : fiche');
+  await assertFails(updateDoc(accessRef(as('ed', 'ed@ex.fr')), {label: 'Autre', updatedAt: serverTimestamp()}), 'collaborateur : libellé');
+  await assertFails(updateDoc(accessRef(as('op', 'op@ex.fr')), {board: {}, updatedAt: serverTimestamp()}), 'opérateur');
+  await assertFails(setDoc(accessRef(ownerDb(), 'BBBBBBBBBBBBBBBBBBBBBBBB'), {v: 1, label: 'Créé', scopes: ['board'], siteId: '', active: true, expiresAt: Date.now() + DAY, board: {}, createdBy: 'owner', createdAt: serverTimestamp(), updatedAt: serverTimestamp()}), 'création par la gestion');
+});
+
+test('signalements de la session terrain : créés pour soi, relus par l’auteur, acceptés par la gestion seulement', async () => {
+  await seedField();
+  const rep = (id, over = {}) => doc(fieldDb(), 'workspaces', WS, 'fieldReports', id);
+  const data = (over = {}) => ({v: 1, kind: 'hours', accessId: ACC, authorUid: FUID, authorName: 'Léa', refId: 'task-1', refVersion: 2, text: '', minutes: 120,
+    clientAt: Date.now(), createdAt: serverTimestamp(), status: 'new', ...over});
+  const id = 'Rep0001Rep0001Rep0001';
+  await assertSucceeds(setDoc(rep(id), data()), 'pointage');
+  await assertSucceeds(getDoc(rep(id)), 'l’auteur relit son signalement');
+  await assertFails(setDoc(rep('Rep0002Rep0002Rep0002'), data({kind: 'bogus'})), 'genre inconnu');
+  await assertFails(setDoc(rep('Rep0003Rep0003Rep0003'), data({minutes: 2000})), 'plus de 24 heures');
+  await assertFails(setDoc(rep('Rep0004Rep0004Rep0004'), data({accessId: 'BBBBBBBBBBBBBBBBBBBBBBBB'})), 'accès d’autrui');
+  await assertFails(setDoc(rep('Rep0005Rep0005Rep0005'), data({authorUid: 'owner'})), 'au nom d’un autre');
+  await assertFails(setDoc(rep('Rep0006Rep0006Rep0006'), data({status: 'accepted'})), 'statut posé par le terrain');
+  await assertSucceeds(updateDoc(doc(ownerDb(), 'workspaces', WS, 'fieldReports', id), {status: 'accepted', handledBy: 'owner', updatedAt: serverTimestamp()}), 'acceptée par la gestion');
+  await assertFails(updateDoc(doc(as('op', 'op@ex.fr'), 'workspaces', WS, 'fieldReports', id), {status: 'refused', handledBy: 'op', updatedAt: serverTimestamp()}), 'opérateur');
+  await seedField({scopes: ['site']});
+  await assertFails(setDoc(rep('Rep0007Rep0007Rep0007'), data()), 'sans le périmètre fiche');
+});
+
+test('fiches machine par lien : lues sans compte tant qu’elles sont actives ; liste refusée ; écrites par la gestion', async () => {
+  const token = 'SheetSheetSheetSheet0001';
+  const page = (over = {}) => ({v: 1, workspaceId: WS, equipmentId: 'eq1', machineName: 'Ensileuse', farmName: 'EARL du Sougey', sheets: [], active: true,
+    createdAt: serverTimestamp(), createdBy: 'owner', updatedAt: serverTimestamp(), ...over});
+  await assertSucceeds(setDoc(doc(ownerDb(), 'publicSheets', token), page()), 'création par le propriétaire');
+  await assertFails(setDoc(doc(as('op', 'op@ex.fr'), 'publicSheets', 'SheetSheetSheetSheet0002'), page({createdBy: 'op'})), 'opérateur');
+  await assertFails(setDoc(doc(fieldDb(), 'publicSheets', 'SheetSheetSheetSheet0003'), page({createdBy: FUID})), 'session terrain');
+  await assertFails(setDoc(doc(ownerDb(), 'publicSheets', 'SheetSheetSheetSheet0004'), page({sheets: Array(31).fill({id: 's'})})), 'plus de 30 fiches');
+  await assertSucceeds(getDoc(doc(anonDb(), 'publicSheets', token)), 'lecture sans compte');
+  await assertFails(getDocs(collection(anonDb(), 'publicSheets')), 'liste');
+  await assertSucceeds(updateDoc(doc(ownerDb(), 'publicSheets', token), {active: false, updatedAt: serverTimestamp()}), 'arrêt du lien');
+  await assertFails(getDoc(doc(anonDb(), 'publicSheets', token)), 'lien arrêté');
+});
+
+test('DUER et fiches de sécurité : gestion seulement ; accusé : chacun le sien ; version du DUER écrite une fois', async () => {
+  const farm = (uid, farmKind, id, payload = {}) => remoteDoc(uid, {entityType: 'integrationImports', entityId: id,
+    payload: {id, farmKind, name: farmKind, version: 1, updatedAt: 5, ...payload}});
+  const ref = (db, id) => dataRef(db, 'integrationImports__' + id);
+  const op = as('op', 'op@ex.fr'), ac = as('ac', 'ac@ex.fr'), ed = as('ed', 'ed@ex.fr'), mg = mgDb(), owner = ownerDb();
+  await assertSucceeds(setDoc(ref(ed, 'ms1'), farm('ed', 'machineSheet', 'ms1', {equipmentId: 'eq1', topic: 'securite', title: 'Sécurité', body: 'Arrêter le moteur.', published: false, version: 1, readers: []})), 'fiche par le collaborateur');
+  await assertFails(setDoc(ref(op, 'ms2'), farm('op', 'machineSheet', 'ms2', {equipmentId: 'eq1', topic: 'securite', title: 'x', body: 'x', published: true, version: 1, readers: []})), 'fiche par l’opérateur');
+  await assertFails(setDoc(ref(ac, 'ms3'), farm('ac', 'sheetPage', 'ms3', {token: 'abc', active: true})), 'page par la comptabilité');
+  await assertSucceeds(setDoc(ref(ed, 'duer1'), farm('ed', 'duer', 'duer1', {headcount: 3, units: [], reviewedAt: 1, nextReviewAt: 2, version: 1})), 'DUER par le collaborateur');
+  await assertFails(setDoc(ref(op, 'duer2'), farm('op', 'duer', 'duer2', {headcount: 1, units: [], reviewedAt: 1, nextReviewAt: 2, version: 1})), 'DUER par l’opérateur');
+  await assertFails(updateDoc(ref(op, 'duer1'), {payload: farm('op', 'duer', 'duer1', {headcount: 9}).payload}), 'DUER modifié par l’opérateur');
+  await assertSucceeds(setDoc(ref(ed, 'dv1'), farm('ed', 'duerVersion', 'dv1', {number: 1, at: 1, by: 'ed', reason: 'Initial', snapshot: {}, summary: {}})), 'version créée');
+  await assertFails(setDoc(ref(ed, 'dv1'), farm('ed', 'duerVersion', 'dv1', {number: 1, at: 1, by: 'ed', reason: 'Réécrit', snapshot: {}, summary: {}})), 'version réécrite');
+  await assertFails(updateDoc(ref(owner, 'dv1'), {deletedAt: 9}), 'version mise à la corbeille');
+  await assertFails(deleteDoc(ref(owner, 'dv1')), 'version supprimée');
+  await assertSucceeds(setDoc(ref(op, 'ack-op'), farm('op', 'readAck', 'ack-op', {refId: 'ms1', refVersion: 1, authorUid: 'op', authorName: 'Marc', at: 5})), 'accusé de l’opérateur');
+  await assertFails(setDoc(ref(op, 'ack-ed'), farm('op', 'readAck', 'ack-ed', {refId: 'ms1', refVersion: 1, authorUid: 'ed', authorName: 'Ed', at: 5})), 'accusé au nom d’un autre');
+  await assertFails(updateDoc(ref(op, 'ack-op'), {payload: farm('op', 'readAck', 'ack-op', {refId: 'ms1', refVersion: 1, authorUid: 'ed', authorName: 'Ed', at: 5}).payload}), 'accusé transféré');
+  await assertSucceeds(setDoc(ref(ac, 'ack-ac'), farm('ac', 'readAck', 'ack-ac', {refId: 'ms1', refVersion: 1, authorUid: 'ac', authorName: 'Ana', at: 5})), 'accusé de la comptabilité');
+  await assertFails(setDoc(ref(ac, 'ack-ac2'), farm('ac', 'readAck', 'ack-ac2', {refId: 'ms1', refVersion: 1, authorUid: 'op', authorName: 'Marc', at: 5})), 'accusé de la comptabilité pour un autre');
+  await assertSucceeds(setDoc(ref(mg, 'ack-f1'), farm('mg', 'readAck', 'ack-f1', {refId: 'ms1', refVersion: 1, authorUid: 'op', authorName: 'Marc', at: 5, source: 'field'})), 'accusé importé par la gestion');
+});

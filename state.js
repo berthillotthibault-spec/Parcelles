@@ -2,6 +2,7 @@
 import {PERSONALIZATION_DEFAULTS,normalizePersonalization} from './personalization.js';
 import {HISTORY_MAX_AGE_DAYS,HISTORY_MAX_PER_ENTITY,buildHistoryEntry,isMeaningfulEntry,shouldRecordHistory} from './history.js';
 import {APP_VERSION, ENTITY_TYPES, campaignFor, clone, now, parseImportDate, toNullableNumber, toNumber, uid, validateIntervention, validateParcel} from './utils.js';
+import {KEEP_YEARS,registerKept,withRevision} from './phyto-revisions.js';
 // Date civile en heure locale (AAAA-MM-JJ) : isoDate passe par l’UTC et date de la veille entre minuit et 1 h/2 h.
 export const localIsoDate=value=>{const d=value instanceof Date?value:new Date(value??Date.now());return Number.isNaN(d.getTime())?'':`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
 
@@ -737,7 +738,7 @@ export class Store{
       // Une autre fenêtre a enregistré entre-temps : on repart de sa version et on rejoue la modification une fois.
       if(error?.name==='StaleStateError'&&!options.staleRetry){
         try{await this._reloadFromStorage();}catch(reloadError){this.state=clone(previous);console.warn('[Parcelles] rechargement après écriture concurrente impossible.',reloadError);throw error;}
-        return this._mutate(label,fn,{...options,staleRetry:true});
+        options.staleRetry=true;return this._mutate(label,fn,options);
       }
       if(error?.name==='StaleStateError'){await this._recoverStale(previous);throw concurrentWriteError(error);}
       this.state=clone(previous);throw error;
@@ -771,8 +772,8 @@ export class Store{
   list(type,{includeDeleted=false}={}){return(this.state[type]||[]).filter(item=>includeDeleted||!item.deletedAt);}
 
   upsert(type,entity,options={}){return this.enqueueWrite(()=>this._upsert(type,entity,options));}
-  /** @param {string} type @param {object} entity @param {{label?:string, queue?:boolean, historyAction?:string|null}} [options] */
-  async _upsert(type,entity,{label,queue=true,historyAction=null}={}){
+  /** @param {string} type @param {object} entity @param {{label?:string, queue?:boolean, historyAction?:string|null, reason?:string}} [options] */
+  async _upsert(type,entity,{label,queue=true,historyAction=null,reason=''}={}){
     if(!ENTITY_TYPES.includes(type))throw new Error(`Type inconnu : ${type}`);
     const existing=entity.id?this.get(type,entity.id,{includeDeleted:true}):null;
     const normalized=normalizeEntity(type,entity,existing);
@@ -781,19 +782,26 @@ export class Store{
       const duplicate=this.state.rotations.find(item=>!item.deletedAt&&item.id!==normalized.id&&item.parcelId===normalized.parcelId&&item.campaignId===normalized.campaignId);
       if(duplicate)throw new Error('Une rotation existe déjà pour cette parcelle et cette campagne.');
     }
-    let before=null;const mutationLabel=label||(existing?'Élément modifié':'Élément créé');
+    let before=null;let final=normalized;const mutationLabel=label||(existing?'Élément modifié':'Élément créé');
+    const mutation={entity:type,entityId:normalized.id,action:existing?'update':'create',payload:normalized,queue};
+    // Trace du registre phytosanitaire calculée dans la mutation : une nouvelle tentative après écriture concurrente la refait.
     await this._mutate(mutationLabel,state=>{
       const index=state[type].findIndex(item=>item.id===normalized.id);
       before=index>=0?clone(state[type][index]):null;
-      if(index>=0)state[type][index]=normalized;else state[type].push(normalized);
-    },{entity:type,entityId:normalized.id,action:existing?'update':'create',payload:normalized,queue});
-    await this._recordHistory([{type,before,after:normalized}],{label:mutationLabel,action:historyAction});
-    return normalized;
+      final=type==='interventions'?withRevision(index>=0?state[type][index]:null,normalized,{by:this.revisionActor(),reason,label:mutationLabel}):normalized;
+      mutation.payload=final;
+      if(index>=0)state[type][index]=final;else state[type].push(final);
+    },mutation);
+    await this._recordHistory([{type,before,after:final}],{label:mutationLabel,action:historyAction});
+    return final;
   }
+
+  /** Auteur affiché dans la trace du registre (même source que l'historique). */
+  revisionActor(){try{return String((typeof this.historyActor==='function'?this.historyActor():this.historyActor)||'');}catch{return'';}}
 
   upsertMany(type,entities,options={}){return this.enqueueWrite(()=>this._upsertMany(type,entities,options));}
   async _upsertMany(type,entities,options={}){
-    const {label='Mise à jour groupée'}=options;
+    const {label='Mise à jour groupée',reason=''}=options;
     if(!ENTITY_TYPES.includes(type))throw new Error(`Type inconnu : ${type}`);
     this.assertTabWritable();
     // Contrôle fiche par fiche (comme upsert) : le rôle peut dépendre de la nature de la fiche (farmKind, ancienne version).
@@ -801,11 +809,11 @@ export class Store{
     const previous=this.view();this.invalidateView();
     try{
       const normalized=entities.map(entity=>{const existing=entity.id?this.get(type,entity.id,{includeDeleted:true}):null;const value=normalizeEntity(type,entity,existing);const errors=validate(type,value);if(errors.length)throw new Error(errors.join(' — '));return{value,existing};});
-      const changes=[];
-      for(const {value,existing} of normalized){const index=this.state[type].findIndex(item=>item.id===value.id);changes.push({type,before:index>=0?clone(this.state[type][index]):null,after:value});if(index>=0)this.state[type][index]=value;else this.state[type].push(value);this.queue({entity:type,entityId:value.id,action:existing?'update':'create',payload:value});}
+      const changes=[],finals=[];
+      for(const {value:incoming,existing} of normalized){const index=this.state[type].findIndex(item=>item.id===incoming.id);const current=index>=0?this.state[type][index]:null;const value=type==='interventions'?withRevision(current,incoming,{by:this.revisionActor(),reason,label}):incoming;finals.push(value);changes.push({type,before:current?clone(current):null,after:value});if(index>=0)this.state[type][index]=value;else this.state[type].push(value);this.queue({entity:type,entityId:value.id,action:existing?'update':'create',payload:value});}
       this.state.metadata.revision+=1;this.log('modification',label,{count:normalized.length,type,entityType:type,...(normalized.length===1?{entityId:normalized[0].value.id}:{})});await this.persist();this.notify({label,kind:'batch',entity:type,count:normalized.length});
       await this._recordHistory(changes,{label});
-      return normalized.map(x=>x.value);
+      return finals;
     }catch(error){
       if(error?.name==='StaleStateError'&&!options.staleRetry){
         // Recharge la version de l’autre fenêtre puis rejoue la saisie groupée une seule fois.
@@ -835,6 +843,7 @@ export class Store{
 
   async purge(type,id){
     const found=this.get(type,id,{includeDeleted:true});if(!found)throw new Error('Élément introuvable.');
+    if(type==='interventions'&&registerKept(found))throw new Error(`Traitement enregistré : il reste à conserver ${KEEP_YEARS} ans dans le registre, suppression définitive refusée.`);
     await this.mutate('Élément supprimé définitivement.',state=>{state[type]=state[type].filter(v=>v.id!==id);},{queue:false,kind:'purge',entity:type,entityId:id,action:'purge'});
     if((type==='photos'||type==='documents'))await this.storage.blobDelete(id);
   }

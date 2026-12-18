@@ -82,3 +82,14 @@ test('échéances administratives : conseil stratégique sans date « à renseig
   s.materiels=[{id:'m2',nom:'Tracteur',insuranceDue:'2027-06-01'}];
   assert.equal(adminDeadlinesCheck(s,{today:'2026-11-08'}).detail,'1 échéance suivie, 1 échéance à renseigner (assurances, conseil stratégique phytosanitaire).');
 });
+
+// 10.62 : rappel du document unique dans les notifications (ligne deadline-duer, seulement à partir de 11 salariés).
+test('notifications : le rappel du document unique n’apparaît qu’à partir de 11 salariés et quand il est proche ou dépassé', () => {
+  const duerRecord = (headcount, reviewedAt) => ({id: 'duer_t', farmKind: 'duer', name: 'duer', headcount, reviewedAt, units: [], updatedAt: 1});
+  const withDuer = (...records) => ({...emptyState(), integrationImports: records});
+  assert.equal(deadlineNotifications(withDuer(), {today: TODAY}).some(n => n.id === 'deadline-duer'), false);
+  assert.equal(deadlineNotifications(withDuer(duerRecord(5, '2025-01-01')), {today: TODAY}).some(n => n.id === 'deadline-duer'), false);
+  const row = deadlineNotifications(withDuer(duerRecord(12, '2025-06-01')), {today: TODAY}).find(n => n.id === 'deadline-duer');
+  assert.equal(row.entity, 'duer');
+  assert.equal(row.level, 'urgent');
+});

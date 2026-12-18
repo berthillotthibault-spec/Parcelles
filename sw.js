@@ -1,4 +1,4 @@
-const BUILD='2026.12.15-v10.61.3';
+const BUILD='2026.12.18-v10.62.0';
 // Separate installations on the same host must not evict each other's files.
 const SCOPE=new URL(self.registration.scope).pathname;
 const PREFIX=`parcelles-${encodeURIComponent(SCOPE)}-`;
@@ -35,6 +35,7 @@ const CORE=[
  ,/* release */'./bale-stacks.css','./herd-lot.css','./herd-lot-ui.js','./bale-stacks-ui.js','./bale-stacks.js','./maintenance-ui.js','./rpg-live.js','./team-push.js'
  ,/* release */'./herd-lot.js'
  ,/* release */'./crop-colors.js'
+ ,/* release */'./phyto-register.css','./field-access.css','./machine-sheets.css','./duer.css','./live-site.css','./bsv.css','./phyto-revisions.js','./phyto-register.js','./oepp-codes.js','./phyto-register-ui.js','./field-access-ui.js','./field-access.js','./machine-sheets.js','./duer.js','./read-acks.js','./machine-sheets-ui.js','./duer-ui.js','./live-site-ui.js','./live-site.js','./live-site-backend.js','./live-site-view.js','./bsv-ui.js','./bsv.js'
 ];
 
 async function fetchWithTimeout(request,ms=4500){

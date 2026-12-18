@@ -46,6 +46,9 @@ export const TOOL_MODULES = Object.freeze({
   'open-farm': ['precision'],
   'new-machine-mission': ['precision'],
   'open-integrations': ['precision'],
+  'open-legal-register': ['crops', 'contracting'], // 10.62
+  'open-bsv': ['crops'],
+  'open-live-sites': ['crops', 'livestock', 'contracting'],
   'open-team-work': ['team'],
   'open-team-roles': ['team']
 });

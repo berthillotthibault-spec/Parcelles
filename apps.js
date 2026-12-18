@@ -30,7 +30,7 @@ export const APPS = [
     tabs: [{label: 'Accueil', icon: 'home', view: 'space'}, {label: 'Engins', icon: 'tractor', action: 'materiel-engins'},
       {label: 'Carburant', icon: 'package', action: 'open-fuel'}, {label: 'Coûts', icon: 'wallet', action: 'open-machine-costs'}],
     plus: {label: 'Nouvel engin', icon: 'plus', action: 'new-equipment'},
-    tools: ['materiel-engins', 'open-equipment', 'open-fuel', 'open-machine-costs', 'new-machine-mission', 'open-integrations']},
+    tools: ['materiel-engins', 'open-equipment', 'open-fuel', 'open-machine-costs', 'new-machine-mission', 'open-integrations', 'open-machine-sheets']},
   {id: 'gestion', title: 'Gestion', icon: 'wallet', color: '#b98cff', desc: 'Trésorerie, marges, stocks et comptabilité', home: 'space',
     tabs: [{label: 'Accueil', icon: 'home', view: 'space'}, {label: 'Trésorerie', icon: 'wallet', action: 'open-treasury'},
       {label: 'Marges', icon: 'production', action: 'open-crop-margins'}, {label: 'Stocks', icon: 'package', action: 'open-stock'}],
@@ -42,7 +42,7 @@ export const APPS = [
       {label: 'Azote', icon: 'production', action: 'open-nitrogen'}, {label: 'PAC', icon: 'parcels', action: 'open-pac'}],
     plus: null,
     tools: ['open-pac', 'open-telepac-import', 'open-parcel-check', 'open-phyto-register', 'open-phyto-catalog', 'open-nitrogen',
-      'open-covers', 'open-traceability', 'open-compliance', 'open-green-indicators', 'open-regulated-ops']},
+      'open-covers', 'open-traceability', 'open-compliance', 'open-green-indicators', 'open-regulated-ops', 'open-legal-register', 'open-duer', 'open-bsv']},
   // 10.44 : cours et indices officiels, actualités, échéances et démarches, forum (markets-ui.js).
   {id: 'marches', title: 'Marchés', icon: 'chart', color: '#2fd0c2', desc: 'Cours, actualités, échéances et forum', home: 'space',
     tabs: [{label: 'Accueil', icon: 'home', view: 'space'}, {label: 'Cours', icon: 'chart', action: 'open-markets'},
@@ -57,7 +57,7 @@ export const APPS = [
     tabs: [{label: 'Accueil', icon: 'home', view: 'space'}, {label: 'Paramètres', icon: 'settings', action: 'open-settings'},
       {label: 'Données', icon: 'database', action: 'open-data-center'}, {label: 'Aide', icon: 'help', action: 'open-help'}],
     plus: null, autoSwitch: false,
-    tools: ['open-team-roles', 'open-account', 'open-data-center', 'open-log', 'open-settings', 'open-privacy', 'open-app-lock',
+    tools: ['open-team-roles', 'open-field-access', 'open-account', 'open-data-center', 'open-log', 'open-settings', 'open-privacy', 'open-app-lock',
       'open-help', 'open-advanced-tools']}
 ];
 

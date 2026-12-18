@@ -9,7 +9,7 @@
 export const LOCAL_ITEMS = [
   'Parcelles, contours, travaux, tâches, stocks, matériel, clients et observations',
   'Photos et documents joints',
-  'Votre position GPS en direct (jamais envoyée automatiquement)',
+  'Votre position GPS en direct (envoyée seulement si vous la partagez pendant un chantier en direct)',
   'Sauvegardes automatiques et historique des modifications',
   'Règles d’automatisation, évaluées sur l’appareil',
   'Carnet de contacts, accords RGPD, modèles et journal des messages ; le jeton de la passerelle d’envoi (jamais dans les sauvegardes)'
@@ -28,7 +28,15 @@ export const PEOPLE_ITEMS = [
   {title: 'Équipe', text: 'E-mail, rôle et éventuelle date de fin d’accès des membres.', who: 'Les membres de l’exploitation cloud.'},
   {title: 'Heures pointées et affectation des salariés', text: 'Nom ou compte de la personne à qui un travail ou une tâche est confié, consigne, horodatages Démarrer / Terminer et feuille d’heures qui en découle. Ces informations sont rangées dans les fiches des travaux et des tâches.',
     who: 'Sur cet appareil, toute personne qui l’utilise. Dans l’exploitation cloud, tous les membres qui lisent les travaux et les tâches : propriétaire, responsable, collaborateur, opérateur, comptabilité, lecteur, et aussi le conseiller / technicien (il voit les travaux, donc les noms et les heures, même si l’écran « Consignes & heures » lui est masqué).',
-    keep: 'Informez vos salariés de ce suivi, n’en faites qu’un usage de gestion (paie, coût de main-d’œuvre) et retirez les pointages devenus inutiles. Pour un conseiller, préférez un accès limité dans le temps.'}
+    keep: 'Informez vos salariés de ce suivi, n’en faites qu’un usage de gestion (paie, coût de main-d’œuvre) et retirez les pointages devenus inutiles. Pour un conseiller, préférez un accès limité dans le temps.'},
+  {title: 'Salariés sans compte (accès par code)', text: 'Nom saisi par la personne, travaux marqués faits, heures, remarques et fiches lues.',
+    who: 'Les propriétaires, responsables et collaborateurs de l’exploitation. La personne ne voit que ce que vous lui publiez.',
+    keep: 'Arrêtez l’accès à la fin du travail. L’accès et le compte technique sont effacés quelques jours après sa fin.'},
+  {title: 'Positions pendant un chantier en direct', text: 'Dernière position connue de chaque personne qui a donné son accord sur son téléphone, sans trajet enregistré, et lieu des appels.',
+    who: 'Les participants du chantier et l’équipe de l’exploitation, sauf le conseiller.',
+    keep: 'Informez vos salariés avant le chantier. Les positions sont effacées à la clôture ; les appels et pesées en ligne, environ 30 jours après.'},
+  {title: 'Lecture des fiches et du document unique', text: 'Nom de la personne, fiche, version et date de « J’ai lu ».', who: 'Les membres de l’exploitation cloud, sauf le conseiller.',
+    keep: 'C’est un suivi d’information, pas une signature.'}
 ];
 
 // Services externes : id, nom, destinataire, données envoyées, quand, pourquoi, réglage éventuel (clé de préférence).
@@ -51,6 +59,19 @@ export function privacyServices(prefs = {}, env = {}) {
     {id: 'team-push', name: 'Notifications de l’équipe', recipient: 'Worker Parcelles (Cloudflare), puis le service de notification du navigateur (Apple, Google, Mozilla…), message chiffré pour l’appareil',
       data: 'Le travail, la parcelle, la date, la consigne, votre prénom et votre jeton de connexion cloud', when: 'Quand un travail est confié à une personne qui a un compte sur l’exploitation, ou quand ce travail est terminé',
       why: 'Prévenir la personne concernée même si son application est fermée', state: connected ? 'on' : sync ? 'ready' : 'off', setting: null, requires: 'cloud'},
+    {id: 'field-access', name: 'Accès par code et chantier en direct', recipient: 'Google Firebase et Worker Parcelles (Cloudflare)',
+      data: 'Travaux, parcelles et fiches que vous publiez pour la personne ; pendant un chantier : postes, appels, pesées avec photo, et position de ceux qui l’acceptent',
+      when: 'Seulement si vous créez un accès ou ouvrez un chantier en direct', why: 'Faire travailler une personne sans compte et coordonner un chantier',
+      state: connected ? 'on-demand' : sync ? 'ready' : 'off', setting: null, requires: 'cloud'},
+    {id: 'machine-pages', name: 'Fiches machine par QR', recipient: 'Google Firebase',
+      data: 'Nom de la machine et de la ferme, texte des fiches publiées : lisibles par toute personne qui a le QR ou le lien', when: 'Seulement quand vous publiez une fiche, jusqu’à son arrêt',
+      why: 'Lire les consignes devant la machine, sans compte', state: connected ? 'on-demand' : sync ? 'ready' : 'off', setting: null, requires: 'cloud'},
+    {id: 'bsv', name: 'Bulletin de santé du végétal', recipient: 'Relais Parcelles (Cloudflare), puis sites des DRAAF (agriculture.gouv.fr)',
+      data: 'La région choisie, sans identité ni parcelle', when: 'À l’ouverture de l’écran, et au démarrage si « Me prévenir » est activé', why: 'Lister les bulletins de votre région',
+      state: 'on-demand', setting: null},
+    {id: 'communes', name: 'Codes des communes', recipient: 'geo.api.gouv.fr (DINUM, service public)',
+      data: 'Les coordonnées du centre des parcelles sans code commune, ou de l’exploitation pour trouver la région', when: 'Seulement quand vous touchez le bouton de recherche', why: 'Remplir le code commune du registre, trouver votre région',
+      state: 'on-demand', setting: null},
     {id: 'weather', name: 'Météo', recipient: 'Open-Meteo (service public de prévisions, sans compte)',
       data: 'Coordonnées de l’exploitation, ou nom de la commune pour la retrouver ; coordonnées du centre d’une parcelle pour sa météo ou son bilan hydrique',
       when: `${p.weatherAutoRefresh === false ? 'Quand vous actualisez la météo' : 'Au démarrage, au retour du réseau ou de l’application au premier plan si la météo a plus d’1 h, quand vous actualisez la météo'} et à l’ouverture d’un écran qui en a besoin (phénologie, bilan hydrique, semis, sinistres)`,

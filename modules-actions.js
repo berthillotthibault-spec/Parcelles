@@ -45,6 +45,17 @@ export const modulesActions = {
   async 'delete-template'({id}) { await ctx.templates().remove(id); },
   'open-regulatory-rules'() { ctx.closeModal(); ctx.regulatory().openRules(); },
   'open-regulated-ops'() { ctx.closeModal(); ctx.regulatedOps().open(); },
+  // 10.62 : registre officiel, document unique, bulletin régional, fiches machine, accès par code, chantier en direct.
+  'open-legal-register'({control}) {
+    ctx.lazy.run('legalRegister', () => ctx.lazy.get('legalRegister').openLegalRegister({clientId: control?.dataset?.clientId || ''}));
+  },
+  'open-duer'() { ctx.lazy.run('duer', () => ctx.lazy.get('duer').openDuer()); },
+  'open-bsv'() { ctx.lazy.run('bsv', () => ctx.lazy.get('bsv').openBsv()); },
+  'open-machine-sheets'({id}) { ctx.lazy.run('machineSheets', () => ctx.lazy.get('machineSheets').openMachineSheets(id || '')); },
+  'open-field-access'() { ctx.lazy.run('fieldAccess', () => ctx.lazy.get('fieldAccess').openFieldAccess()); },
+  'open-field-reports'() { ctx.lazy.run('fieldAccess', () => ctx.lazy.get('fieldAccess').openFieldReports()); },
+  'open-live-sites'() { ctx.lazy.run('liveSite', () => ctx.lazy.get('liveSite').openLiveSites()); },
+  'open-live-site'({id}) { ctx.lazy.run('liveSite', () => ctx.lazy.get('liveSite').openLiveSite(id)); },
   'open-green-indicators'() { ctx.closeModal(); ctx.greenIndicators().open(); },
   'open-covers'() { ctx.closeModal(); ctx.coversUI?.open(); },
   'open-land'() { ctx.closeModal(); ctx.landUI?.open(); },

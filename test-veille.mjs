@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {FEEDS, TOPICS, parseRss, mergeNews, safeLink, relayUrl, isAgricultural} from './veille.js';
 import {KEY_DATES, LINK_GROUPS, VERIFIED_ON, upcomingDates, daysUntil} from './veille-calendar.js';
-import worker, {upstreamFor, fetchUpstream, FEEDS as WORKER_FEEDS, PM_PREFIX} from './tools/worker-veille.example.js';
+import worker, {upstreamFor, fetchUpstream, FEEDS as WORKER_FEEDS, PM_PREFIX, BSV_FEEDS, BSV_TTL} from './tools/worker-veille.example.js';
+import {BSV_SOURCES} from './bsv.js';
 import {PM_ARCHIVE_PREFIX} from './cadastre-owners.js';
 
 const OFFICIAL = /^https:\/\/(www\.|www1\.)?(agriculture\.gouv\.fr|telepac\.agriculture\.gouv\.fr|mesdemarches\.agriculture\.gouv\.fr|agreste\.agriculture\.gouv\.fr|impots\.gouv\.fr|msa\.fr|franceagrimer\.fr|visionet\.franceagrimer\.fr|aides-territoires\.beta\.gouv\.fr|entreprendre\.service-public\.(gouv\.)?fr|service-public\.gouv\.fr|ephy\.anses\.fr|chambres-agriculture\.fr|arvalis\.fr|idele\.fr)\//;
@@ -118,5 +119,43 @@ test('relais : nouvelle tentative sur erreur 5xx ou coupure, jamais sur 4xx', as
     assert.equal((await fetchUpstream({url: 'https://x.test'}, {wait})).status, 503); assert.equal(calls, 3);
     globalThis.fetch = async () => { throw new Error('coupure'); };
     assert.equal(await fetchUpstream({url: 'https://x.test'}, {wait}), null);
+  } finally { globalThis.fetch = real; }
+});
+
+test('BSV : le relais et l’application décrivent les mêmes régions et les mêmes modèles, adresses fixes', () => {
+  assert.deepEqual(Object.keys(BSV_FEEDS).sort(), Object.keys(BSV_SOURCES).sort());
+  for (const id of Object.keys(BSV_SOURCES)) assert.equal(BSV_FEEDS[id].model, BSV_SOURCES[id].model, id);
+  for (const feed of Object.values(BSV_FEEDS)) {
+    for (const url of feed.urls || [feed.url]) assert.match(url, /^https:\/\/(draaf|driaaf)\.[a-z-]+\.agriculture\.gouv\.fr\//);
+  }
+  assert.equal(BSV_FEEDS['84'].url, 'https://draaf.auvergne-rhone-alpes.agriculture.gouv.fr/spip.php?page=backend&id_rubrique=292');
+  assert.equal(Object.keys(WORKER_FEEDS).length, 4, 'les bulletins ne rejoignent pas la liste des actualités');
+});
+
+test('BSV : /bsv?id= sur adresse fixe, 404 si inconnu (y compris noms d’objets), url= ignoré, cache de 6 h', () => {
+  const plan = path => upstreamFor(new URL(`https://relais.test${path}`));
+  assert.deepEqual(plan('/bsv?id=84').urls, [BSV_FEEDS['84'].url]);
+  assert.equal(plan('/bsv?id=84').ttl, BSV_TTL);
+  assert.equal(BSV_TTL, 6 * 3600);
+  assert.deepEqual(plan('/bsv?id=84&url=https://evil.example/x.pdf').urls, [BSV_FEEDS['84'].url]);
+  assert.equal(plan('/bsv?id=evil').status, 404);
+  assert.equal(plan('/bsv?id=constructor').status, 404);
+  assert.equal(plan('/bsv').status, 404);
+  assert.equal(plan('/bsv?id=75').urls.length, 3);
+});
+
+test('BSV : pages html réunies avec le séparateur ; 502 quand aucune page ne répond ; origine contrôlée', async () => {
+  const real = globalThis.fetch, env = {ALLOWED_ORIGINS: 'https://app.test'};
+  const req = path => new Request(`https://relais.test${path}`, {headers: {origin: 'https://app.test'}});
+  try {
+    globalThis.fetch = async url => new Response(`<a href="${url}">x</a>`, {status: 200});
+    const res = await worker.fetch(req('/bsv?id=75'), env);
+    const body = await res.text();
+    assert.equal(res.status, 200);
+    assert.equal(body.split('<!-- bsv-page -->').length, 3);
+    assert.equal(res.headers.get('access-control-allow-origin'), 'https://app.test');
+    globalThis.fetch = async () => new Response('', {status: 404});
+    assert.equal((await worker.fetch(req('/bsv?id=75'), env)).status, 502);
+    assert.equal((await worker.fetch(new Request('https://relais.test/bsv?id=84', {headers: {origin: 'https://evil.test'}}), env)).status, 403);
   } finally { globalThis.fetch = real; }
 });

@@ -6,7 +6,8 @@ service firebase.storage {
     }
     function isMember(workspaceId) {
       // n° 129 : même contrôle que firestore.rules (accessActive) : memberExpiresAt absent = accès illimité.
-      return request.auth != null && firestore.exists(memberPath(workspaceId))
+      // 10.62 : session terrain (uid field_…) jamais membre ni compte.
+      return request.auth != null && !request.auth.uid.matches('^field_.*$') && firestore.exists(memberPath(workspaceId))
         && (firestore.get(memberPath(workspaceId)).data.get('memberExpiresAt', null) == null
           || firestore.get(memberPath(workspaceId)).data.memberExpiresAt > request.time.toMillis());
     }
@@ -60,8 +61,8 @@ service firebase.storage {
     // 10.58.2 : copie des données d'une exploitation locale, envoyée avec l'accord ; lue par le gérant tant qu'il court,
     // effacée par son titulaire (arrêt, échéance) ou le gérant. JSON de 50 Mo au plus.
     match /supportCopies/{uid}/{fileName} {
-      allow read: if supportGranted('local-' + uid) || (request.auth != null && request.auth.uid == uid);
-      allow create, update: if request.auth != null && request.auth.uid == uid && fileName == 'copie.json'
+      allow read: if supportGranted('local-' + uid) || (request.auth != null && request.auth.uid == uid && !request.auth.uid.matches('^field_.*$'));
+      allow create, update: if request.auth != null && request.auth.uid == uid && !request.auth.uid.matches('^field_.*$') && fileName == 'copie.json'
         && request.resource.size < 50 * 1024 * 1024 && request.resource.contentType == 'application/json';
       allow delete: if (request.auth != null && request.auth.uid == uid)
         || (request.auth != null && firestore.exists(/databases/(default)/documents/admins/$(request.auth.uid)));

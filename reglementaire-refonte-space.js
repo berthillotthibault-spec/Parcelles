@@ -5,7 +5,7 @@ import {escapeHtml as e} from './utils.js';
 export const REGULATORY_TOOL_GROUPS = [
   {id: 'pac', label: 'PAC et parcelles', actions: ['open-pac', 'open-telepac-import', 'open-parcel-check']},
   {id: 'phyto', label: 'Phyto et azote', actions: ['open-phyto-register', 'open-phyto-catalog', 'open-nitrogen', 'open-covers']},
-  {id: 'controls', label: 'Contrôles et registres', actions: ['open-traceability', 'open-compliance', 'open-green-indicators', 'open-regulated-ops']},
+  {id: 'controls', label: 'Contrôles et registres', actions: ['open-traceability', 'open-compliance', 'open-green-indicators', 'open-regulated-ops', 'open-duer']},
 ];
 
 /** tools : tuples [titre, description, action, icône] (comme appTools). Renvoie les groupes non vides, dans l'ordre. */

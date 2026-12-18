@@ -1,0 +1,36 @@
+/* 10.62 — Fiches et consignes par engin (feuille différée, lazy-styles.js). Classes préfixées ms-, jetons uniquement. */
+@layer features{
+.ms-screen{display:grid;gap:14px}
+.ms-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.ms-toolbar .form-note{flex-basis:100%;margin:0}
+.ms-group{display:grid;gap:6px}
+.ms-group h3{margin:6px 0 2px;font-size:var(--fs-label);color:var(--text-secondary)}
+.ms-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.ms-row{display:grid;gap:6px;padding:10px 12px;border:1px solid var(--border-subtle);border-radius:14px;background:var(--surface)}
+.ms-row-main{display:grid;gap:2px;justify-items:start;min-height:44px;padding:4px 0;border:0;background:none;
+color:var(--text-primary);font:inherit;text-align:left;cursor:pointer}
+.ms-row-main small,.ms-meta{color:var(--text-secondary);font-size:var(--fs-meta)}
+.ms-row-main:focus-visible,.ms-screen button:focus-visible,.ms-screen input:focus-visible,
+.ms-screen textarea:focus-visible,.ms-screen select:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
+.ms-row-actions,.ms-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.ms-screen .button{min-height:44px}
+.ms-sheet{display:grid;gap:8px}
+.ms-sheet h3{margin:0;font-family:var(--font-serif);font-size:var(--fs-body)}
+.ms-p,.ms-li{margin:0;line-height:1.5;color:var(--text-primary)}
+.ms-li{padding-left:18px;position:relative}
+.ms-li::before{content:"";position:absolute;left:4px;top:.7em;width:5px;height:5px;border-radius:50%;background:var(--brand)}
+.ms-readers,.ms-readers-pick{display:grid;gap:6px;margin:0;padding:0;list-style:none}
+.ms-readers-pick{border:1px solid var(--border-subtle);border-radius:14px;padding:10px 12px}
+.ms-reader{display:grid;gap:2px;padding:8px 10px;border-radius:12px;background:var(--surface-secondary)}
+.ms-reader small{color:var(--text-secondary)}
+.ms-reader.is-lu{border-left:3px solid var(--success)}
+.ms-reader.is-ancienne{border-left:3px solid var(--warning)}
+.ms-reader.is-attente{border-left:3px solid var(--border-strong)}
+.ms-readers-block{display:grid;gap:8px}
+.ms-readers-block h3{margin:0;font-size:var(--fs-label)}
+.ms-state{margin:0;padding:10px 12px;border-radius:12px;background:var(--brand-soft);color:var(--text-primary)}
+.ms-state.is-wait{background:var(--warning-soft)}
+.ms-pick{display:flex;align-items:center;gap:8px;min-height:44px}
+.ms-pick input{width:22px;height:22px}
+.ms-form .span-2{grid-column:1/-1}
+}

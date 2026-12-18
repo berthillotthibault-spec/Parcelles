@@ -1,5 +1,17 @@
 # Changelog
 
+## 10.62.0 · registre 2027, équipe sans compte, chantier en direct — 2026-12-18
+
+- **Registre phyto officiel (2027)** : `phyto-register.js` + `phyto-register-ui.js`, les 26 champs de la notice du ministère du 22/09/2026, dans l’ordre (tableau 3.1). Dates JJ/MM/AAAA, stade BBCH à 2 chiffres, SIRET de l’exploitation et du client d’une ETA, îlot, n° de parcelle, code commune INSEE ou GPS, bio oui/non (à la date du traitement, d’après « Bio depuis »), codes OEPP des cultures (`oepp-codes.js`). Fichiers CSV, XML et JSON, PDF à relire ou à envoyer au client. Ce qui manque est listé et se complète sur place. Les tableaux C et D (semences traitées, semis) ne sont pas faits.
+- Corrections d’un traitement enregistré : motif obligatoire, ancienne valeur, date et auteur gardés dans `phytoRevisions` (`phyto-revisions.js`, appelé par `state.js`). Un traitement de moins de 5 ans ne part plus définitivement de la corbeille.
+- Fiche de parcelle : n° de parcelle dans l’îlot, code commune INSEE, conduite bio et date de passage en bio. Fiche client : bouton « Registre phyto 2027 ».
+- **Accès sans compte** (`field-access*.js`, page `terrain.html`) : un lien et un code à 6 chiffres donné de vive voix, valables jusqu’à une heure ou une date. La personne voit son travail du jour, ses fiches et le chantier suivi, jamais les clients, les prix ni le reste de la ferme ; ses heures, travaux faits et remarques arrivent dans « Retours du terrain » à valider. Le code n’est jamais stocké (HMAC dans le Worker), 50 essais au plus.
+- **Chantier en direct** (`live-site*.js`) : un poste par personne, carte commune, appel de benne, appel à l’aide (son et vibration), pesées avec photo du bon, bilan PDF et déclaration de la récolte par parcelle à la clôture. La position n’est partagée qu’après accord, seule la dernière est gardée, effacée à la clôture ; le reste est effacé 30 jours après. Même écran dans l’appli et sur `terrain.html`.
+- **Fiches et consignes par machine** (`machine-sheets*.js`, `read-acks.js`) : réglages, sécurité, entretien, protocole, avec « J’ai lu ». Publiées, elles s’ouvrent par le QR de l’engin sans compte (`terrain.html#fiche/<jeton>`). Une fiche qui contient un téléphone, un e-mail ou un code ne peut pas être publiée.
+- **Document unique** (`duer*.js`) : unités de travail, risques notés, mesures, versions figées (PDF), avis d’affichage, fiches à lire par l’équipe, rappel de mise à jour annuelle dès 11 salariés, ligne dans Conformité.
+- **Bulletin de santé du végétal** (`bsv*.js`) : bulletins de votre région pour vos cultures, via le relais veille (`/bsv`). « Me prévenir » signale un nouveau bulletin à l’ouverture de Parcelles.
+- À déployer **avant** de publier : `firestore.rules`, `storage.rules` et `firestore.indexes.json` ; le Worker des clés d’accès (`/field/*`, `/push/site`, purge quotidienne : ajouter un déclencheur cron) ; le relais veille (`/bsv`). Sans eux, les accès sans compte, le chantier en direct et les bulletins restent indisponibles ; le reste marche.
+
 ## 10.61.3 · demandes des clients sur téléphone — 2026-12-15
 
 - Écran « Demandes des clients » : les boutons d’une demande (Voir le travail, Appeler, Position, Rattacher à…) passent à la ligne au lieu de sortir de l’écran ; « Rattacher à… » était caché. La règle générale `.stack-list>.list-row>div:last-child:has(>.small-button){flex:none}` de `design-v3.css` l’emportait sur `client-requests.css` (?v=2).

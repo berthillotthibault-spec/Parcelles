@@ -2,7 +2,12 @@
 // stratégique phytosanitaire) et échéances administratives regroupées. Logique pure, sans DOM.
 // Les données restent dans exploitation.conformite (réglages de la conformité, déjà synchronisés) et sur le
 // matériel (controleDate, insuranceDue) : aucune nouvelle collection.
-import {isoDate, localDate, normalize} from './utils.js';
+import {isoDate, localDate, localIso, normalize} from './utils.js';
+import {farmRecords} from './farm-records.js';
+
+// 10.62 — Document unique (DUERP) : mise à jour annuelle obligatoire à partir de 11 salariés (Service-Public, F35360).
+export const DUER_YEARLY_FROM = 11;
+export const DUER_NOTE = 'Le document unique ne remplace pas l’évaluation de votre employeur : l’application vous aide à le tenir à jour.';
 
 export const REGULATED_DEFAULTS=Object.freeze({sprayerControlYears:3,warnDays:60,cspYears:5});
 export const REGULATED_NOTE='Périodicités indicatives (octobre 2026), modifiables : contrôle du pulvérisateur tous les 3 ans (5 ans pour un matériel neuf au premier contrôle), Certiphyto de 5 ans, conseil stratégique phytosanitaire selon la règle en vigueur. Vérifiez auprès de votre chambre d’agriculture.';
@@ -64,6 +69,10 @@ export function adminDeadlines(state,{today=isoDate(new Date())}={}){
 
 /** Rappels pour l'accueil et les notifications : seulement les échéances dépassées ou proches. */
 export function deadlineNotifications(state,{today=isoDate(new Date())}={}){
+  const duerRow=duerReminder(state,{today});
+  return [...adminDeadlineNotifications(state,{today}),...(duerRow?[duerRow]:[])];
+}
+function adminDeadlineNotifications(state,{today=isoDate(new Date())}={}){
   return adminDeadlines(state,{today}).filter(d=>d.status==='ko'||d.status==='warn').map(d=>({
     id:`deadline-${d.id}`,level:d.status==='ko'?'urgent':'warning',title:d.status==='ko'?'Échéance réglementaire dépassée':'Échéance réglementaire proche',
     message:`${d.label} · ${d.status==='ko'?`depuis le ${localDate(d.dueDate)}`:`le ${localDate(d.dueDate)} (dans ${d.daysLeft} j)`}`,entity:d.entity||'regulated',entityId:d.entityId||d.id,date:d.dueDate
@@ -81,4 +90,35 @@ export function adminDeadlinesCheck(state,{today=isoDate(new Date())}={}){
     detail:!rows.length?'Aucune assurance ni conseil stratégique renseigné.':[tracked?`${tracked} échéance${tracked>1?'s':''} suivie${tracked>1?'s':''}`:'',missing?`${missing} échéance${missing>1?'s':''} à renseigner`:''].filter(Boolean).join(', ')+' (assurances, conseil stratégique phytosanitaire).',
     items:rows.filter(r=>r.status!=='ok').map(r=>({label:r.label,note:r.dueDate?`Échéance le ${localDate(r.dueDate)}`:r.detail})),
     action:{type:'regulated',label:'Opérateurs et échéances'},hint:REGULATED_NOTE};
+}
+
+/** DUER : dernière mise à jour (version figée la plus récente, sinon date de révision), prochaine échéance annuelle. Null sans document. */
+export function duerReviewInfo(state,{today=isoDate(new Date())}={}){
+  const duer=farmRecords(state,'duer').sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0];
+  if(!duer)return null;
+  const stamps=farmRecords(state,'duerVersion').map(v=>Number(v.at)).filter(Number.isFinite);
+  const last=stamps.length?localIso(new Date(Math.max(...stamps))):(validDate(duer.reviewedAt)?String(duer.reviewedAt):'');
+  const next=last?addYears(last,1):'';
+  const headcount=Math.max(0,Math.round(Number(duer.headcount))||0);
+  return{duer,headcount,mandatory:headcount>=DUER_YEARLY_FROM,last,next,status:status(next,today,REGULATED_DEFAULTS.warnDays),daysLeft:next?daysUntil(next,today):null};
+}
+/** Rappel de l'accueil et des notifications : seulement à partir de 11 salariés, seulement si proche ou dépassé. */
+export function duerReminder(state,{today=isoDate(new Date())}={}){
+  const info=duerReviewInfo(state,{today});
+  if(!info||!info.mandatory||!info.next||info.status==='ok')return null;
+  const late=info.status==='ko';
+  return{id:'deadline-duer',level:late?'urgent':'warning',title:late?'Document unique à mettre à jour':'Document unique : mise à jour proche',
+    message:`Mise à jour annuelle (à partir de ${DUER_YEARLY_FROM} salariés) · ${late?`depuis le ${localDate(info.next)}`:`avant le ${localDate(info.next)}`}`,
+    entity:'duer',entityId:'duer',date:info.next};
+}
+/** Ligne du tableau de conformité (à ajouter à complianceChecks). Null tant qu'aucun document n'existe. */
+export function duerComplianceCheck(state,{today=isoDate(new Date())}={}){
+  const info=duerReviewInfo(state,{today});
+  if(!info)return null;
+  const st=!info.next?'unknown':info.mandatory?info.status:'ok';
+  const labels={ko:'À corriger',warn:'À vérifier',unknown:'Non suivi',ok:'À jour'};
+  const detail=!info.next?'Document créé, aucune version figée.'
+    :info.mandatory?`Dernière mise à jour le ${localDate(info.last)} · prochaine avant le ${localDate(info.next)}`
+    :`Dernière version le ${localDate(info.last)} · mise à jour conseillée chaque année`;
+  return{id:'duer',label:'Document unique (DUERP)',status:st,statusLabel:labels[st],detail,items:[],action:{type:'duer',label:'Document unique'},hint:DUER_NOTE};
 }

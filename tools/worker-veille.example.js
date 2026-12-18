@@ -14,6 +14,7 @@
 //   /feed?id=<agri|agri-presse|agri-publications|entreprendre>  -> flux RSS (XML) tel que publié (cache 1 h)
 //   /eu/cereal?since=<AAAA>                                       -> prix céréaliers France, Commission européenne (JSON, cache 12 h)
 //   /eu/fertiliser                                                -> prix moyens des engrais dans l'UE (JSON, cache 12 h)
+//   /bsv?id=<code région INSEE, ou code + suffixe>                -> bulletins de santé du végétal (fiche fixe, cache 6 h, 404 si inconnu)
 //   /zip?url=<archive DGFiP>&start=<n>&end=<n> | &suffix=<n>      -> plage d'octets de l'archive (16 Mo au plus)
 //   /health                                                       -> {ok: true}
 
@@ -22,6 +23,30 @@ export const FEEDS = {
   'agri-presse': 'https://agriculture.gouv.fr/rss_presse.xml',
   'agri-publications': 'https://agriculture.gouv.fr/rss_publications.xml',
   'entreprendre': 'https://www.service-public.gouv.fr/abonnements/rss/actu-actu-pro.rss'
+};
+// 10.62 : bulletins de santé du végétal (BSV). Ids fixes (code région INSEE, ou code région + suffixe) : jamais d’adresse
+// reçue du navigateur. Même table que BSV_SOURCES dans bsv.js (identifiants et modèles, vérifiés par test-veille.mjs).
+// Modèles : bulletin (un article par bulletin), standing (un article par culture enrichi de PDF), html (page officielle).
+export const BSV_TTL = 6 * 3600;
+const draaf = slug => `https://draaf.${slug}.agriculture.gouv.fr`;
+const rubrique = (host, id) => `${host}/spip.php?page=backend&id_rubrique=${id}`;
+export const BSV_FEEDS = {
+  '11': {model: 'bulletin', url: rubrique('https://driaaf.ile-de-france.agriculture.gouv.fr', 195)},
+  '24': {model: 'standing', url: rubrique(draaf('centre-val-de-loire'), 36)},
+  '27': {model: 'standing', url: rubrique(draaf('bourgogne-franche-comte'), 32)},
+  '28': {model: 'bulletin', url: rubrique(draaf('normandie'), 114)},
+  '32': {model: 'bulletin', url: rubrique(draaf('hauts-de-france'), 37)},
+  '44': {model: 'standing', url: rubrique(draaf('grand-est'), 1752)},
+  '52': {model: 'html', url: `${draaf('pays-de-la-loire')}/bulletins-de-sante-du-vegetal-a162.html`},
+  '53': {model: 'bulletin', url: rubrique(draaf('bretagne'), 34)},
+  '75': {model: 'html', urls: [
+    `${draaf('nouvelle-aquitaine')}/grandes-cultures-aquitaine-a3965.html`,
+    `${draaf('nouvelle-aquitaine')}/grandes-cultures-limousin-a3970.html`,
+    `${draaf('nouvelle-aquitaine')}/grandes-cultures-poitou-charentes-a3956.html`]},
+  '76': {model: 'standing', url: rubrique(draaf('occitanie'), 103)},
+  '84': {model: 'bulletin', url: rubrique(draaf('auvergne-rhone-alpes'), 292)},
+  '93': {model: 'bulletin', url: rubrique(draaf('paca'), 267)},
+  '94': {model: 'bulletin', url: rubrique(draaf('corse'), 53)}
 };
 export const EU_API = 'https://api.tech.ec.europa.eu/agrifood/api/';
 export const PM_PREFIX = 'https://data.economie.gouv.fr/api/v2/catalog/datasets/fichiers-des-locaux-et-des-parcelles-des-personnes-morales/attachments/';
@@ -69,6 +94,13 @@ export function upstreamFor(url, {year = new Date().getUTCFullYear()} = {}) {
     }
     return {url: target, range, ttl: 0, type: 'application/octet-stream'};
   }
+  if (path.endsWith('/bsv')) {
+    const id = p.get('id') || '';
+    if (!Object.hasOwn(BSV_FEEDS, id)) return {error: 'Bulletin inconnu.', status: 404};
+    const source = BSV_FEEDS[id];
+    return {bsv: true, id, urls: source.urls || [source.url], ttl: BSV_TTL,
+      type: source.model === 'html' ? 'text/html; charset=utf-8' : 'application/rss+xml; charset=utf-8'};
+  }
   if (path.endsWith('/health')) return {health: true};
   return {error: 'Adresse inconnue.', status: 404};
 }
@@ -87,6 +119,22 @@ export async function fetchUpstream(plan, {tries = 3, wait = ms => new Promise(r
   return last;
 }
 
+// Bulletins : plusieurs pages (html) sont réunies avec un séparateur que bsv.js relit ; une seule page = la réponse telle quelle.
+async function bsvResponse(plan, origin, ctx) {
+  const cache = globalThis.caches?.default, key = new Request(`https://bsv.relais.invalid/${plan.id}`);
+  const headers = {'content-type': plan.type, 'cache-control': `public, max-age=${plan.ttl}`, ...cors(origin)};
+  if (cache) {
+    const hit = await cache.match(key);
+    if (hit) return new Response(hit.body, {status: 200, headers});
+  }
+  const answers = await Promise.all(plan.urls.map(url => fetchUpstream({url})));
+  const parts = answers.filter(r => r?.ok);
+  if (!parts.length) return error('Source officielle injoignable.', 502, origin);
+  const body = (await Promise.all(parts.map(r => r.text()))).join('\n<!-- bsv-page -->\n');
+  if (cache) ctx?.waitUntil?.(cache.put(key, new Response(body, {headers: {'content-type': plan.type, 'cache-control': `public, max-age=${plan.ttl}`}})));
+  return new Response(body, {status: 200, headers});
+}
+
 export default {
   async fetch(request, env, ctx) {
     const origin = allowedOrigin(request, env);
@@ -96,6 +144,7 @@ export default {
     const plan = upstreamFor(new URL(request.url));
     if (plan.error) return error(plan.error, plan.status, origin);
     if (plan.health) return new Response(JSON.stringify({ok: true}), {headers: {'content-type': 'application/json', ...cors(origin)}});
+    if (plan.bsv) return bsvResponse(plan, origin, ctx);
     const cache = globalThis.caches?.default, key = new Request(plan.url, {method: 'GET'});
     if (plan.ttl && cache) {
       const hit = await cache.match(key);

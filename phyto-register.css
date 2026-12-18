@@ -1,0 +1,29 @@
+/* 2027 : registre phytosanitaire au format officiel (phyto-register-ui.js). Couche features, préfixe pr-,
+   jetons de tokens.css (clair, sombre, contraste, gants). Cibles tactiles de 44 px au minimum. */
+@layer features{
+.pr-block [hidden],.pr-top [hidden]{display:none!important}
+.pr-top{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:12px}
+.pr-top label,.pr-block label{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--text-secondary);min-width:0}
+.pr-top select,.pr-block input,.pr-block select{min-height:44px;width:100%;min-width:0;font:inherit;color:var(--text-primary)}
+.pr-block{display:grid;gap:10px;margin:0 0 14px;padding:14px;border:1px solid var(--border-subtle);border-radius:var(--r-card,18px);background:var(--surface)}
+.pr-block h3{margin:0;font-family:var(--font-serif);font-size:20px;font-weight:400;color:var(--text-primary)}
+.pr-status{margin:0 0 12px;color:var(--text-primary)}
+.pr-note,.pr-empty{margin:0;font-size:13px;line-height:1.4;color:var(--text-secondary)}
+.pr-ok{margin:0 0 12px;color:var(--success)}
+.pr-missing{margin:0 0 12px;padding:12px 14px;border:1px solid var(--border-subtle);border-radius:var(--r-card,18px);background:var(--surface)}
+.pr-missing h3{margin:0 0 6px;font-size:16px;color:var(--text-primary)}
+.pr-missing ul{margin:0;padding-left:18px;color:var(--warning)}
+.pr-count{margin-left:6px;font-size:13px;color:var(--text-secondary)}
+.pr-bulk,.pr-buttons{display:flex;flex-wrap:wrap;gap:8px}
+.pr-bulk button,.pr-buttons button{min-height:44px}
+.pr-link{min-height:44px;padding:0 4px;border:0;background:none;color:var(--accent);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
+.pr-table-wrap{overflow-x:auto}
+.pr-table{width:100%;border-collapse:collapse;font-size:14px;color:var(--text-primary)}
+.pr-table th,.pr-table td{padding:8px 6px;border-bottom:1px solid var(--border-subtle);text-align:left;vertical-align:top}
+.pr-table td input,.pr-table td select{min-width:88px}
+.pr-todo{color:var(--warning)}
+.pr-ready{color:var(--success)}
+.pr-corr{display:block;margin-top:4px;font-size:12px;color:var(--text-secondary)}
+.pr-export{margin-top:6px}
+.pr-link:focus-visible,.pr-block :is(input,select,button):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+}

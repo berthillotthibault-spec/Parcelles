@@ -175,7 +175,7 @@ const FLOWERING=/floraison|\bbbch ?6\d\b|\bf[12]\b|\bg[123]\b/;
 const nearToday=(date,today)=>{const gap=Math.abs(at(date)-at(today));return Number.isFinite(gap)&&gap<=7*DAY;};
 /** La culture est-elle en floraison au jour du traitement ? Stade saisi, sinon stade estimé (traitement à ± 7 jours de l'estimation). */
 function floweringAt(work,phenology,today){
-  if(FLOWERING.test(normalize(work.stage)))return 'saisi';
+  if(FLOWERING.test(normalize(work.stage))||/^6\d$/.test(String(work.bbch??'').trim()))return 'saisi';
   if(phenology?.status!=='ok')return null;
   const date=String(work.date||work.plannedDate||'').slice(0,10);
   if(!nearToday(date,today))return null;
