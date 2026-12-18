@@ -1,5 +1,6 @@
 /* 10.62 — Document unique (DUERP) : écrans de création, éditeur, versions et fiches (feuille différée, lazy-styles.js).
-   Tokens seulement, aucune couleur en dur. Toutes les règles sont dans la couche features. */
+   Formulaires, champs, cases et boutons sont ceux de l'appli (.form-grid, .button, .modal-footer, .form-error) :
+   cette feuille ne pose que la mise en page du document. Tokens seulement, aucune couleur en dur. Couche features. */
 @layer features{
 .du-status{
   display:grid;
@@ -24,9 +25,9 @@
   gap:10px;
   align-items:center;
   min-height:44px;
-  padding:8px 10px;
+  padding:8px 12px;
   border:1px solid var(--border-subtle);
-  border-radius:var(--r-control);
+  border-radius:var(--r-card);
   background:var(--surface);
 }
 .du-priority>span:last-child{display:grid;gap:2px;min-width:0}
@@ -34,7 +35,7 @@
 .du-priority small{color:var(--text-secondary);font-size:12px}
 .du-level{
   min-width:64px;
-  padding:3px 8px;
+  padding:3px 10px;
   border-radius:999px;
   font-size:12px;
   font-weight:600;
@@ -45,46 +46,18 @@
 .du-priority.is-high .du-level{background:var(--danger-soft);color:var(--danger)}
 .du-priority.is-medium .du-level{background:var(--warning-soft);color:var(--text-primary)}
 .du-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;align-items:center}
-.du-button{
-  min-height:44px;
-  padding:0 16px;
-  border:1px solid var(--border-strong);
-  border-radius:var(--r-control);
-  background:var(--surface);
-  color:var(--text-primary);
-  font:inherit;
-  font-size:14px;
-  font-weight:600;
-  cursor:pointer;
-}
-.du-button.primary{border-color:var(--accent);background:var(--accent);color:var(--on-accent)}
-.du-button:focus-visible,.du-link:focus-visible,.du-check input:focus-visible,.du-form select:focus-visible,.du-form textarea:focus-visible{
-  outline:2px solid var(--focus-ring);
-  outline-offset:2px;
-}
-.du-link{min-height:44px;padding:0;border:0;background:none;color:var(--accent-text);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
+.du-actions .button{flex:1 1 auto;justify-content:center}
 .du-rules{font-size:13px}
 .du-rules details{color:var(--text-secondary)}
 .du-rules summary{min-height:44px;display:flex;align-items:center;cursor:pointer;color:var(--text-primary)}
-.du-form{display:grid;gap:12px}
-.du-form fieldset{display:grid;gap:8px;margin:0;padding:12px;border:1px solid var(--border-subtle);border-radius:var(--r-card)}
-.du-form legend{padding:0 4px;font-weight:600;color:var(--text-primary)}
-.du-form label{display:grid;gap:4px;font-size:13px;color:var(--text-secondary)}
-.du-form input:not([type=checkbox]),.du-form select,.du-form textarea{
-  min-height:44px;
-  padding:8px 10px;
-  border:1px solid var(--field-border);
-  border-radius:var(--r-control);
-  background:var(--surface);
-  color:var(--text-primary);
-  font:inherit;
-  font-size:15px;
-}
-.du-form textarea{min-height:64px;resize:vertical}
-.du-check{display:flex!important;align-items:center;gap:10px;min-height:44px;color:var(--text-primary)!important;font-size:14px!important}
-.du-check input{width:22px;height:22px;accent-color:var(--accent)}
-.du-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}
-.du-unit{background:var(--surface)}
+.du-rules summary:focus-visible{outline:2px solid var(--focus-ring);outline-offset:2px}
+.du-form{grid-template-columns:minmax(0,1fr)}
+.du-group{display:grid;gap:8px;min-width:0;margin:0;padding:0;border:0}
+.du-group legend{margin:0 0 4px;padding:0;font-size:15px;font-weight:600;color:var(--text-primary)}
+.du-chips{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+.du-state{margin:0;font-size:13px;line-height:1.45;color:var(--text-secondary)}
+.du-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:10px;align-items:start}
+.du-unit{margin-top:12px}
 .du-risk{display:grid;gap:8px;padding:10px 0;border-top:1px solid var(--border-subtle)}
 .du-risk-title{margin:0;font-size:14px;color:var(--text-primary);overflow-wrap:anywhere}
 .du-versions{display:grid;gap:8px;margin:0;padding:0;list-style:none}

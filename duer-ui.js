@@ -25,6 +25,8 @@ const farmName = () => ctx.state().exploitation?.nom || 'Mon exploitation';
 const frDay = value => (value ? localDate(value) : '—');
 const today = () => localIso();
 const esc = value => String(value ?? '');
+// Effectif vide = non renseigné (NaN), pas 0 salarié : Number('') vaudrait 0 et passerait la validation.
+const readHeadcount = data => { const text = String(data.get('headcount') ?? '').trim(); return text === '' ? NaN : Number(text); };
 
 const CSS = 'duer.css';
 let listening = false;
@@ -77,13 +79,13 @@ function home() {
     <section class="du-block"><h3>Priorités</h3>${prioritiesHtml(duer)}
       <p class="du-muted">${sum.units} unité${sum.units > 1 ? 's' : ''} de travail · ${sum.risks} risque${sum.risks > 1 ? 's' : ''} · ${sum.scored} noté${sum.scored > 1 ? 's' : ''}${sum.overdue ? ` · ${sum.overdue} mesure${sum.overdue > 1 ? 's' : ''} en retard` : ''}</p></section>
     <section class="du-block du-actions">
-      <button type="button" class="du-button" data-du="edit">Modifier les unités et les risques</button>
-      <button type="button" class="du-button primary" data-du="version">Enregistrer une version</button>
-      <button type="button" class="du-button" data-du="change">Après un changement important</button>
-      <button type="button" class="du-button" data-du="versions">Voir les versions</button>
-      <button type="button" class="du-button" data-du="sheets">Fiches par unité et « J’ai lu »</button>
-      <button type="button" class="du-button" data-du="pdf">Exporter le PDF de l’état actuel</button>
-      <button type="button" class="du-button" data-du="notice">Imprimer l’avis d’affichage</button>
+      <button type="button" class="button secondary" data-du="edit">Modifier les unités et les risques</button>
+      <button type="button" class="button primary" data-du="version">Enregistrer une version</button>
+      <button type="button" class="button secondary" data-du="change">Après un changement important</button>
+      <button type="button" class="button secondary" data-du="versions">Voir les versions</button>
+      <button type="button" class="button secondary" data-du="sheets">Fiches par unité et « J’ai lu »</button>
+      <button type="button" class="button secondary" data-du="pdf">Exporter le PDF de l’état actuel</button>
+      <button type="button" class="button secondary" data-du="notice">Imprimer l’avis d’affichage</button>
     </section>
     <section class="du-block du-rules"><h3>Ce qu’il faut savoir</h3>
       <p>${DUER_NOTE}</p>
@@ -99,7 +101,7 @@ function createStart() {
     et les mesures de prévention. Il est obligatoire dès le premier salarié.</p>
     <p class="du-muted">L’application vous propose des risques courants ; aucun n’est validé à votre place. Vous gardez la main sur le contenu.</p>
     <p class="du-muted">${DUER_NOTE}</p>
-    <div class="du-actions"><button type="button" class="du-button primary" data-du="create">Commencer la création</button></div>
+    <div class="du-actions"><button type="button" class="button primary" data-du="create">Commencer la création</button></div>
     <details><summary>Sources</summary><ul>${DUER_SOURCES.map(s => html`<li><a href="${s.url}" target="_blank" rel="noopener">${s.label}</a></li>`)}</ul></details>`;
   ctx.modal('Créer le document unique', 'Étape par étape, sans compte à part.', body, '', 'large');
 }
@@ -107,32 +109,30 @@ function createStart() {
 /* ---- Création guidée : effectif et unités, puis risques proposés par unité ---- */
 function createStep1() {
   draft = draft?.step === 1 ? draft : {headcount: '', unitIds: WORK_UNITS.map(u => u.id), ticked: [], step: 1};
-  const body = html`<form data-du-form="create1" class="du-form" novalidate>
+  const body = html`<form data-du-form="create1" class="form-grid du-form" id="du-form" novalidate>
     <label>Nombre de salariés (0 si aucun)<input name="headcount" type="number" inputmode="numeric" min="0" max="999" step="1" value="${draft.headcount}" required></label>
-    <fieldset><legend>Unités de travail à retenir</legend>
+    <fieldset class="du-group"><legend>Unités de travail à retenir</legend>
       <p class="du-muted">Cochez les unités où quelqu’un travaille, y compris vous.</p>
-      ${unitTemplates().map(u => html`<label class="du-check"><input type="checkbox" name="unit" value="${u.id}" ${raw(draft.unitIds.includes(u.id) ? 'checked' : '')}><span>${u.name}</span></label>`)}
+      <div class="du-chips">${unitTemplates().map(u => html`<label class="chip-check"><input type="checkbox" name="unit" value="${u.id}" ${raw(draft.unitIds.includes(u.id) ? 'checked' : '')}><span>${u.name}</span></label>`)}</div>
     </fieldset>
     <p class="form-error" id="du-error" aria-live="polite"></p>
-    <div class="du-actions"><button type="submit" class="du-button primary">Continuer vers les risques</button></div>
   </form>`;
-  ctx.modal('Créer le document : effectif et unités', 'Étape 1 sur 2', body, '', 'large');
+  ctx.modal('Créer le document', 'Étape 1 sur 2 · effectif et unités de travail', body, '<button type="button" class="button secondary" data-action="close-modal">Annuler</button><button type="submit" form="du-form" class="button primary">Continuer vers les risques</button>', 'large');
 }
 
 function createStep2() {
   const templates = unitTemplates().filter(t => draft.unitIds.includes(t.id));
-  const body = html`<form data-du-form="create2" class="du-form" novalidate>
+  const body = html`<form data-du-form="create2" class="form-grid du-form" id="du-form" novalidate>
     <p class="du-muted">Risques courants proposés pour chaque unité. Aucun n’est coché d’avance : cochez ceux qui concernent votre exploitation.</p>
-    ${templates.map(t => html`<fieldset><legend>${t.name}</legend>${t.risks.map(r => html`<label class="du-check"><input type="checkbox" name="risk" value="${r.id}" ${raw(draft.ticked.includes(r.id) ? 'checked' : '')}><span>${r.label}</span></label>`)}</fieldset>`)}
+    ${templates.map(t => html`<fieldset class="du-group"><legend>${t.name}</legend><div class="du-chips">${t.risks.map(r => html`<label class="chip-check"><input type="checkbox" name="risk" value="${r.id}" ${raw(draft.ticked.includes(r.id) ? 'checked' : '')}><span>${r.label}</span></label>`)}</div></fieldset>`)}
     <p class="form-error" id="du-error" aria-live="polite"></p>
-    <div class="du-actions"><button type="button" class="du-button" data-du="create-back">Retour</button><button type="submit" class="du-button primary">Créer le document</button></div>
   </form>`;
-  ctx.modal('Créer le document : risques', 'Étape 2 sur 2 · vous pourrez noter chaque risque ensuite', body, '', 'large');
+  ctx.modal('Créer le document', 'Étape 2 sur 2 · vous pourrez noter chaque risque ensuite', body, '<button type="button" class="button secondary" data-du="create-back">Retour</button><button type="submit" form="du-form" class="button primary">Créer le document</button>', 'large');
 }
 
 /* ---- Éditeur des risques : fréquence × gravité, mesures existantes et prévues ---- */
 function editorHtml(units) {
-  return units.map((unit, ui) => html`<fieldset class="du-unit"><legend>${unit.name}</legend>
+  return units.map((unit, ui) => html`<fieldset class="du-group du-unit"><legend>${unit.name}</legend>
     ${unit.risks.map((risk, ri) => html`<div class="du-risk">
       <p class="du-risk-title"><strong>${risk.label}</strong></p>
       <div class="du-grid">
@@ -142,7 +142,7 @@ function editorHtml(units) {
       <label>Prévention existante<textarea name="e:${ui}:${ri}" rows="2" maxlength="400">${esc(risk.existing)}</textarea></label>
       <label>Mesure prévue<textarea name="p:${ui}:${ri}" rows="2" maxlength="400">${esc(risk.planned)}</textarea></label>
       <div class="du-grid"><label>Date prévue<input type="date" name="d:${ui}:${ri}" value="${risk.dueDate || ''}"></label>
-        <label class="du-check"><input type="checkbox" name="done:${ui}:${ri}" ${raw(risk.doneAt ? 'checked' : '')}><span>Faite</span></label></div>
+        <label class="chip-check"><input type="checkbox" name="done:${ui}:${ri}" ${raw(risk.doneAt ? 'checked' : '')}><span>Faite</span></label></div>
     </div>`)}
     <label>Ajouter un risque à cette unité<input name="new:${ui}" maxlength="200" placeholder="Décrivez le risque"></label>
   </fieldset>`);
@@ -152,14 +152,13 @@ function editor() {
   const duer = currentDuer(ctx.state());
   if (!duer) return createStart();
   editing = JSON.parse(JSON.stringify(duer.units || []));
-  const body = html`<form data-du-form="editor" class="du-form" novalidate>
+  const body = html`<form data-du-form="editor" class="form-grid du-form" id="du-form" novalidate>
     <label>Nombre de salariés (0 si aucun)<input name="headcount" type="number" inputmode="numeric" min="0" max="999" step="1" value="${Number(duer.headcount) || 0}" required></label>
     <p class="du-muted">${SCALE_NOTE}</p>
     ${editorHtml(editing)}
     <p class="form-error" id="du-error" aria-live="polite"></p>
-    <div class="du-actions"><button type="button" class="du-button" data-du="home">Annuler</button><button type="submit" class="du-button primary">Enregistrer les modifications</button></div>
   </form>`;
-  ctx.modal('Risques et mesures', 'Les modifications ne créent pas de version : enregistrez une version quand le document est revu.', body, '', 'large');
+  ctx.modal('Risques et mesures', 'Les modifications ne créent pas de version : enregistrez une version quand le document est revu.', body, '<button type="button" class="button secondary" data-du="home">Annuler</button><button type="submit" form="du-form" class="button primary">Enregistrer les modifications</button>', 'large');
 }
 
 /** Lit le formulaire de l’éditeur dans les unités (copie) ; renvoie les unités mises à jour. */
@@ -182,14 +181,13 @@ function readEditor(form, units) {
 /* ---- Versions figées ---- */
 function versionForm(reasonDefault = '') {
   const number = nextVersionNumber(ctx.state());
-  const body = html`<form data-du-form="version" class="du-form" novalidate>
+  const body = html`<form data-du-form="version" class="form-grid du-form" id="du-form" novalidate>
     <p>Version n° ${number}, datée d’aujourd’hui. Une version figée ne se modifie plus : elle reste pour la conservation.</p>
     <label>Raison de cette version (obligatoire)<textarea name="reason" rows="3" maxlength="300" required>${reasonDefault}</textarea></label>
     <p class="du-muted">Par exemple : « Revue annuelle », « Nouveau bâtiment », « Embauche d’un salarié ».</p>
     <p class="form-error" id="du-error" aria-live="polite"></p>
-    <div class="du-actions"><button type="button" class="du-button" data-du="home">Annuler</button><button type="submit" class="du-button primary">Enregistrer la version</button></div>
   </form>`;
-  ctx.modal('Enregistrer une version', 'Le document est figé à cette date, avec sa raison.', body, '', '');
+  ctx.modal('Enregistrer une version', 'Le document est figé à cette date, avec sa raison.', body, '<button type="button" class="button secondary" data-du="home">Annuler</button><button type="submit" form="du-form" class="button primary">Enregistrer la version</button>', '');
 }
 
 function versionsHtml(state) {
@@ -197,7 +195,7 @@ function versionsHtml(state) {
   if (!list.length) return html`<p class="du-muted">Aucune version figée pour l’instant.</p>`;
   return html`<ul class="du-versions">${list.map(v => html`<li class="du-version"><div><strong>Version ${v.number} · ${localDate(Number(v.at))}</strong>
     <small>${v.reason || ''}</small><small>${v.summary?.units ?? 0} unité(s) · ${v.summary?.risks ?? 0} risque(s)${v.summary?.overdue ? ` · ${v.summary.overdue} mesure(s) en retard à cette date` : ''}</small></div>
-    <button type="button" class="du-button" data-du="pdf-version" data-id="${v.id}">PDF</button></li>`)}</ul>`;
+    <button type="button" class="button secondary" data-du="pdf-version" data-id="${v.id}">PDF</button></li>`)}</ul>`;
 }
 
 function versions() {
@@ -222,15 +220,15 @@ function sheets() {
   const latest = duerVersions(state)[0], version = latest ? Number(latest.number) : 0;
   const readers = readersOf(state, duer, version);
   const body = html`<p class="du-muted">Fiches à lire par l’équipe. Chaque personne confirme « J’ai lu » : la confirmation vaut pour la version en cours.</p>
-    <p aria-live="polite">${version ? `Version ${version} en cours.` : 'Aucune version figée : enregistrez une version avant de demander la lecture.'}
+    <p class="du-state" aria-live="polite">${version ? `Version ${version} en cours.` : 'Aucune version figée : enregistrez une version avant de demander la lecture.'}
       ${readers.length ? ` Lu par : ${readers.join(', ')}.` : ' Personne n’a encore lu.'}</p>
     ${unitSheets(duer, {today: today()}).map(u => html`<section class="du-sheet"><h3>${u.name}</h3>
       ${u.risks.length ? u.risks.map(r => html`<div class="du-sheet-risk"><strong>${r.label}</strong><small>Niveau : ${LEVEL_LABELS[r.level]}</small>
         ${r.existing ? html`<small>Prévention : ${r.existing}</small>` : ''}${r.planned ? html`<small>Prévu : ${r.planned}${r.dueDate ? ` avant le ${frDay(r.dueDate)}` : ''}${r.done ? ' · fait' : ''}</small>` : ''}</div>`) : html`<p class="du-muted">Aucun risque retenu.</p>`}
     </section>`)}
     <p class="form-error" id="du-error" aria-live="polite"></p>
-    ${version && uidOf() === 'local' ? html`<label>Votre nom<input id="du-reader" maxlength="60" autocomplete="name" value="${identity() === 'Exploitant' ? '' : identity()}"></label>` : ''}
-    <div class="du-actions"><button type="button" class="du-button primary" data-du="ack" data-version="${version}" ${version ? '' : 'disabled'}>J’ai lu cette version</button></div>`;
+    ${version && uidOf() === 'local' ? html`<div class="form-grid"><label>Votre nom<input id="du-reader" maxlength="60" autocomplete="name" value="${identity() === 'Exploitant' ? '' : identity()}"></label></div>` : ''}
+    <div class="du-actions"><button type="button" class="button primary" data-du="ack" data-version="${version}" ${version ? '' : 'disabled'}>J’ai lu cette version</button></div>`;
   ctx.modal('Fiches par unité', `Exploitation ${farmName()}`, body, '', 'large');
 }
 
@@ -256,7 +254,8 @@ function notice() {
 /* ---- Enregistrements ---- */
 async function saveCreation(form) {
   const data = new FormData(form);
-  const headcount = Number(data.get('headcount'));
+  // L’effectif vient de l’étape 1 (le formulaire de l’étape 2 n’a pas ce champ).
+  const headcount = Number(draft?.headcount);
   const units = buildUnits({unitIds: draft.unitIds, ticked: [...data.getAll('risk')]});
   const errors = validateDuer({headcount, units});
   if (errors.length) return fail(errors[0]);
@@ -271,7 +270,7 @@ async function saveEditor(form) {
   const duer = currentDuer(ctx.state());
   if (!duer) return createStart();
   const units = readEditor(form, editing || duer.units || []);
-  const headcount = Number(new FormData(form).get('headcount'));
+  const headcount = readHeadcount(new FormData(form));
   if (!Number.isInteger(headcount) || headcount < 0 || headcount > 999) return fail('Indiquez le nombre de salariés (0 si aucun).');
   const errors = validateDuer({headcount, units});
   if (errors.length) return fail(errors[0]);
@@ -337,7 +336,7 @@ function onSubmit(event) {
   event.preventDefault();
   if (kind === 'create1') {
     const data = new FormData(form);
-    const headcount = Number(data.get('headcount'));
+    const headcount = readHeadcount(data);
     const unitIds = data.getAll('unit');
     if (!Number.isInteger(headcount) || headcount < 0 || headcount > 999) return fail('Indiquez le nombre de salariés (0 si aucun).');
     if (!unitIds.length) return fail('Cochez au moins une unité de travail.');

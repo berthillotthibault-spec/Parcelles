@@ -1,10 +1,10 @@
-/* 2027 : registre phytosanitaire au format officiel (phyto-register-ui.js). Couche features, préfixe pr-,
-   jetons de tokens.css (clair, sombre, contraste, gants). Cibles tactiles de 44 px au minimum. */
+/* 2027 : registre phytosanitaire au format officiel (phyto-register-ui.js). Couche features, préfixe pr-.
+   Les champs, listes et cases n'ont aucun style ici : ils sont dans .form-grid (design-v3.css), comme dans
+   toutes les fenêtres de l'appli. Jetons de tokens.css uniquement ; cibles tactiles de 44 px au minimum. */
 @layer features{
 .pr-block [hidden],.pr-top [hidden]{display:none!important}
 .pr-top{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin-bottom:12px}
-.pr-top label,.pr-block label{display:grid;gap:6px;font-size:13px;font-weight:600;color:var(--text-secondary);min-width:0}
-.pr-top select,.pr-block input,.pr-block select{min-height:44px;width:100%;min-width:0;font:inherit;color:var(--text-primary)}
+.pr-top>label{flex:1 1 150px;min-width:0}
 .pr-block{display:grid;gap:10px;margin:0 0 14px;padding:14px;border:1px solid var(--border-subtle);border-radius:var(--r-card,18px);background:var(--surface)}
 .pr-block h3{margin:0;font-family:var(--font-serif);font-size:20px;font-weight:400;color:var(--text-primary)}
 .pr-status{margin:0 0 12px;color:var(--text-primary)}
@@ -13,14 +13,21 @@
 .pr-missing{margin:0 0 12px;padding:12px 14px;border:1px solid var(--border-subtle);border-radius:var(--r-card,18px);background:var(--surface)}
 .pr-missing h3{margin:0 0 6px;font-size:16px;color:var(--text-primary)}
 .pr-missing ul{margin:0;padding-left:18px;color:var(--warning)}
-.pr-count{margin-left:6px;font-size:13px;color:var(--text-secondary)}
+.pr-missing li{margin:2px 0}
+.pr-missing .pr-count{display:inline-block;white-space:nowrap;margin-left:6px}
+.pr-count{margin-left:6px;font-size:13px;color:var(--text-secondary);white-space:nowrap}
 .pr-bulk,.pr-buttons{display:flex;flex-wrap:wrap;gap:8px}
 .pr-bulk button,.pr-buttons button{min-height:44px}
-.pr-link{min-height:44px;padding:0 4px;border:0;background:none;color:var(--accent);font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
+.pr-parcel{display:grid;gap:10px;min-width:0;margin:0;padding:12px 0 4px;border:0;border-top:1px solid var(--border-subtle)}
+.pr-parcel legend{padding:0;margin-bottom:2px;font-family:var(--font-serif);font-size:17px;color:var(--text-primary)}
+.pr-parcel>.pr-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;min-width:0}
+.pr-parcel>.pr-grid>label{min-width:0}
+.pr-parcel>.pr-grid>.pr-link{grid-column:1/-1}
+.pr-link{align-self:center;justify-self:start;max-width:100%;min-height:44px;padding:0 4px;border:0;background:none;color:var(--text-primary);font:inherit;font-size:14px;text-decoration:underline;text-decoration-color:var(--accent);cursor:pointer}
+.pr-block>.button{justify-self:start}
 .pr-table-wrap{overflow-x:auto}
 .pr-table{width:100%;border-collapse:collapse;font-size:14px;color:var(--text-primary)}
 .pr-table th,.pr-table td{padding:8px 6px;border-bottom:1px solid var(--border-subtle);text-align:left;vertical-align:top}
-.pr-table td input,.pr-table td select{min-width:88px}
 .pr-todo{color:var(--warning)}
 .pr-ready{color:var(--success)}
 .pr-corr{display:block;margin-top:4px;font-size:12px;color:var(--text-secondary)}

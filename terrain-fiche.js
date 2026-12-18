@@ -55,5 +55,5 @@ export async function mountFiche(root, {token}) {
     <h1>${doc.machineName || 'Fiche'}</h1>
     ${parts.length ? parts : html`<p class="tp-note">Cette fiche est vide.</p>`}
     <p class="tp-note">Pour signer « J’ai lu », ouvrez votre lien d’accès reçu de votre responsable.</p>
-    <p><a class="tp-btn tp-ghost" href="${app}">Ouvrir dans Parcelles</a></p></article>`;
+    <p><a class="tp-btn secondary" href="${app}">Ouvrir dans Parcelles</a></p></article>`;
 }

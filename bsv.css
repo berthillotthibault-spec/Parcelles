@@ -1,33 +1,31 @@
-/* 10.62 : feuille de l’écran Bulletins de santé du végétal (chargée à la demande, bsv-ui.js). Classes préfixées bsv-. */
+/* 10.62 : feuille de l’écran Bulletins de santé du végétal (chargée à la demande, bsv-ui.js). Classes préfixées bsv-.
+   L’apparence vient des classes communes de l’appli (.form-grid, .button, .notice, .stack-list, .list-row, .empty-state) ;
+   cette feuille ne fait que la mise en page propre à l’écran. */
 @layer features {
-  .bsv-screen { display: grid; gap: 1rem; font-family: var(--font-sans); color: var(--text-primary); }
-  .bsv-block { display: grid; gap: .5rem; margin: 0; padding: 0; border: 0; min-width: 0; }
-  .bsv-block legend { font-weight: 600; margin-bottom: .25rem; }
-  .bsv-field { display: grid; gap: .3rem; font-weight: 600; }
-  .bsv-field select { min-height: 44px; padding: .4rem .6rem; border: 1px solid var(--border-subtle); border-radius: .5rem;
-    background: var(--surface); color: var(--text-primary); font: inherit; }
-  .bsv-note { margin: 0; color: var(--text-secondary); font-size: .92rem; line-height: 1.45; }
-  .bsv-check { display: flex; align-items: center; gap: .6rem; min-height: 44px; font-weight: 500; }
-  .bsv-check input { width: 1.25rem; height: 1.25rem; accent-color: var(--accent); }
-  .bsv-button, .bsv-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: .5rem 1rem;
-    border: 1px solid var(--accent); border-radius: .6rem; background: var(--accent); color: var(--on-accent); font: inherit;
-    font-weight: 600; text-decoration: none; cursor: pointer; }
-  .bsv-button:disabled { opacity: .6; cursor: default; }
-  .bsv-link { background: transparent; color: var(--accent); border-color: var(--border-subtle); }
-  .bsv-alert { display: grid; gap: .6rem; padding: .8rem 1rem; border: 1px solid var(--danger); border-radius: .6rem; }
-  .bsv-alert p { margin: 0; }
-  .bsv-status { margin: 0 0 .5rem; color: var(--text-secondary); font-size: .92rem; }
+  .bsv-screen { display: grid; gap: 1rem; }
   .bsv-status-box { display: grid; gap: .5rem; justify-items: start; }
-  .bsv-title { margin: .5rem 0 0; font-size: 1.05rem; }
-  .bsv-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .5rem; }
-  .bsv-item { display: grid; gap: .15rem; min-height: 44px; padding: .65rem .8rem; border: 1px solid var(--border-subtle);
-    border-radius: .6rem; background: var(--surface); color: var(--text-primary); text-decoration: none; }
-  .bsv-item:hover { border-color: var(--accent); }
-  .bsv-item-cat { color: var(--accent-text, var(--accent)); font-size: .8rem; font-weight: 600; }
-  .bsv-item-date { color: var(--text-secondary); font-size: .85rem; }
-  .bsv-empty { margin: 0; color: var(--text-secondary); }
-  .bsv-older summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-weight: 600; color: var(--accent); }
-  .bsv-parcel { display: grid; gap: .35rem; padding: .7rem .8rem; border: 1px solid var(--border-subtle); border-radius: .6rem; }
+  .bsv-status-box > .notice { justify-self: stretch; }
+  .bsv-title { margin: .5rem 0 0; font-size: 15px; font-weight: 650; color: var(--text-primary); }
+  .bsv-row { color: var(--text-primary); text-decoration: none; }
+  .bsv-link { text-decoration: none; }
+  .bsv-older summary { list-style: none; }
+  .bsv-older summary::-webkit-details-marker { display: none; }
+  .bsv-older .stack-list { margin-top: .5rem; }
+  .bsv-parcel { display: grid; gap: .35rem; }
   .bsv-parcel p { margin: 0; }
   .bsv-screen :focus-visible, .bsv-parcel :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* Cases à cocher : bordure à --text-tertiary (contraste de 3:1 mesuré ; --field-border reste sous 2:1 en sombre et en nuit). */
+  .bsv-screen input[type=checkbox] { appearance: none; -webkit-appearance: none; width: 22px; height: 22px; min-height: 0; margin: 0; padding: 0; flex: none; border: 1px solid var(--text-tertiary) !important; border-radius: 6px; background: var(--surface); display: inline-grid; place-items: center; }
+  .bsv-screen input[type=checkbox]:checked { background: var(--brand) !important; border-color: var(--brand) !important; }
+  .bsv-screen input[type=checkbox]:checked::after { content: ""; width: 6px; height: 11px; border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: translate(-1px, -1px) rotate(45deg); }
+  /* Les feuilles de l’appli (non couches) l’emportent sur les couches : !important est nécessaire pour ces réglages. */
+  /* Mobile : boutons du corps à 44 px avec le padding de la classe secondaire (la hauteur d’accessibilité de 48 px ne s’applique pas ici). */
+  @media (max-width: 720px) {
+    .bsv-screen .button { min-height: 44px !important; height: auto !important; padding: 6px 8px !important; }
+  }
+  /* Ordinateur : textes et boutons aux tailles de l’appli (libellé 15 px, bouton 48 px, comme la fenêtre de référence). */
+  @media (min-width: 721px) {
+    .bsv-screen :is(.form-note, .form-grid label, .field-label, .notice p, .empty-state, .bsv-title) { font-size: var(--fs-label) !important; }
+    .bsv-screen .button { min-height: 48px !important; font-size: var(--fs-label) !important; }
+  }
 }

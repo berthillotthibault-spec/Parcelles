@@ -159,8 +159,23 @@ export function watchFieldReports() {
 }
 
 // --- Écran : donner un accès ---
-const choiceChips = (picked) => ACCESS_CHOICES.map(c => `<button type="button" class="fa-chip${c.id === picked ? ' is-on' : ''}" aria-pressed="${c.id === picked}"
-  data-fa-choice="${c.id}"><strong>${e(c.label)}</strong><small>${e(c.hint)}</small></button>`).join('');
+// Puces de la même famille que les autres choix de l’appli (44 px minimum) ; la description du choix est dans une note.
+const hintOf = id => ACCESS_CHOICES.find(c => c.id === id)?.hint || '';
+const choiceChips = (picked) => ACCESS_CHOICES.map(c => `<button type="button" class="choice-chip${c.id === picked ? ' is-on' : ''}" aria-pressed="${c.id === picked}"
+  data-fa-choice="${c.id}">${e(c.label)}</button>`).join('');
+const choiceBox = (picked) => `<div class="chip-choices tr-role-pick fa-choices" data-fa-choices>${choiceChips(picked)}</div>
+      <p class="form-note fa-hint" data-fa-hint aria-live="polite">${e(hintOf(picked))}</p>`;
+// Un seul écouteur par formulaire : l’option choisie, le champ de date et la note suivent.
+function wireChoices(form) {
+  const box = form.querySelector('[data-fa-choices]');
+  box.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-fa-choice]'); if (!b) return;
+    form.elements.choice.value = b.dataset.faChoice;
+    box.querySelectorAll('[data-fa-choice]').forEach(x => { const on = x === b; x.classList.toggle('is-on', on); x.setAttribute('aria-pressed', String(on)); });
+    form.querySelector('[data-fa-date]').hidden = b.dataset.faChoice !== 'date';
+    form.querySelector('[data-fa-hint]').textContent = hintOf(b.dataset.faChoice);
+  });
+}
 
 function chantierOptions(selected) {
   const open = (ctx.active('chantiers') || []).filter(c => c?.live?.openedAt && !c.live.closedAt);
@@ -168,12 +183,12 @@ function chantierOptions(selected) {
 }
 
 function formHtml(siteId) {
-  return `<form id="fa-form" class="fa-form" novalidate>
-    <label class="fa-field">Nom de la personne<input name="label" maxlength="60" autocomplete="off" required></label>
-    <fieldset class="fa-fieldset"><legend>Durée de l’accès</legend><div class="fa-chips" data-fa-choices>${choiceChips('today')}</div>
-      <input type="hidden" name="choice" value="today"><label class="fa-field" data-fa-date hidden>Jusqu’au<input name="date" type="date"></label></fieldset>
-    <label class="fa-field">Chantier à suivre (facultatif)<select name="siteId">${chantierOptions(siteId)}</select></label>
-    <p class="fa-note">Il verra ses travaux du jour, les fiches et documents que vous publiez. Jamais les clients, les prix ni les numéros de téléphone.</p>
+  return `<form id="fa-form" class="form-grid fa-form" novalidate>
+    <label>Nom de la personne<input name="label" maxlength="60" autocomplete="off" required></label>
+    <fieldset class="fa-fieldset"><legend>Durée de l’accès</legend>${choiceBox('today')}
+      <input type="hidden" name="choice" value="today"><label class="fa-date" data-fa-date hidden>Jusqu’au<input name="date" type="date"></label></fieldset>
+    <label>Chantier à suivre (facultatif)<select name="siteId">${chantierOptions(siteId)}</select></label>
+    <p class="form-note">Il verra ses travaux du jour, les fiches et documents que vous publiez. Jamais les clients, les prix ni les numéros de téléphone.</p>
     <p class="form-error hidden" role="alert"></p>
     <button class="button primary fa-submit" type="submit">Créer l’accès</button></form>`;
 }
@@ -182,7 +197,8 @@ function rowHtml(a, now) {
   const status = accessStatus(a, now);
   const label = status === 'active' ? remainingText(a.expiresAt, now) : status === 'stopped' ? 'arrêté' : 'expiré';
   const manage = canManage() && status === 'active';
-  return `<li class="fa-row fa-${status}"><div><strong>${e(a.label || 'Sans nom')}</strong><small>${e(label)}${a.siteId ? ' · chantier suivi' : ''}</small></div>
+  const details = [label, a.siteId ? 'chantier suivi' : ''].filter(Boolean).join(' · ');
+  return `<li class="fa-row fa-${status}"><div class="fa-who"><strong>${e(a.label || 'Sans nom')}</strong><small>${e(details)}</small></div>
     <div class="fa-row-actions">${manage ? `<button class="button secondary" data-fa-act="pick" data-fa-id="${e(a.id)}">Travaux</button>
     <button class="button secondary" data-fa-act="code" data-fa-id="${e(a.id)}">Nouveau code</button>
     <button class="button secondary" data-fa-act="end" data-fa-id="${e(a.id)}">Changer la fin</button>
@@ -198,7 +214,7 @@ export async function openFieldAccess({siteId = ''} = {}) {
   try { docs = (await accessesRef(s).orderBy('createdAt', 'desc').limit(50).get()).docs.map(d => ({...d.data(), id: d.id})); }
   catch (error) { fail(error); }
   const now = Date.now();
-  const list = docs.length ? `<ul class="fa-list">${docs.map(a => rowHtml(a, now)).join('')}</ul>` : '<p class="fa-note">Aucun accès pour le moment.</p>';
+  const list = docs.length ? `<ul class="tr-list fa-list">${docs.map(a => rowHtml(a, now)).join('')}</ul>` : '<p class="form-note">Aucun accès pour le moment.</p>';
   const body = `<div class="fa-screen">
     ${canManage() ? `<section class="fa-section"><h3>Nouvel accès</h3>${formHtml(siteId)}</section>`
       : '<div class="notice" role="status">Seuls le propriétaire et les responsables créent ou arrêtent un accès. Vous pouvez publier les travaux.</div>'}
@@ -213,13 +229,7 @@ export async function openFieldAccess({siteId = ''} = {}) {
 function wireScreen(s) {
   const form = document.querySelector('#fa-form');
   if (form) {
-    const choices = form.querySelector('[data-fa-choices]');
-    choices.addEventListener('click', ev => {
-      const b = ev.target.closest('[data-fa-choice]'); if (!b) return;
-      form.elements.choice.value = b.dataset.faChoice;
-      choices.querySelectorAll('[data-fa-choice]').forEach(x => { const on = x === b; x.classList.toggle('is-on', on); x.setAttribute('aria-pressed', String(on)); });
-      form.querySelector('[data-fa-date]').hidden = b.dataset.faChoice !== 'date';
-    });
+    wireChoices(form);
     form.onsubmit = ev => { ev.preventDefault(); createAccess(form, s); };
   }
   document.querySelectorAll('[data-fa-act]').forEach(b => { b.onclick = () => rowAction(b.dataset.faAct, b.dataset.faId, s); });
@@ -247,13 +257,16 @@ function codePanel({accessId, code, label, expiresAt, created = false}) {
   ctx.modal(created ? 'Accès créé' : 'Nouveau code', label, `<div class="fa-code-panel">
     <p>Donnez ce code <strong>de vive voix</strong>. Il n’est affiché qu’ici : notez-le.</p>
     <p class="fa-code" aria-label="Code à six chiffres">${e(code)}</p>
-    <p class="fa-note">Le lien seul ne suffit pas : la personne doit aussi saisir ce code.</p>
+    <p class="form-note">Le lien seul ne suffit pas : la personne doit aussi saisir ce code.</p>
     <div class="qr-preview fa-qr">${qrSvg(link, {label: `QR code de l’accès de ${label}`})}</div>
-    <pre class="diagnostic-pre fa-link">${e(link)}</pre>
-    <p class="fa-sms" aria-label="Message à envoyer"><span>${e(message)}</span></p>
+    <p class="fa-link">${e(link).replace(/([/#?])/g, '$1<wbr>')}</p>
+    <div class="notice info fa-message" aria-label="Message à envoyer" tabindex="0"><span>${e(message)}</span></div>
     <div class="fa-buttons"><button class="button secondary" data-fa-copy-link>Copier le lien</button>
     <button class="button secondary" data-fa-copy-message>Copier le message</button></div></div>`,
   `<button class="button secondary" data-fa-back>Retour aux accès</button>`, 'small');
+  // Message trop long pour sa zone : le fondu du bas signale qu’il défile.
+  const msg = document.querySelector('.fa-message');
+  msg.classList.toggle('is-clipped', msg.scrollHeight > msg.clientHeight + 1);
   document.querySelector('[data-fa-back]').onclick = () => openFieldAccess();
   document.querySelector('[data-fa-copy-link]').onclick = async ev => { const ok = await ctx.copyText(link); if (ok) confirmInPlace(ev.currentTarget, 'Lien copié'); else ctx.toast('Copie impossible : sélectionnez le lien.', 'error'); };
   document.querySelector('[data-fa-copy-message]').onclick = async ev => { const ok = await ctx.copyText(message); if (ok) confirmInPlace(ev.currentTarget, 'Message copié'); else ctx.toast('Copie impossible.', 'error'); };
@@ -268,7 +281,7 @@ async function rowAction(act, id, s) {
       codePanel({accessId: id, code: data.code, label: a.label, expiresAt: a.expiresAt});
     } else if (act === 'stop') {
       ctx.modal('Arrêter cet accès ?', a.label, '<p>Cette personne ne pourra plus rien lire ni envoyer, sur son téléphone comme ailleurs. Vous pourrez créer un nouvel accès.</p>',
-        '<button class="button secondary" data-action="close-modal">Annuler</button><button class="button danger" data-fa-stop-ok>Arrêter l’accès</button>', 'small');
+        '<button class="button secondary fa-stop-cancel" data-action="close-modal">Annuler</button><button class="button danger fa-stop-ok" data-fa-stop-ok>Arrêter l’accès</button>', 'small');
       document.querySelector('[data-fa-stop-ok]').onclick = async () => {
         await accessesRef(s).doc(id).update({active: false, updatedAt: s.serverTimestamp()});
         ctx.toast('Accès arrêté.', 'success'); openFieldAccess();
@@ -279,18 +292,13 @@ async function rowAction(act, id, s) {
 }
 
 function endScreen(a, s) {
-  ctx.modal('Changer la fin de l’accès', a.label, `<form id="fa-end" class="fa-form" novalidate>
-    <div class="fa-chips" data-fa-choices>${choiceChips('8h')}</div><input type="hidden" name="choice" value="8h">
-    <label class="fa-field" data-fa-date hidden>Jusqu’au<input name="date" type="date"></label>
+  ctx.modal('Changer la fin de l’accès', a.label, `<form id="fa-end" class="form-grid fa-form" novalidate>
+    ${choiceBox('8h')}<input type="hidden" name="choice" value="8h">
+    <label class="fa-date" data-fa-date hidden>Jusqu’au<input name="date" type="date"></label>
     <p class="form-error hidden" role="alert"></p></form>`,
   '<button class="button secondary" data-action="close-modal">Annuler</button><button class="button primary" data-fa-end-save>Enregistrer</button>', 'small');
   const form = document.querySelector('#fa-end');
-  form.querySelector('[data-fa-choices]').addEventListener('click', ev => {
-    const b = ev.target.closest('[data-fa-choice]'); if (!b) return;
-    form.elements.choice.value = b.dataset.faChoice;
-    form.querySelectorAll('[data-fa-choice]').forEach(x => { const on = x === b; x.classList.toggle('is-on', on); x.setAttribute('aria-pressed', String(on)); });
-    form.querySelector('[data-fa-date]').hidden = b.dataset.faChoice !== 'date';
-  });
+  wireChoices(form);
   document.querySelector('[data-fa-end-save]').onclick = async ev => {
     const err = form.querySelector('.form-error');
     const end = accessEndFor({choice: form.elements.choice.value, now: Date.now(), date: form.elements.date.value, memberExpiresAt: memberEnd()});
@@ -307,8 +315,8 @@ function pickScreen(a, s) {
   const picked = new Set(selectionFor(a, rows));
   const list = rows.length ? rows.map(r => `<label class="fa-pick"><input type="checkbox" value="${e(r.ref)}"${picked.has(r.ref) ? ' checked' : ''}>
     <span><strong>${e(itemTitle(r.item, r.kind))}</strong><small>${e(r.date || 'sans date')}${r.auto ? ' · confié à cette personne' : ''}</small></span></label>`).join('')
-    : '<p class="fa-note">Aucun travail ouvert à montrer aujourd’hui.</p>';
-  ctx.modal('Travaux montrés', a.label, `<form id="fa-pick" class="fa-form">${list}</form>`,
+    : '<p class="form-note">Aucun travail ouvert à montrer aujourd’hui.</p>';
+  ctx.modal('Travaux montrés', a.label, `<form id="fa-pick" class="form-grid fa-form">${list}</form>`,
     '<button class="button secondary" data-action="close-modal">Annuler</button><button class="button primary" data-fa-pick-save>Publier ce choix</button>', 'small');
   document.querySelector('[data-fa-pick-save]').onclick = async () => {
     const refs = [...document.querySelectorAll('#fa-pick input[type=checkbox]:checked')].map(x => x.value);
@@ -330,15 +338,17 @@ function reportRow(r) {
   const {title, item, ref} = targetOf(r);
   const needs = r.kind === 'done' && item && needsFinishDetails(ref.collection === 'tasks' ? 'task' : 'work', item);
   const act = r.kind === 'ack' ? 'Enregistrer comme lu' : needs ? 'Ouvrir pour compléter' : 'Accepter';
-  return `<li class="fa-report"><div><strong>${e(r.authorName || 'Quelqu’un')}</strong> · ${e(KIND_LABEL[r.kind] || r.kind)}
-    ${r.minutes ? ` · ${e(String(r.minutes))} min` : ''}<small>${e(title)}${r.clientAt ? ` · ${e(dateFr(Number(r.clientAt)))}` : ''}</small>
+  const head = [`<strong>${e(r.authorName || 'Quelqu’un')}</strong>`, e(KIND_LABEL[r.kind] || r.kind), r.minutes ? `${e(String(r.minutes))} min` : '']
+    .filter(Boolean).join(' · ');
+  const foot = [e(title), r.clientAt ? e(dateFr(Number(r.clientAt))) : ''].filter(Boolean).join(' · ');
+  return `<li class="fa-report"><div class="fa-who"><span>${head}</span><small>${foot}</small>
     ${r.text ? `<p>${e(r.text)}</p>` : ''}</div>
     <div class="fa-row-actions"><button class="button primary" data-fa-accept="${e(r.id)}">${e(act)}</button>
     <button class="button secondary" data-fa-refuse="${e(r.id)}">Refuser</button></div></li>`;
 }
 function reportsBody() {
   const rows = liveReports();
-  return rows.length ? `<ul class="fa-list">${rows.map(reportRow).join('')}</ul>` : '<p class="fa-note">Aucun retour à traiter.</p>';
+  return rows.length ? `<ul class="tr-list fa-list">${rows.map(reportRow).join('')}</ul>` : '<p class="form-note">Aucun retour à traiter.</p>';
 }
 function refreshOpenReports() {
   const box = document.querySelector('[data-fa-reports]');

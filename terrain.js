@@ -5,12 +5,20 @@ import {ACCESS_ID_RE} from './field-access.js';
 const main = () => document.getElementById('tp-main');
 const FICHE_RE = /^[A-Za-z0-9]{24}$/;
 
+// Même préférence que l’appli (clé localStorage 'parcelles:theme', écrite par app.js) : clair, sombre, cabine de nuit ou système.
 function theme() {
-  const dark = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
-  if (!dark) return;
-  const apply = () => document.documentElement.classList.toggle('theme-dark', dark.matches);
+  const query = globalThis.matchMedia?.('(prefers-color-scheme: dark)');
+  const read = () => { try { return localStorage.getItem('parcelles:theme') || 'system'; } catch { return 'system'; } };
+  const apply = () => {
+    const preference = read();
+    const root = document.documentElement;
+    const dark = preference === 'dark' || preference === 'night' || (preference === 'system' && Boolean(query?.matches));
+    root.classList.toggle('theme-dark', dark);
+    root.classList.toggle('theme-night', preference === 'night');
+    root.style.colorScheme = dark ? 'dark' : 'light';
+  };
   apply();
-  dark.addEventListener?.('change', apply);
+  query?.addEventListener?.('change', apply);
 }
 
 function network() {

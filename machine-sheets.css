@@ -2,7 +2,7 @@
 @layer features{
 .ms-screen{display:grid;gap:14px}
 .ms-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.ms-toolbar .form-note{flex-basis:100%;margin:0}
+.ms-toolbar .form-note{flex-basis:100%;grid-column:1/-1;margin:0}
 .ms-group{display:grid;gap:6px}
 .ms-group h3{margin:6px 0 2px;font-size:var(--fs-label);color:var(--text-secondary)}
 .ms-list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
@@ -12,15 +12,26 @@ color:var(--text-primary);font:inherit;text-align:left;cursor:pointer}
 .ms-row-main small,.ms-meta{color:var(--text-secondary);font-size:var(--fs-meta)}
 .ms-row-main:focus-visible,.ms-screen button:focus-visible,.ms-screen input:focus-visible,
 .ms-screen textarea:focus-visible,.ms-screen select:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
-.ms-row-actions,.ms-actions{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
+.ms-row-actions,.ms-toolbar:has(>.button){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ms-row-actions>.button,.ms-toolbar>.button{width:100%;justify-content:center}
+.ms-row-actions>.button:last-child:nth-child(odd),.ms-toolbar>.button:last-of-type:nth-of-type(odd){grid-column:1/-1}
+/* Boutons d’action du corps : grille régulière de deux colonnes ; un bouton seul (ou le dernier, impair) prend toute la largeur. */
+.ms-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.ms-actions>.button{width:100%;justify-content:center}
+.ms-actions>.button:last-child:nth-child(odd){grid-column:1/-1}
+/* Liste ou formulaire qui défile dans le corps de la fenêtre : fin de liste dégagée, dégradé qui signale la suite. */
+.modal-body:has(>.ms-screen){flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+-webkit-mask-image:linear-gradient(black calc(100% - 28px),transparent);mask-image:linear-gradient(black calc(100% - 28px),transparent)}
+.ms-screen{padding-bottom:28px}
 .ms-screen .button{min-height:44px}
 .ms-sheet{display:grid;gap:8px}
 .ms-sheet h3{margin:0;font-family:var(--font-serif);font-size:var(--fs-body)}
-.ms-p,.ms-li{margin:0;line-height:1.5;color:var(--text-primary)}
+.ms-p,.ms-li{margin:0;font-size:var(--fs-body);line-height:1.5;color:var(--text-primary)}
 .ms-li{padding-left:18px;position:relative}
 .ms-li::before{content:"";position:absolute;left:4px;top:.7em;width:5px;height:5px;border-radius:50%;background:var(--brand)}
 .ms-readers,.ms-readers-pick{display:grid;gap:6px;margin:0;padding:0;list-style:none}
 .ms-readers-pick{border:1px solid var(--border-subtle);border-radius:14px;padding:10px 12px}
+.ms-readers-pick legend{padding:0 6px;font-size:var(--fs-label);font-weight:600;color:var(--text-secondary)}
 .ms-reader{display:grid;gap:2px;padding:8px 10px;border-radius:12px;background:var(--surface-secondary)}
 .ms-reader small{color:var(--text-secondary)}
 .ms-reader.is-lu{border-left:3px solid var(--success)}
@@ -33,4 +44,11 @@ color:var(--text-primary);font:inherit;text-align:left;cursor:pointer}
 .ms-pick{display:flex;align-items:center;gap:8px;min-height:44px}
 .ms-pick input{width:22px;height:22px}
 .ms-form .span-2{grid-column:1/-1}
+}
+/* Cases à cocher des fiches : arrondies comme les champs de l’appli. Couche overrides : la règle globale de design-v3.css
+   (.form-grid input[type=checkbox], couche theme) met des cases carrées et retire le contour de focus ; elle reste inchangée. */
+@layer overrides{
+.ms-form input[type=checkbox]{width:22px;height:22px;min-height:0;margin:0;padding:0;border-radius:6px;accent-color:var(--accent);box-shadow:none}
+.ms-form input[type=checkbox]:focus{box-shadow:none}
+.ms-form input[type=checkbox]:focus-visible{outline:2px solid var(--brand);outline-offset:2px}
 }

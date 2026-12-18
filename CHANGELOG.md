@@ -1,5 +1,13 @@
 # Changelog
 
+## 10.62.1 · écrans de la 10.62 alignés sur le reste de l’appli — 2026-12-19
+
+- Registre phytosanitaire, accès de l’équipe, fiches et consignes, document unique, chantier en direct, bulletins de santé du végétal et page terrain : champs, listes et zones de texte arrondis comme dans le reste de l’appli (plus de champs carrés), boutons en pilule à la couleur de l’appli, cibles d’au moins 44 px.
+- Thèmes sombre et cabine de nuit respectés partout, page terrain comprise (elle suit le thème choisi sur l’appareil).
+- Fiches et consignes : boutons Modifier, Dupliquer et Supprimer sur une grille régulière.
+- Page terrain : le message d’erreur de l’accès s’efface dès que l’on corrige la saisie.
+- Vérifié avec la sonde CVDS en clair, sombre et nuit, à 390 et 1280 px.
+
 ## 10.62.0 · registre 2027, équipe sans compte, chantier en direct — 2026-12-18
 
 - **Registre phyto officiel (2027)** : `phyto-register.js` + `phyto-register-ui.js`, les 26 champs de la notice du ministère du 22/09/2026, dans l’ordre (tableau 3.1). Dates JJ/MM/AAAA, stade BBCH à 2 chiffres, SIRET de l’exploitation et du client d’une ETA, îlot, n° de parcelle, code commune INSEE ou GPS, bio oui/non (à la date du traitement, d’après « Bio depuis »), codes OEPP des cultures (`oepp-codes.js`). Fichiers CSV, XML et JSON, PDF à relire ou à envoyer au client. Ce qui manque est listé et se complète sur place. Les tableaux C et D (semences traitées, semis) ne sont pas faits.

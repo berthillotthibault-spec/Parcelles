@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.62.1",
+      "date": "2026-12-19",
+      "title": "Nouveaux écrans mieux finis",
+      "items": [
+        "Registre, accès de l’équipe, fiches, document unique, chantier et bulletins : champs arrondis comme le reste de l’appli.",
+        "Thèmes sombre et nuit respectés partout, y compris sur la page terrain.",
+        "Fiches et consignes : boutons rangés sur une grille régulière ; page terrain : l’erreur s’efface dès la correction."
+      ]
+    },
+    {
       "version": "10.62.0",
       "date": "2026-12-18",
       "title": "Registre 2027, équipe sans compte et chantier en direct",

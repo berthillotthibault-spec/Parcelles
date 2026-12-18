@@ -130,12 +130,14 @@ async function loadPeople() {
 }
 
 // Rendu : chaque écran remplace le contenu de la fenêtre ; les clics passent par un seul écouteur.
-function paint(title, description, body) {
-  ctx.modal(title, description, `<div class="ms-screen" id="ms-screen">${String(body)}</div>`,
-    '<button class="button secondary" data-action="close-modal">Fermer</button>', 'small');
+// Le pied (boutons d’action de l’éditeur) est hors du corps défilant : il reste visible, sans rien recouvrir.
+const CLOSE_FOOTER = '<button class="button secondary" data-action="close-modal">Fermer</button>';
+function paint(title, description, body, footer = CLOSE_FOOTER) {
+  ctx.modal(title, description, `<div class="ms-screen" id="ms-screen">${String(body)}</div>`, footer, 'small');
   const screen = document.getElementById('ms-screen');
   screen?.addEventListener('click', onClick);
   screen?.addEventListener('input', onInput);
+  document.querySelector('#modal-root .modal-footer')?.addEventListener('click', onClick);
   return screen;
 }
 const fail = (screen, message) => {
@@ -153,7 +155,6 @@ function listView() {
   const row = s => html`<li class="ms-row"><button type="button" class="ms-row-main" data-ms="view" data-id="${s.id}">
       <strong>${s.title}</strong><small>Version ${s.version}${s.published ? ' · dans la page du QR' : ' · interne'}
         ${isTemplateBody(s.body) ? ' · à adapter' : ''}</small></button>
-      </small></button>
     ${write ? html`<span class="ms-row-actions"><button type="button" class="button secondary" data-ms="edit" data-id="${s.id}">Modifier</button>
       <button type="button" class="button secondary" data-ms="dup" data-id="${s.id}">Dupliquer</button>
       <button type="button" class="button secondary" data-ms="del" data-id="${s.id}">Supprimer</button></span>` : ''}</li>`;
@@ -212,15 +213,15 @@ async function editView(id = '', {template = ''} = {}) {
     <label class="span-2">Titre<input name="title" maxlength="120" value="${seed.title}" autocomplete="off"></label>
     <label class="span-2">Consignes<textarea name="body" rows="10" maxlength="5000">${seed.body}</textarea></label>
     <p class="form-note span-2">Une ligne par consigne. Commencez une ligne par « - » pour une liste.</p>
-    <p class="ms-state is-wait span-2 hidden" id="ms-sensitive" role="status" aria-live="polite"></p>
+    <p class="form-note ms-state is-wait span-2 hidden" id="ms-sensitive" role="status" aria-live="polite"></p>
     <fieldset class="span-2 ms-readers-pick"><legend>Qui doit la lire ?</legend>${names}
       <p class="form-note">Une liste de rappel : elle sert à savoir qui a lu, elle ne bloque rien.</p></fieldset>
     <label class="span-2 ms-pick"><input type="checkbox" name="published"${seed.published ? ' checked' : ''}> Inclure dans la page du QR
       (lisible sans compte)</label>
-    <p class="form-error span-2 hidden" role="alert"></p></form>
-    <div class="ms-actions"><button type="button" class="button secondary" data-ms="${id ? 'view' : 'list'}" data-id="${id}">Annuler</button>
-      <button type="button" class="button primary" data-ms="save" data-id="${id}">Enregistrer</button></div>`;
-  return paint(id ? 'Modifier la fiche' : tpl ? `Modèle : ${tpl.title}` : 'Nouvelle fiche', machineTitle(), body);
+    <p class="form-error span-2 hidden" role="alert"></p></form>`;
+  const footer = html`<button type="button" class="button secondary" data-ms="${id ? 'view' : 'list'}" data-id="${id}">Annuler</button>
+      <button type="button" class="button primary" data-ms="save" data-id="${id}">Enregistrer</button>`;
+  return paint(id ? 'Modifier la fiche' : tpl ? `Modèle : ${tpl.title}` : 'Nouvelle fiche', machineTitle(), body, String(footer));
 }
 
 function templatesView() {
@@ -240,7 +241,7 @@ function publishView() {
   const alert = `Attention : une fiche incluse contient ${hits.join(', ')}. Retirez-les : quiconque a le QR peut lire cette page.`;
   const warn = hits.length ? notice(false, alert) : '';
   const head = html`<p class="form-note">Quiconque a le lien ou scanne le QR peut lire les fiches incluses, sans compte. ${PRIVATE_NOTE}</p>
-    <p>Fiches incluses : ${published.length} sur ${all.length}${published.length ? '' : ' (cochez « Inclure dans la page du QR » dans une fiche)'}.</p>${warn}`;
+    <p class="form-note">Fiches incluses : ${published.length} sur ${all.length}${published.length ? '' : ' (cochez « Inclure dans la page du QR » dans une fiche)'}.</p>${warn}`;
   const stopNote = key ? 'Arrêter la page rend le QR muet. « Nouveau lien » rend l’ancien QR muet : il faudra réimprimer l’étiquette.'
     : 'Cette fiche générale n’a pas d’étiquette : partagez le lien ou ajoutez-le au carnet de terrain.';
   let controls;
@@ -248,7 +249,7 @@ function publishView() {
     const admin = write ? html`<button type="button" class="button secondary" data-ms="refresh">Mettre la page à jour</button>
       <button type="button" class="button secondary" data-ms="newlink">Nouveau lien</button>
       <button type="button" class="button secondary" data-ms="stop">Arrêter la page</button>` : '';
-    controls = html`<label>Lien de la page<input readonly value="${pageUrl(active)}" id="ms-url"></label>
+    controls = html`<div class="form-grid"><label>Lien de la page<input readonly value="${pageUrl(active)}" id="ms-url"></label></div>
       <div class="ms-actions"><button type="button" class="button secondary" data-ms="copy">Copier le lien</button>${admin}</div>
       <p class="form-note">${stopNote}</p>`;
   } else if (token) {

@@ -50,7 +50,7 @@ export function createEquipmentQrUI(deps) {
         <button class="qr-sheet-button" id="qr-sheets">${icon('files',{size:28})}<strong>Fiches et consignes</strong>
           <small>Réglages, sécurité, entretien</small></button>
       </div>`,
-      `<button class="button secondary" data-action="close-modal">Fermer</button><button class="button secondary" id="qr-detail">Fiche matériel</button>`, 'small');
+      `<button class="button secondary" data-action="close-modal">Fermer</button><button class="button primary" id="qr-detail">Fiche matériel</button>`, 'small');
     $('qr-meter').onclick = () => openMeter(id);
     $('qr-fuel').onclick = () => openFuel(id);
     $('qr-maintenance').onclick = () => openMaintenanceForm(id, null, {returnTo: 'detail'});

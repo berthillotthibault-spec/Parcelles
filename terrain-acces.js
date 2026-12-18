@@ -80,10 +80,11 @@ function codeForm(message = '') {
       <label class="tp-field">Prénom et nom<input name="name" maxlength="60" autocomplete="name" required value="${read(KEY.name, '')}"></label>
       <label class="tp-field">Code à 6 chiffres<input name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" required></label>
       <p class="tp-error" role="alert" id="tp-join-error" hidden></p>
-      <button class="tp-btn" type="submit">Ouvrir</button></form>
+      <button class="tp-btn primary" type="submit">Ouvrir</button></form>
     ${message ? html`<p class="tp-note" role="status">${message}</p>` : ''}</section>`;
   const form = st.root.querySelector('#tp-join');
   form.addEventListener('submit', ev => { ev.preventDefault(); join(form); });
+  form.addEventListener('input', () => { const p = form.querySelector('#tp-join-error'); if (!p.hidden) { p.hidden = true; p.textContent = ''; } });
   form.elements.name.focus();
 }
 const joinError = (form, text) => { const p = form.querySelector('#tp-join-error'); p.textContent = text; p.hidden = false; };
@@ -187,7 +188,7 @@ async function stopped(message) {
   st.root.innerHTML = html`<section class="tp-card"><h1>Accès arrêté</h1><p role="alert">${message}</p>
     ${waiting ? html`<p class="tp-error">${waiting} saisie${waiting > 1 ? 's' : ''} n’${waiting > 1 ? 'ont' : 'a'} pas pu être envoyée${waiting > 1 ? 's' : ''}. Prévenez votre responsable.</p>` : ''}
     <p class="tp-note">Vous pouvez fermer cette page.</p>
-    ${waiting ? html`<button class="tp-btn tp-ghost" type="button" data-tp-clear>Effacer les saisies de ce téléphone</button>` : ''}</section>`;
+    ${waiting ? html`<button class="tp-btn secondary" type="button" data-tp-clear>Effacer les saisies de ce téléphone</button>` : ''}</section>`;
   st.root.querySelector('[data-tp-clear]')?.addEventListener('click', () => {
     st.queue = []; localStorage.removeItem(KEY.queue(st.accessId)); localStorage.removeItem(KEY.board(st.accessId));
     st.root.querySelector('[data-tp-clear]').disabled = true;
@@ -244,10 +245,10 @@ function renderShell() {
   st.shell = true;
   st.root.innerHTML = html`<header class="tp-head"><h1>${st.session?.name || doc.label || 'Mon travail'}</h1>
     <p class="tp-note">${[board.farmName, remainingText(doc.expiresAt, Date.now())].filter(Boolean).join(' · ')}</p></header>
-    <div class="tp-tabs" role="tablist" aria-label="Sections">${tabs.map(([id, label]) => html`<button type="button" role="tab" class="tp-tab" id="tp-tab-${id}"
+    <div class="tp-tabs" role="tablist" aria-label="Sections">${tabs.map(([id, label]) => html`<button type="button" role="tab" class="tp-tab choice-chip" id="tp-tab-${id}"
       aria-selected="${st.tab === id}" aria-controls="tp-panel" tabindex="${st.tab === id ? 0 : -1}" data-tp-tab="${id}">${label}</button>`)}</div>
     <section id="tp-panel" class="tp-panel" role="tabpanel" aria-labelledby="tp-tab-${st.tab}"></section>
-    <footer class="tp-foot"><button type="button" class="tp-btn tp-ghost" data-tp-signout>Fermer mon accès sur ce téléphone</button></footer>`;
+    <footer class="tp-foot"><button type="button" class="tp-btn secondary" data-tp-signout>Fermer mon accès sur ce téléphone</button></footer>`;
   st.root.querySelectorAll('[data-tp-tab]').forEach(b => b.addEventListener('click', () => selectTab(b.dataset.tpTab)));
   st.root.querySelector('[data-tp-signout]').addEventListener('click', () => leaveScreen());
   renderPanel();
@@ -288,9 +289,9 @@ function itemHtml(item) {
   const where = [item.parcel, item.date].filter(Boolean).join(' · ');
   const open = st.form?.ref === item.ref ? formHtml(st.form) : '';
   return html`<li class="tp-item"><div><strong>${item.title}</strong>${where ? html`<small>${where}</small>` : ''}${item.note ? html`<p>${item.note}</p>` : ''}</div>
-    <div class="tp-actions"><button type="button" class="tp-btn" data-tp-do="done" data-tp-ref="${item.ref}"${done ? ' disabled' : ''}>${done ? 'Fait, en attente' : 'Fait'}</button>
-    <button type="button" class="tp-btn tp-ghost" data-tp-do="hours" data-tp-ref="${item.ref}">Heures</button>
-    <button type="button" class="tp-btn tp-ghost" data-tp-do="note" data-tp-ref="${item.ref}">Note</button></div>${open}</li>`;
+    <div class="tp-actions"><button type="button" class="tp-btn primary" data-tp-do="done" data-tp-ref="${item.ref}"${done ? ' disabled' : ''}>${done ? 'Fait, en attente' : 'Fait'}</button>
+    <button type="button" class="tp-btn secondary" data-tp-do="hours" data-tp-ref="${item.ref}">Heures</button>
+    <button type="button" class="tp-btn secondary" data-tp-do="note" data-tp-ref="${item.ref}">Note</button></div>${open}</li>`;
 }
 function formHtml(form) {
   const hours = form.kind === 'hours';
@@ -298,7 +299,7 @@ function formHtml(form) {
     ${hours ? html`<label class="tp-field">Durée en minutes<input name="minutes" inputmode="numeric" pattern="[0-9]*" maxlength="4" required></label>`
       : html`<label class="tp-field">Votre note<textarea name="text" rows="3" maxlength="1000" required></textarea></label>`}
     <p class="tp-error" role="alert" hidden></p>
-    <div class="tp-actions"><button type="submit" class="tp-btn">Envoyer</button><button type="button" class="tp-btn tp-ghost" data-tp-cancel>Annuler</button></div></form>`;
+    <div class="tp-actions"><button type="submit" class="tp-btn primary">Envoyer</button><button type="button" class="tp-btn secondary" data-tp-cancel>Annuler</button></div></form>`;
 }
 
 async function loadSheets() {
@@ -338,7 +339,7 @@ function ackHtml(refId, version) {
   if (read(KEY.acks(st.accessId), []).includes(`${refId}@${version}`)) return html`<p class="tp-note">Lu.</p>`;
   const waiting = queuePending(st.queue).some(e => e.doc.kind === 'ack' && e.doc.refId === refId && e.doc.refVersion === version);
   return waiting ? html`<p class="tp-note">J’ai lu : en attente d’envoi.</p>`
-    : html`<button type="button" class="tp-btn" data-tp-ack="${refId}" data-tp-ver="${version}">J’ai lu</button>`;
+    : html`<button type="button" class="tp-btn primary" data-tp-ack="${refId}" data-tp-ver="${version}">J’ai lu</button>`;
 }
 
 function wirePanel(panel) {

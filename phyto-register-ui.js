@@ -45,7 +45,7 @@ function missingHtml(summary) {
 
 function farmHtml(state) {
   return `<form class="pr-block" id="pr-farm-form" novalidate><h3>Exploitation</h3>
-    <label>SIRET de l’exploitation (14 chiffres)<input name="siret" inputmode="numeric" autocomplete="off" value="${e(holderSiret(state))}"></label>
+    <div class="form-grid"><label>SIRET de l’exploitation (14 chiffres)<input name="siret" inputmode="numeric" autocomplete="off" value="${e(holderSiret(state))}"></label></div>
     <p class="pr-note">Enregistré avec les paramètres de facturation, seul endroit où il est saisi.</p>
     <button class="button primary" type="submit">Enregistrer le SIRET</button><p class="form-error" hidden></p></form>`;
 }
@@ -53,35 +53,34 @@ function farmHtml(state) {
 function parcelsHtml(state) {
   const parcels = activeParcels(state);
   if (!parcels.length) return '';
-  const lines = parcels.map(p => `<tr data-pr-parcel="${e(p.id)}">
-    <th scope="row">${e(p.nom || p.name || 'Parcelle')}</th>
-    <td><input name="ilot-${e(p.id)}" inputmode="numeric" maxlength="4" value="${e(ilotOf(p) || p.ilot || '')}" aria-label="Îlot de ${e(p.nom || '')}"></td>
-    <td><input name="num-${e(p.id)}" inputmode="numeric" maxlength="3" value="${e(parcelNumberOf(p))}" aria-label="N° de parcelle de ${e(p.nom || '')}"></td>
-    <td><input name="insee-${e(p.id)}" maxlength="5" value="${e(inseeOf(p))}" aria-label="Code commune de ${e(p.nom || '')}">
-      <button type="button" class="pr-link" data-pr-insee="${e(p.id)}">Trouver le code commune</button></td>
-    <td><select name="bio-${e(p.id)}" aria-label="Conduite biologique de ${e(p.nom || '')}">
-      <option value="">Non renseigné</option><option value="oui"${p.bio === true ? ' selected' : ''}>Bio</option><option value="non"${p.bio === false ? ' selected' : ''}>Non bio</option>
-    </select></td>
-    <td><input type="date" name="since-${e(p.id)}" value="${e(String(p.bioSince || '').slice(0, 10))}" aria-label="Bio depuis, pour ${e(p.nom || '')}"></td>
-  </tr>`).join('');
+  const lines = parcels.map(p => `<fieldset class="pr-parcel" data-pr-parcel="${e(p.id)}"><legend>${e(p.nom || p.name || 'Parcelle')}</legend>
+    <div class="form-grid pr-grid">
+      <label>Îlot<input name="ilot-${e(p.id)}" inputmode="numeric" maxlength="4" value="${e(ilotOf(p) || p.ilot || '')}"></label>
+      <label>N° de parcelle<input name="num-${e(p.id)}" inputmode="numeric" maxlength="3" value="${e(parcelNumberOf(p))}"></label>
+      <label>Code commune (INSEE)<input name="insee-${e(p.id)}" maxlength="5" value="${e(inseeOf(p))}"></label>
+      <button type="button" class="pr-link" data-pr-insee="${e(p.id)}">Trouver le code commune</button>
+      <label>Conduite<select name="bio-${e(p.id)}">
+        <option value="">Non renseigné</option><option value="oui"${p.bio === true ? ' selected' : ''}>Bio</option><option value="non"${p.bio === false ? ' selected' : ''}>Non bio</option>
+      </select></label>
+      <label>Bio depuis<input type="date" name="since-${e(p.id)}" value="${e(String(p.bioSince || '').slice(0, 10))}"></label>
+    </div></fieldset>`).join('');
   return `<form class="pr-block" id="pr-parcels-form" novalidate><h3>Parcelles</h3>
     <p class="pr-note">Îlot et numéro : inscrits sur le registre parcellaire graphique (RPG). Sans RPG, le registre demande un point GPS à la place.</p>
     <div class="pr-bulk"><button type="button" class="button secondary" data-pr-bio="oui">Tout en bio</button>
       <button type="button" class="button secondary" data-pr-bio="non">Rien en bio</button></div>
     <p class="pr-note" id="pr-insee-note">Pour trouver le code commune, le point central de la parcelle est envoyé à geo.api.gouv.fr (service de l’État). Aucun nom ni identifiant n’est envoyé.</p>
-    <div class="pr-table-wrap"><table class="pr-table"><thead><tr><th scope="col">Parcelle</th><th scope="col">Îlot</th><th scope="col">N°</th>
-    <th scope="col">Commune (INSEE)</th><th scope="col">Mode</th><th scope="col">Bio depuis</th></tr></thead><tbody>${lines}</tbody></table></div>
+    ${lines}
     <button class="button primary" type="submit">Enregistrer les parcelles</button><p class="form-error" hidden></p></form>`;
 }
 
 function clientsHtml(state) {
   const clients = activeClients(state);
   if (!clients.length) return '';
-  const lines = clients.map(c => `<tr><th scope="row">${e(c.name || 'Client')}</th><td><input name="siret-${e(c.id)}" inputmode="numeric" maxlength="14"
-    value="${e(/^\d{14}$/.test(String(c.siren || '').replace(/\s+/g, '')) ? String(c.siren).replace(/\s+/g, '') : '')}" aria-label="SIRET de ${e(c.name || '')}"></td></tr>`).join('');
+  const lines = clients.map(c => `<label>SIRET de ${e(c.name || 'client')}<input name="siret-${e(c.id)}" inputmode="numeric" maxlength="14"
+    value="${e(/^\d{14}$/.test(String(c.siren || '').replace(/\s+/g, '')) ? String(c.siren).replace(/\s+/g, '') : '')}"></label>`).join('');
   return `<form class="pr-block" id="pr-clients-form" novalidate><h3>Clients (prestations)</h3>
     <p class="pr-note">Seulement pour les parcelles travaillées en prestation : le SIRET à 14 chiffres du client est inscrit comme bénéficiaire.</p>
-    <table class="pr-table"><tbody>${lines}</tbody></table>
+    <div class="form-grid">${lines}</div>
     <button class="button primary" type="submit">Enregistrer les SIRET des clients</button><p class="form-error" hidden></p></form>`;
 }
 
@@ -105,7 +104,7 @@ function render() {
   const summary = legalSummary(rows);
   const clients = activeClients(state);
   const client = clients.find(c => c.id === view.clientId);
-  const body = `<div class="pr-top">
+  const body = `<div class="pr-top form-grid">
       <label>Année <select name="year" data-pr-year>${yearOptions().map(y => `<option value="${y}"${y === view.year ? ' selected' : ''}>${y}</option>`).join('')}</select></label>
       <label>Client <select name="client" data-pr-client><option value="">Tous les traitements</option>${clients.map(c =>
         `<option value="${e(c.id)}"${c.id === view.clientId ? ' selected' : ''}>${e(c.name || 'Client')}</option>`).join('')}</select></label>

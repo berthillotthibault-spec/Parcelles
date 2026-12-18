@@ -1,42 +1,36 @@
 /* 10.62 : accès sans compte et retours du terrain (field-access-ui.js), feuille liée au chargement du module (lazy-styles.js).
-   Classes fa- uniquement. Jetons de tokens.css, aucune couleur en dur. Cibles tactiles 44 px, focus visible. */
+   Mise en page seulement (classes fa-). Les champs, puces, boutons, listes et messages reprennent les classes de l'appli
+   (.form-grid, .chip-choices + .tr-role-pick, .button, .tr-list, .notice, .form-note, .form-error) :
+   les règles de design-v3.css ne sont pas en couche, elles ne peuvent donc pas être surchargées ici. Aucune couleur en dur. */
 @layer features{
-.fa-field[hidden]{display:none}
-.fa-screen,.fa-form{display:grid;gap:var(--space-3,12px)}
-.fa-section{display:grid;gap:var(--space-2,8px)}
-.fa-section h3{margin:0;font-size:1.05rem}
-.fa-field{display:grid;gap:var(--space-1,4px);font-weight:600;color:var(--color-text)}
-.fa-field input,.fa-field select{min-height:44px;padding:var(--space-2,8px);border:1px solid var(--border-strong,var(--border-subtle));
-  border-radius:var(--radius-md,8px);background:var(--color-surface);color:var(--color-text);font:inherit}
-.fa-fieldset{border:0;margin:0;padding:0;display:grid;gap:var(--space-2,8px)}
+.fa-date[hidden]{display:none}
+.fa-screen,.fa-form{display:grid;gap:var(--space-3,12px);min-width:0}
+.fa-section{display:grid;gap:var(--space-2,8px);min-width:0}
+.fa-fieldset{border:0;margin:0;padding:0;display:grid;gap:var(--space-2,8px);min-width:0}
 .fa-fieldset legend{font-weight:600;padding:0;margin-bottom:var(--space-1,4px)}
-.fa-chips{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:var(--space-2,8px)}
-.fa-chip{min-height:44px;display:grid;gap:2px;text-align:left;padding:var(--space-2,8px) var(--space-3,12px);border:1px solid var(--border-strong,var(--border-subtle));
-  border-radius:var(--radius-md,8px);background:var(--color-surface);color:var(--color-text);cursor:pointer}
-.fa-chip small{color:var(--muted-text)}
-.fa-chip.is-on{border-color:var(--color-primary);background:var(--color-primary-soft);box-shadow:inset 0 0 0 1px var(--color-primary)}
-.fa-chip:focus-visible,.fa-screen button:focus-visible,.fa-screen input:focus-visible,.fa-screen select:focus-visible{outline:var(--focus-ring,2px solid currentColor);outline-offset:2px}
-.fa-note{margin:0;color:var(--muted-text);font-size:.92rem}
+.fa-choices .choice-chip{flex:1 1 140px;justify-content:center}
+.fa-hint{margin:0}
+.fa-form>*{align-self:start}
+.fa-stop-ok{grid-column:1/-1;width:100%}
+.modal-body:has(>.fa-screen,>[data-fa-reports],>.fa-code-panel){-webkit-mask-image:linear-gradient(black calc(100% - 24px),transparent);mask-image:linear-gradient(black calc(100% - 24px),transparent)}
 .fa-live{margin:0;min-height:1em;color:var(--color-text)}
-.fa-list{list-style:none;margin:0;padding:0;display:grid;gap:var(--space-2,8px)}
-.fa-row,.fa-report{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2,8px);padding:var(--space-3,12px);
-  border:1px solid var(--border-subtle);border-radius:var(--radius-md,8px);background:var(--color-surface)}
-.fa-row small,.fa-report small{display:block;color:var(--muted-text)}
-.fa-report p{margin:var(--space-1,4px) 0 0}
+.fa-row,.fa-report{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--space-2,8px) var(--space-3,12px);padding:var(--space-3,12px);border-top:1px solid var(--border-subtle)}
+.fa-who{min-width:0;flex:1 1 180px;display:grid;gap:2px;overflow-wrap:anywhere}
+.fa-who small{color:var(--muted-text)}
+.fa-who p{margin:var(--space-1,4px) 0 0}
 .fa-stopped,.fa-expired{opacity:.75}
-.fa-row-actions{display:flex;flex-wrap:wrap;gap:var(--space-2,8px)}
-.fa-row-actions .button,.fa-buttons .button{min-height:44px}
-.fa-code{margin:0;font-family:var(--font-mono,monospace);font-size:2.25rem;letter-spacing:.3em;font-weight:700;text-align:center;color:var(--color-text)}
+.fa-row-actions,.fa-buttons{display:flex;flex-wrap:wrap;gap:var(--space-2,8px)}
+.fa-row-actions .button,.fa-buttons .button,.fa-submit{min-height:44px}
+.fa-code-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-2,8px);min-width:0}
+.fa-code-panel>*{min-width:0;max-width:100%}
+.fa-code{margin:0;font-size:2.25rem;letter-spacing:.3em;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;color:var(--color-text)}
 .fa-qr{max-width:220px;margin:0 auto}
-.fa-link{white-space:pre-wrap;word-break:break-all}
-.fa-sms{margin:0;padding:var(--space-3,12px);border-radius:var(--radius-md,8px);background:var(--color-primary-soft);color:var(--color-text)}
-.fa-sms span{display:block}
-.fa-code-panel{display:grid;gap:var(--space-2,8px)}
-.fa-buttons{display:flex;flex-wrap:wrap;gap:var(--space-2,8px)}
-.fa-pick{display:flex;gap:var(--space-2,8px);align-items:flex-start;min-height:44px;padding:var(--space-2,8px);border-bottom:1px solid var(--border-subtle)}
-.fa-pick input{width:24px;height:24px;margin-top:2px;flex:none}
-.fa-pick small{display:block;color:var(--muted-text)}
-.fa-submit{min-height:44px}
-.fa-form .form-error{color:var(--color-danger)}
-.fa-form .form-error.hidden{display:none}
+.fa-message{overflow-wrap:anywhere;max-height:8.5em;overflow-y:auto}
+.fa-message.is-clipped{mask-image:linear-gradient(black calc(100% - 1.5em),transparent);-webkit-mask-image:linear-gradient(black calc(100% - 1.5em),transparent)}
+.fa-link{margin:0;font-size:13px;overflow-wrap:anywhere}
+.fa-pick{align-items:flex-start;padding:var(--space-2,8px) 0;border-bottom:1px solid var(--border-subtle)}
+.fa-pick>span{display:grid;gap:2px;min-width:0}
+.fa-pick strong{font-size:15px;font-weight:600;color:var(--text-primary)}
+.fa-pick small{color:var(--muted-text)}
+.fa-screen :is(a,button,input,select,textarea,label,[tabindex]):focus-visible{outline:var(--focus-ring,2px solid currentColor);outline-offset:2px}
 }

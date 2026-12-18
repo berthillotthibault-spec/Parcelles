@@ -17,12 +17,12 @@ export const LAZY_SHEETS = Object.freeze({
   'team-plan.css': '3',
   'bale-stacks.css': '1',
   'herd-lot.css': '1',
-  'phyto-register.css': '1',
-  'field-access.css': '1',
-  'machine-sheets.css': '1',
-  'duer.css': '1',
-  'live-site.css': '1',
-  'bsv.css': '1'
+  'phyto-register.css': '2',
+  'field-access.css': '2',
+  'machine-sheets.css': '2',
+  'duer.css': '2',
+  'live-site.css': '2',
+  'bsv.css': '2'
 });
 export const LOAD_TIMEOUT = 2500;
 // Feuille chargée au démarrage avant laquelle les feuilles différées s'insèrent (la dernière d'index.html).

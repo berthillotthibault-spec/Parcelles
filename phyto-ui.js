@@ -194,7 +194,7 @@ function createPhytoUIInner({store,modal,closeModal,toast,openPrintableReport,ge
     if(!text){
       let box=form.querySelector('.phyto-revision');
       if(!box){
-        form.querySelector('.phyto-panel')?.insertAdjacentHTML('afterend',`<div class="phyto-revision span-2" role="alert"><p><strong>Traitement déjà enregistré modifié.</strong> Indiquez pourquoi : l’ancienne valeur reste visible au registre.</p><label>Motif de la correction *<textarea name="phytoRevisionReason" rows="2" placeholder="Ex. dose relue sur l’étiquette"></textarea></label><p class="form-error" hidden></p></div>`);
+        form.querySelector('.phyto-panel')?.insertAdjacentHTML('afterend',`<div class="phyto-revision span-2" role="alert"><p><strong>Traitement déjà enregistré modifié.</strong> Indiquez pourquoi : l’ancienne valeur reste visible au registre.</p><div class="form-grid"><label>Motif de la correction *<textarea name="phytoRevisionReason" rows="2" placeholder="Ex. dose relue sur l’étiquette"></textarea></label></div><p class="form-error" hidden></p></div>`);
         box=form.querySelector('.phyto-revision');
       }
       box.hidden=false;

@@ -298,7 +298,7 @@ export function mountLiveSite(root, backend, options = {}) {
         · ${esc(t.byName || '')} ${esc(timeOf(t.clientAt))}${t.hasPhoto ? ' · photo jointe' : ''}${t.cancelled ? ' · annulée' : ''}</span>
         ${!t.cancelled && s.canManage && s.site?.status === 'open' ? `<button type="button" class="ls-btn" data-ls-cancel="${esc(t.id)}">${
           pendingCancel === t.id ? 'Confirmer l’annulation' : 'Annuler cette pesée'}</button>` : ''}</li>`;
-    }).join('') || '<li class="ls-hint">Aucune pesée.</li>';
+    }).join('');
     const manage = $('manage');
     const open = s.site?.status === 'open';
     manage.hidden = !((canClose && open) || (canManage(s.role) && !open && s.site));

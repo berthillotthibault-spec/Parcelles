@@ -4,7 +4,7 @@
 // Version : à augmenter à chaque changement d’un fichier de SHELL (sinon les téléphones gardent l’ancienne copie).
 // Dans un service worker, globalThis est la portée du worker (self).
 const sw = globalThis;
-const VERSION = 'terrain-v2-2026.12.18';
+const VERSION = 'terrain-v5-2026.12.19';
 const CACHE = `parcelles-${VERSION}`;
 const SHELL = ['terrain.html', 'terrain.css', 'terrain.js', 'terrain-acces.js', 'terrain-fiche.js', 'field-access.js', 'team-work.js',
   'safe-html.js', 'tokens.css', 'config.js', 'basemaps.js', 'live-site.js', 'live-site-view.js', 'live-site-backend.js', 'live-site.css',

@@ -5,6 +5,7 @@ import {ctx} from './app-context.js';
 import {escapeHtml as e} from './utils.js';
 import {html, raw} from './safe-html.js';
 import {haptic} from './motion.js';
+import {loadSheet} from './lazy-styles.js';
 import {farmPosition} from './agro-weather.js';
 import * as bsv from './bsv.js';
 
@@ -88,16 +89,16 @@ const regionOptions = selected => [['', 'Choisir la région']].concat(Object.ent
   .map(([code, name]) => `<option value="${e(code)}"${code === selected ? ' selected' : ''}>${e(name)}</option>`).join('');
 
 function row(b) {
-  return `<li><a class="bsv-item" href="${e(b.pdf || b.link)}" target="_blank" rel="noopener">
-    <span class="bsv-item-cat">${e(b.categoryLabel)}</span><strong>${e(b.title)}</strong>
-    <span class="bsv-item-date">${e(dateFr(b.date) || 'Date inconnue')} · ${e(b.sourceName)} · PDF officiel</span></a></li>`;
+  return `<a class="list-row bsv-row" href="${e(b.pdf || b.link)}" target="_blank" rel="noopener">
+    <div><strong>${e(b.title)}</strong>
+    <small>${e(b.categoryLabel)} · ${e(dateFr(b.date) || 'Date inconnue')} · ${e(b.sourceName)} · PDF officiel</small></div></a>`;
 }
 
 function statusText(place) {
   const s = view.status;
   if (s === 'loading') return 'Mise à jour en cours…';
   if (s === 'ok') return view.at ? `À jour au ${timeFr(view.at)}.` : 'À jour.';
-  if (s === 'offline') return `Hors connexion. Voici la dernière liste reçue${view.at ? ` le ${timeFr(view.at)}` : ''}.`;
+  if (s === 'offline') return view.at ? `Hors connexion. Voici la dernière liste reçue le ${timeFr(view.at)}.` : 'Hors connexion. Aucune liste reçue pour le moment.';
   if (s === 'unavailable') return `La source officielle ne répond pas pour le moment.${view.at ? ` Dernière liste reçue le ${timeFr(view.at)}.` : ''}`;
   if (s === 'relay-missing') return '';
   return '';
@@ -105,45 +106,41 @@ function statusText(place) {
 
 function paint() {
   if (!current?.isConnected) return;
-  const place = placeNow(), p = prefs(), cats = categoriesNow(), name = bsv.BSV_SOURCES[place.region]?.name || '';
-  const region = `<div class="bsv-block">
-    <label class="bsv-field">Région des bulletins<select data-bsv-region>${regionOptions(place.region || '')}</select></label>
-    ${place.region && place.origin === 'departement' ? `<p class="bsv-note">Région de votre département (${e(place.dept)}).</p>` : ''}
-    ${place.region ? '' : `<p class="bsv-note">Je ne sais pas encore dans quelle région se trouve la ferme. Choisissez-la, ou laissez-moi la trouver.</p>
-      <button type="button" class="bsv-button" data-bsv-act="locate">Trouver avec la position de la ferme</button>
-      <p class="bsv-note">La position de la ferme est envoyée à geo.api.gouv.fr seulement quand vous cliquez ici.</p>`}
-  </div>`;
-  if (!place.region) { current.innerHTML = String(html`${raw(intro() + region)}`); return; }
-  const crops = bsv.BSV_CATEGORIES.map(c => `<label class="bsv-check"><input type="checkbox" data-bsv-crop value="${e(c.id)}"`
-    + `${cats.includes(c.id) ? ' checked' : ''}> ${e(c.label)}</label>`).join('');
-  const notify = `<div class="bsv-block">
-    <label class="bsv-check"><input type="checkbox" data-bsv-notify${p.bsvNotify ? ' checked' : ''}> Me prévenir</label>
-    <p class="bsv-note">Parcelles vous prévient quand vous l’ouvrez et qu’un nouveau bulletin pour vos cultures est paru.
-      Ce n’est pas le cas quand l’application est fermée.</p>
-  </div>`;
-  let status = `<p class="bsv-status">${e(statusText(place))}</p>`;
+  const place = placeNow(), p = prefs(), cats = categoriesNow();
+  const region = `<label class="span-2">Région des bulletins<select data-bsv-region>${regionOptions(place.region || '')}</select></label>
+    ${place.region && place.origin === 'departement' ? `<p class="form-note span-2">Région de votre département (${e(place.dept)}).</p>` : ''}
+    ${place.region ? '' : `<p class="form-note span-2">Je ne sais pas encore dans quelle région se trouve la ferme. Choisissez-la, ou laissez-moi la trouver.</p>
+      <button type="button" class="button secondary span-2" data-bsv-act="locate">Trouver avec la position de la ferme</button>
+      <p class="form-note span-2">La position de la ferme est envoyée à geo.api.gouv.fr seulement quand vous cliquez ici.</p>`}`;
+  if (!place.region) { current.innerHTML = String(html`${raw(intro() + `<div class="form-grid">${region}</div>`)}`); return; }
+  const crops = `<div class="form-grid span-2" role="group" aria-labelledby="bsv-crops-label"><p class="field-label" id="bsv-crops-label">Cultures suivies</p>${bsv.BSV_CATEGORIES.map(c => `<label><input type="checkbox" data-bsv-crop value="${e(c.id)}"`
+    + `${cats.includes(c.id) ? ' checked' : ''}> ${e(c.label)}</label>`).join('')}</div>`;
+  const notify = `<label class="span-2"><input type="checkbox" data-bsv-notify${p.bsvNotify ? ' checked' : ''}> Me prévenir</label>
+    <p class="form-note span-2">Parcelles vous prévient quand vous l’ouvrez et qu’un nouveau bulletin pour vos cultures est paru.
+      Ce n’est pas le cas quand l’application est fermée.</p>`;
+  let status = `<p class="form-note">${e(statusText(place))}</p>`;
   if (view.status === 'relay-missing') {
     const page = bsv.BSV_SOURCES[place.region]?.page || '';
-    status = `<div class="bsv-alert"><p>Les bulletins ne sont pas encore disponibles dans l’appli : le relais doit être mis à jour.
+    status = `<div class="notice warning"><p>Les bulletins ne sont pas encore disponibles dans l’appli : le relais doit être mis à jour.
       En attendant, le bulletin officiel de votre région est accessible sur le site de la DRAAF.</p>
-      <a class="bsv-button" href="${e(page)}" target="_blank" rel="noopener">Bulletins de ${e(name)} (site officiel)</a></div>`;
+      <a class="button secondary bsv-link" href="${e(page)}" target="_blank" rel="noopener">Site officiel de la DRAAF</a></div>`;
   } else if (view.status === 'offline' || view.status === 'unavailable') {
-    status += `<button type="button" class="bsv-button" data-bsv-act="retry">Réessayer</button>`;
+    status += `<button type="button" class="button secondary" data-bsv-act="retry">Réessayer</button>`;
   }
   const {latest, older} = bsv.bulletinsFor(view.items || [], {categories: cats, edition: place.edition});
-  const list = latest.length ? `<ul class="bsv-list">${latest.map(row).join('')}</ul>`
-    : `<p class="bsv-empty">Aucun bulletin récent pour vos cultures.</p>`;
-  const old = older.length ? `<details class="bsv-older"><summary>Bulletins plus anciens (${older.length})</summary>
-    <ul class="bsv-list">${older.slice(0, 60).map(row).join('')}</ul></details>` : '';
-  const markup = `${intro()}${region}
-    <fieldset class="bsv-block"><legend>Cultures suivies</legend>${crops}</fieldset>
-    ${notify}
+  const list = latest.length ? `<div class="stack-list">${latest.map(row).join('')}</div>`
+    : `<p class="empty-state">Aucun bulletin récent pour vos cultures.</p>`;
+  const old = older.length ? `<details class="bsv-older"><summary class="button secondary">Bulletins plus anciens (${older.length})</summary>
+    <div class="stack-list">${older.slice(0, 60).map(row).join('')}</div></details>` : '';
+  const markup = `${intro()}<div class="form-grid">${region}
+    ${crops}
+    ${notify}</div>
     <div class="bsv-status-box" aria-live="polite">${status}</div>
     <h3 class="bsv-title">Derniers bulletins pour vos cultures</h3>${list}${old}`;
   current.innerHTML = String(html`${raw(markup)}`);
 }
 
-const intro = () => `<p class="bsv-note">Le bulletin donne la pression régionale. L’observation dans vos parcelles et la décision restent les vôtres.</p>`;
+const intro = () => `<p class="form-note">Le bulletin donne la pression régionale. L’observation dans vos parcelles et la décision restent les vôtres.</p>`;
 
 async function locate(button) {
   const position = farmPosition(ctx.state(), null);
@@ -196,7 +193,8 @@ async function onChange(event) {
 }
 
 /** Écran des bulletins : région, cultures suivies, « Me prévenir », derniers bulletins et plus anciens. */
-export function openBsv() {
+export async function openBsv() {
+  await loadSheet('bsv.css');
   write(PENDING_KEY, []);
   const cache = bsv.readCache(placeNow().region || '');
   view = cache ? {status: 'ok', items: cache.items, at: cache.at, region: placeNow().region} : {status: 'idle', items: []};
@@ -211,6 +209,7 @@ export function openBsv() {
 
 /** Ligne de la fiche parcelle : bulletin de la culture, stade estimé si l’appli le connaît. Chaîne vide si pas de région. */
 export function parcelBsvHtml(parcel) {
+  loadSheet('bsv.css');
   const place = placeNow();
   if (!place.region) return '';
   const cache = bsv.readCache(place.region);
@@ -219,11 +218,11 @@ export function parcelBsvHtml(parcel) {
   const stage = estimate?.status === 'ok' ? estimate.stage?.name : '';
   const head = b ? `${e(b.categoryLabel)} : ${e(b.title)}${b.date && !/\d{4}/.test(b.title) ? ` · ${e(dateFr(b.date))}` : ''}`
     : cache ? 'Pas de bulletin récent pour cette culture.' : 'Bulletin non chargé : ouvrez Bulletins de santé du végétal.';
-  return `<section class="bsv-parcel" aria-label="Bulletin régional">
+  return `<section class="notice info bsv-parcel" aria-label="Bulletin régional">
     <p><strong>Bulletin régional</strong> ${head}</p>
-    ${stage ? `<p class="bsv-note">Stade estimé : ${e(stage)}</p>` : ''}
-    ${b ? `<a class="bsv-link" href="${e(b.pdf || b.link)}" target="_blank" rel="noopener">Ouvrir le PDF officiel</a>` : ''}
-    <p class="bsv-note">Le bulletin donne la pression régionale. L’observation et la décision restent les vôtres.</p>
+    ${stage ? `<p class="form-note">Stade estimé : ${e(stage)}</p>` : ''}
+    ${b ? `<a class="button secondary bsv-link" href="${e(b.pdf || b.link)}" target="_blank" rel="noopener">Ouvrir le PDF officiel</a>` : ''}
+    <p class="form-note">Le bulletin donne la pression régionale. L’observation et la décision restent les vôtres.</p>
   </section>`;
 }
 
