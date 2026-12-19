@@ -18,7 +18,7 @@ export function ignWmtsUrl({layer,style='normal',format='image/png'}){
 export const BASE_LAYERS=[
   {id:'ign-photo',label:'Photo IGN',hint:'Orthophoto 20 cm',url:ignWmtsUrl({layer:'ORTHOIMAGERY.ORTHOPHOTOS',format:'image/jpeg'}),maxNativeZoom:19,maxZoom:20,attribution:IGN_ATTRIBUTION},
   {id:'ign-plan',label:'Plan IGN',hint:'Routes, lieux-dits',url:ignWmtsUrl({layer:'GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2'}),maxNativeZoom:19,maxZoom:20,attribution:IGN_ATTRIBUTION},
-  {id:'satellite',label:'Satellite Esri',hint:'Couverture mondiale',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maxZoom:20,attribution:'Tiles © Esri — Sources Esri, Maxar, Earthstar Geographics'},
+  {id:'satellite',label:'Satellite Esri',hint:'Couverture mondiale',url:'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',maxNativeZoom:19,maxZoom:20,attribution:'Tiles © Esri — Sources Esri, Maxar, Earthstar Geographics'},
   {id:'osm',label:'OSM',hint:'OpenStreetMap',url:'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',maxNativeZoom:19,maxZoom:20,attribution:'© OpenStreetMap contributors'}
 ];
 export const DEFAULT_BASE_LAYER='osm';
