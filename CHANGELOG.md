@@ -1,5 +1,9 @@
 # Changelog
 
+## 10.62.2 · Zoom satellite — 2026-12-19
+
+- Au zoom maximal, le fond satellite reste visible en agrandissant l’image du dernier niveau disponible.
+
 ## 10.62.1 · écrans de la 10.62 alignés sur le reste de l’appli — 2026-12-19
 
 - Registre phytosanitaire, accès de l’équipe, fiches et consignes, document unique, chantier en direct, bulletins de santé du végétal et page terrain : champs, listes et zones de texte arrondis comme dans le reste de l’appli (plus de champs carrés), boutons en pilule à la couleur de l’appli, cibles d’au moins 44 px.
