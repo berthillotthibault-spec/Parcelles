@@ -45,10 +45,12 @@ export function parseDbf(buffer,{cpg=''}={}){
     const length=bytes[offset+16],decimals=bytes[offset+17];
     if(rawName)fields.push({name:rawName,type,length,decimals});
   }
-  const records=[];
+  if(recordCount>Math.floor((bytes.length-headerLength)/recordLength))throw new Error('Fichier DBF incomplet : des fiches annoncées sont absentes.');
+  const records=[];const slots=[];let deletedCount=0;
   for(let i=0;i<recordCount;i++){
-    const start=headerLength+i*recordLength;if(start+recordLength>bytes.length)break;
-    if(bytes[start]===0x2a)continue; // deleted
+    const start=headerLength+i*recordLength;
+    // Un emplacement DBF supprimé correspond toujours au même emplacement SHP.
+    if(bytes[start]===0x2a){slots.push(null);deletedCount++;continue;}
     let pos=start+1;const row={};
     for(const field of fields){
       const raw=decoder.decode(bytes.slice(pos,pos+field.length)).replace(/\0/g,'').trim();pos+=field.length;
@@ -62,9 +64,9 @@ export function parseDbf(buffer,{cpg=''}={}){
       }
       row[field.name]=value;
     }
-    records.push(row);
+    records.push(row);slots.push(row);
   }
-  return{records,fields,recordCount,headerLength,recordLength,encoding};
+  return{records,slots,deletedCount,fields,recordCount,headerLength,recordLength,encoding};
 }
 
 function closeRing(ring){
@@ -151,17 +153,39 @@ export function parseShp(buffer,{prj=''}={}){
   return{shapes,shapeType:declaredType,bbox,projection:mode};
 }
 
+// Compter les emplacements physiques sans décoder de coordonnées. S'applique
+// aussi aux géométries que seul le lecteur tiers sait décoder.
+export function assertShpDbfAlignment(shp,dbfCount){
+  const view=new DataView(shp);
+  if(view.byteLength<100||view.getInt32(0,false)!==9994)throw new Error('En-tête SHP invalide.');
+  let count=0,offset=100;
+  while(offset<view.byteLength){
+    if(offset+8>view.byteLength)throw new Error('Fichier SHP incomplet : en-tête de contour tronqué.');
+    const length=view.getInt32(offset+4,false)*2;
+    if(length<4||offset+8+length>view.byteLength)throw new Error('Fichier SHP incomplet : contour tronqué.');
+    offset+=8+length;count++;
+  }
+  assertMatchingCounts(count,dbfCount);
+}
+function assertMatchingCounts(shpCount,dbfCount){
+  if(shpCount!==dbfCount)throw new Error(`Lot SHP/DBF incohérent : ${shpCount} contours et ${dbfCount} fiches. Réexportez le SHP et le DBF ensemble.`);
+}
+
 export function combineShpDbf(shpResult,dbfResult){
-  const count=Math.max(shpResult.shapes.length,dbfResult.records.length);const features=[];
-  for(let i=0;i<count;i++){
-    const geometry=shpResult.shapes[i]||null,properties=dbfResult.records[i]||{};
-    if(!geometry&&Object.keys(properties).length===0)continue;
-    features.push({type:'Feature',geometry,properties});
+  const slots=dbfResult.slots;
+  assertMatchingCounts(shpResult.shapes.length,slots.length);
+  const features=[];
+  for(let i=0;i<slots.length;i++){
+    const properties=slots[i];
+    if(properties===null)continue;
+    features.push({type:'Feature',geometry:shpResult.shapes[i]||null,properties});
   }
   return{type:'FeatureCollection',features};
 }
 
-export function parseShpDbf({shp,dbf,prj='',cpg=''}){
-  const shpResult=parseShp(shp,{prj});const dbfResult=parseDbf(dbf,{cpg});
-  return{geojson:combineShpDbf(shpResult,dbfResult),diagnostic:{shapeType:shpResult.shapeType,projection:shpResult.projection,shapeCount:shpResult.shapes.length,recordCount:dbfResult.records.length,fields:dbfResult.fields.map(f=>f.name),encoding:dbfResult.encoding}};
+export function parseShpDbf({shp,dbf,prj='',cpg=''},parsedDbf=null){
+  const dbfResult=parsedDbf??parseDbf(dbf,{cpg});
+  assertShpDbfAlignment(shp,dbfResult.recordCount);
+  const shpResult=parseShp(shp,{prj});
+  return{geojson:combineShpDbf(shpResult,dbfResult),diagnostic:{shapeType:shpResult.shapeType,projection:shpResult.projection,shapeCount:shpResult.shapes.length,recordCount:dbfResult.records.length,deletedCount:dbfResult.deletedCount,fields:dbfResult.fields.map(f=>f.name),encoding:dbfResult.encoding}};
 }

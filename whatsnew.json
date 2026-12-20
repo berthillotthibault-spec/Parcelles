@@ -1,11 +1,23 @@
 {
   "versions": [
     {
+      "version": "10.62.3",
+      "date": "2026-12-20",
+      "title": "Import SHP plus fiable",
+      "items": [
+        "Les contours restent associés aux bons noms, même si des fiches ont été supprimées.",
+        "Si les fichiers SHP et DBF ne correspondent pas, l’import bloque le lot et indique comment le réexporter.",
+        "Ces vérifications s’appliquent aux fichiers séparés comme aux archives ZIP."
+      ]
+    },
+    {
       "version": "10.62.2",
       "date": "2026-12-19",
       "title": "Zoom satellite",
       "items": [
-        "Au zoom maximal, l’image satellite reste affichée au lieu de devenir grise."
+        "Au zoom maximal, l’image satellite reste affichée au lieu de devenir grise.",
+        "Au-delà du dernier niveau satellite disponible, l’application agrandit la dernière image au lieu de demander de nouvelles tuiles.",
+        "Le correctif est inclus dans la mise à jour de l’application installée."
       ]
     },
     {

@@ -1,6 +1,6 @@
 import {APP_VERSION, BUILD_ID, ENTITY_TYPES, campaignFor, checksum, clone, csvFormulaSafe, escapeHtml, geometryBbox, normalize, pointInGeometry, parseImportDate, toNullableNumber, uid, validateGeometry, validateIntervention, validateParcel} from './utils.js';
 import {migrateData, newerSchemaError, normalizeEntity, storedSchemaVersion} from './state.js';
-import {dbfEncoding, parseDbf, parseShpDbf} from './shapefile-fallback.js';
+import {assertShpDbfAlignment, dbfEncoding, parseDbf, parseShpDbf} from './shapefile-fallback.js';
 import {html} from './safe-html.js';
 import {readImportText} from './text-encoding.js';
 import {createZip, readZip} from './zip-lite.js';
@@ -122,9 +122,13 @@ async function parseShapefileParts({name,shp,dbf,prj='',cpg=''}){
   cpg=dbfEncoding(dbf,{cpg});
   // shpjs defaults to non-fatal UTF-8 and otherwise silently produces U+FFFD.
   // Validate the declared encoding before handing the same label to either engine.
-  parseDbf(dbf,{cpg});
-  let result=await tryShpJs({shp,dbf,prj,cpg});let engine='shpjs';let diagnostic={encoding:cpg};
-  if(!result){const fallback=parseShpDbf({shp,dbf,prj,cpg});result=fallback.geojson;diagnostic=fallback.diagnostic;engine='interne';}
+  const attributes=parseDbf(dbf,{cpg});
+  assertShpDbfAlignment(shp,attributes.recordCount);
+  // Le lecteur tiers ne doit pas recevoir un DBF qui contient des lignes supprimées :
+  // il ne permet pas de vérifier les ordinaux, même si les noms ont l'air plausibles.
+  let result=attributes.deletedCount===0?await tryShpJs({shp,dbf,prj,cpg}):null;
+  let engine='shpjs',diagnostic={encoding:cpg};
+  if(!result){const fallback=parseShpDbf({shp,dbf,prj,cpg},attributes);result=fallback.geojson;diagnostic=fallback.diagnostic;engine='interne';}
   const rows=flattenGeoJson(result);if(!rows.length)throw new Error('Aucune géométrie n’a été produite.');
   return{name,type:'geojson',value:result,engine,diagnostic};
 }

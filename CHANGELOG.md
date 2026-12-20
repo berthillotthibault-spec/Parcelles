@@ -1,5 +1,10 @@
 # Changelog
 
+## 10.62.3 · Import des parcelles SHP — 2026-12-20
+
+- Les fiches supprimées dans un fichier DBF ne décalent plus les noms et les contours des parcelles dans l’aperçu.
+- Si le SHP et le DBF ne contiennent pas le même nombre d’entrées, le lot est refusé avec un message qui invite à les réexporter ensemble. Fichiers séparés et ZIP pris en charge.
+
 ## 10.62.2 · Zoom satellite — 2026-12-19
 
 - Au zoom maximal, le fond satellite reste visible en agrandissant l’image du dernier niveau disponible.
