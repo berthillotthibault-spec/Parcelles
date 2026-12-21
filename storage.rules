@@ -34,7 +34,7 @@ service firebase.storage {
     match /workspaces/{workspaceId}/attachments/{entityType}/{fileId} {
       // Conseiller / technicien (n° 129) : photos, et documents des catégories agronomiques seulement (même liste
       // que firestore.rules advisorReadable, lue sur la fiche data/documents__{id}).
-      allow read: if isMember(workspaceId) && (firestore.get(memberPath(workspaceId)).data.role != 'advisor'
+      allow read: if isMember(workspaceId) && (!(firestore.get(memberPath(workspaceId)).data.role in ['advisor','viewer'])
         || entityType == 'photos'
         || (entityType == 'documents'
           && firestore.get(/databases/(default)/documents/workspaces/$(workspaceId)/data/$('documents__' + fileId)).data.payload.category
@@ -54,10 +54,6 @@ service firebase.storage {
     // n° 4 : instantanés cloud mensuels (backup-vault-ui.js) : propriétaire seul, en lecture (liste comprise),
     // dépôt et suppression ; nom produit par snapshotFileName (backup-vault.js), JSON de 50 Mo au plus,
     // jamais réécrit (un nouvel instantané a un nouveau nom). permissions.js : capacité 'cloud-snapshot'.
-    // 10.58.2 : pièces jointes lues par le gérant pendant l'aide à distance.
-    match /workspaces/{workspaceId}/attachments/{entityType}/{fileId} {
-      allow read: if supportGranted(workspaceId);
-    }
     // 10.58.2 : copie des données d'une exploitation locale, envoyée avec l'accord ; lue par le gérant tant qu'il court,
     // effacée par son titulaire (arrêt, échéance) ou le gérant. JSON de 50 Mo au plus.
     match /supportCopies/{uid}/{fileName} {

@@ -2,7 +2,7 @@
 // ni appli. Lit le lien clientLinks/<jeton> et écrit la demande par l'API REST de Firestore (firestore.rules :
 // lien actif, un envoi toutes les 20 s). Les identifiants des demandes envoyées depuis cet appareil sont gardés
 // ici (localStorage) : ils servent de clé de lecture pour suivre l'avancement et annuler.
-import {LINKS, REQUESTS, STATUSES, CANCELLABLE, WORK_KINDS, buildRequest, requestCommit, cancelCommit, newRequestId,
+import {LINKS, REQUEST_STATUS, STATUSES, CANCELLABLE, WORK_KINDS, buildRequest, requestCommit, cancelCommit, newRequestId,
   fromRestDoc, restBase, validToken, validRequestId, parseHash, rpgRequestEntry} from './client-requests.js';
 import {html} from './safe-html.js';
 import {fetchRpgFeatures, rpgFeatureToParcel, setRpgLatestYear} from './rpg.js';
@@ -20,7 +20,9 @@ let rpg = null; // carte des parcelles PAC (RPG) : {map, layer, picked: Map<id, 
 const keyOf = t => `parcelles:demandes:${t}`;
 const mine = () => { try { return JSON.parse(localStorage.getItem(keyOf(token)) || '[]').filter(x => validRequestId(x?.id)); } catch { return []; } };
 const remember = entry => { try { localStorage.setItem(keyOf(token), JSON.stringify([entry, ...mine()].slice(0, 30))); } catch { /* navigation privée */ } };
-const savedContact = () => { try { return localStorage.getItem('parcelles:demande-contact') || ''; } catch { return ''; } };
+// Ne préremplit pas les coordonnées d’un ancien utilisateur sur un appareil partagé.
+try { localStorage.removeItem('parcelles:demande-contact'); } catch { /* navigation privée */ }
+const savedContact = () => '';
 
 function showState(title, text) {
   $('meta').textContent = '';
@@ -39,7 +41,7 @@ async function load() {
   let response;
   try { response = await api(`${restBase(cfg.projectId)}/${LINKS}/${token}`); }
   catch { return showState('Pas de connexion', 'La page n’a pas pu être chargée. Vérifiez la connexion puis rechargez.'); }
-  if (response.status === 404) return showState('Lien inconnu', 'Ce lien n’existe pas ou a été supprimé. Demandez-en un nouveau à votre entreprise.');
+  if ([403,404].includes(response.status)) return showState('Lien indisponible', 'Ce lien a expiré, a été arrêté ou n’existe pas. Demandez-en un nouveau à votre entreprise.');
   if (!response.ok) return showState('Page indisponible', `Le service a répondu ${response.status}. Réessayez plus tard.`);
   link = fromRestDoc(await response.json());
   document.title = `Demander un travail · ${link.etaName}`;
@@ -137,9 +139,8 @@ async function submit(event) {
         : `La demande n’est pas partie (erreur ${response.status}). Réessayez.`;
       return;
     }
-    remember({ws: link.workspaceId, id});
+    remember({ws: link.workspaceId, id, work:doc.work, createdAt:Date.now()});
     notifyEta(id);
-    try { localStorage.setItem('parcelles:demande-contact', doc.contact); } catch { /* navigation privée */ }
     f.reset(); position = null; $('locate-state').textContent = ''; if (rpg) { rpg.picked.clear(); rpgPaint(); $('rpg-state').textContent = ''; } $('other-work').hidden = true;
     f.elements.contact.value = doc.contact;
     $('done').textContent = `Demande envoyée à ${link.etaName}. Vous verrez ci-dessous quand elle sera vue puis planifiée.`;
@@ -280,20 +281,17 @@ async function refreshMine() {
   const box = $('mine'); if (!box) return;
   const entries = mine(); if (!entries.length) return;
   const rows = [];
-  for (const {ws, id} of entries) {
+  for (const {ws, id, work, createdAt} of entries) {
     try {
-      const response = await api(`${restBase(cfg.projectId)}/workspaces/${encodeURIComponent(ws)}/${REQUESTS}/${id}`);
-      if (response.ok) rows.push({...fromRestDoc(await response.json()), ws});
+      const response = await api(`${restBase(cfg.projectId)}/workspaces/${encodeURIComponent(ws)}/${REQUEST_STATUS}/${id}`);
+      if (response.ok) rows.push({...fromRestDoc(await response.json()), ws, work, createdAt});
     } catch { /* hors connexion : la liste garde l'affichage précédent */ return; }
   }
   rows.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
   box.innerHTML = String(rows.length ? html`<ol>${rows.map(r => {
     const status = r.status === 'planifiee' && r.plannedDate ? `Planifiée le ${dateFr(r.plannedDate)}` : STATUSES[r.status] || r.status;
-    const where = [(r.parcelNames || []).join(', '), r.place].filter(Boolean).join(' · ');
-    return html`<li><strong>${r.work}${r.urgent ? ' · urgent' : ''}</strong>
-      <small>${where || 'Lieu non précisé'} · ${r.wishedDate ? `souhaité le ${dateFr(r.wishedDate)}` : 'dès que possible'}</small>
-      <div><span class="status is-${r.status}">${status}</span> <small>envoyée le ${r.createdAt ? agoFr(r.createdAt) : '…'}</small></div>
-      ${r.etaNote ? html`<small>Message de ${link.etaName} : ${r.etaNote}</small>` : ''}
+    return html`<li><strong>${r.work || 'Demande de travail'}</strong>
+      <div><span class="status is-${r.status}">${status}</span> <small>${r.createdAt ? `envoyée ${agoFr(r.createdAt)}` : ''}</small></div>
       ${CANCELLABLE.includes(r.status) ? html`<div><button type="button" class="secondary" data-cancel="${r.id}" data-ws="${r.ws}">Annuler la demande</button></div>` : ''}</li>`;
   })}</ol>` : html`<p class="hint">Aucune demande retrouvée.</p>`);
 }

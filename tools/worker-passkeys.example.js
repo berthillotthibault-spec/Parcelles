@@ -1,3 +1,5 @@
+import {SHEET_PAGE_MAX_BYTES, SHEET_PAGE_TOKEN, validSheetPage} from '../machine-sheet-page.js';
+import {boardErrors, boardSignature, BOARD_MAX_BYTES} from '../terrain-board-schema.js';
 // Clés d'accès de Parcelles (10.53, phase 5) : connexion par Face ID / Touch ID / Windows Hello / empreinte.
 //
 // Ce fichier n'est PAS servi par l'application (dossier tools/, hors CORE de sw.js) : c'est un Worker Cloudflare à
@@ -728,8 +730,153 @@ async function queryDocs(env, {collection, allDescendants = false, filters, limi
   const conds = filters.map(([field, op, value]) => ({fieldFilter: {field: {fieldPath: field}, op, value: fsValue(value)}}));
   const where = conds.length === 1 ? conds[0] : {compositeFilter: {op: 'AND', filters: conds}};
   const out = await gjson(env, `${FS(env)}:runQuery`, {method: 'POST', body: JSON.stringify({structuredQuery: {from: [{collectionId: collection, allDescendants}], where, limit}})}, opts, 'Recherche Firestore');
-  return (out || []).filter(r => r.document).map(r => ({path: relPath(r.document.name), ...docFields(r.document)}));
+  return (out || []).filter(r => r.document).map(r => ({...docFields(r.document), path: relPath(r.document.name), revision: r.document.updateTime}));
 }
+const BOARD_ROLES = ['owner','manager','editor'];
+const memberId = value => typeof value === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(value);
+const notExpired = (end,now) => Number.isSafeInteger(end) && end > now;
+function validBoardInput(body) {
+  return Boolean(body && typeof body.workspaceId === 'string' && validWorkspace(body.workspaceId)
+    && typeof body.accessId === 'string' && validAccessId(body.accessId));
+}
+
+async function publicationApi(env,call,data,opts,{conflict,unavailable}) {
+  const fetchImpl=opts.fetchImpl || fetch;
+  const token=await googleAccessToken(env,{fetchImpl,scope:DATASTORE_SCOPE});
+  const response=await fetchImpl(`${FS(env)}:${call}`,{method:'POST',
+    headers:{authorization:`Bearer ${token}`,'content-type':'application/json'},body:JSON.stringify(data)});
+  if (!response.ok) {
+    const err=await response.json().catch(()=>({}));
+    if (err?.error?.status === 'ABORTED' || err?.error?.status === 'FAILED_PRECONDITION' || response.status===409)
+      throw new HttpError(409,conflict);
+    throw new HttpError(502,unavailable);
+  }
+  return response.json();
+}
+
+const boardApi = (env,call,data,opts) => publicationApi(env,call,data,opts,{
+  conflict:'L’accès a changé. Rechargez la planche puis réessayez.', unavailable:'Publication terrain indisponible.'
+});
+const sheetApi = (env,call,data,opts) => publicationApi(env,call,data,opts,{
+  conflict:'Le lien a changé. Vérifiez le QR avant de réessayer.', unavailable:'Publication du QR indisponible.'
+});
+const requestStamp = fieldPath => ({fieldPath,setToServerValue:'REQUEST_TIME'});
+const sheetToken = token => typeof token === 'string' && SHEET_PAGE_TOKEN.test(token);
+
+export async function publishSheetPage(env, body, opts = {}) {
+  const {action, idToken, token, previousToken, page} = body || {};
+  const allowed = action === 'rotate' ? ['action','idToken','token','previousToken','page'] : ['action','idToken','token','page'];
+  if (!body || Object.keys(body).some(key=>!allowed.includes(key)) || !['create','update','rotate'].includes(action)
+    || !sheetToken(token) || (action === 'rotate' && (!sheetToken(previousToken) || previousToken === token))
+    || !validSheetPage(page)) throw new HttpError(400,'Fiches QR mal formées ou trop volumineuses.');
+  const user=await verifyIdToken(env,idToken,opts);
+  if (!memberId(user.uid)) throw new HttpError(403,'Session de publication non reconnue.');
+  const workspaceName=docName(env,`workspaces/${page.workspaceId}`);
+  const memberName=`${workspaceName}/members/${user.uid}`;
+  const name=docName(env,`publicSheets/${token}`);
+  const old=action==='rotate' ? docName(env,`publicSheets/${previousToken}`) : null;
+  const documents=[workspaceName,memberName,name,...(old?[old]:[])];
+  const {transaction}=await sheetApi(env,'beginTransaction',{options:{readWrite:{}}},opts);
+  if (typeof transaction!=='string' || !transaction) throw new HttpError(502,'Publication du QR indisponible.');
+  let committed=false;
+  try {
+    const rows=await sheetApi(env,'batchGet',{documents,transaction},opts);
+    if (!Array.isArray(rows)) throw new HttpError(502,'Publication du QR indisponible.');
+    const snapshots=new Map(rows.filter(r=>r?.found?.name).map(r=>[r.found.name,r.found]));
+    const member=docFields(snapshots.get(memberName)), now=opts.now ?? Date.now();
+    if (!snapshots.has(workspaceName) || !BOARD_ROLES.includes(member.role)
+      || (member.memberExpiresAt != null && !notExpired(member.memberExpiresAt,now)))
+      throw new HttpError(403,'Vous ne pouvez pas publier de QR dans cette exploitation.');
+    const current=snapshots.get(name);
+    const belongs = snapshot => {
+      const row=docFields(snapshot);
+      return row.active === true && row.workspaceId === page.workspaceId && row.equipmentId === page.equipmentId;
+    };
+    if (action === 'update' ? !belongs(current) : (current || (old && !belongs(snapshots.get(old)))))
+      throw new HttpError(409,'Le lien est indisponible ou a changé. Vérifiez le QR avant de réessayer.');
+    const fields=fsFields({...page,active:true,createdBy:user.uid});
+    const writing = {update:{name,fields},currentDocument:{exists:action==='update'},updateTransforms:[requestStamp('updatedAt')]};
+    if (action==='update') {
+      // La nouvelle page remplace tous les champs publics, sauf l’identité de création.
+      const {createdAt,createdBy}=current.fields;
+      if (typeof createdAt?.timestampValue!=='string' || typeof createdBy?.stringValue!=='string')
+        throw new HttpError(409,'Ancienne fiche incomplète. Créez un nouveau lien pour la remettre en ligne.');
+      Object.assign(fields,{createdAt,createdBy});
+    } else writing.updateTransforms.push(requestStamp('createdAt'));
+    const writes=[writing];
+    if (old) writes.push({update:{name:old,fields:fsFields({active:false})},updateMask:{fieldPaths:['active']},
+      currentDocument:{exists:true},updateTransforms:[requestStamp('updatedAt')]});
+    await sheetApi(env,'commit',{transaction,writes},opts);
+    committed=true;
+    return {ok:true,token};
+  } finally {
+    if (!committed) await sheetApi(env,'rollback',{transaction},opts).catch(()=>{});
+  }
+}
+
+/** Une transaction lit le membre et l’accès ensemble. Une révocation ou rétrogradation
+ * concurrente ne doit pas pouvoir laisser passer une écriture fondée sur d’anciens droits. */
+export async function publishFieldBoard(env, body, opts = {}) {
+  if (!validBoardInput(body)) throw new HttpError(400,'Accès terrain inconnu.');
+  const user=await verifyIdToken(env,body.idToken,opts);
+  if (!memberId(user.uid)) throw new HttpError(403,'Session de publication non reconnue.');
+  if (boardErrors(body.board).length) throw new HttpError(400,'Planche mal formée ou trop volumineuse.');
+  const workspace=body.workspaceId;
+  const memberName=docName(env,`workspaces/${workspace}/members/${user.uid}`);
+  const accessName=docName(env,fieldDocPath(workspace,body.accessId));
+  const begin=await boardApi(env,'beginTransaction',{options:{readWrite:{}}},opts);
+  const transaction=begin?.transaction;
+  if (typeof transaction!=='string' || !transaction) throw new HttpError(502,'Publication terrain indisponible.');
+  let committed=false;
+  try {
+    const rows=await boardApi(env,'batchGet',{documents:[memberName,accessName],transaction},opts);
+    if (!Array.isArray(rows)) throw new HttpError(502,'Publication terrain indisponible.');
+    const docs=new Map(rows.filter(r=>r?.found?.name).map(r=>[r.found.name,docFields(r.found)]));
+    const member=docs.get(memberName), access=docs.get(accessName), now=opts.now ?? Date.now();
+    if (!member || !BOARD_ROLES.includes(member.role)
+      || (member.memberExpiresAt != null && !notExpired(member.memberExpiresAt,now)))
+      throw new HttpError(403,'Vous ne pouvez pas publier de planche dans cette exploitation.');
+    if (!access || access.active!==true || !notExpired(access.expiresAt,now)
+      || !Array.isArray(access.scopes) || !access.scopes.includes('board'))
+      throw new HttpError(403,'Cet accès ne permet pas de publier des travaux.');
+    if (access.boardServerAt && boardSignature(access.board)===boardSignature(body.board)) return {ok:true,changed:false};
+    const board={...body.board,publishedAt:now};
+    await boardApi(env,'commit',{transaction,writes:[{
+      update:{name:accessName,fields:fsFields({board})}, updateMask:{fieldPaths:['board']},
+      updateTransforms:['boardServerAt','updatedAt'].map(fieldPath=>({fieldPath,setToServerValue:'REQUEST_TIME'})),
+      currentDocument:{exists:true}
+    }]},opts);
+    committed=true;
+    return {ok:true,changed:true};
+  } finally {
+    if (!committed) await boardApi(env,'rollback',{transaction},opts).catch(()=>{});
+  }
+}
+
+async function publicationJson(request, max, tooLarge) {
+  max += 16 * 1024;
+  if (Number(request.headers.get('content-length')) > max) throw new HttpError(413,tooLarge);
+  const reader=request.body?.getReader();
+  if (!reader) throw new HttpError(400,'Requête illisible.');
+  const chunks=[]; let size=0;
+  try {
+    while (true) {
+      const {done,value}=await reader.read();
+      if (done) break;
+      size+=value.byteLength;
+      if (size>max) { await reader.cancel(); throw new HttpError(413,tooLarge); }
+      chunks.push(value);
+    }
+    const bytes=new Uint8Array(size);
+    let offset=0;
+    for (const chunk of chunks) { bytes.set(chunk,offset); offset+=chunk.byteLength; }
+    return JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+  } catch (error) {
+    if (error instanceof HttpError) throw error;
+    throw new HttpError(400,'Requête illisible.');
+  } finally { reader.releaseLock(); }
+}
+
 async function deleteAuthUser(env, uid, opts) {
   await gjson(env, `${IDT(env)}/accounts:delete`, {method: 'POST', body: JSON.stringify({localId: uid})}, opts, 'Suppression de la session terrain');
 }
@@ -796,9 +943,12 @@ export async function fieldJoin(env, body, opts = {}) {
   if (!access || !access.active || !(access.expiresAt > now)) throw new HttpError(410, FIELD_ENDED);
   if ((secret.sessions || 0) >= FIELD_MAX_SESSIONS) throw new HttpError(429, 'Trop d’appareils ouverts : demandez un nouveau code.');
   const uid = `field_${accessId}_${randomBase62(20)}`;
-  await commitWrites(env, [{transform: {document: docName(env, `fieldSecrets/${accessId}`), fieldTransforms: [
+  const created = await commitWrites(env, [{transform: {document: docName(env, `fieldSecrets/${accessId}`), fieldTransforms: [
     {fieldPath: 'sessions', increment: {integerValue: '1'}},
     {fieldPath: 'uids', appendMissingElements: {values: [{stringValue: uid}]}}]}, currentDocument: {exists: true}}], opts, 'Ouverture de la session');
+  const reserved = Number(created?.writeResults?.[0]?.transformResults?.[0]?.integerValue);
+  if (!Number.isSafeInteger(reserved) || reserved < 1 || reserved > FIELD_MAX_SESSIONS)
+    throw new HttpError(429, 'Trop d’appareils ouverts : demandez un nouveau code.');
   return {token: await customToken(env, uid, now, {field: true}), workspaceId: secret.workspaceId, accessId, label: access.label, expiresAt: access.expiresAt};
 }
 
@@ -855,31 +1005,60 @@ export async function pushSite(env, body, opts = {}) {
   return {ok: true, sent};
 }
 
+const siteDocument = /^workspaces\/[A-Za-z0-9_-]{1,128}\/liveSites\/[A-Za-z0-9_-]{1,80}$/;
+const siteRevision = site => typeof site?.revision === 'string' && Number.isFinite(Date.parse(site.revision));
+// Pas de sous-collection partiellement effacée : un même commit vérifie la version observée du chantier.
+// Les gros chantiers sont laissés intacts pour examen ; une clôture/réouverture concurrente annule le lot entier.
+export function closedSitePurgeWrites(env, site, children, now) {
+  if (!siteDocument.test(site?.path || '') || !siteRevision(site) || site.status !== 'closed'
+    || !Number.isFinite(site.purgeAt) || !Number.isFinite(now) || site.purgeAt >= now
+    || !Array.isArray(children) || children.length > 399) return null;
+  const paths = new Set(children);
+  if (paths.size !== children.length || [...paths].some(path => {
+    if (typeof path !== 'string' || !path.startsWith(site.path + '/')) return true;
+    const [collection,id,extra] = path.slice(site.path.length+1).split('/');
+    return extra !== undefined || !SITE_SUBS.includes(collection) || !id || id === '.' || id === '..';
+  })) return null;
+  return [{delete:docName(env,site.path),currentDocument:{updateTime:site.revision}},
+    ...[...paths].map(path=>({delete:docName(env,path)}))];
+}
+
 /** Purge quotidienne (scheduled) : arrête les chantiers ouverts depuis plus de 48 h, supprime ceux dont la date est passée
  * (sous-collections puis chantier), puis les accès terrain expirés depuis 7 jours (comptes de session compris).
  * Au plus FIELD_BUDGET sous-requêtes : le reste passe à l'exécution suivante. */
 export async function fieldPurge(env, {now = Date.now(), fetchImpl = fetch} = {}) {
   const budget = {used: 0};
-  const opts = {now, fetchImpl: (url, init) => { budget.used++; return fetchImpl(url, init); }};
-  const stats = {stopped: 0, sitesPurged: 0, accessPurged: 0};
+  const opts = {now, fetchImpl: (url, init) => {
+    if (budget.used >= FIELD_BUDGET) throw new HttpError(503, 'Budget de lecture atteint, reprise à la prochaine exécution.');
+    budget.used++;
+    return fetchImpl(url, init);
+  }};
+  const stats = {stopped: 0, sitesPurged: 0, sitesDeferred: 0, accessPurged: 0};
   for (const site of await queryDocs(env, {collection: 'liveSites', allDescendants: true, filters: [['status', 'EQUAL', 'open'], ['updatedAt', 'LESS_THAN', new Date(now - SITE_STALE_MS)]], limit: 10}, opts)) {
     if (budget.used >= FIELD_BUDGET - 4) break;
-    await commitWrites(env, [
-      {update: {name: docName(env, site.path), fields: fsFields({status: 'closed', purgeAt: new Date(now + SITE_PURGE_DAYS * 86400000)})}, updateMask: {fieldPaths: ['status', 'purgeAt']},
-        updateTransforms: [{fieldPath: 'closedAt', setToServerValue: 'REQUEST_TIME'}, {fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME'}], currentDocument: {exists: true}},
-      {delete: docName(env, `${site.path}/live/positions`)}], opts, 'Fermeture du chantier');
-    stats.stopped++;
+    if (!siteDocument.test(site.path || '') || site.status !== 'open' || !siteRevision(site)) continue;
+    try {
+      await commitWrites(env, [
+        {update: {name: docName(env, site.path), fields: fsFields({status: 'closed', purgeAt: new Date(now + SITE_PURGE_DAYS * 86400000)})}, updateMask: {fieldPaths: ['status', 'purgeAt']},
+          updateTransforms: [{fieldPath: 'closedAt', setToServerValue: 'REQUEST_TIME'}, {fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME'}], currentDocument: {updateTime:site.revision}},
+        {delete: docName(env, `${site.path}/live/positions`)}], opts, 'Fermeture du chantier');
+      stats.stopped++;
+    } catch { stats.sitesDeferred++; }
   }
   for (const site of await queryDocs(env, {collection: 'liveSites', allDescendants: true, filters: [['purgeAt', 'LESS_THAN', new Date(now)]], limit: 5}, opts)) {
     if (budget.used >= FIELD_BUDGET - 12) break;
-    const paths = [];
-    for (const sub of SITE_SUBS) paths.push(...await listDocs(env, `${site.path}/${sub}`, opts));
-    let complete = true;
-    for (let i = 0; i < paths.length; i += 400) {
-      if (budget.used >= FIELD_BUDGET - 2) { complete = false; break; }
-      await deletePaths(env, paths.slice(i, i + 400), opts);
-    }
-    if (complete && budget.used < FIELD_BUDGET - 1) { await deletePaths(env, [site.path], opts); stats.sitesPurged++; }
+    if (!siteDocument.test(site.path || '') || site.status !== 'closed' || !siteRevision(site)) continue;
+    try {
+      const paths = [];
+      for (const sub of SITE_SUBS) {
+        paths.push(...await listDocs(env, `${site.path}/${sub}`, opts));
+        if (paths.length > 399) break;
+      }
+      const writes=closedSitePurgeWrites(env,site,paths,now);
+      if (!writes) { stats.sitesDeferred++; continue; }
+      await commitWrites(env,writes,opts,'Suppression atomique du chantier');
+      stats.sitesPurged++;
+    } catch { stats.sitesDeferred++; }
   }
   for (const secret of await queryDocs(env, {collection: 'fieldSecrets', filters: [['expiresAt', 'LESS_THAN', now - FIELD_PURGE_AFTER_MS]], limit: 10}, opts)) {
     if (budget.used >= FIELD_BUDGET - 4) break;
@@ -896,7 +1075,7 @@ const ROUTES = {'/register/options': registerOptions, '/register/verify': regist
   '/push/team': teamNotify, '/push/team/subscribe': teamSubscribe, '/push/team/unsubscribe': teamUnsubscribe,
   '/push/admin/subscribe': adminSubscribe, '/push/admin/unsubscribe': adminUnsubscribe, '/push/support': supportNotify,
   '/admin/account/preview': accountPreview, '/admin/account/delete': accountDelete, '/admin/account/disable': accountDisable, '/admin/account/signout': accountSignOut,
-  '/field/create': fieldCreate, '/field/code': fieldNewCode, '/field/join': fieldJoin, '/field/revoke': fieldRevoke, '/push/site': pushSite};
+  '/sheets/publish': publishSheetPage, '/field/create': fieldCreate, '/field/board': publishFieldBoard, '/field/code': fieldNewCode, '/field/join': fieldJoin, '/field/revoke': fieldRevoke, '/push/site': pushSite};
 
 function cors(origin) {
   return origin ? {'access-control-allow-origin': origin, 'access-control-allow-methods': 'POST, GET, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '86400', vary: 'Origin'} : {vary: 'Origin'};
@@ -918,7 +1097,9 @@ export default {
     if (!route || request.method !== 'POST') return json({error: 'Adresse inconnue.'}, 404, origin);
     if (!env.PASSKEYS) return json({error: 'Clés d’accès non configurées sur le serveur.'}, 503, origin);
     try {
-      const body = await request.json().catch(() => { throw new HttpError(400, 'Requête illisible.'); });
+      const body = route === publishFieldBoard ? await publicationJson(request,BOARD_MAX_BYTES,'Planche trop volumineuse.')
+        : route === publishSheetPage ? await publicationJson(request,SHEET_PAGE_MAX_BYTES,'Fiches QR trop volumineuses.')
+        : await request.json().catch(() => { throw new HttpError(400, 'Requête illisible.'); });
       return json(await route(env, body || {}, {ip: request.headers.get('cf-connecting-ip') || ''}), 200, origin);
     } catch (error) {
       return json({error: error instanceof HttpError ? error.message : 'Erreur du serveur des clés d’accès.'}, error instanceof HttpError ? error.status : 500, origin);

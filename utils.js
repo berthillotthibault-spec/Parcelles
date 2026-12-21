@@ -1,6 +1,6 @@
 // @ts-check
 export const APP_VERSION = 18;
-export const BUILD_ID = '2026.12.20-v10.62.3';
+export const BUILD_ID = '2026.12.21-v10.62.4';
 export const ENTITY_TYPES = [
   'parcelles','interventions','tasks','rotations','grazingSessions','materiels',
   'products','clients','documents','photos','points','templates','importSessions','syncConflicts','notifications','observations','stockItems','stockMovements','maintenanceRecords','routeSessions','fieldSessions','chantiers','members','assistantMessages','devices','automationRules','automationRuns','gpsTracks','integrationImports','weatherStations','platformJobs','platformEvents','vetTreatments','animals','animalEvents','parcelComments'
@@ -224,4 +224,14 @@ export function suspendModalDialog(on, doc = globalThis.document){
   if (dialog.dataset.suspended !== '1' || modalLockActive(doc)) return;
   delete dialog.dataset.suspended;
   if (dialog.classList.contains('has-modal')) openModalDialog(dialog, doc);
+}
+
+// Un document importé peut contenir des clés de structure, sans valeur métier pour Parcelles.
+export function cleanDataKeys(value){
+  if(Array.isArray(value))return value.map(cleanDataKeys);
+  if(!value||typeof value!=='object')return value;
+  const prototype=Object.getPrototypeOf(value);
+  if(prototype!==Object.prototype&&prototype!==null)return value;
+  const entries=Object.entries(value).filter(([k])=>k!=='__proto__'&&k!=='constructor'&&k!=='prototype');
+  return Object.fromEntries(entries.map(([k,v])=>[k,cleanDataKeys(v)]));
 }

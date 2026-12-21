@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {
   accessEndFor, validateAccess, accessStatus, remainingText, normalizeCode, joinErrorMessage, candidateItems, defaultSelection,
-  boardFromSelection, boardErrors, boardSignature, refKind, reportDoc, queueAdd, queueRemove, queuePending, planAccept, shareMessage,
+  boardFromSelection, boardErrors, boardSignature, localFieldView, terrainSections, cachedFieldView, legacyBoardToClear, refKind, reportDoc, queueAdd, queueRemove, queuePending, planAccept, shareMessage,
   terrainUrl, decodeRestDoc, decodeRest, endOfDay, ACCESS_ID_RE, MAX_ACCESS_DAYS
 } from './field-access.js';
 
@@ -113,12 +113,17 @@ test('boardFromSelection : aucun client, prix ni téléphone ; centre seulement 
 });
 
 test('boardErrors : refuse un champ hors liste blanche, une référence invalide, trop de lignes', () => {
-  assert.deepEqual(boardErrors({items: [], sheets: [], docs: []}), []);
-  assert.ok(boardErrors({items: [{ref: 'interventions:a', title: 't', price: 12}], sheets: [], docs: []}).length > 0);
-  assert.ok(boardErrors({items: [{ref: 'clients:a', title: 't'}], sheets: [], docs: []}).length > 0);
-  assert.ok(boardErrors({items: [], sheets: [], docs: [{id: 'd', version: 1, title: 't', lines: Array.from({length: 201}, () => ({t: 'p', x: 'a'}))}]}).length > 0);
-  assert.ok(boardErrors({items: [], sheets: [], docs: [{id: 'd', version: 1, title: 't', lines: [{t: 'script', x: 'a'}]}]}).length > 0);
-  assert.ok(boardErrors({items: new Array(61).fill({ref: 'tasks:a', title: 't'}), sheets: [], docs: []}).length > 0);
+  const good = {farmName:'Ferme', day:'2026-12-16', publishedAt:1, items:[], sheets:[], docs:[]};
+  const item = {ref:'tasks:a', title:'Travail', parcel:'Pré', date:good.day, lat:null, lng:null, note:''};
+  const line = {t:'p', x:'Note'}, doc = {id:'d', version:1, title:'Document', lines:[line]};
+  assert.deepEqual(boardErrors(good), []);
+  assert.deepEqual(boardErrors({...good, items:new Array(60).fill(item), docs:[doc]}), []);
+  for (const changes of [
+    {items:[{...item, price:12}]}, {items:[{...item,ref:'clients:a'}]}, {items:[{...item,lat:91}]},
+    {items:[{...item, date:'2026-02-31'}]}, {items:[{...item,note:8}]}, {sheets:[{token:'abc',title:'Fiche'}]},
+    {docs:[{...doc,lines:Array(201).fill(line)}]}, {docs:[{...doc,lines:[{...line,t:'autre'}]}]},
+    {docs:[{...doc,lines:[{...line,x:'a'.repeat(301)}]}]}, {items:Array(61).fill(item)}, {extra:'Champ'}
+  ]) assert.ok(boardErrors({...good,...changes}).length, JSON.stringify(Object.keys(changes)));
 });
 
 test('boardSignature : ignore publishedAt pour ne republier que si le contenu change', () => {
@@ -236,4 +241,47 @@ test('decodeRest : valeurs REST imbriquées (tableaux de tables), nulls et dates
 test('endOfDay : null pour une date invalide', () => {
   assert.equal(endOfDay('nope'), null);
   assert.ok(endOfDay('2026-12-16') > NOW);
+});
+
+test('accès chantier seul : périmètre explicite et aucun onglet de planche',()=>{
+  const now=Date.now(), choice='8h', label='Camille';
+  assert.deepEqual(validateAccess({label,choice,siteId:'site1',showBoard:false},{now}).value.scopes,['site']);
+  assert.ok(validateAccess({label,choice,showBoard:false},{now}).error);
+  assert.deepEqual(validateAccess({label,choice,siteId:'site1'},{now}).value.scopes,['board','site']);
+  const b={scopes:['site'], siteId:'site1', board:boardFromSelection({})};
+  assert.equal(legacyBoardToClear(b),true);
+  assert.equal(legacyBoardToClear({...b,board:{}}),false);
+  assert.equal(legacyBoardToClear({...b,scopes:['site','board']}),false);
+  assert.deepEqual(localFieldView(b).board,{});
+  assert.deepEqual(terrainSections(b).map(([v])=>v),['chantier']);
+  assert.deepEqual(terrainSections({...b,scopes:['board','site']}).map(([v])=>v),['travail','fiches','chantier']);
+});
+test('cache terrain : même identité, même exploitation, dates valides ; seuls les champs autorisés sont rendus',()=>{
+  const now=Date.now(), session={uid:'terrain-a',workspaceId:'test',expiresAt:now+100};
+  const doc={active:true,expiresAt:now+100,scopes:['board'],board:boardFromSelection({})};
+  const entry={uid:session.uid,workspaceId:session.workspaceId,at:now,doc};
+  assert.deepEqual(cachedFieldView(entry,session,{now}),doc);
+  assert.equal(cachedFieldView(entry,{...session,uid:'terrain-b'},{now}),null);
+  assert.equal(cachedFieldView(entry,{...session,workspaceId:'autre'},{now}),null);
+  assert.equal(cachedFieldView(entry,{...session,expiresAt:now},{now}),null);
+  assert.equal(cachedFieldView({...entry,at:now+1},session,{now}),null);
+  assert.equal(cachedFieldView({...entry,at:now-8*3600000},session,{now}),null);
+  assert.equal(cachedFieldView({...entry,doc:{...doc,expiresAt:now}},session,{now}),null);
+  assert.equal(cachedFieldView({...entry,doc:{...doc,active:false}},session,{now}),null);
+  assert.deepEqual(cachedFieldView({...entry,doc:{...doc,scopes:['site']}},session,{now}).board,{});
+});
+
+test('planches : limite en octets, accents, caractères composés et emoji',async()=>{
+  const {BOARD_MAX_BYTES}=await import('./terrain-board-schema.js');
+  const enc=new TextEncoder(), base=boardFromSelection({}, {day:'2026-12-20'});
+  function wide(count) {
+    const prefix='漢'.repeat(count)+'é'+'e\u0301'+'🙂';
+    const line=prefix+'a'.repeat(300-prefix.length);
+    return {...base,docs:Array.from({length:5},(_,i)=>({id:'doc'+i,version:1,title:'Fiche',lines:Array(200).fill({t:'p',x:line})}))};
+  }
+  const legit=wide(192), dense=wide(215), bytes=v=>enc.encode(JSON.stringify(v)).byteLength;
+  assert.ok(bytes(legit)>BOARD_MAX_BYTES*0.95 && bytes(legit)<BOARD_MAX_BYTES);
+  assert.ok(bytes(dense)>BOARD_MAX_BYTES);
+  assert.deepEqual(boardErrors(legit),[]);
+  assert.deepEqual(boardErrors(dense),['Planche trop volumineuse.']);
 });

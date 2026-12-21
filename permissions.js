@@ -115,7 +115,7 @@ export function advisorCanRead(entityType,record={}){
 /** Filtres des lectures Firestore d'un rôle (null : aucune restriction). Chaque entrée est une liste de
  * conditions [champ, opérateur, valeur] à appliquer à une même requête ; une requête par entrée. */
 export function readFilters(role){
-  if(normalizeRole(role)!=='advisor')return null;
+  if(!['advisor','viewer'].includes(normalizeRole(role)))return null;
   return [
     [['entityType','in',[...ADVISOR_READ_ENTITIES]]],
     [['entityType','==','integrationImports'],['payload.farmKind','in',[...ADVISOR_READ_FARM_KINDS]]],

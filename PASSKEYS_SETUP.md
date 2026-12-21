@@ -14,7 +14,9 @@ L’appli propose plusieurs façons de se connecter au compte cloud : e-mail et 
 | Microsoft | à faire (application Microsoft Entra, voir plus bas) |
 | Apple | à faire (compte Apple Developer) |
 
-Redéployer le Worker après une modification de `tools/worker-passkeys.example.js` : le copier en `~/Parcelles-checks/passkeys-worker/worker.js`, puis `wrangler deploy` dans ce dossier.
+Le Worker Terrain importe le schéma commun `terrain-board-schema.js`. Ne pas déployer le fichier source seul en le renommant `worker.js`. Utiliser l’entrée `tools/worker-passkeys.example.js` avec le bundler de Wrangler, ou produire le module ESM autonome et le vérifier hors ligne :
+`esbuild tools/worker-passkeys.example.js --bundle --platform=browser --target=es2022 --format=esm --outfile=worker.mjs`.
+Déployer uniquement après validation dans un projet distinct ; reprendre les variables et bindings de ce projet, jamais les secrets de production pour un essai.
 
 ## 1. Google (console Firebase, 2 minutes)
 
@@ -37,7 +39,8 @@ Console Firebase › Paramètres du projet › **Comptes de service** › « Gé
 Dans un dossier hors du dépôt, avec `wrangler` connecté au compte Cloudflare des autres Workers :
 
 ```bash
-cp ~/Parcelles/tools/worker-passkeys.example.js worker.js
+# Depuis une copie isolée du dépôt, avec esbuild déjà installé :
+esbuild /chemin/de/la/copie/tools/worker-passkeys.example.js --bundle --platform=browser --target=es2022 --format=esm --outfile=worker.js
 wrangler kv namespace create PASSKEYS        # note l’id affiché
 cat > wrangler.toml <<'EOF'
 name = "parcelles-passkeys"
@@ -107,3 +110,42 @@ Le bouton « Continuer avec Apple » est prêt mais masqué. Il faut un compte A
 
 - `node --test test-passkeys.mjs` : parcours complet avec un authentificateur simulé (ES256 et RS256) et les refus (origine, site, défi, signature, compteur, vérification de l’utilisateur, propriétaire de la clé).
 - Sur iPhone, après le déploiement : Compte & équipe › se connecter par e-mail › « Activer Face ID » › se déconnecter › « Se connecter avec Face ID ».
+
+
+### Publication de planche Terrain et passage de version
+
+`POST /field/board` reçoit le jeton du membre, l’exploitation, l’accès et la planche.
+La validation couvre chaque travail, lien de fiche, document et ligne de document.
+Le Worker lit dans une même transaction Firestore le rôle du membre et l’accès effectivement actif.
+L’écriture transactionnelle ne modifie que la planche et ses dates ; la signature de contenu sert à éviter
+la répétition d’une écriture identique et n’est pas une preuve d’autorisation.
+
+Préproduction : confirmer le contrat sur jeu fictif et les refus des trois périmètres, des dates et des rôles.
+Vérifier d’abord le Worker isolé et l’application qui appelle cette route, puis les règles qui refusent
+la publication directe. Pas de repli vers une écriture directe si le Worker est indisponible.
+Pour la mise en service, prévoyez une courte interruption de publication entre l’activation des règles
+et la mise à jour des anciennes PWA ; la lecture n’est pas coupée par cette seule migration.
+Un incident ne doit pas conduire à rouvrir les écritures directes : conserver les règles et suspendre
+la publication concernée, puis remettre en service le serveur et le client compatibles.
+Les anciennes planches peuvent être relues et republiées pour bénéficier du nouveau contrôle.
+
+### Fiches machine publiques par QR
+
+`POST /sheets/publish` reçoit le jeton du membre, l’action (`create`, `update`
+ou `rotate`), le jeton du QR et la page. Pour `rotate`, il reçoit aussi
+`previousToken`. Le serveur contrôle tous les champs et vérifie le rôle
+actif dans la même transaction que l’écriture. La rotation d’un QR actif
+retire l’ancien et ouvre le nouveau dans la même transaction. Seul l’arrêt
+du QR reste accessible directement via Firestore ; aucune réactivation après
+un arrêt. Les QR existants gardent leur URL et leur durée de lecture publiée.
+La lecture déjà enregistrée hors ligne reste disponible jusqu’à sa borne de
+cache ; le prochain refus en ligne efface ce cache.
+
+En préproduction isolée, tester le Worker avec l’appli et les règles qui
+l’accompagnent. Vérifier création, mise à jour, nouveau QR et arrêt avec un
+compte fictif et un navigateur sans compte. Déployer d’abord le Worker en
+préproduction, vérifier son origine autorisée, charger le nouveau client puis
+activer les règles restrictives avant la recette finale. L’ancien client ne
+peut plus créer, modifier ou renouveler un QR avec ces règles ; il peut
+encore lire/arrêter les liens. Ne pas accepter les anciennes écritures
+directes en repli. Aucun QR de production n’est nécessaire pour la recette.

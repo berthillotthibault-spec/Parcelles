@@ -75,8 +75,8 @@ test('lecture du conseiller : agronomie seulement, mêmes listes que firestore.r
   assert.deepEqual(listIn(fn, /d\.payload\.farmKind in \[([^\]]+)\]/), [...ADVISOR_READ_FARM_KINDS]);
   assert.deepEqual(listIn(fn, /d\.payload\.category in \[([^\]]+)\]/), [...ADVISOR_READ_DOCUMENT_CATEGORIES]);
   assert.deepEqual(listIn(storageRules, /\.data\.payload\.category\s+in \[([^\]]+)\]/), [...ADVISOR_READ_DOCUMENT_CATEGORIES]);
-  assert.match(rules, /allow read: if isMember\(workspaceId\) && \(memberRole\(workspaceId\) != 'advisor' \|\| resource == null \|\| advisorReadable\(resource\.data\)\);/);
-  assert.match(rules, /match \/audit\/\{auditId\} \{[\s\S]*?allow read: if isMember\(workspaceId\) && memberRole\(workspaceId\) != 'advisor';/);
+  assert.match(rules, /allow read: if isMember\(workspaceId\) && \(!restrictedReader\(workspaceId\) \|\| resource == null \|\| advisorReadable\(resource\.data\)\);/);
+  assert.match(rules, /match \/audit\/\{auditId\} \{[\s\S]*?allow read: if isMember\(workspaceId\) && !restrictedReader\(workspaceId\);/);
   for (const type of ADVISOR_READ_ENTITIES) assert.ok(ENTITY_TYPES.includes(type), type);
   for (const cat of ADVISOR_READ_DOCUMENT_CATEGORIES.filter(c => c !== 'Analyse')) assert.ok(DOCUMENT_CATEGORIES.includes(cat), cat);
   // Rien d'économique ni de personnel.
@@ -93,7 +93,7 @@ test('lecture du conseiller : agronomie seulement, mêmes listes que firestore.r
 
 test('requêtes de synchronisation bornées pour le conseiller (index composites déclarés)', () => {
   assert.equal(readFilters('owner'), null);
-  assert.equal(readFilters('viewer'), null);
+  assert.deepEqual(readFilters('viewer'), readFilters('advisor'));
   const f = readFilters('advisor');
   assert.equal(f.length, 3);
   assert.deepEqual(f[0], [['entityType', 'in', [...ADVISOR_READ_ENTITIES]]]);

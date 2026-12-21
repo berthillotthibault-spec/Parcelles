@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.62.4 · Accès et partages — 2026-12-21
+
+- Renforce les droits des liens clients, des accès Terrain et des fiches ouvertes par QR.
+- Un QR remplacé est retiré au moment où le nouveau est publié. Les anciens QR encore valides restent lisibles.
+- Renforce les contrôles de la synchronisation, de la restauration et de l’import.
+
 ## 10.62.3 · Import des parcelles SHP — 2026-12-20
 
 - Les fiches supprimées dans un fichier DBF ne décalent plus les noms et les contours des parcelles dans l’aperçu.

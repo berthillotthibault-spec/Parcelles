@@ -1,4 +1,4 @@
-const BUILD='2026.12.20-v10.62.3';
+const BUILD='2026.12.21-v10.62.4';
 // Separate installations on the same host must not evict each other's files.
 const SCOPE=new URL(self.registration.scope).pathname;
 const PREFIX=`parcelles-${encodeURIComponent(SCOPE)}-`;
@@ -35,7 +35,7 @@ const CORE=[
  ,/* release */'./bale-stacks.css','./herd-lot.css','./herd-lot-ui.js','./bale-stacks-ui.js','./bale-stacks.js','./maintenance-ui.js','./rpg-live.js','./team-push.js'
  ,/* release */'./herd-lot.js'
  ,/* release */'./crop-colors.js'
- ,/* release */'./phyto-register.css','./field-access.css','./machine-sheets.css','./duer.css','./live-site.css','./bsv.css','./phyto-revisions.js','./phyto-register.js','./oepp-codes.js','./phyto-register-ui.js','./field-access-ui.js','./field-access.js','./machine-sheets.js','./duer.js','./read-acks.js','./machine-sheets-ui.js','./duer-ui.js','./live-site-ui.js','./live-site.js','./live-site-backend.js','./live-site-view.js','./bsv-ui.js','./bsv.js'
+ ,/* release */'./phyto-register.css','./field-access.css','./machine-sheets.css','./duer.css','./live-site.css','./bsv.css','./phyto-revisions.js','./phyto-register.js','./oepp-codes.js','./phyto-register-ui.js','./field-access-ui.js','./field-access.js','./terrain-board-schema.js','./machine-sheet-page.js','./machine-sheet-publisher.js','./terrain-fiche.js','./machine-sheets.js','./duer.js','./read-acks.js','./machine-sheets-ui.js','./duer-ui.js','./live-site-ui.js','./live-site.js','./live-site-backend.js','./live-site-view.js','./bsv-ui.js','./bsv.js'
 ];
 
 async function fetchWithTimeout(request,ms=4500){
@@ -48,16 +48,20 @@ async function fetchWithTimeout(request,ms=4500){
 // Le paramètre change à chaque build, la copie du CDN est donc toujours neuve ; le cache garde le chemin sans paramètre.
 function buildUrl(path){const url=new URL(path,self.registration.scope);url.searchParams.set('build',BUILD);return url;}
 
+// Les polices ont un repli natif ; leur absence ne doit pas bloquer toute la mise à jour.
+const optionalCore=path=>/\.woff2$/i.test(path);
 async function warmCore(){
- const cache=await caches.open(STATIC);
- const results=await Promise.all(CORE.map(async path=>{
-   // Lire le corps aussitôt : en HTTP/1.1, des réponses non lues gardent les 6 connexions
-   // et bloquent les autres requêtes jusqu'au délai. L'écriture reste tout ou rien.
-   try{const fetched=await fetchWithTimeout(new Request(buildUrl(path)),20000);if(!fetched.ok)throw new Error(`HTTP ${fetched.status}`);const body=await fetched.blob();return {path,response:new Response(body,{status:fetched.status,statusText:fetched.statusText,headers:fetched.headers})};}
-   catch(error){return {path,error:error?.message||String(error)};}
- }));
- const failures=results.filter(x=>x.error);if(failures.length)throw new Error(`Cache incomplet : ${failures.map(x=>x.path).join(', ')}`);
- await Promise.all(results.map(({path,response})=>cache.put(path,response.clone())));
+ const cache=await caches.open(STATIC), failures=[];
+ for(let index=0;index<CORE.length;index+=12){
+   const paths=CORE.slice(index,index+12);
+   await Promise.all(paths.map(async path=>{
+     try{const response=await fetchWithTimeout(new Request(buildUrl(path)),20000);
+       if(!response.ok)throw new Error(`HTTP ${response.status}`);
+       await cache.put(path,response);
+     }catch(error){if(!optionalCore(path))failures.push(path);}
+   }));
+   if(failures.length)throw new Error(`Cache essentiel incomplet : ${failures.join(', ')}`);
+ }
 }
 
 self.addEventListener('install',event=>event.waitUntil(warmCore()));
@@ -183,7 +187,14 @@ self.addEventListener('push',event=>{
  let d;try{d=event.data?.json()||{};}catch{d={title:'Parcelles',body:event.data?.text?.()||''};}
  event.waitUntil(self.registration.showNotification(String(d.title||'Parcelles').slice(0,120),{body:String(d.body||'').slice(0,200),tag:String(d.tag||'parcelles'),icon:'./icon-192.png',badge:'./icon-192.png',data:{url:d.url||'./index.html#demandes'}}));
 });
+function notificationTarget(value,registrationScope){
+ const scope=new URL(registrationScope),fallback=new URL('./index.html#today',scope);
+ try{const candidate=new URL(value||fallback.href,scope);
+   if(candidate.origin===scope.origin&&candidate.pathname.startsWith(scope.pathname)&&!candidate.username&&!candidate.password)return candidate.href;
+ }catch{/* une destination illisible ramène à l'accueil */}
+ return fallback.href;
+}
 self.addEventListener('notificationclick',event=>{
- const target=new URL(event.notification?.data?.url||'./index.html#today',self.registration.scope).href;event.notification.close();
+ const target=notificationTarget(event.notification?.data?.url,self.registration.scope);event.notification.close();
  event.waitUntil((async()=>{const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});const open=windows.find(c=>c.url.startsWith(self.registration.scope));if(open){await open.focus();if('navigate'in open)await open.navigate(target).catch(()=>{});return;}await self.clients.openWindow(target);})());
 });

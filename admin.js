@@ -16,7 +16,7 @@ import {STATE_LABELS, SUPPORT_LABELS, buildClients, summarize, monthlyRevenue, f
 import {BUILD_ID} from './utils.js';
 import {FEATURE_TYPES} from './account-presence.js';
 import {AUDIENCES, LEVELS, ANNOUNCE_LIMITS, validateAnnouncement, announcementState} from './announcements.js';
-import {COMMANDS, COPY_PATH, grantActive, untilLabel} from './support-access.js';
+import {COMMANDS, COPY_PATH, readSupportCopy, grantActive, untilLabel} from './support-access.js';
 import {APP_VERSION} from './utils.js';
 import {PLANS} from './pricing.js';
 import {SUGGESTION_STATUSES} from './forum.js';
@@ -908,7 +908,8 @@ async function ensureStorage() {
 let remote = null;
 const entityLabel = p => String(p?.name || p?.nom || p?.title || p?.label || p?.type || p?.id || '').slice(0, 80) || '(sans nom)';
 const scalar = v => v === null || ['string', 'number', 'boolean'].includes(typeof v);
-const EDIT_SKIP = new Set(['id', 'createdAt', 'updatedAt', 'version', 'deletedAt', 'source', 'sourceId']);
+const SUPPORT_ENTITIES=['parcelles','interventions','tasks','rotations','observations','points','weatherStations','products'];
+const SUPPORT_EDIT_FIELDS=new Set(['nom','type','date','plannedDate','status','note','description','commune','surfaceHa','culture','ilot','priority','dueDate']);
 
 async function openData(grantId) {
   const g = data.grants.find(x => x.id === grantId);
@@ -924,16 +925,14 @@ async function openData(grantId) {
       await db.collection('adminLog').add({...logEntry('remote-open', `supportAccess/${grantId}`, g.farmName, g.workspaceId ? 'lecture des fiches' : 'lecture de la copie'), at: serverTime(), by: myUid()});
       if (g.workspaceId) {
         const {decodeCloudDocument} = await import('./sync.js');
-        const snap = await db.collection('workspaces').doc(g.workspaceId).collection('data').get();
+        const snap = await db.collection('workspaces').doc(g.workspaceId).collection('data').where('entityType','in',SUPPORT_ENTITIES).get();
         for (const d of snap.docs) {
           const doc = decodeCloudDocument(d.data());
           if (!doc?.entityType || !doc.payload) continue;
           (entities[doc.entityType] ||= []).push({id: doc.entityId, docId: d.id, payload: doc.payload});
         }
       } else {
-        await ensureStorage();
-        const url = await fb.storage().ref(COPY_PATH(g.uid)).getDownloadURL();
-        const copy = await (await fetch(url, {cache: 'no-store'})).json();
+        const copy=await readSupportCopy({bucket:globalThis.PARCELLES_FIREBASE_CONFIG?.storageBucket,uid:g.uid,user:fb.auth().currentUser});
         for (const [type, list] of Object.entries(copy || {})) if (Array.isArray(list) && list.some(x => x?.id)) entities[type] = list.filter(x => x?.id).map(p => ({id: p.id, docId: '', payload: p}));
       }
     }
@@ -974,13 +973,13 @@ function entityForm(e) {
   return html`<form class="entity-form" data-entity-id="${e.id}"><h3>${entityLabel(p)} <small class="muted">${remote.type} · ${e.id}${p.version ? ` · version ${p.version}` : ''}</small></h3>
     ${p.deletedAt ? html`<p class="note demo">Fiche supprimée le ${when(ms(p.deletedAt))}.${ro ? '' : ' « Restaurer » la remet en place.'}</p>` : ''}
     <div class="fields">${fields.map(([k, v]) => {
-      const editable = !ro && scalar(v) && !EDIT_SKIP.has(k);
+      const editable = !ro && !p.deletedAt && scalar(v) && SUPPORT_EDIT_FIELDS.has(k);
       if (!editable) return html`<div class="field"><span>${k}</span><code>${String(JSON.stringify(v) ?? '').slice(0, 400)}</code></div>`;
       if (typeof v === 'boolean') return html`<label class="field check-line"><input type="checkbox" name="${k}" data-kind="boolean" ${raw(v ? 'checked' : '')}> ${k}</label>`;
       return html`<label class="field"><span>${k}</span><input type="${typeof v === 'number' ? 'number' : 'text'}" step="any" name="${k}" data-kind="${typeof v === 'number' ? 'number' : v === null ? 'null' : 'string'}" value="${v ?? ''}"></label>`;
     })}</div>
     ${ro ? '' : html`<p class="error" id="entity-error"></p><div class="msg-actions"><button type="submit" class="primary">Enregistrer la correction</button>
-      ${p.deletedAt ? html`<button type="button" class="secondary" data-act="restore-entity">Restaurer la fiche</button>` : ''}</div>`}
+      </div>`}
   </form>`;
 }
 
@@ -992,7 +991,7 @@ async function saveEntity(form, {restore = false} = {}) {
     if (kind === 'number' && v !== null && !Number.isFinite(v)) throw new Error(`« ${k} » : nombre invalide.`);
     if (v !== before[k]) { next[k] = v; changed.push(k); }
   }
-  if (restore) { next.deletedAt = null; changed.push('restauration'); }
+  if (restore || before.deletedAt) throw new Error('Une fiche supprimée ne se restaure pas via l’assistance.');
   if (!changed.length) throw new Error('Aucun changement.');
   next.updatedAt = Date.now(); next.version = Number(before.version || 0) + 1;
   const g = remote.grant, label = `${g.farmName} · ${remote.type} « ${entityLabel(next)} »`;
@@ -1002,9 +1001,10 @@ async function saveEntity(form, {restore = false} = {}) {
     const doc = {entityType: remote.type, entityId: e.id, payload: encodeCloudPayload(clean), payloadEncoding: 'nested-arrays-v1', version: clean.version, updatedAt: clean.updatedAt,
       deletedAt: clean.deletedAt || null, modifiedBy: myUid(), modifiedEmail: String(me?.email || '').toLowerCase(), deviceId: 'support', build: BUILD_ID, schemaVersion: APP_VERSION,
       action: 'support-edit', serverUpdatedAt: serverTime()};
+    const audit=db.collection('adminLog').doc(), target=`workspaces/${g.workspaceId}/data/${e.docId}`;
     const batch = db.batch();
-    batch.set(db.collection('workspaces').doc(g.workspaceId).collection('data').doc(e.docId), doc);
-    batch.set(db.collection('adminLog').doc(), {...logEntry('remote-edit', `supportAccess/${g.id}`, label, changed.join(', ')), at: serverTime(), by: myUid()});
+    batch.set(db.collection('workspaces').doc(g.workspaceId).collection('data').doc(e.docId), {...doc,supportAuditId:audit.id});
+    batch.set(audit,{...logEntry('remote-edit',target,label,changed.join(', ')),at:serverTime(),by:myUid()});
     await batch.commit();
   }
   e.payload = next;

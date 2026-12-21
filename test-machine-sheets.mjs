@@ -140,3 +140,40 @@ test('« J’ai lu » : enregistrement dans le Store, identifiant stable, refus 
   await assert.rejects(saveAck(store, {refId: 'x', refVersion: 1, authorName: '  '}), /nom manquant/);
   await assert.rejects(saveAck(store, {refId: 'x', refVersion: 1, authorName: 'Léa', source: 'web'}), /Source/);
 });
+
+test('contrat QR : trente fiches, chaînes bornées, pas de champs inattendus ni de doublons', async () => {
+  const {validSheetPage} = await import('./machine-sheet-page.js');
+  const row = {id:'f',topic:'reglages',title:'Réglage',body:'Texte de contrôle\nÉtape 2',version:1,updatedAt:0};
+  const page = {v:1,workspaceId:'ws',equipmentId:'',machineName:'Fiche générale',farmName:'',sheets:
+    Array.from({length:30},(_,i)=>({...row,id:'f'+i,title:'é'.repeat(120),body:'界'.repeat(5000)}))};
+  assert.equal(validSheetPage(page),true);
+  assert.equal(validSheetPage({...page,sheets:[...page.sheets,row]}),false);
+  assert.equal(validSheetPage({...page,active:true}),false);
+  for (const wrong of [
+    {...row,body:'界'.repeat(5001)}, {...row,title:' '}, {...row,topic:'autre'}, {...row,body:'\uD800'},
+    {...row,version:0.5}, {...row,version:'1'}, {...row,updatedAt:-1}, {...row,extra:true}
+  ]) {
+    for (const idx of [0,14,29]) assert.equal(validSheetPage({...page,sheets:page.sheets.map((r,i)=>i===idx?wrong:r)}),false);
+  }
+  assert.equal(validSheetPage({...page,sheets:[row,row]}),false);
+});
+
+test('publication QR : une seule requête au serveur et preuve de publication attendue', async () => {
+  const {publishQrPage} = await import('./machine-sheet-publisher.js');
+  const user = {getIdToken:async()=> 'session-fictive'}, token = 'A'.repeat(24);
+  const request = {action:'create',token,page:{v:1,workspaceId:'ws',equipmentId:'',machineName:'Test',farmName:'',sheets:[]}};
+  const calls = [];
+  const opts = {endpoint:'https://staging.invalid/',fetchImpl:async(url, init)=>{
+    calls.push({url,init});
+    return Response.json({ok:true,token});
+  }};
+  assert.deepEqual(await publishQrPage(user, request, opts),{ok:true,token});
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].url,'https://staging.invalid/sheets/publish');
+  assert.equal(calls[0].init.credentials,'omit');
+  assert.equal(JSON.parse(calls[0].init.body).idToken,'session-fictive');
+  await assert.rejects(publishQrPage(user, request, {...opts, fetchImpl:async()=>Response.json({ok:true})}),/non confirmée/);
+  let count=0;
+  await assert.rejects(publishQrPage(user, request, {...opts, fetchImpl:async()=>{ count++; throw new TypeError('Hors réseau'); }}));
+  assert.equal(count,1);
+});

@@ -69,31 +69,7 @@ export const waitSeconds = (config, now = Date.now()) => Math.max(0, Math.ceil((
 // --- WebAuthn plateforme (Face ID, Touch ID, Windows Hello, empreinte Android) ---
 // Pas de serveur : l'assertion n'est pas vérifiée cryptographiquement, seule compte la vérification
 // de l'utilisateur par l'appareil. D'où la présentation comme simple protection d'accès.
-export async function platformAuthAvailable(nav = globalThis.navigator, PKC = globalThis.PublicKeyCredential) {
-  try { return Boolean(nav?.credentials && PKC?.isUserVerifyingPlatformAuthenticatorAvailable && await PKC.isUserVerifyingPlatformAuthenticatorAvailable()); } catch { return false; }
-}
-
-export async function registerPlatformCredential({nav = globalThis.navigator, rpId = globalThis.location?.hostname, label = 'Parcelles'} = {}) {
-  const random = n => globalThis.crypto.getRandomValues(new Uint8Array(n));
-  const credential = await nav.credentials.create({publicKey: {
-    challenge: random(32), rp: {name: 'Parcelles', ...(rpId ? {id: rpId} : {})},
-    user: {id: random(16), name: label, displayName: label},
-    pubKeyCredParams: [{type: 'public-key', alg: -7}, {type: 'public-key', alg: -257}],
-    authenticatorSelection: {authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged'},
-    timeout: 60000, attestation: 'none'
-  }});
-  if (!credential?.rawId) throw new Error('Aucun identifiant créé.');
-  return toBase64(new Uint8Array(credential.rawId));
-}
-
-export async function unlockWithPlatform(config, {nav = globalThis.navigator} = {}) {
-  if (!config?.credentialId) return false;
-  try {
-    const assertion = await nav.credentials.get({publicKey: {
-      challenge: globalThis.crypto.getRandomValues(new Uint8Array(32)),
-      allowCredentials: [{type: 'public-key', id: fromBase64(config.credentialId), transports: ['internal']}],
-      userVerification: 'required', timeout: 60000
-    }});
-    return Boolean(assertion && toBase64(new Uint8Array(assertion.rawId)) === config.credentialId);
-  } catch { return false; } // annulé, refusé ou indisponible : on retombe sur le code
-}
+// Le verrou local reste un contrôle d’écran au code. Aucune assertion biométrique
+// locale n’est acceptée sans validation complète par un vérificateur de confiance.
+export async function platformAuthAvailable() { return false; }
+export async function unlockWithPlatform() { return false; }

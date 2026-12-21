@@ -270,16 +270,16 @@ test('ESCALADE propriétaire : pas de second propriétaire hors transfert', asyn
 });
 test('NOUVEAU : transfert de propriété atomique vers un membre existant', async () => {
   await assertSucceeds(transferBatch(ownerDb(), 'owner', 'ed'));
-  let after;
+  let resultat;
   await env.withSecurityRulesDisabled(async ctx => {
     const db = ctx.firestore();
-    after = {
+    resultat = {
       ws: (await getDoc(doc(db, 'workspaces', WS))).data().ownerUid,
       ed: (await getDoc(memberRef(db, 'ed'))).data().role,
       old: (await getDoc(memberRef(db, 'owner'))).data().role
     };
   });
-  if (after.ws !== 'ed' || after.ed !== 'owner' || after.old !== 'manager') throw new Error('Transfert incomplet : ' + JSON.stringify(after));
+  if (resultat.ws !== 'ed' || resultat.ed !== 'owner' || resultat.old !== 'manager') throw new Error('Transfert incomplet : ' + JSON.stringify(resultat));
   // Le nouveau propriétaire gère désormais l'ancien.
   await assertSucceeds(setRole(as('ed', 'ed@ex.fr'), 'owner', 'editor', 'ed'));
 });
@@ -324,7 +324,9 @@ test('données, appareils et journal : écritures légitimes inchangées', async
   await assertSucceeds(setDoc(doc(ed, 'workspaces', WS, 'data', 'parcels__p1'), entity));
   await assertFails(setDoc(doc(vw, 'workspaces', WS, 'data', 'parcels__p1'), {...entity, modifiedBy: 'vw'}));
   await assertSucceeds(setDoc(doc(vw, 'workspaces', WS, 'devices', 'dev1'), {deviceId: 'dev1', name: 'Tel', userId: 'vw', email: 'vw@ex.fr', lastSeen: 1, build: 'b', userAgent: 'x'}, {merge: true}));
-  await assertSucceeds(addDoc(collection(vw, 'workspaces', WS, 'audit'), {action: 'invite-accept', entity: 'member', entityId: 'vw', userId: 'vw', email: 'vw@ex.fr', deviceId: '', build: 'b', details: null, createdAt: 1}));
+  const entry={action:'sign-in',entity:'security',entityId:'vw',userId:'vw',email:'vw@ex.fr',deviceId:'',build:'b',details:null,createdAt:serverTimestamp()};
+  await assertSucceeds(addDoc(collection(vw,'workspaces',WS,'audit'),entry));
+  await assertFails(addDoc(collection(vw,'workspaces',WS,'audit'),{...entry,createdAt:1}));
   await assertSucceeds(getDoc(doc(vw, 'workspaces', WS)));
 });
 
@@ -350,7 +352,7 @@ test('données : création, mise à jour, auto-merge, restauration, suppression 
   // Propriétaire, entité sans payload (clean(undefined) → null), ancien format sans payloadEncoding, email vide.
   const own = as('owner', 'owner@ex.fr');
   await assertSucceeds(setDoc(dataRef(own, 'farm__f1'), remoteDoc('owner', {entityType: 'farm', entityId: 'f1', payload: null})));
-  const {payloadEncoding, ...legacy} = remoteDoc('owner', {modifiedEmail: ''});
+  const {payloadEncoding,modifiedEmail, ...legacy} = remoteDoc('owner');
   await assertSucceeds(setDoc(dataRef(own), legacy));
   // Identifiant numérique hérité d'une vieille sauvegarde.
   await assertSucceeds(setDoc(dataRef(own, 'parcels__12'), remoteDoc('owner', {entityType: 'parcels', entityId: 12})));
@@ -426,7 +428,8 @@ test('opérateur terrain : seul le compteur d’un engin existant peut changer',
   const op = as('op', 'op@ex.fr');
   await seedMachine();
   await assertSucceeds(setDoc(machineRef(op), machineDoc('op', {currentMeter: 1207.5, version: 4, updatedAt: 9}, {version: 4, updatedAt: 9, serverUpdatedAt: serverTimestamp()})));
-  await assertSucceeds(setDoc(machineRef(op), machineDoc('op', {currentMeter: null, version: 5, updatedAt: 10}, {version: 5, updatedAt: 10})));
+  await assertFails(setDoc(machineRef(op), machineDoc('op', {currentMeter: null, version: 5, updatedAt: 10}, {version: 5, updatedAt: 10})));
+  await assertFails(setDoc(machineRef(op), machineDoc('op', {currentMeter: 1200, version: 5, updatedAt: 10}, {version: 5, updatedAt: 10})));
   await assertFails(setDoc(machineRef(op), machineDoc('op', {currentMeter: 1300, coutHoraire: 0, version: 6, updatedAt: 11}, {version: 6, updatedAt: 11})));
   await assertFails(setDoc(machineRef(op), machineDoc('op', {currentMeter: 1300, nom: 'Autre', version: 6, updatedAt: 11}, {version: 6, updatedAt: 11})));
   await assertFails(setDoc(machineRef(op), machineDoc('op', {currentMeter: 'beaucoup', version: 6, updatedAt: 11}, {version: 6, updatedAt: 11})));
@@ -584,7 +587,9 @@ test('conseiller : lit l’agronomie, jamais l’économie, ni le journal d’ac
   const adv = as('adv', 'adv@ex.fr');
   for (const id of ['parcelles__p1', 'interventions__w9', 'integrationImports__sol', 'documents__d-sol']) await assertSucceeds(getDoc(dataRef(adv, id)));
   for (const id of ['integrationImports__inv', 'integrationImports__contact', 'clients__cl', 'documents__d-fac', 'fieldSessions__h']) await assertFails(getDoc(dataRef(adv, id)));
-  await assertSucceeds(getDoc(dataRef(as('vw', 'vw@ex.fr'), 'integrationImports__inv')));
+  await assertFails(getDoc(dataRef(as('vw', 'vw@ex.fr'), 'integrationImports__inv')));
+  await assertSucceeds(getDoc(dataRef(as('vw','vw@ex.fr'),'parcelles__p1')));
+  await assertSucceeds(getDoc(dataRef(as('ac','ac@ex.fr'),'integrationImports__inv')));
   await assertFails(getDoc(doc(adv, 'workspaces', WS, 'audit', 'a1')));
   // Version distante d'un commentaire pas encore créé (pushPending) : lecture d'un document absent permise.
   await assertSucceeds(getDoc(dataRef(adv, 'parcelComments__nouveau')));
@@ -934,7 +939,10 @@ test('forum : seul un modérateur masque ; suppression par l’auteur (sujet san
 test('forum : signalements écrits par tous, lus et classés par les modérateurs seulement ; modérateurs non inscriptibles', async () => {
   await seedForum();
   const report = (uid, extra = {}) => ({path: 'forum/t1/replies/r1', reason: 'Insulte', reporterUid: uid, createdAt: serverTimestamp(), ...extra});
-  await assertSucceeds(addDoc(collection(as('carol'), 'forumReports'), report('carol')));
+  const reporter=as('carol'), ref=doc(collection(reporter,'forumReports'));
+  const sendReport=target=>{ const batch=writeBatch(reporter); batch.set(doc(reporter,'forumThrottle','carol'),{lastPostAt:serverTimestamp()}); batch.set(target,report('carol')); return batch.commit(); };
+  await assertSucceeds(sendReport(ref));
+  await assertFails(sendReport(doc(collection(reporter,'forumReports'))));
   await assertFails(addDoc(collection(as('carol'), 'forumReports'), report('bob')));
   await assertFails(addDoc(collection(as('carol'), 'forumReports'), report('carol', {path: 'workspaces/ws1'})));
   await assertFails(getDocs(collection(as('carol'), 'forumReports')));
@@ -1078,6 +1086,7 @@ const askBatch = (db, id = 'ReqReqReqReqReqReqRe', data = askData(), {throttle: 
   const b = writeBatch(db);
   if (withLimit) b.update(doc(db, 'clientLinks', LINK), {lastRequestAt: serverTimestamp()});
   b.set(doc(db, 'workspaces', ws, 'clientRequests', id), data);
+  b.set(doc(db,'workspaces',ws,'clientRequestStatus',id),{status:'nouvelle',plannedDate:'',updatedAt:serverTimestamp()});
   return b.commit();
 };
 const seedLink = (extra = {}) => env.withSecurityRulesDisabled(async ctx => {
@@ -1099,6 +1108,9 @@ test('liens de demande : créés, modifiés et arrêtés par l’ETA seulement, 
   await assertFails(updateDoc(doc(as('mg'), 'clientLinks', LINK), {workspaceId: 'autre', updatedAt: serverTimestamp()}), 'autre exploitation');
   await assertFails(updateDoc(doc(anon, 'clientLinks', LINK), {active: true}), 'anonyme réactive');
   await assertSucceeds(updateDoc(doc(as('owner'), 'clientLinks', LINK), {active: false, updatedAt: serverTimestamp()}));
+  await assertFails(getDoc(doc(anon,'clientLinks',LINK)));
+  await seedLink({createdAt:Timestamp.fromMillis(Date.now()-32*DAY)});
+  await assertFails(getDoc(doc(anon,'clientLinks',LINK)));
   await assertFails(deleteDoc(doc(anon, 'clientLinks', LINK)));
   await assertSucceeds(deleteDoc(doc(as('owner'), 'clientLinks', LINK)));
 });
@@ -1129,22 +1141,61 @@ test('demandes clients : lecture par identifiant, liste par les membres, traitem
   const anon = env.unauthenticatedContext().firestore(), id = 'ReqReqReqReqReqReqRe';
   await assertSucceeds(askBatch(anon, id));
   const ref = db => doc(db, 'workspaces', WS, 'clientRequests', id);
-  await assertSucceeds(getDoc(ref(anon)));
+  const publicRef=db=>doc(db,'workspaces',WS,'clientRequestStatus',id);
+  await assertFails(getDoc(ref(anon)));
+  const receipt=(await assertSucceeds(getDoc(publicRef(anon)))).data();
+  assert.deepEqual(Object.keys(receipt).sort(),['plannedDate','status','updatedAt']);
+  await assertFails(getDocs(collection(anon,'workspaces',WS,'clientRequestStatus')));
   await assertFails(getDocs(collection(anon, 'workspaces', WS, 'clientRequests')), 'liste anonyme');
   await assertFails(getDocs(collection(as('guest'), 'workspaces', WS, 'clientRequests')), 'liste non membre');
-  await assertSucceeds(getDocs(collection(as('vw'), 'workspaces', WS, 'clientRequests')));
+  await assertFails(getDocs(collection(as('vw'), 'workspaces', WS, 'clientRequests')));
+  await assertSucceeds(getDocs(collection(as('ed'), 'workspaces', WS, 'clientRequests')));
   await assertFails(updateDoc(ref(as('vw')), {status: 'vue', handledBy: 'vw', updatedAt: serverTimestamp()}), 'lecteur');
   await assertFails(updateDoc(ref(as('ed')), {work: 'Labour', handledBy: 'ed', updatedAt: serverTimestamp()}), 'saisie du client');
   await assertFails(updateDoc(ref(as('ed')), {status: 'vue', handledBy: 'owner', updatedAt: serverTimestamp()}), 'auteur forgé');
-  await assertSucceeds(updateDoc(ref(as('ed')), {status: 'vue', handledBy: 'ed', updatedAt: serverTimestamp()}));
+  const updatePair=(db,values)=>{
+    const stamp=serverTimestamp(), b=writeBatch(db);
+    b.update(ref(db),{...values,updatedAt:stamp});
+    b.set(publicRef(db),{status:values.status,plannedDate:values.status==='planifiee'?values.plannedDate:'',updatedAt:stamp});
+    return b.commit();
+  };
+  await assertSucceeds(updatePair(as('ed'),{status:'vue',handledBy:'ed'}));
   await assertFails(updateDoc(ref(anon), {status: 'terminee', updatedAt: serverTimestamp()}), 'client termine');
-  await assertSucceeds(updateDoc(ref(anon), {status: 'annulee', updatedAt: serverTimestamp()}));
+  await assertSucceeds(updatePair(anon,{status:'annulee'}));
   await assertFails(updateDoc(ref(anon), {status: 'annulee', updatedAt: serverTimestamp()}), 'déjà annulée');
-  await assertSucceeds(updateDoc(ref(as('owner')), {status: 'planifiee', plannedDate: '2026-12-20', workId: 'w1', etaNote: 'Mardi', handledBy: 'owner', updatedAt: serverTimestamp()}));
+  await assertFails(updatePair(as('owner'),{status:'planifiee',plannedDate:'2026-12-20',workId:'w1',etaNote:'Mardi',handledBy:'owner'}),'une annulation ne peut pas être effacée par planification');
   await assertFails(updateDoc(ref(anon), {status: 'annulee', updatedAt: serverTimestamp()}), 'déjà planifiée');
   await assertFails(deleteDoc(ref(as('ed'))), 'collaborateur');
   await assertSucceeds(deleteDoc(ref(as('mg'))));
 });
+test('reçus historiques : gestion seule, création exacte et non destructive, échéance et révocation inchangées', async () => {
+  await seedLink();
+  const id='Historique1Historique1', stale='Historique2Historique2', now=Timestamp.now();
+  const priv=(db,key)=>doc(db,'workspaces',WS,'clientRequests',key);
+  const pub=(db,key)=>doc(db,'workspaces',WS,'clientRequestStatus',key);
+  const anon=anonDb(), owner=ownerDb(), ed=as('ed','ed@ex.fr');
+  const data=askData({createdAt:now,updatedAt:now,status:'planifiee',plannedDate:'2026-12-23'});
+  await env.withSecurityRulesDisabled(async ctx=>{
+    await setDoc(priv(ctx.firestore(),id),data);
+    await setDoc(priv(ctx.firestore(),stale),{...data,createdAt:Timestamp.fromMillis(Date.now()-32*DAY)});
+  });
+  const restore = {status:'planifiee',plannedDate:'2026-12-23',updatedAt:serverTimestamp()};
+  await assertSucceeds(getDoc(pub(owner,id)));
+  await assertFails(setDoc(pub(anon,id),restore));
+  await assertFails(setDoc(pub(ed,id),restore));
+  await assertFails(setDoc(pub(owner,stale),restore));
+  await assertFails(setDoc(pub(owner,id),{...restore,plannedDate:'2026-12-24'}));
+  await assertFails(setDoc(pub(owner,id),{...restore,note:'Privé'}));
+  await assertSucceeds(setDoc(pub(owner,id),restore));
+  const record=await assertSucceeds(getDoc(pub(anon,id)));
+  assert.deepEqual(Object.keys(record.data()).sort(),['plannedDate','status','updatedAt']);
+  await assertFails(setDoc(pub(owner,id),restore),'le reçu n’est pas écrasé par une nouvelle restauration');
+  await assertFails(getDoc(priv(anon,id)));
+  assert.deepEqual((await getDoc(priv(owner,id))).data(),data);
+  await seedLink({active:false});
+  await assertFails(getDoc(pub(anon,id)));
+});
+
 // Le lot REST exact de demande.js (transform + updateTransforms REQUEST_TIME), envoyé sans jeton à l'émulateur.
 test('demandes clients : le lot REST de la page publique passe, puis l’annulation REST', async () => {
   const cr = await import(pathToFileURL(path.join(root, 'client-requests.js')).href);
@@ -1159,10 +1210,10 @@ test('demandes clients : le lot REST de la page publique passe, puis l’annulat
   assert.equal(sent.status, 200, await sent.text());
   const again = await post(cr.requestCommit('demo-parcelles', {token: LINK, workspaceId: WS, id: cr.newRequestId(), doc: data}));
   assert.equal(again.status, 403, 'deuxième envoi dans les 20 s');
-  const read = await fetch(`http://${host}/v1/${cr.restBase('demo-parcelles')}/workspaces/${WS}/clientRequests/${id}`);
+  const read = await fetch(`http://${host}/v1/${cr.restBase('demo-parcelles')}/workspaces/${WS}/clientRequestStatus/${id}`);
   assert.equal(read.status, 200);
   const r = cr.fromRestDoc(await read.json());
-  assert.equal(r.status, 'nouvelle'); assert.equal(r.urgent, true); assert.ok(r.createdAt > 0);
+  assert.equal(r.status, 'nouvelle'); assert.equal(r.urgent, undefined); assert.equal(r.contact, undefined); assert.ok(r.updatedAt > 0);
   const cancelled = await post(cr.cancelCommit('demo-parcelles', {workspaceId: WS, id}));
   assert.equal(cancelled.status, 200, await cancelled.text());
 });
@@ -1322,11 +1373,11 @@ test('gérant 10.58.0 : firstRepliedAt posé une seule fois à l’heure du serv
     await setDoc(doc(db, 'admins', 'boss'), {since: 1});
     await setDoc(doc(db, 'supportMessages', 'msg9'), {uid: 'alice', topic: 'question', body: 'Comment importer mes parcelles ?', appVersion: '10.58.0', createdAt: Timestamp.now(), status: 'nouveau'});
   });
-  const reply = extra => ({status: 'en-cours', reply: 'Je regarde.', repliedAt: serverTimestamp(), repliedBy: 'boss', ...extra});
-  await assertFails(updateDoc(doc(as('boss'), 'supportMessages', 'msg9'), reply({firstRepliedAt: Timestamp.fromMillis(1)})), 'date client');
-  await assertSucceeds(updateDoc(doc(as('boss'), 'supportMessages', 'msg9'), reply({firstRepliedAt: serverTimestamp()})));
-  await assertFails(updateDoc(doc(as('boss'), 'supportMessages', 'msg9'), reply({firstRepliedAt: serverTimestamp()})), 'jamais redatée');
-  await assertSucceeds(updateDoc(doc(as('boss'), 'supportMessages', 'msg9'), reply()), 'réponse suivante sans y toucher');
+  const respond = extra => ({status: 'en-cours', reply: 'Je regarde.', repliedAt: serverTimestamp(), repliedBy: 'boss', ...extra});
+  await assertFails(updateDoc(doc(as('boss'), 'supportMessages', 'msg9'), respond({firstRepliedAt: Timestamp.fromMillis(1)})), 'date client');
+  await assertSucceeds(updateDoc(doc(as('boss'), 'supportMessages', 'msg9'), respond({firstRepliedAt: serverTimestamp()})));
+  await assertFails(updateDoc(doc(as('boss'), 'supportMessages', 'msg9'), respond({firstRepliedAt: serverTimestamp()})), 'jamais redatée');
+  await assertSucceeds(updateDoc(doc(as('boss'), 'supportMessages', 'msg9'), respond()), 'réponse suivante sans y toucher');
   await assertSucceeds(getDocs(query(collection(as('boss'), 'supportMessages'), where('status', '==', 'nouveau'))));
   await assertSucceeds(getDocs(query(collection(as('boss'), 'supportMessages'), orderBy('createdAt', 'desc'), startAfter(Timestamp.now()), limit(100))));
   await assertFails(getDocs(query(collection(as('carol'), 'supportMessages'), where('status', '==', 'nouveau'))), 'autre compte');
@@ -1379,44 +1430,49 @@ test('gérant 10.58.1 : annonces lues par tous, écrites par le gérant ; étiqu
 
 // --- 10.58.2 : aide à distance avec accord (supportAccess), données lues et corrigées par le gérant pendant 24 h ---
 test('aide à distance : accord du propriétaire, 24 h au plus ; gérant lit et corrige les fiches, commande à l’heure du serveur ; rien après l’arrêt', async () => {
-  const WS = 'wsAide';
+  const AIDE_WS = 'wsAide';
   await env.withSecurityRulesDisabled(async ctx => {
     const db = ctx.firestore();
     await setDoc(doc(db, 'admins', 'boss'), {since: 1});
-    await setDoc(doc(db, 'workspaces', WS), {ownerUid: 'olga', name: 'Ferme Olga'});
-    await setDoc(doc(db, 'workspaces', WS, 'members', 'olga'), {role: 'owner'});
-    await setDoc(doc(db, 'workspaces', WS, 'members', 'ed'), {role: 'editor'});
-    await setDoc(doc(db, 'workspaces', WS, 'data', 'parcelles__p1'), {entityType: 'parcelles', entityId: 'p1', payload: {id: 'p1', name: 'Champ'}, version: 1, updatedAt: 1, modifiedBy: 'olga'});
+    await setDoc(doc(db, 'workspaces', AIDE_WS), {ownerUid: 'olga', name: 'Ferme Olga'});
+    await setDoc(doc(db, 'workspaces', AIDE_WS, 'members', 'olga'), {role: 'owner'});
+    await setDoc(doc(db, 'workspaces', AIDE_WS, 'members', 'ed'), {role: 'editor'});
+    await setDoc(doc(db, 'workspaces', AIDE_WS, 'data', 'parcelles__p1'), {entityType: 'parcelles', entityId: 'p1', payload: {id: 'p1', name: 'Champ'}, version: 1, updatedAt: 1, modifiedBy: 'olga'});
   });
   const now = Date.now();
-  const grant = extra => ({uid: 'olga', workspaceId: WS, farmName: 'Ferme Olga', grantedAt: serverTimestamp(), expiresAt: now + 23 * 3600000, diagnostic: {build: 'x'}, copy: false, ...extra});
+  const grant = extra => ({uid: 'olga', workspaceId: AIDE_WS, farmName: 'Ferme Olga', grantedAt: serverTimestamp(), expiresAt: now + 23 * 3600000, diagnostic: {build: 'x'}, copy: false, ...extra});
   const entity = (by, extra = {}) => ({entityType: 'parcelles', entityId: 'p1', payload: {id: 'p1', name: 'Champ corrigé'}, payloadEncoding: 'nested-arrays-v1', version: 2, updatedAt: now,
     deletedAt: null, modifiedBy: by, modifiedEmail: `${by}@ex.fr`, deviceId: 'support', build: 'b', schemaVersion: 18, action: 'support-edit', serverUpdatedAt: serverTimestamp(), ...extra});
-  await assertFails(getDoc(doc(as('boss'), 'workspaces', WS, 'data', 'parcelles__p1')), 'sans accord : jamais les données');
-  await assertFails(setDoc(doc(as('ed'), 'supportAccess', WS), grant({uid: 'ed'})), 'un collaborateur n’ouvre pas l’accès');
-  await assertFails(setDoc(doc(as('olga'), 'supportAccess', WS), grant({expiresAt: now + 30 * 3600000})), 'plus de 24 h');
-  await assertFails(setDoc(doc(as('olga'), 'supportAccess', WS), grant({copy: true})), 'pas de copie pour le cloud');
+  await assertFails(getDoc(doc(as('boss'), 'workspaces', AIDE_WS, 'data', 'parcelles__p1')), 'sans accord : jamais les données');
+  await assertFails(setDoc(doc(as('ed'), 'supportAccess', AIDE_WS), grant({uid: 'ed'})), 'un collaborateur n’ouvre pas l’accès');
+  await assertFails(setDoc(doc(as('olga'), 'supportAccess', AIDE_WS), grant({expiresAt: now + 30 * 3600000})), 'plus de 24 h');
+  await assertFails(setDoc(doc(as('olga'), 'supportAccess', AIDE_WS), grant({copy: true})), 'pas de copie pour le cloud');
   await assertFails(setDoc(doc(as('olga'), 'supportAccess', 'autreWs'), grant()), 'identifiant = exploitation');
-  await assertFails(setDoc(doc(as('olga'), 'supportAccess', WS), grant({command: {type: 'reload'}})), 'champ en plus');
-  await assertSucceeds(setDoc(doc(as('olga'), 'supportAccess', WS), grant()));
-  await assertSucceeds(getDoc(doc(as('boss'), 'workspaces', WS, 'data', 'parcelles__p1')), 'accord : lecture');
-  await assertSucceeds(getDocs(collection(as('boss'), 'workspaces', WS, 'data')), 'accord : liste');
-  await assertSucceeds(setDoc(doc(as('boss'), 'workspaces', WS, 'data', 'parcelles__p1'), entity('boss')), 'accord : correction');
-  await assertFails(setDoc(doc(as('boss'), 'workspaces', WS, 'data', 'parcelles__p1'), entity('olga')), 'auteur usurpé');
-  await assertFails(deleteDoc(doc(as('boss'), 'workspaces', WS, 'data', 'parcelles__p1')), 'jamais de suppression du document');
-  await assertFails(getDoc(doc(as('carol'), 'workspaces', WS, 'data', 'parcelles__p1')), 'autre compte');
+  await assertFails(setDoc(doc(as('olga'), 'supportAccess', AIDE_WS), grant({command: {type: 'reload'}})), 'champ en plus');
+  await assertSucceeds(setDoc(doc(as('olga'), 'supportAccess', AIDE_WS), grant()));
+  await assertSucceeds(getDoc(doc(as('boss'), 'workspaces', AIDE_WS, 'data', 'parcelles__p1')), 'accord : lecture');
+  const boss=as('boss','boss@ex.fr');
+  await assertFails(getDocs(collection(boss,'workspaces',AIDE_WS,'data')),'aide limitée aux entités agronomiques');
+  await assertSucceeds(getDocs(query(collection(boss,'workspaces',AIDE_WS,'data'),where('entityType','in',['parcelles','interventions']))),'liste ciblée');
+  const audit=doc(collection(boss,'adminLog')), patch=writeBatch(boss);
+  patch.set(doc(boss,'workspaces',AIDE_WS,'data','parcelles__p1'),entity('boss',{payload:{id:'p1',name:'Champ',nom:'Champ corrigé'},action:'support-edit',supportAuditId:audit.id}));
+  patch.set(audit,{at:serverTimestamp(),by:'boss',action:'remote-edit',target:`workspaces/${AIDE_WS}/data/parcelles__p1`,label:'Correction',detail:'nom'});
+  await assertSucceeds(patch.commit(),'accord : correction bornée et journalisée');
+  await assertFails(setDoc(doc(as('boss'), 'workspaces', AIDE_WS, 'data', 'parcelles__p1'), entity('olga')), 'auteur usurpé');
+  await assertFails(deleteDoc(doc(as('boss'), 'workspaces', AIDE_WS, 'data', 'parcelles__p1')), 'jamais de suppression du document');
+  await assertFails(getDoc(doc(as('carol'), 'workspaces', AIDE_WS, 'data', 'parcelles__p1')), 'autre compte');
   const cmd = extra => ({command: {type: 'resync', at: serverTimestamp(), by: 'boss', ...extra}});
-  await assertSucceeds(updateDoc(doc(as('boss'), 'supportAccess', WS), cmd()));
-  await assertFails(updateDoc(doc(as('boss'), 'supportAccess', WS), cmd({type: 'wipe'})), 'commande inconnue');
-  await assertFails(updateDoc(doc(as('boss'), 'supportAccess', WS), {expiresAt: now + 48 * 3600000}), 'le gérant ne prolonge pas');
-  await assertFails(updateDoc(doc(as('carol'), 'supportAccess', WS), cmd({by: 'carol'})), 'pas gérant');
-  await assertSucceeds(updateDoc(doc(as('olga'), 'supportAccess', WS), {commandDoneAt: serverTimestamp(), diagnostic: {build: 'y'}}), 'l’appli répond');
-  await assertFails(updateDoc(doc(as('olga'), 'supportAccess', WS), {expiresAt: now + 48 * 3600000}), 'l’utilisateur ne prolonge pas non plus');
-  await assertSucceeds(deleteDoc(doc(as('olga'), 'supportAccess', WS)), 'arrêt par l’utilisateur');
-  await assertFails(getDoc(doc(as('boss'), 'workspaces', WS, 'data', 'parcelles__p1')), 'arrêté : plus d’accès');
-  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'supportAccess', WS), {uid: 'olga', workspaceId: WS, expiresAt: now - 1000}));
-  await assertFails(getDoc(doc(as('boss'), 'workspaces', WS, 'data', 'parcelles__p1')), 'échu : plus d’accès');
-  await assertSucceeds(deleteDoc(doc(as('boss'), 'supportAccess', WS)), 'le gérant peut l’arrêter');
+  await assertSucceeds(updateDoc(doc(as('boss'), 'supportAccess', AIDE_WS), cmd()));
+  await assertFails(updateDoc(doc(as('boss'), 'supportAccess', AIDE_WS), cmd({type: 'wipe'})), 'commande inconnue');
+  await assertFails(updateDoc(doc(as('boss'), 'supportAccess', AIDE_WS), {expiresAt: now + 48 * 3600000}), 'le gérant ne prolonge pas');
+  await assertFails(updateDoc(doc(as('carol'), 'supportAccess', AIDE_WS), cmd({by: 'carol'})), 'pas gérant');
+  await assertSucceeds(updateDoc(doc(as('olga'), 'supportAccess', AIDE_WS), {commandDoneAt: serverTimestamp(), diagnostic: {build: 'y'}}), 'l’appli répond');
+  await assertFails(updateDoc(doc(as('olga'), 'supportAccess', AIDE_WS), {expiresAt: now + 48 * 3600000}), 'l’utilisateur ne prolonge pas non plus');
+  await assertSucceeds(deleteDoc(doc(as('olga'), 'supportAccess', AIDE_WS)), 'arrêt par l’utilisateur');
+  await assertFails(getDoc(doc(as('boss'), 'workspaces', AIDE_WS, 'data', 'parcelles__p1')), 'arrêté : plus d’accès');
+  await env.withSecurityRulesDisabled(ctx => setDoc(doc(ctx.firestore(), 'supportAccess', AIDE_WS), {uid: 'olga', workspaceId: AIDE_WS, expiresAt: now - 1000}));
+  await assertFails(getDoc(doc(as('boss'), 'workspaces', AIDE_WS, 'data', 'parcelles__p1')), 'échu : plus d’accès');
+  await assertSucceeds(deleteDoc(doc(as('boss'), 'supportAccess', AIDE_WS)), 'le gérant peut l’arrêter');
   const local = extra => ({uid: 'lou', workspaceId: null, farmName: '', grantedAt: serverTimestamp(), expiresAt: now + 3600000, diagnostic: {}, copy: true, ...extra});
   await assertSucceeds(setDoc(doc(as('lou'), 'supportAccess', 'local-lou'), local()), 'exploitation locale');
   await assertFails(setDoc(doc(as('lou'), 'supportAccess', 'local-olga'), local()), 'local d’un autre');
@@ -1496,6 +1552,10 @@ test('session terrain : lit son seul accès ; ne le modifie pas', async () => {
   await assertSucceeds(getDoc(accessRef(fieldDb())), 'son accès');
   await assertFails(getDoc(accessRef(fieldDb(), 'BBBBBBBBBBBBBBBBBBBBBBBB')), 'accès d’autrui');
   await assertFails(updateDoc(accessRef(fieldDb()), {active: true, updatedAt: serverTimestamp()}), 'se réactiver');
+  await seedField({active:false});
+  await assertFails(getDoc(accessRef(fieldDb())), 'la planche n’est plus lisible après révocation');
+  await seedField({expiresAt:Date.now()-1});
+  await assertFails(getDoc(accessRef(fieldDb())), 'la planche n’est plus lisible après échéance');
 });
 
 test('chantier : lu tant que l’accès est ouvert, pour son seul chantier ; refusé une fois arrêté, échu ou hors périmètre', async () => {
@@ -1597,7 +1657,7 @@ test('chantier : la position est supprimée dans le lot qui clôt le chantier', 
   await assertSucceeds(b.commit(), 'clôture et effacement');
 });
 
-test('accès terrain : le responsable règle libellé, arrêt et fin (plafonnée) ; le collaborateur ne publie que la fiche de travail', async () => {
+test('accès terrain : le responsable règle libellé, arrêt et fin (plafonnée) ; publication directe refusée même à la gestion', async () => {
   await seedField();
   await assertSucceeds(updateDoc(accessRef(ownerDb()), {label: 'Moisson', updatedAt: serverTimestamp()}), 'libellé');
   await assertFails(updateDoc(accessRef(ownerDb()), {expiresAt: Date.now() + 400 * DAY, updatedAt: serverTimestamp()}), 'plus de 366 jours');
@@ -1606,10 +1666,116 @@ test('accès terrain : le responsable règle libellé, arrêt et fin (plafonnée
   await seedAdmin(db => setDoc(doc(db, 'workspaces', WS, 'members', 'mg'), {uid: 'mg', email: 'mg@ex.fr', role: 'manager', joinedAt: 1, inviteToken: 'old-mg', memberExpiresAt: Date.now() + 5 * DAY}, {merge: true}));
   await assertFails(updateDoc(accessRef(mgDb()), {expiresAt: Date.now() + 10 * DAY, updatedAt: serverTimestamp()}), 'au-delà de son propre accès');
   await assertSucceeds(updateDoc(accessRef(mgDb()), {expiresAt: Date.now() + 2 * DAY, updatedAt: serverTimestamp()}), 'dans son accès');
-  await assertSucceeds(updateDoc(accessRef(as('ed', 'ed@ex.fr')), {board: {farmName: 'EARL', day: '2026-12-18', items: [{ref: 'tasks:t1', title: 'Ensilage', parcel: 'Champ', lat: null, lng: null, date: '2026-12-18', note: ''}], sheets: [], docs: [], publishedAt: 5}, updatedAt: serverTimestamp()}), 'collaborateur : fiche');
+  await assertFails(updateDoc(accessRef(as('ed', 'ed@ex.fr')), {board: {farmName: 'EARL', day: '2026-12-18', items: [{ref: 'tasks:t1', title: 'Ensilage', parcel: 'Champ', lat: null, lng: null, date: '2026-12-18', note: ''}], sheets: [], docs: [], publishedAt: 5}, updatedAt: serverTimestamp()}), 'collaborateur : publication directe interdite');
   await assertFails(updateDoc(accessRef(as('ed', 'ed@ex.fr')), {label: 'Autre', updatedAt: serverTimestamp()}), 'collaborateur : libellé');
   await assertFails(updateDoc(accessRef(as('op', 'op@ex.fr')), {board: {}, updatedAt: serverTimestamp()}), 'opérateur');
   await assertFails(setDoc(accessRef(ownerDb(), 'BBBBBBBBBBBBBBBBBBBBBBBB'), {v: 1, label: 'Créé', scopes: ['board'], siteId: '', active: true, expiresAt: Date.now() + DAY, board: {}, createdBy: 'owner', createdAt: serverTimestamp(), updatedAt: serverTimestamp()}), 'création par la gestion');
+});
+
+test('chantier seul : ancien accès assaini sans élargir le périmètre ni interrompre les lectures du chantier', async () => {
+  const validBoard={farmName:'Test',day:'2026-12-20',items:[],sheets:[],docs:[],publishedAt:1};
+  await seedField({scopes:['site'],board:validBoard});
+  const field=fieldDb(), owner=ownerDb(), editor=as('ed','ed@ex.fr');
+  const old=accessRef(owner), fieldAccess=accessRef(field);
+  await assertFails(getDoc(fieldAccess),'ancien document mêlé : pas de lecture de la planche');
+  await assertSucceeds(getDoc(siteRef(field)),'le chantier autorisé reste lisible par Firestore');
+  await assertFails(updateDoc(accessRef(editor),{board:validBoard,updatedAt:serverTimestamp()}),'pas de réédition chantier seul');
+  await assertFails(updateDoc(old,{board:{},scopes:['board','site'],expiresAt:Date.now()+400*DAY,updatedAt:serverTimestamp()}),'pas d’élargissement sous couvert de réparation');
+  const initial=(await getDoc(old)).data(), {board,updatedAt,...unchanged}=initial;
+  await assertSucceeds(updateDoc(old,{board:{},updatedAt:serverTimestamp()}),'réparation unitaire');
+  const repaired=(await getDoc(fieldAccess)).data();
+  assert.deepEqual(repaired.board,{});
+  const {board:cleanBoard,updatedAt:cleanStamp,...afterRest}=repaired;
+  assert.deepEqual(afterRest,unchanged);
+  await assertFails(updateDoc(old,{board,updatedAt:serverTimestamp()}),'même gestion ne republie pas une planche dans chantier seul');
+  await assertFails(updateDoc(old,{scopes:['board','site'],board,updatedAt:serverTimestamp()}),'la planche exige le Worker');
+  await assertSucceeds(updateDoc(old,{scopes:['board','site'],updatedAt:serverTimestamp()}),'gestion peut accorder explicitement les deux');
+  await seedField({scopes:['board','site'],board,boardServerAt:Timestamp.now()});
+  await assertFails(updateDoc(old,{scopes:['site'],updatedAt:serverTimestamp()}),'retrait du droit et retrait du contenu dans le même lot');
+  await assertSucceeds(updateDoc(old,{scopes:['site'],board:{},updatedAt:serverTimestamp()}));
+  await assertSucceeds(getDoc(fieldAccess),'accès limité et sain');
+});
+
+test('Worker planche sur Firestore émulé : contrat complet, rôles, répétition et changements concurrents', async () => {
+  const {publishFieldBoard,b64urlEncode}=await import('./worker-passkeys.example.js');
+  const enc=new TextEncoder(), keyId='test-local-unique', project='demo-parcelles', now=Date.now();
+  const keys=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+  const jwk={...(await crypto.subtle.exportKey('jwk',keys.publicKey)),kid:keyId};
+  const creds={FIREBASE_PROJECT_ID:project,__accessToken:'owner',__testKeys:[jwk]};
+  async function token(uid) {
+    const header=b64urlEncode(enc.encode(JSON.stringify({alg:'RS256',kid:keyId})));
+    const claims=b64urlEncode(enc.encode(JSON.stringify({iss:`https://securetoken.google.com/${project}`,aud:project,sub:uid,iat:now/1000,exp:now/1000+60})));
+    const msg=`${header}.${claims}`,sig=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',keys.privateKey,enc.encode(msg));
+    return `${msg}.${b64urlEncode(new Uint8Array(sig))}`;
+  }
+  const ops=[];
+  function client({conflict=false}={}) {
+    return async (url,init)=>{
+      const parsed=new URL(url), verb=parsed.pathname.split(':').at(-1);
+      assert.equal(parsed.hostname,'firestore.googleapis.com');
+      assert.ok(['beginTransaction','batchGet','commit','rollback'].includes(verb));
+      const data=JSON.parse(init.body);
+      ops.push([verb,data?.transaction || null]);
+      if (conflict && verb==='commit') return new Response(JSON.stringify({error:{status:'ABORTED'}}),{status:409});
+      return fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}${parsed.pathname}`,init);
+    };
+  }
+  const item={ref:'tasks:fictif',title:'Vérifier',parcel:'Pré',lat:46,lng:5,date:'2026-12-20',note:'Consigne'};
+  const board={farmName:'Ferme fictive',day:'2026-12-20',publishedAt:1,items:[item],sheets:[],
+    docs:[{id:'d',version:1,title:'Consignes',lines:[{t:'p',x:'Texte factice'}]}]};
+  async function publish(uid,args={},fetchImpl=client()) {
+    return publishFieldBoard(creds,{idToken:await token(uid),workspaceId:WS,accessId:ACC,board,...args},{fetchImpl,now});
+  }
+  await seedField();
+  const owner=ownerDb(), readAccess=async()=> (await getDoc(accessRef(owner))).data();
+  assert.deepEqual(await publish('owner'),{ok:true,changed:true});
+  assert.deepEqual(ops.map(([v])=>v),['beginTransaction','batchGet','commit']);
+  assert.ok(ops[1][1] && ops[1][1]===ops[2][1]);
+  const first=await readAccess();
+  assert.equal(first.board.publishedAt,now);
+  assert.ok(first.boardServerAt instanceof Timestamp);
+  assert.deepEqual(await publish('ed',{board:{...board,publishedAt:2}}),{ok:true,changed:false});
+  assert.deepEqual(await readAccess(),first);
+  assert.deepEqual(await publish('mg',{board:{...board,farmName:'Autre nom fictif'}}),{ok:true,changed:true});
+  const edited=await readAccess();
+  assert.equal(edited.board.farmName,'Autre nom fictif');
+  for (const [uid,args,status] of [
+    ['op',{},403],['guest',{},403],[FUID,{},403],
+    ['owner',{workspaceId:'inconnu'},403],['ed',{board:{...board,items:[{...item,note:5}]}},400],
+    ['ed',{board:{...board,docs:[{...board.docs[0],lines:[{t:'p',x:'x',other:5}]}]}},400]
+  ]) await assert.rejects(publish(uid,args),e=>e.status===status);
+  await assert.rejects(publish('ed',{},client({conflict:true})),e=>e.status===409);
+  assert.equal(ops.at(-1)[0],'rollback');
+  assert.deepEqual(await readAccess(),edited);
+  await seedAdmin(db=>updateDoc(doc(db,'workspaces',WS,'members','ed'),{memberExpiresAt:now}));
+  await assert.rejects(publish('ed'),e=>e.status===403);
+  for (const fields of [{scopes:['site']},{expiresAt:now},{active:false}]) {
+    await seedField(fields);
+    await assert.rejects(publish('owner'),e=>e.status===403);
+  }
+  await seedField();
+  const expanded={...board,items:Array(60).fill(item),sheets:Array(60).fill({token:'A'.repeat(24),title:'Exemple'}),
+    docs:Array.from({length:5},(_,i)=>({id:'doc'+i,version:1,title:'Fiche',lines:Array(200).fill({t:'p',x:'Texte '.repeat(50)})}))};
+  assert.deepEqual(await publish('owner',{board:expanded}),{ok:true,changed:true});
+  assert.equal((await readAccess()).board.docs.at(-1).lines.length,200);
+  await assert.rejects(publishFieldBoard(creds,{workspaceId:WS,accessId:ACC,board},{fetchImpl:client(),now}),e=>e.status===401);
+
+  // Deux requêtes identiques réellement concurrentes sur l'émulateur ; si Firestore
+  // rend un conflit, le nouvel essai lit la version déjà publiée sans l'écraser.
+  const concurrent={...board,farmName:'Deux publications simultanées'};
+  const issued=await Promise.allSettled([publish('owner',{board:concurrent}),publish('mg',{board:concurrent})]);
+  const confirmed=issued.filter(r=>r.status==='fulfilled').map(r=>r.value.changed);
+  const writes=confirmed.filter(Boolean);
+  assert.ok(writes.length<=1);
+  for (const error of issued.filter(r=>r.status==='rejected')) assert.equal(error.reason.status,409);
+  if (!writes.length) {
+    assert.notEqual((await readAccess()).board.farmName,concurrent.farmName);
+    assert.deepEqual(await publish('owner',{board:concurrent}),{ok:true,changed:true});
+  }
+  const once=await readAccess();
+  assert.equal(once.board.farmName,concurrent.farmName);
+  assert.deepEqual(await publish('owner',{board:concurrent}),{ok:true,changed:false});
+  assert.deepEqual(await readAccess(),once);
 });
 
 test('signalements de la session terrain : créés pour soi, relus par l’auteur, acceptés par la gestion seulement', async () => {
@@ -1620,6 +1786,14 @@ test('signalements de la session terrain : créés pour soi, relus par l’auteu
   const id = 'Rep0001Rep0001Rep0001';
   await assertSucceeds(setDoc(rep(id), data()), 'pointage');
   await assertSucceeds(getDoc(rep(id)), 'l’auteur relit son signalement');
+  await seedField({active:false});
+  await assertFails(getDoc(rep(id)), 'la révocation coupe aussi les anciens retours de cette session');
+  await seedField({expiresAt:Date.now()-1});
+  await assertFails(getDoc(rep(id)), 'accès expiré');
+  await seedField({scopes:['site']});
+  await assertFails(getDoc(rep(id)), 'chantier seul ne peut lire les retours de planche');
+  await assertSucceeds(getDoc(doc(ownerDb(),'workspaces',WS,'fieldReports',id)), 'gestion relit toujours le retour');
+  await seedField();
   await assertFails(setDoc(rep('Rep0002Rep0002Rep0002'), data({kind: 'bogus'})), 'genre inconnu');
   await assertFails(setDoc(rep('Rep0003Rep0003Rep0003'), data({minutes: 2000})), 'plus de 24 heures');
   await assertFails(setDoc(rep('Rep0004Rep0004Rep0004'), data({accessId: 'BBBBBBBBBBBBBBBBBBBBBBBB'})), 'accès d’autrui');
@@ -1631,18 +1805,140 @@ test('signalements de la session terrain : créés pour soi, relus par l’auteu
   await assertFails(setDoc(rep('Rep0007Rep0007Rep0007'), data()), 'sans le périmètre fiche');
 });
 
-test('fiches machine par lien : lues sans compte tant qu’elles sont actives ; liste refusée ; écrites par la gestion', async () => {
+test('purge du Worker : une réouverture concurrente conserve les enfants sur l’émulateur', async()=>{
+  const {closedSitePurgeWrites}=await import('./worker-passkeys.example.js');
+  const dbhost=process.env.FIRESTORE_EMULATOR_HOST;
+  const sitePath='workspaces/ws1/liveSites/purge-test', child=sitePath+'/events/ev1';
+  const base=`http://${dbhost}/v1/projects/demo-parcelles/databases/(default)/documents`;
+  const header={authorization:'Bearer owner','content-type':'application/json'};
+  const now=Date.now(), purgeAt=now-1000;
+  await env.withSecurityRulesDisabled(async ctx=>{
+    const db=ctx.firestore();
+    await setDoc(doc(db,sitePath),{status:'closed',purgeAt:Timestamp.fromMillis(purgeAt)});
+    await setDoc(doc(db,child),{label:'Fausse pesée'});
+    const response=await fetch(`${base}/${sitePath}`,{headers:header});
+    assert.equal(response.status,200);
+    const prior=await response.json();
+    const writes=closedSitePurgeWrites({FIREBASE_PROJECT_ID:'demo-parcelles'},{path:sitePath,status:'closed',purgeAt,revision:prior.updateTime},[child],now);
+    assert.ok(writes);
+    await updateDoc(doc(db,sitePath),{status:'open',purgeAt:null});
+    const rejected=await fetch(`${base}:commit`,{method:'POST',headers:header,body:JSON.stringify({writes})});
+    assert.equal(rejected.status,400);
+    assert.equal((await getDoc(doc(db,child))).exists(),true);
+    assert.equal((await getDoc(doc(db,sitePath))).data().status,'open');
+    await updateDoc(doc(db,sitePath),{status:'closed',purgeAt:Timestamp.fromMillis(purgeAt)});
+    const revision=(await (await fetch(`${base}/${sitePath}`,{headers:header})).json()).updateTime;
+    const valid=closedSitePurgeWrites({FIREBASE_PROJECT_ID:'demo-parcelles'},{path:sitePath,status:'closed',purgeAt,revision},[child],now);
+    const committed=await fetch(`${base}:commit`,{method:'POST',headers:header,body:JSON.stringify({writes:valid})});
+    assert.equal(committed.status,200);
+    assert.equal((await getDoc(doc(db,child))).exists(),false);
+    assert.equal((await getDoc(doc(db,sitePath))).exists(),false);
+  });
+});
+
+test('fiches QR historiques : lecture publique bornée, retrait seul et jeton non réutilisable', async () => {
   const token = 'SheetSheetSheetSheet0001';
-  const page = (over = {}) => ({v: 1, workspaceId: WS, equipmentId: 'eq1', machineName: 'Ensileuse', farmName: 'EARL du Sougey', sheets: [], active: true,
-    createdAt: serverTimestamp(), createdBy: 'owner', updatedAt: serverTimestamp(), ...over});
-  await assertSucceeds(setDoc(doc(ownerDb(), 'publicSheets', token), page()), 'création par le propriétaire');
-  await assertFails(setDoc(doc(as('op', 'op@ex.fr'), 'publicSheets', 'SheetSheetSheetSheet0002'), page({createdBy: 'op'})), 'opérateur');
-  await assertFails(setDoc(doc(fieldDb(), 'publicSheets', 'SheetSheetSheetSheet0003'), page({createdBy: FUID})), 'session terrain');
-  await assertFails(setDoc(doc(ownerDb(), 'publicSheets', 'SheetSheetSheetSheet0004'), page({sheets: Array(31).fill({id: 's'})})), 'plus de 30 fiches');
-  await assertSucceeds(getDoc(doc(anonDb(), 'publicSheets', token)), 'lecture sans compte');
-  await assertFails(getDocs(collection(anonDb(), 'publicSheets')), 'liste');
-  await assertSucceeds(updateDoc(doc(ownerDb(), 'publicSheets', token), {active: false, updatedAt: serverTimestamp()}), 'arrêt du lien');
-  await assertFails(getDoc(doc(anonDb(), 'publicSheets', token)), 'lien arrêté');
+  const page = {v:1,workspaceId:WS,equipmentId:'eq1',machineName:'Fiche historique',farmName:'Test',sheets:[{title:'Ancienne fiche',body:'Texte historique'}],
+    active:true,createdAt:serverTimestamp(),createdBy:'owner',updatedAt:serverTimestamp()};
+  const ref = (db,value=token) => doc(db,'publicSheets',value);
+  await assertFails(setDoc(ref(ownerDb()),page),'création directe interdite, même pour le propriétaire');
+  await seedAdmin(db=>setDoc(ref(db),page));
+  await assertSucceeds(getDoc(ref(anonDb())));
+  await assertFails(getDocs(collection(anonDb(),'publicSheets')));
+  await assertFails(updateDoc(ref(ownerDb()),{sheets:[],updatedAt:serverTimestamp()}));
+  await assertFails(deleteDoc(ref(ownerDb())));
+  await assertFails(updateDoc(ref(as('vw')),{active:false,updatedAt:serverTimestamp()}));
+  await assertFails(updateDoc(ref(ownerDb()),{active:false,sheets:[],updatedAt:serverTimestamp()}));
+  await assertSucceeds(updateDoc(ref(mgDb()),{active:false,updatedAt:serverTimestamp()}));
+  await assertFails(getDoc(ref(anonDb())));
+  await assertFails(updateDoc(ref(ownerDb()),{active:true,updatedAt:serverTimestamp()}));
+  await seedAdmin(db=>setDoc(ref(db),{...page,updatedAt:Timestamp.fromMillis(Date.now()-366*DAY)}));
+  await assertFails(getDoc(ref(anonDb())),'expire après un an');
+  await assertSucceeds(updateDoc(ref(ownerDb()),{active:false,updatedAt:serverTimestamp()}),'fiche historique expirée encore révocable');
+});
+
+test('Worker QR sur émulateur : publication et rotation atomique sous contrôle des droits', async () => {
+  const {default:worker,publishSheetPage,b64urlEncode}=await import('./worker-passkeys.example.js');
+  const enc=new TextEncoder(), keyId='qr-test', project='demo-parcelles', now=Date.now();
+  const keys=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
+  const jwk={...(await crypto.subtle.exportKey('jwk',keys.publicKey)),kid:keyId};
+  const creds={FIREBASE_PROJECT_ID:project,__accessToken:'owner',__testKeys:[jwk]};
+  async function signed(uid) {
+    const header=b64urlEncode(enc.encode(JSON.stringify({alg:'RS256',kid:keyId})));
+    const claims=b64urlEncode(enc.encode(JSON.stringify({iss:`https://securetoken.google.com/${project}`,aud:project,sub:uid,iat:now/1000,exp:now/1000+120})));
+    const msg=`${header}.${claims}`,sig=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',keys.privateKey,enc.encode(msg));
+    return `${msg}.${b64urlEncode(new Uint8Array(sig))}`;
+  }
+  async function firestore(url,init,{abort=false}={}) {
+    const parsed=new URL(url), verb=parsed.pathname.split(':').at(-1);
+    assert.equal(parsed.hostname,'firestore.googleapis.com');
+    assert.ok(['beginTransaction','batchGet','commit','rollback'].includes(verb));
+    if (abort && verb==='commit') return Response.json({error:{status:'ABORTED'}},{status:409});
+    return fetch(`http://${process.env.FIRESTORE_EMULATOR_HOST}${parsed.pathname}`,init);
+  }
+  const old='A'.repeat(24), next='B'.repeat(24), other='C'.repeat(24), spare='D'.repeat(24);
+  const page={v:1,workspaceId:WS,equipmentId:'eq1',machineName:'Engin fictif',farmName:'Ferme fictive',sheets:
+    Array.from({length:30},(_,i)=>({id:'s'+i,title:'é'.repeat(120),body:'界'.repeat(5000),topic:'securite',version:1,updatedAt:now}))};
+  const readPublic = token => getDoc(doc(anonDb(),'publicSheets',token));
+  async function submit(uid, patch={}, opts={}) {
+    return publishSheetPage(creds,{action:'create',token:old,page,idToken:uid?await signed(uid):undefined,...patch},
+      {fetchImpl:(u,i)=>firestore(u,i,opts),now});
+  }
+  const origin='https://recette.invalid', settings={PASSKEYS:{},ALLOWED_ORIGINS:origin};
+  const oversized = new ReadableStream({start(controller) {
+    controller.enqueue(new Uint8Array(721*1024)); controller.close();
+  }});
+  const http=(body,from=origin)=>worker.fetch(new Request('https://worker.invalid/sheets/publish',
+    {method:'POST',headers:{origin:from},body,duplex:'half'}),settings);
+  const bounded=await http(oversized);
+  assert.equal(bounded.status,413); assert.equal(bounded.headers.get('access-control-allow-origin'),origin);
+  assert.equal((await http(new Uint8Array([0xC3,0x28]))).status,400);
+  assert.equal((await http('{}','https://autre.invalid')).status,403);
+  await assert.rejects(submit(null), e=>e.status===401);
+  for (const uid of ['vw','op','guest',FUID]) await assert.rejects(submit(uid),e=>e.status===403);
+  await assert.rejects(submit('owner',{page:{...page,workspaceId:'ailleurs'}}),e=>e.status===403);
+  await seedAdmin(db=>updateDoc(doc(db,'workspaces',WS,'members','ed'),{memberExpiresAt:now}));
+  await assert.rejects(submit('ed'),e=>e.status===403);
+  await seedAdmin(db=>updateDoc(doc(db,'workspaces',WS,'members','ed'),{memberExpiresAt:now+DAY}));
+  for (const idx of [0,14,29]) {
+    const sheets = page.sheets.map((r,i)=>i===idx?{...r,version:1.5}:r);
+    await assert.rejects(submit('owner',{page:{...page,sheets}}),e=>e.status===400);
+  }
+  await assert.rejects(submit('owner',{page:{...page,sheets:[...page.sheets,page.sheets[0]]}}),e=>e.status===400);
+  assert.deepEqual(await submit('ed'),{ok:true,token:old});
+  const first=(await readPublic(old)).data();
+  assert.equal(first.sheets.at(-1).body.length,5000);
+  assert.equal(first.createdBy,'ed');
+  assert.ok(first.createdAt instanceof Timestamp && first.updatedAt instanceof Timestamp);
+  await assert.rejects(submit('owner'),e=>e.status===409);
+  await assert.rejects(submit('owner',{action:'update',page:{...page,equipmentId:'eq2'}}),e=>e.status===409);
+  await seedAdmin(db=>updateDoc(doc(db,'publicSheets',old),{updatedAt:Timestamp.fromMillis(now-366*DAY),ancienChamp:'hors schéma'}));
+  await assertFails(readPublic(old));
+  assert.deepEqual(await submit('mg',{action:'update',page:{...page,machineName:'Ancien QR renouvelé',sheets:[]}}),{ok:true,token:old});
+  const fresh=(await readPublic(old)).data();
+  assert.equal(fresh.machineName,'Ancien QR renouvelé');
+  assert.equal(fresh.createdAt.toMillis(),first.createdAt.toMillis());
+  assert.equal(fresh.createdBy,'ed');
+  assert.equal(Object.hasOwn(fresh,'ancienChamp'),false);
+  const rotate=(token)=>({action:'rotate',token,previousToken:old,page:{...page,sheets:[]}});
+  await assert.rejects(submit('owner',rotate(spare),{abort:true}),e=>e.status===409);
+  await assertSucceeds(readPublic(old));
+  await assertFails(readPublic(spare));
+  const results=await Promise.allSettled([submit('owner',rotate(next)),submit('mg',rotate(other))]);
+  const accepted=results.filter(x=>x.status==='fulfilled'), denied=results.filter(x=>x.status==='rejected');
+  assert.ok(accepted.length<=1);
+  for (const result of denied) assert.equal(result.reason.status,409);
+  // Sous contention l’émulateur peut annuler les deux transactions. Elles n’ont alors rien changé.
+  if (!accepted.length) {
+    await assertSucceeds(readPublic(old));
+    await assertFails(readPublic(next)); await assertFails(readPublic(other));
+  }
+  const winner=(accepted[0]?.value || await submit('owner',rotate(next))).token, loser=winner===next?other:next;
+  await assertFails(readPublic(old)); await assertFails(readPublic(loser)); await assertSucceeds(readPublic(winner));
+  await assert.rejects(submit('owner',{action:'update'}),e=>e.status===409);
+  await assert.rejects(submit('owner'),e=>e.status===409);
+  await assertSucceeds(updateDoc(doc(ownerDb(),'publicSheets',winner),{active:false,updatedAt:serverTimestamp()}));
+  await assertFails(readPublic(winner));
 });
 
 test('DUER et fiches de sécurité : gestion seulement ; accusé : chacun le sien ; version du DUER écrite une fois', async () => {

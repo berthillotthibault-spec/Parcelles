@@ -11,15 +11,52 @@ function getCrcTable(){if(crcTable)return crcTable;crcTable=new Uint32Array(256)
 export function crc32(bytes){const table=getCrcTable();let crc=0xffffffff;for(const b of bytes)crc=table[(crc^b)&0xff]^(crc>>>8);return(crc^0xffffffff)>>>0;}
 
 function findEocd(bytes){const view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);const min=Math.max(0,bytes.length-65557);for(let i=bytes.length-22;i>=min;i--)if(view.getUint32(i,true)===SIG_EOCD)return i;throw new Error('ZIP : répertoire central introuvable.');}
-async function inflateRaw(bytes){if(typeof DecompressionStream==='undefined')throw new Error('ZIP compressé non pris en charge par ce navigateur.');const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));return new Uint8Array(await new Response(stream).arrayBuffer());}
+// Budgets en mémoire plutôt que simple confiance dans les tailles de l'archive.
+export const ZIP_BUDGET=Object.freeze({input:100*1024*1024,entry:50*1024*1024,total:128*1024*1024,count:2048});
+async function inflateRaw(bytes,limit){
+  if(typeof DecompressionStream==='undefined')throw new Error('ZIP compressé non pris en charge par ce navigateur.');
+  const reader=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+  const chunks=[];let size=0;
+  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.length;
+    if(size>limit)throw new Error('ZIP : limite de décompression dépassée.');
+    chunks.push(value);
+  }}finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
+  return concat(chunks,size);
+}
 
-// options.only : fonction (nom => booléen) ou RegExp ; seules les entrées retenues sont décompressées.
-export async function readZip(input,{only=null}={}){
+// options.only sélectionne les entrées à décompresser, jamais le budget global.
+export async function readZip(input,{only=null,budget=ZIP_BUDGET}={}){
   const keep=typeof only==='function'?only:only instanceof RegExp?name=>{only.lastIndex=0;return only.test(name);}:null;
-  const buffer=input instanceof ArrayBuffer?input:await input.arrayBuffer();const bytes=new Uint8Array(buffer),view=new DataView(buffer);const eocd=findEocd(bytes),count=u16(view,eocd+10),centralOffset=u32(view,eocd+16),decoder=new TextDecoder('utf-8');let offset=centralOffset;const entries=[];
+  const limits=Object.fromEntries(Object.entries(ZIP_BUDGET).map(([k,max])=>{
+    const n=budget?.[k]??max; if(!Number.isSafeInteger(n)||n<0)throw new Error('ZIP : budget invalide.');
+    return[k,Math.min(n,max)];
+  }));
+  const size=input instanceof ArrayBuffer?input.byteLength:input?.size;
+  if(!Number.isSafeInteger(size)||size>limits.input)throw new Error('ZIP : fichier trop volumineux.');
+  const buffer=input instanceof ArrayBuffer?input:await input.arrayBuffer();
+  const bytes=new Uint8Array(buffer),view=new DataView(buffer);
+  if(bytes.length>limits.input)throw new Error('ZIP : fichier trop volumineux.');
+  const eocd=findEocd(bytes),count=u16(view,eocd+10),centralOffset=u32(view,eocd+16);
+  if(count>limits.count)throw new Error('ZIP : trop d’entrées.');
+  const decoder=new TextDecoder('utf-8');let offset=centralOffset,total=0;const entries=[];
   for(let i=0;i<count;i++){
-    if(u32(view,offset)!==SIG_CENTRAL)throw new Error('ZIP : entrée centrale invalide.');const flags=u16(view,offset+8),method=u16(view,offset+10),expectedCrc=u32(view,offset+16),compressedSize=u32(view,offset+20),uncompressedSize=u32(view,offset+24),nameLen=u16(view,offset+28),extraLen=u16(view,offset+30),commentLen=u16(view,offset+32),localOffset=u32(view,offset+42);const nameBytes=bytes.slice(offset+46,offset+46+nameLen);const name=decoder.decode(nameBytes);offset+=46+nameLen+extraLen+commentLen;if(name.endsWith('/'))continue;if(keep&&!keep(name))continue;
-    if(u32(view,localOffset)!==SIG_LOCAL)throw new Error(`ZIP : en-tête local invalide pour ${name}.`);const localNameLen=u16(view,localOffset+26),localExtraLen=u16(view,localOffset+28),dataStart=localOffset+30+localNameLen+localExtraLen;const compressed=bytes.slice(dataStart,dataStart+compressedSize);let raw;if(method===0)raw=compressed;else if(method===8)raw=await inflateRaw(compressed);else throw new Error(`ZIP : compression ${method} non prise en charge (${name}).`);if(uncompressedSize&&raw.length!==uncompressedSize)throw new Error(`ZIP : taille inattendue pour ${name}.`);if(expectedCrc!==0&&crc32(raw)!==expectedCrc)throw new Error(`ZIP : contrôle CRC invalide pour ${name}.`);
+    if(offset+46>eocd||u32(view,offset)!==SIG_CENTRAL)throw new Error('ZIP : entrée centrale invalide.');
+    const flags=u16(view,offset+8),method=u16(view,offset+10),expectedCrc=u32(view,offset+16),compressedSize=u32(view,offset+20),uncompressedSize=u32(view,offset+24),nameLen=u16(view,offset+28),extraLen=u16(view,offset+30),commentLen=u16(view,offset+32),localOffset=u32(view,offset+42);
+    const next=offset+46+nameLen+extraLen+commentLen;if(next>eocd)throw new Error('ZIP : entrée centrale incomplète.');
+    const name=decoder.decode(bytes.subarray(offset+46,offset+46+nameLen));offset=next;
+    if(name.endsWith('/')||(keep&&!keep(name)))continue;
+    const available=Math.min(limits.entry,limits.total-total);
+    if(uncompressedSize>available)throw new Error('ZIP : limite de décompression dépassée.');
+    if(localOffset+30>centralOffset||u32(view,localOffset)!==SIG_LOCAL)throw new Error('ZIP : en-tête local invalide.');
+    const dataStart=localOffset+30+u16(view,localOffset+26)+u16(view,localOffset+28);
+    if(dataStart+compressedSize>centralOffset)throw new Error('ZIP : entrée tronquée.');
+    const compressed=bytes.subarray(dataStart,dataStart+compressedSize);let raw;
+    if(method===0){if(compressedSize!==uncompressedSize)throw new Error('ZIP : taille locale incohérente.');raw=compressed.slice();}
+    else if(method===8)raw=await inflateRaw(compressed,uncompressedSize);
+    else throw new Error('ZIP : compression non prise en charge.');
+    if(raw.length!==uncompressedSize)throw new Error('ZIP : taille inattendue.');
+    if(crc32(raw)!==expectedCrc)throw new Error('ZIP : contrôle CRC invalide.');
+    total+=raw.length;
     entries.push({name,flags,method,size:raw.length,bytes:raw,arrayBuffer:()=>raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),text:(encoding='utf-8')=>new TextDecoder(encoding).decode(raw),blob:(type='application/octet-stream')=>new Blob([raw],{type})});
   }
   return entries;

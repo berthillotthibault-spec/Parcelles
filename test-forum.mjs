@@ -72,7 +72,7 @@ test('10.45.3 anti-spam : délai entre deux messages, aligné sur firestore.rule
   assert.equal(cooldownLeft(1000,31000),0);
   const rules=fs.readFileSync(new URL('./firestore.rules',import.meta.url),'utf8');
   assert.match(rules,new RegExp(`duration\\.value\\(${FORUM_COOLDOWN_S}, 's'\\)`));
-  assert.equal((rules.match(/&& forumThrottled\(\)/g)||[]).length,4,'sujet, réponse, message au support (phase 3) et relance du support (10.57.2)');
+  assert.equal((rules.match(/&& forumThrottled\(\)/g)||[]).length,5,'sujet, réponse, message au support, relance et signalement');
   const src=fs.readFileSync(new URL('./forum-ui.js',import.meta.url),'utf8');
   assert.match(src,/batch\.set\(db\(\)\.doc\(`forumThrottle\/\$\{user\(\)\.uid\}`\), \{lastPostAt: now\(\)\}\)/);
 });
@@ -81,7 +81,7 @@ test('phase 3 : suggestions (rubrique, statuts alignés sur les règles, tri par
   assert.equal(validatePost({title: 'Rappel la veille', body: 'Idée', category: SUGGESTION_CATEGORY}).ok, true);
   assert.equal(categoryLabel(SUGGESTION_CATEGORY), 'Suggestions');
   assert.ok(!FORUM_CATEGORIES.some(c => c.id === SUGGESTION_CATEGORY), 'pas dans les rubriques du forum');
-  const statuses = /request\.resource\.data\.status in \[([^\]]+)\]\)\)/.exec(rules)[1].match(/'([a-z]+)'/g).map(x => x.slice(1, -1));
+  const statuses = /request\.resource\.data\.status in \[([^\]]+)\]\)\)/.exec(rules.slice(rules.indexOf('match /forum/{topicId}'),rules.indexOf('match /forumThrottle/')))[1].match(/'([a-z]+)'/g).map(x => x.slice(1, -1));
   assert.deepEqual(statuses, SUGGESTION_STATUSES.map(x => x.id));
   assert.equal(statusLabel('prevu'), 'Prévu');
   assert.equal(statusLabel(''), '');

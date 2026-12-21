@@ -212,7 +212,10 @@ export function createForumUI({store, toast, getSync, confirmAction = message =>
       if (what === 'report') {
         const reason = globalThis.prompt?.('Pourquoi signalez-vous ce message ? (500 caractères au plus)');
         if (!reason) return;
-        await db().collection('forumReports').add(reportDoc({path: control.dataset.path, reason}, {uid: user().uid, now: now()}));
+        const batch=db().batch();
+        batch.set(db().doc(`forumThrottle/${user().uid}`),{lastPostAt:now()});
+        batch.set(db().collection('forumReports').doc(),reportDoc({path:control.dataset.path,reason},{uid:user().uid,now:now()}));
+        await batch.commit();
         toast('Signalement envoyé aux modérateurs. Merci.', 'success');
       } else if (what === 'hide') {
         await db().doc(control.dataset.path).update({hidden: control.dataset.value === '1'});

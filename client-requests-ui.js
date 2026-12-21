@@ -6,8 +6,8 @@
 //   fait vibrer, affiche un message « Voir » et un bandeau sur l'accueil. Le client voit l'avancement sur sa page.
 // Le jeton du lien est gardé sur la fiche client (requestLink), donc synchronisé entre les appareils de l'ETA.
 import {ctx} from './app-context.js';
-import {LINKS, REQUESTS, ETA_STATUSES, FILTERS, TO_HANDLE, canHandle, newToken, linkUrl, linkDoc, filterRequests,
-  workPrefill, reconcile, etaUpdate, linkMessage, tokenFromText, providerUrl, addProvider, linkParcels, restBase, fromRestDoc, validToken, rpgRequestFeature, rpgRequestLabel} from './client-requests.js';
+import {LINKS, REQUESTS, REQUEST_STATUS, receiptPatch, ETA_STATUSES, FILTERS, TO_HANDLE, canHandle, newToken, linkUrl, linkDoc, filterRequests,
+  workPrefill, reconcile, etaUpdate, linkMessage, tokenFromText, providerUrl, addProvider, linkParcels, restBase, fromRestDoc, validToken, validRequestId, rpgRequestFeature, rpgRequestLabel} from './client-requests.js';
 import {rpgFeatureId} from './rpg.js';
 import {localDate, formatNumber} from './utils.js';
 import {html} from './safe-html.js';
@@ -30,7 +30,8 @@ function cloud() {
   return {ok: true, s};
 }
 const requestsRef = s => s.db.collection('workspaces').doc(s.workspaceId).collection(REQUESTS);
-const activeLinks = () => ctx.active('clients').filter(c => c.requestLink?.token && c.requestLink.active !== false);
+const linkStillActive = link => Boolean(link?.token && link.active !== false && Number(link.createdAt)+31*24*60*60*1000>Date.now());
+const activeLinks = () => ctx.active('clients').filter(c => linkStillActive(c.requestLink));
 const toMs = v => typeof v === 'number' ? v : (v?.toMillis?.() || 0);
 const list = () => [...live.requests.values()];
 const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
@@ -103,7 +104,34 @@ async function reconcileNow() {
 }
 async function setStatus(id, patch) {
   const {ok, s} = cloud(); if (!ok) throw new Error('Exploitation cloud requise.');
-  await requestsRef(s).doc(id).update({...etaUpdate(patch), handledBy: s.user.uid, updatedAt: s.serverTimestamp()});
+  const ref = requestsRef(s).doc(id), statusRef=ref.parent.parent.collection(REQUEST_STATUS).doc(id);
+  await s.db.runTransaction(async tx => {
+    const current=(await tx.get(ref)).data();
+    if(!current)throw new Error('Demande introuvable.');
+    const values=etaUpdate(patch), next={...current,...values}, stamp=s.serverTimestamp();
+    tx.update(ref,{...values,handledBy:s.user.uid,updatedAt:stamp});
+    tx.set(statusRef,{...receiptPatch(next.status,next.plannedDate),updatedAt:stamp});
+  });
+}
+
+const receiptRole = s => ['owner', 'manager'].includes(s.role);
+const DAY_MS = 86400000;
+function receiptCandidate(r) {
+  return r.createdAt > Date.now() - 31 * DAY_MS && validRequestId(r.id);
+}
+// Une action à la fois, sans écrasement ; le serveur contrôle à nouveau le lien et l'échéance.
+async function restoreReceipt(id) {
+  const {ok,s} = cloud();
+  if (!ok || !receiptRole(s) || !validRequestId(id)) throw new Error('Action réservée à la gestion.');
+  const ref = requestsRef(s).doc(id), statusRef = ref.parent.parent.collection(REQUEST_STATUS).doc(id);
+  return s.db.runTransaction(async tx => {
+    const receipt = await tx.get(statusRef);
+    if (receipt.exists) return false;
+    const source = (await tx.get(ref)).data();
+    if (!source) throw new Error('Demande introuvable.');
+    tx.set(statusRef, {...receiptPatch(source.status, source.plannedDate), updatedAt: s.serverTimestamp()});
+    return true;
+  });
 }
 
 // --- Accueil : bandeau « n demandes de clients à traiter » ---
@@ -159,6 +187,7 @@ function rowHtml(r) {
   const actions = [
     handle && html`<button class="small-button" data-cr="plan" data-id="${r.id}">Planifier</button><button class="small-button" data-cr="refuse" data-id="${r.id}">Refuser</button>`,
     r.workId && ctx.store.get('interventions', r.workId) && html`<button class="small-button" data-action="edit-work" data-id="${r.workId}">Voir le travail</button>`,
+    receiptRole(ctx.sync || {}) && receiptCandidate(r) && html`<button class="small-button" data-cr="restore-receipt" data-id="${r.id}">Rétablir le suivi client</button>`,
     phone.replace(/\D/g, '').length >= 6 && html`<a class="small-button" href="tel:${phone}">Appeler</a>`,
     gps && html`<a class="small-button" href="${gps}" target="_blank" rel="noopener">Position</a>`
   ].filter(Boolean);
@@ -216,6 +245,15 @@ async function onInboxClick(event) {
     b.disabled = true;
     try { await setStatus(r.id, {status: 'refusee', etaNote: refuse.querySelector('textarea').value}); ctx.toast('Demande refusée : le client le voit sur sa page.', 'success'); }
     catch (error) { b.disabled = false; ctx.toast(`Refus impossible : ${error?.message || 'erreur'}`, 'error'); }
+    return;
+  }
+  if (what === 'restore-receipt') {
+    b.disabled = true;
+    try {
+      const restored = await restoreReceipt(r.id);
+      ctx.toast(restored ? 'Suivi client rétabli. La demande n’a pas changé.' : 'Le suivi client existe déjà.', 'success');
+    } catch { ctx.toast('Suivi non rétabli : vérifiez la connexion et que le lien client est encore actif.', 'error'); }
+    finally { b.disabled = false; }
     return;
   }
   if (what === 'plan') plan(r);

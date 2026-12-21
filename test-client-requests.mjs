@@ -14,11 +14,12 @@ const parcels = [
 ];
 const link = {clientId: 'c1', clientName: 'GAEC du Pré', parcels: linkParcels(parcels, 'c1')};
 
-test('lien : seulement les parcelles actives du client, triées, avec centre et surface', () => {
+test('lien : seulement les parcelles actives du client, triées, avec centre approximatif et surface', () => {
   assert.deepEqual(link.parcels.map(p => p.id), ['p1', 'p2']);
   const vignes = link.parcels[1];
   assert.equal(vignes.areaHa, 3.46);
-  assert.ok(Math.abs(vignes.lat - 46.005) < 1e-6 && Math.abs(vignes.lng - 4.005) < 1e-6);
+  assert.ok(Math.abs(vignes.lat - 46.005) <= 0.006 && Math.abs(vignes.lng - 4.005) <= 0.006);
+  assert.notEqual(vignes.lat,46.005);
   assert.equal(link.parcels[0].lat, null, 'sans contour, pas de position');
   const d = linkDoc({workspaceId: 'ws', client: {id: 'c1', name: 'GAEC du Pré'}, parcels, etaName: 'ETA Martin', uid: 'u1'});
   assert.deepEqual(Object.keys(d).sort(), ['active', 'clientId', 'clientName', 'createdBy', 'etaName', 'parcels', 'v', 'workspaceId']);
@@ -59,12 +60,15 @@ test('REST : aller-retour des valeurs et lot d’envoi (limite + création)', ()
   assert.deepEqual(fromRestDoc({name: 'projects/p/databases/(default)/documents/c/abc', fields: toRest({x: 1}).mapValue.fields}), {id: 'abc', x: 1});
   const {doc} = buildRequest({work: 'Semis', parcelIds: ['p1']}, link, {token: 'tok', today: '2026-12-08'});
   const body = requestCommit('proj', {token: 'tok', workspaceId: 'ws', id: 'rid', doc});
-  assert.equal(body.writes.length, 2);
+  assert.equal(body.writes.length, 3);
   assert.equal(body.writes[0].transform.document, 'projects/proj/databases/(default)/documents/clientLinks/tok');
   assert.equal(body.writes[1].update.name, 'projects/proj/databases/(default)/documents/workspaces/ws/clientRequests/rid');
   assert.deepEqual(body.writes[1].currentDocument, {exists: false});
   assert.deepEqual(body.writes[1].updateTransforms.map(t => t.fieldPath), ['createdAt', 'updatedAt']);
+  assert.equal(body.writes[2].update.name,'projects/proj/databases/(default)/documents/workspaces/ws/clientRequestStatus/rid');
+  assert.deepEqual(Object.keys(body.writes[2].update.fields).sort(),['plannedDate','status']);
   const cancel = cancelCommit('proj', {workspaceId: 'ws', id: 'rid'});
+  assert.equal(cancel.writes[1].update.fields.status.stringValue,'annulee');
   assert.deepEqual(cancel.writes[0].updateMask.fieldPaths, ['status']);
   assert.equal(cancel.writes[0].update.fields.status.stringValue, 'annulee');
 });

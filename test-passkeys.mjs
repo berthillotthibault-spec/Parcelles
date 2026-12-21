@@ -305,3 +305,12 @@ test('lien de connexion par e-mail : envoi, retour sur le même appareil, adress
   await assert.rejects(completeEmailLink(sync, 'https://exemple.fr/', 'a@b.fr'), /pas un lien de connexion/);
   await assert.rejects(sendSignInLink(sync, ''), /adresse e-mail/);
 });
+
+test('route de publication : corps plafonné même sans longueur annoncée',async()=>{
+  const send=body=>worker.fetch(new Request('https://worker.example/field/board',{method:'POST',
+    headers:{origin:ORIGIN,'content-type':'application/json'},body,duplex:'half'}),{PASSKEYS:{}});
+  const big=await send(new ReadableStream({start(c){c.enqueue(new Uint8Array(800*1024));c.close();}}));
+  assert.equal(big.status,413);
+  assert.equal((await send('json illisible')).status,400);
+  assert.equal((await send('{}')).status,400);
+});

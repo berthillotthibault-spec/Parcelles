@@ -1,8 +1,9 @@
 // Page terrain.html, accès sans compte (10.62) : code à 6 chiffres, puis « Mon travail », « Fiches », « Chantier ».
 // Chargée par terrain.js seulement pour #acces/<id>. Firebase : application nommée « terrain » (jamais l’application par défaut
 // de l’appli). Les saisies partent d’une file locale (localStorage) et sont rejouées sans doublon (identifiant choisi à l’avance).
-import {accessStatus, joinErrorMessage, normalizeCode, queueAdd, queuePending, queueRemove, remainingText, reportDoc} from './field-access.js';
+import {accessStatus, cachedFieldView, localFieldView, terrainSections, hasFieldScope, joinErrorMessage, normalizeCode, queueAdd, queuePending, queueRemove, remainingText, reportDoc} from './field-access.js';
 import {html} from './safe-html.js';
+import {cachedSheet, fetchSheet, publicSheetParts} from './terrain-fiche.js';
 import {ignWmtsUrl} from './basemaps.js';
 
 // Carte du chantier : Leaflet et les feuilles du chantier ne sont chargés qu’à l’ouverture de l’onglet Chantier.
@@ -54,7 +55,7 @@ async function firebaseApp() {
   const app = firebase.apps.find(a => a.name === APP) || firebase.initializeApp(config, APP);
   const db = app.firestore();
   try { db.settings({ignoreUndefinedProperties: true}); } catch { /* réglages déjà posés */ }
-  try { await db.enablePersistence({synchronizeTabs: false}); } catch { /* cache hors ligne indisponible : la dernière planche reste en secours */ }
+  // Pas de cache persistant du SDK pour Terrain : un seul cache, borné et lié à la session ci-dessous.
   st.fb = {firebase, app, auth: app.auth(), db};
   return st.fb;
 }
@@ -117,22 +118,24 @@ async function join(form) {
   }
 }
 
-// --- Reprise de session : planche en cache d’abord, puis écoute de l’accès ---
+// --- Reprise de session : cache borné de cette identité, puis écoute de l'accès.
 async function resume() {
-  const cached = read(KEY.board(st.accessId), null);
-  if (cached?.doc && !st.doc) { st.doc = cached.doc; renderShell(); }
+  const now=Date.now(), session=st.session;
+  if (!session?.uid || !Number.isFinite(session.expiresAt) || session.expiresAt <= now)
+    return stopped('Votre accès doit être confirmé à nouveau.');
+  const cached = cachedFieldView(read(KEY.board(st.accessId),null),session,{now});
+  const showCache=()=>{ if (cached && !st.doc) { st.doc=cached; renderShell(); schedule(Math.min(cached.expiresAt,session.expiresAt)); } };
+  if (!cached) { try { localStorage.removeItem(KEY.board(st.accessId)); } catch {} }
   let f;
   try { f = await firebaseApp(); }
   catch {
-    if (!cached?.doc) st.root.innerHTML = html`<section class="tp-card"><p class="tp-note" role="status">Connexion nécessaire pour ouvrir votre travail ici.</p></section>`;
-    else banner('Hors connexion : affichage de la dernière planche reçue. Vos saisies partiront au retour du réseau.');
+    if (!cached) st.root.innerHTML = html`<section class="tp-card"><p class="tp-note" role="status">Connexion nécessaire pour ouvrir votre travail ici.</p></section>`;
+    else { showCache(); banner('Hors connexion : affichage de la dernière planche reçue. Vos saisies partiront au retour du réseau.'); }
     return;
   }
   const user = f.auth.currentUser || await waitUser(f.auth, 5000);
-  if (!user) {
-    st.session = null; localStorage.removeItem(KEY.session(st.accessId));
-    return codeForm('Votre accès doit être confirmé à nouveau : saisissez le code.');
-  }
+  if (!user || user.uid !== session.uid) return stopped('Votre accès doit être confirmé à nouveau.');
+  showCache();
   if (!st.unsub) watch(f);
   flush();
 }
@@ -146,17 +149,27 @@ function banner(text) {
 // Écoute l’accès lui-même : arrêt ou fin = sortie propre, sur ce téléphone.
 function watch(f) {
   const ref = f.db.collection('workspaces').doc(st.session.workspaceId).collection('fieldAccess').doc(st.accessId);
-  st.unsub = ref.onSnapshot(snap => {
+  st.unsub = ref.onSnapshot({includeMetadataChanges:true},snap => {
+    if (snap.metadata.fromCache) return; // ne jamais proroger le cache à partir du cache
     if (!snap.exists) return stopped('Cet accès n’existe plus.');
-    const doc = snap.data();
+    const doc=localFieldView(snap.data());
     const status = accessStatus(doc, Date.now());
     if (status === 'stopped') return stopped('Votre responsable a arrêté cet accès.');
     if (status === 'expired') return stopped('Votre accès est terminé pour aujourd’hui.');
+    const scopeChanged = st.doc && (st.doc.siteId !== doc.siteId
+      || JSON.stringify(terrainSections(st.doc)) !== JSON.stringify(terrainSections(doc)));
     st.doc = doc;
-    write(KEY.board(st.accessId), {doc, at: Date.now()});
+    write(KEY.board(st.accessId), {doc, at: Date.now(), uid:st.session.uid, workspaceId:st.session.workspaceId});
+    // L'échéance reçue du serveur prime sur celle annoncée à l'ouverture.
+    st.session.expiresAt = doc.expiresAt;
+    write(KEY.session(st.accessId),st.session);
     schedule(doc.expiresAt);
-    // Une saisie en cours (note, heures) n’est jamais effacée par une mise à jour de la planche.
-    if (!st.shell) renderShell();
+    if (scopeChanged) {
+      try { st.live?.destroy?.(); } catch {}
+      st.live=null; st.form=null; st.sheets.clear();
+    }
+    // Une saisie en cours est conservée tant que son périmètre ne change pas.
+    if (!st.shell || scopeChanged) renderShell();
     else if (!st.form) renderPanel();
     flush();
   }, error => {
@@ -178,13 +191,15 @@ async function signOut() {
   st.unsub = null;
   try { st.live?.destroy?.(); } catch { /* chantier déjà fermé */ }
   st.live = null;
-  try { await st.fb?.auth.signOut(); } catch { /* hors ligne : la session locale est tout de même effacée */ }
+  const auth=st.fb?.auth;
   st.session = null;
-  localStorage.removeItem(KEY.session(st.accessId));
+  try { localStorage.removeItem(KEY.session(st.accessId)); localStorage.removeItem(KEY.board(st.accessId)); } catch {}
+  st.doc=null; st.shell=false; st.sheets.clear();
+  try { await auth?.signOut(); } catch { /* l'accès local est déjà fermé */ }
 }
 async function stopped(message) {
   const waiting = queuePending(st.queue).length;
-  await signOut();
+  const signingOut=signOut();
   st.root.innerHTML = html`<section class="tp-card"><h1>Accès arrêté</h1><p role="alert">${message}</p>
     ${waiting ? html`<p class="tp-error">${waiting} saisie${waiting > 1 ? 's' : ''} n’${waiting > 1 ? 'ont' : 'a'} pas pu être envoyée${waiting > 1 ? 's' : ''}. Prévenez votre responsable.</p>` : ''}
     <p class="tp-note">Vous pouvez fermer cette page.</p>
@@ -193,10 +208,12 @@ async function stopped(message) {
     st.queue = []; localStorage.removeItem(KEY.queue(st.accessId)); localStorage.removeItem(KEY.board(st.accessId));
     st.root.querySelector('[data-tp-clear]').disabled = true;
   });
+  await signingOut;
 }
 
 // --- File hors connexion : une saisie = un identifiant fixé d’avance, donc rejeu sans doublon ---
 async function send(kind, input = {}) {
+  if (!hasFieldScope(st.doc,'board')) return {error:'Cet accès ne permet pas de transmettre des retours de planche.'};
   const made = reportDoc(kind, input, {accessId: st.accessId, authorUid: st.session?.uid || '', authorName: st.session?.name || read(KEY.name, ''), now: Date.now()});
   if (made.error) return {error: made.error};
   const next = queueAdd(st.queue, {id: made.id, doc: made.doc, queuedAt: Date.now()});
@@ -208,8 +225,8 @@ async function send(kind, input = {}) {
 }
 
 async function flush() {
-  if (!st?.session || !st.fb || st.flushing || navigator.onLine === false) return;
-  const pending = queuePending(st.queue);
+  if (!st?.session || !hasFieldScope(st.doc,'board') || !st.fb || st.flushing || navigator.onLine === false) return;
+  const pending = queuePending(st.queue).filter(entry=>entry.doc.authorUid===st.session.uid);
   if (!pending.length) return;
   st.flushing = true;
   const {firebase, db} = st.fb;
@@ -237,11 +254,10 @@ async function flush() {
 }
 
 // --- Écran ---
-const TABS = [['travail', 'Mon travail'], ['fiches', 'Fiches']];
 function renderShell() {
   const doc = st.doc || {}, board = doc.board || {};
-  const tabs = doc.siteId ? [...TABS, ['chantier', 'Chantier']] : TABS;
-  if (!tabs.some(([id]) => id === st.tab)) st.tab = 'travail';
+  const tabs = terrainSections(doc);
+  if (!tabs.some(([id]) => id === st.tab)) st.tab = tabs[0]?.[0] || '';
   st.shell = true;
   st.root.innerHTML = html`<header class="tp-head"><h1>${st.session?.name || doc.label || 'Mon travail'}</h1>
     <p class="tp-note">${[board.farmName, remainingText(doc.expiresAt, Date.now())].filter(Boolean).join(' · ')}</p></header>
@@ -273,7 +289,7 @@ function renderPanel() {
   if (st.tab === 'travail') panel.innerHTML = html`${status}${travailHtml()}`;
   else if (st.tab === 'fiches') {
     panel.innerHTML = html`${status}<p class="tp-note">Chargement des fiches…</p>`;
-    loadSheets().then(() => { if (st.tab === 'fiches' && st.shell) panel.innerHTML = html`${status}${fichesHtml()}`; wirePanel(panel); });
+    loadSheets().then(() => { if (st.tab === 'fiches' && st.shell && panel.isConnected && hasFieldScope(st.doc,'board')) { panel.innerHTML = html`${status}${fichesHtml()}`; wirePanel(panel); } });
   } else if (st.tab === 'chantier') { panel.innerHTML = html`<p class="tp-note">Chargement du chantier…</p>`; mountChantier(panel); }
   wirePanel(panel);
 }
@@ -303,30 +319,49 @@ function formHtml(form) {
 }
 
 async function loadSheets() {
-  const board = st.doc?.board || {};
-  for (const sheet of Array.isArray(board.sheets) ? board.sheets : []) {
-    if (!sheet?.token || st.sheets.has(sheet.token)) continue;
-    try {
-      const snap = await st.fb.db.collection('publicSheets').doc(sheet.token).get();
-      const data = snap.exists && snap.data().active ? snap.data() : null;
-      if (data) write(KEY.sheet(sheet.token), {data, at: Date.now()});
-      st.sheets.set(sheet.token, {data, title: sheet.title, stale: false});
-    } catch {
-      const cached = read(KEY.sheet(sheet.token), null);
-      st.sheets.set(sheet.token, {data: cached?.data || null, title: sheet.title, stale: true, at: cached?.at || 0});
-    }
-  }
+  const local=st, board=local.doc?.board;
+  await Promise.all((board?.sheets || []).map(async sheet=>{
+    if (!sheet?.token || !hasFieldScope(local.doc,'board')) return;
+    const token=sheet.token, old=local.sheets.get(token), now=Date.now();
+    if (old?.pending) return old.pending;
+    if (old?.at && now-old.at < 30_000) return;
+    const key=KEY.sheet(token);
+    const stillVisible=()=>st===local && Boolean(local.session) && hasFieldScope(local.doc,'board')
+      && local.doc.board?.sheets?.some(s=>s.token===token);
+    const pending=(async()=>{
+      try {
+        const result=await fetchSheet(token);
+        if (!stillVisible()) return;
+        if (result.state === 'gone') {
+          try { localStorage.removeItem(key); } catch {}
+          local.sheets.set(token,{data:null,at:Date.now()});
+        } else {
+          write(key,{doc:result.doc,at:Date.now()});
+          local.sheets.set(token,{data:result.doc,at:Date.now(),stale:false});
+        }
+      } catch {
+        if (stillVisible()) {
+          const saved=read(key,null);
+          local.sheets.set(token,{data:cachedSheet(saved),at:Date.now(),saved,stale:true});
+        }
+      }
+    })();
+    local.sheets.set(token,{...old,pending});
+    return pending;
+  }));
 }
-const topicLabel = t => TOPIC[t] || 'Fiche';
+
+const topicLabel = t => Object.hasOwn(TOPIC,t) ? TOPIC[t] : 'Fiche';
 const paragraphs = text => html`${String(text ?? '').split(/\n+/).filter(Boolean).map(line => html`<p>${line}</p>`)}`;
 function fichesHtml() {
   const board = st.doc?.board || {};
   const machine = (Array.isArray(board.sheets) ? board.sheets : []).map(sheet => {
     const got = st.sheets.get(sheet.token);
-    if (!got?.data) return html`<section class="tp-sheet"><h2>${sheet.title}</h2><p class="tp-note">Fiche indisponible pour le moment.</p></section>`;
-    const parts = (Array.isArray(got.data.sheets) ? got.data.sheets : []).map(s => html`<article class="tp-sheet-part"><h3>${topicLabel(s.topic)} · ${s.title}</h3>
+    const data=got?.stale ? cachedSheet(got.saved) : got?.data;
+    if (!data) return html`<section class="tp-sheet"><h2>${sheet.title}</h2><p class="tp-note">Fiche indisponible pour le moment.</p></section>`;
+    const parts = publicSheetParts(data).map(s => html`<article class="tp-sheet-part"><h3>${topicLabel(s.topic)} · ${s.title}</h3>
       <div class="tp-body">${paragraphs(s.body)}</div>${ackHtml(s.id, Number(s.version) || 0)}</article>`);
-    return html`<section class="tp-sheet"><h2>${got.data.machineName || sheet.title}</h2>${got.stale ? html`<p class="tp-note">Version gardée sur ce téléphone.</p>` : ''}${parts}</section>`;
+    return html`<section class="tp-sheet"><h2>${data.machineName || sheet.title}</h2>${got.stale ? html`<p class="tp-note">Version gardée sur ce téléphone.</p>` : ''}${parts}</section>`;
   });
   const docs = (Array.isArray(board.docs) ? board.docs : []).map(d => html`<section class="tp-sheet"><h2>${d.title}</h2>
     ${(Array.isArray(d.lines) ? d.lines : []).map(l => (l.t === 'h' ? html`<h3>${l.x}</h3>` : l.t === 'li' ? html`<li>${l.x}</li>` : html`<p>${l.x}</p>`))}
@@ -382,6 +417,7 @@ async function mountChantier(panel) {
   let f;
   try { f = await firebaseApp(); }
   catch { panel.innerHTML = html`<p class="tp-note">Connexion nécessaire pour voir le chantier.</p>`; return; }
+  if (!panel.isConnected || st.tab !== 'chantier' || !st.session || !hasFieldScope(st.doc,'site')) return;
   try { st.live?.destroy?.(); } catch { /* déjà fermé */ }
   const {firebase, db, auth} = f;
   const be = backend.createLiveBackend({db, FieldValue: firebase.firestore.FieldValue, Timestamp: firebase.firestore.Timestamp,

@@ -30,6 +30,7 @@ service cloud.firestore {
     // propriétaire, responsable et collaborateur partout ; opérateur terrain et comptabilité sur leurs entités.
     // Facturation (factures, devis, catalogue, récurrences) et contrats de vente (integrationImports,
     // payload.farmKind) : comptabilité, pas opérateur terrain. Même liste que permissions.js (FINANCE_KINDS).
+    function restrictedReader(workspaceId) { return memberRole(workspaceId) in ['advisor','viewer']; }
     function financeKind(d) { return d.payload is map && d.payload.get('farmKind', '') in ['invoice','quote','billingItem','billingSchedule','salesContract']; }
     // Messages (v13) : carnet de contacts et modèles réservés à la gestion ; le journal des messages est aussi
     // écrit par l'opérateur terrain et par la comptabilité (permissions.js : DIRECTORY_KINDS, MESSAGE_LOG_KINDS).
@@ -129,6 +130,21 @@ service cloud.firestore {
     function isAdmin() { return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid)); }
     // 10.58.2 : aide à distance accordée par le propriétaire (supportAccess/{workspaceId}), 24 h au plus, gérant seul.
     function supportGrantPath(grantId) { return /databases/$(database)/documents/supportAccess/$(grantId); }
+    function supportReadable(d) {
+      return d.entityType in ['parcelles','interventions','tasks','rotations','observations','points','weatherStations','products'];
+    }
+    function supportEditOk(workspaceId, docId) {
+      let d=request.resource.data;
+      let entry=getAfter(/databases/$(database)/documents/adminLog/$(d.get('supportAuditId',''))).data;
+      return supportGranted(workspaceId) && supportReadable(resource.data) && supportReadable(d)
+        && d.entityType==resource.data.entityType && d.entityId==resource.data.entityId
+        && d.get('deletedAt',null)==resource.data.get('deletedAt',null)
+        && d.payload is map && resource.data.payload is map
+        && d.payload.diff(resource.data.payload).affectedKeys().hasOnly(['nom','type','date','plannedDate','status','note','description','commune','surfaceHa','culture','ilot','priority','dueDate','updatedAt','version'])
+        && d.action=='support-edit' && entry.action=='remote-edit'
+        && entry.by==request.auth.uid && entry.at==request.time
+        && entry.target=='workspaces/' + workspaceId + '/data/' + docId;
+    }
     function supportGranted(grantId) {
       return isAdmin() && exists(supportGrantPath(grantId)) && get(supportGrantPath(grantId)).data.expiresAt > request.time.toMillis();
     }
@@ -189,6 +205,33 @@ service cloud.firestore {
         || validSubscription(request.resource.data.subscription);
     }
 
+    function customerLinkPath(token) { return /databases/$(database)/documents/clientLinks/$(token); }
+    function customerLinkCurrent(d) {
+      return d.active == true && d.createdAt is timestamp
+        && request.time < d.createdAt + duration.value(31, 'd');
+    }
+    function customerRequestPath(workspaceId, requestId) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/clientRequests/$(requestId);
+    }
+    function customerStatusPath(workspaceId, requestId) {
+      return /databases/$(database)/documents/workspaces/$(workspaceId)/clientRequestStatus/$(requestId);
+    }
+    function customerStatusShape(item, summary) {
+      return summary.keys().hasOnly(['status','plannedDate','updatedAt'])
+        && summary.status in ['nouvelle','vue','planifiee','terminee','refusee','annulee']
+        && summary.status == item.status
+        && summary.plannedDate is string && summary.plannedDate.size() <= 10
+        && summary.plannedDate == (item.status == 'planifiee' ? item.get('plannedDate','') : '')
+        && summary.updatedAt == request.time;
+    }
+    function matchingCustomerStatus(item, summary) {
+      return item.updatedAt == request.time && customerStatusShape(item, summary);
+    }
+    function customerRequestCurrent(d, workspaceId) {
+      let link = get(customerLinkPath(d.linkToken)).data;
+      return d.createdAt is timestamp && request.time < d.createdAt + duration.value(31, 'd')
+        && link.workspaceId == workspaceId && link.clientId == d.clientId && customerLinkCurrent(link);
+    }
     match /workspaces/{workspaceId} {
       allow create: if signedIn() && request.resource.data.ownerUid == request.auth.uid && subscriptionOk();
       allow read: if isMember(workspaceId) || isAdmin();
@@ -214,13 +257,16 @@ service cloud.firestore {
         }
         function workspaceAfter() { return getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)).data; }
         // Chacun relit sa propre fiche, même après sa date de fin d'accès (n° 129 : message « accès terminé »).
-        allow read: if isMember(workspaceId) || (signedIn() && request.auth.uid == uid);
+        allow get: if (isMember(workspaceId) && !restrictedReader(workspaceId)) || (signedIn() && request.auth.uid == uid);
+        allow list: if isMember(workspaceId) && !restrictedReader(workspaceId);
         // Trois chemins de création, chacun limité au rôle qu'il a le droit d'attribuer :
         // - propriétaire ou responsable existant : un rôle qu'il peut attribuer (jamais owner), pour un autre que lui ;
         // - créateur de l'exploitation (createWorkspace) : son propre document, rôle owner ;
         // - invité (acceptInvite) : son propre document, rôle EXACT de l'invitation,
         //   clés limitées, et l'invitation doit être supprimée dans le même lot (usage unique).
-        allow create: if signedIn() && (
+        allow create: if signedIn()
+          && request.resource.data.get('displayName', '') is string
+          && request.resource.data.get('displayName', '').size() <= 120 && (
           (request.auth.uid != uid && canAssignRole(workspaceId, request.resource.data.role) && validAccessEnd(request.resource.data) && withinOwnAccess(workspaceId, request.resource.data))
           || (request.auth.uid == uid
               && getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerUid == request.auth.uid
@@ -286,7 +332,8 @@ service cloud.firestore {
       function validEntityDoc(workspaceId, docId) {
         let d = request.resource.data;
         return d.keys().hasOnly(['entityType','entityId','payload','payloadEncoding','version','updatedAt','deletedAt',
-            'modifiedBy','modifiedEmail','deviceId','build','schemaVersion','action','serverUpdatedAt'])
+            'modifiedBy','modifiedEmail','deviceId','build','schemaVersion','action','serverUpdatedAt','supportAuditId'])
+          && (!('supportAuditId' in d) || (isAdmin() && d.supportAuditId is string && d.supportAuditId.matches('^[A-Za-z0-9]{20}$')))
           && d.modifiedBy == request.auth.uid
           // serverUpdatedAt sert de curseur de synchronisation : seule l'heure du serveur est acceptée (FieldValue.serverTimestamp()).
           && (!('serverUpdatedAt' in d) || d.serverUpdatedAt == request.time)
@@ -303,6 +350,7 @@ service cloud.firestore {
           && (d.payload == null || (!d.payload.keys().hasAny(['parcellesEscapedObjectV1','parcellesNestedArrayV1'])
             && d.payload.get('farmKind', '') is string))
           && d.get('modifiedEmail', '') is string && d.get('modifiedEmail', '').size() <= 320
+          && (!('modifiedEmail' in d) || d.modifiedEmail == request.auth.token.get('email','').lower())
           && d.get('deviceId', '') is string && d.get('deviceId', '').size() <= 128
           && d.get('build', '') is string && d.get('build', '').size() <= 64
           // n° 5 : version du schéma de l'application qui a écrit (APP_VERSION) ; absente des documents plus anciens.
@@ -327,7 +375,9 @@ service cloud.firestore {
           && before.payload is map && after.payload is map
           && before.payload.get('deletedAt', null) == null
           && after.payload.diff(before.payload).affectedKeys().hasOnly(['currentMeter','updatedAt','version'])
-          && (after.payload.get('currentMeter', null) == null || after.payload.currentMeter is number);
+          && (after.payload.get('currentMeter', null) == before.payload.get('currentMeter', null)
+            || (after.payload.get('currentMeter', null) is number && after.payload.currentMeter >= 0
+              && (!(before.payload.get('currentMeter', null) is number) || after.payload.currentMeter >= before.payload.currentMeter)));
       }
       match /data/{docId} {
         // Lecture : tout membre lit toutes les fiches, y compris factures, contacts et journal des messages,
@@ -335,7 +385,7 @@ service cloud.firestore {
         // le masquage de la facturation (canSeeBilling) et du journal d'autrui est un confort d'interface,
         // pas une confidentialité (ARCHITECTURE.md §4, « Lecture »).
         // resource == null : lecture d'un document absent (pushPending lit la version distante avant la création).
-        allow read: if isMember(workspaceId) && (memberRole(workspaceId) != 'advisor' || resource == null || advisorReadable(resource.data));
+        allow read: if isMember(workspaceId) && (!restrictedReader(workspaceId) || resource == null || advisorReadable(resource.data));
         // 10.62 : une version du DUER (duerVersion) est créée une fois, jamais modifiée ni supprimée (registre légal).
         allow create, update: if canWriteData(workspaceId, request.resource.data.entityType, request.resource.data)
           && (resource == null || canWriteData(workspaceId, resource.data.entityType, resource.data))
@@ -345,8 +395,8 @@ service cloud.firestore {
         allow delete: if isOwner(workspaceId)
           && !(resource.data.payload is map && resource.data.payload.get('farmKind', '') == 'duerVersion');
         // 10.58.2 : le gérant lit et corrige les fiches pendant l'aide à distance (jamais de suppression du document).
-        allow read: if supportGranted(workspaceId);
-        allow create, update: if supportGranted(workspaceId) && validEntityDoc(workspaceId, docId);
+        allow read: if supportGranted(workspaceId) && supportReadable(resource.data);
+        allow update: if supportEditOk(workspaceId,docId) && validEntityDoc(workspaceId,docId);
       }
 
       // Réglages de facturation partagés (exploitation-sync.js) : une seule fiche « invoicing », lue et écrite par les
@@ -369,7 +419,6 @@ service cloud.firestore {
       }
       match /settings/{settingId} {
         allow read: if billingRole() && settingId == 'invoicing';
-        allow read: if supportGranted(workspaceId); // 10.58.2 : aide à distance
         allow create: if billingRole() && settingId == 'invoicing' && request.resource.data.version == 1 && validSettingsDoc();
         allow update: if billingRole() && settingId == 'invoicing'
           && request.resource.data.version == resource.data.version + 1 && validSettingsDoc();
@@ -393,15 +442,40 @@ service cloud.firestore {
       }
 
       match /devices/{deviceId} {
-        allow read: if isMember(workspaceId);
-        allow create, update: if isMember(workspaceId) && request.resource.data.userId == request.auth.uid;
+        allow get: if isMember(workspaceId) && (!restrictedReader(workspaceId) || resource == null || resource.data.userId == request.auth.uid);
+        allow list: if isMember(workspaceId) && !restrictedReader(workspaceId);
+        function deviceShape(d) {
+          return d.keys().hasOnly(['deviceId','name','userId','email','lastSeen','build','userAgent','serverSeenAt'])
+            && d.deviceId == deviceId && d.name is string && d.name.size() <= 120
+            && d.userId == request.auth.uid && d.email == request.auth.token.get('email','').lower()
+            && d.lastSeen is number && d.build is string && d.build.size() <= 64
+            && d.userAgent is string && d.userAgent.size() <= 300
+            && (!('serverSeenAt' in d) || d.serverSeenAt == request.time);
+        }
+        allow create: if isMember(workspaceId) && deviceShape(request.resource.data);
+        allow update: if isMember(workspaceId) && resource.data.userId == request.auth.uid && deviceShape(request.resource.data);
         allow delete: if isOwner(workspaceId) || (isMember(workspaceId) && resource.data.userId == request.auth.uid);
       }
 
       match /audit/{auditId} {
         // Le journal d'activité nomme des fiches de toute nature : pas pour le conseiller (n° 129).
-        allow read: if isMember(workspaceId) && memberRole(workspaceId) != 'advisor';
-        allow create: if isMember(workspaceId) && request.resource.data.userId == request.auth.uid;
+        allow read: if isMember(workspaceId) && !restrictedReader(workspaceId);
+        // Trace d’activité client, pas un journal probant produit par le serveur.
+        function clientAuditEntry(d) {
+          return d.keys().hasOnly(['action','entity','entityId','userId','email','deviceId','build','details','createdAt'])
+            && d.userId == request.auth.uid && d.email == request.auth.token.get('email','').lower()
+            && d.createdAt == request.time
+            && d.action in ['sign-in','sign-out','invite','invite-revoked','member-role','member-removed','leave-workspace',
+                            'ownership-transfer','auto-merge','upsert','delete','restore','create','update','batch','security',
+                            'subscription','device-removed','change-role','sync','import','replace','put','remove','archive','duplicate','set',
+                            'bootstrap','device-remove','device-rename','invite-accept','invite-create','invite-revoke','member-access-end',
+                            'member-leave','member-remove','subscription-declare','sync-error','workspace-create']
+            && d.entity is string && d.entity.size() <= 80 && d.entityId is string && d.entityId.size() <= 256
+            && d.deviceId is string && d.deviceId.size() <= 128 && d.build is string && d.build.size() <= 64
+            && (d.details == null || (d.details is map && d.details.size() <= 16));
+        }
+        allow create: if isMember(workspaceId) && clientAuditEntry(request.resource.data)
+          && (!restrictedReader(workspaceId) || request.resource.data.action in ['sign-in','sign-out']);
         allow update, delete: if false;
       }
 
@@ -424,32 +498,58 @@ service cloud.firestore {
             && (!('rpgParcels' in d) || (d.rpgParcels is list && d.rpgParcels.size() >= 1 && d.rpgParcels.size() <= 10));
         }
         function handler() { return isMember(workspaceId) && memberRole(workspaceId) in ['owner','manager','editor']; }
-        allow get: if true;
-        allow list: if isMember(workspaceId);
+        allow read: if isMember(workspaceId) && !restrictedReader(workspaceId);
         allow create: if requestId.matches('^[A-Za-z0-9]{20,24}$')
           && validRequest(request.resource.data)
           && request.resource.data.status == 'nouvelle'
           && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time
           && exists(requestLink(request.resource.data.linkToken))
-          && get(requestLink(request.resource.data.linkToken)).data.active == true
+          && customerLinkCurrent(get(requestLink(request.resource.data.linkToken)).data)
           && get(requestLink(request.resource.data.linkToken)).data.workspaceId == workspaceId
           && get(requestLink(request.resource.data.linkToken)).data.clientId == request.resource.data.clientId
           && get(requestLink(request.resource.data.linkToken)).data.clientName == request.resource.data.clientName
-          && getAfter(requestLink(request.resource.data.linkToken)).data.get('lastRequestAt', null) == request.time;
+          && getAfter(requestLink(request.resource.data.linkToken)).data.get('lastRequestAt', null) == request.time
+          && matchingCustomerStatus(request.resource.data, getAfter(customerStatusPath(workspaceId, requestId)).data);
         // L'ETA : statut, date prévue, travail créé et mot pour le client ; rien de ce que le client a écrit.
         allow update: if handler()
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','plannedDate','workId','etaNote','handledBy','updatedAt'])
           && request.resource.data.status in ['nouvelle','vue','planifiee','terminee','refusee']
+          && (request.resource.data.status == resource.data.status
+            || (resource.data.status == 'nouvelle' && request.resource.data.status in ['vue','planifiee','refusee'])
+            || (resource.data.status == 'vue' && request.resource.data.status in ['planifiee','refusee'])
+            || (resource.data.status == 'planifiee' && (request.resource.data.status in ['terminee','refusee']
+              || (request.resource.data.status == 'vue' && resource.data.get('workId','').size() > 0
+                  && request.resource.data.get('workId','') == '' && request.resource.data.get('plannedDate','') == ''))))
           && request.resource.data.handledBy == request.auth.uid
           && request.resource.data.updatedAt == request.time
           && text(request.resource.data.get('plannedDate', ''), 10)
           && text(request.resource.data.get('workId', ''), 256)
-          && text(request.resource.data.get('etaNote', ''), 500);
+          && text(request.resource.data.get('etaNote', ''), 500)
+          && matchingCustomerStatus(request.resource.data, getAfter(customerStatusPath(workspaceId, requestId)).data);
         // Le client (même sans compte) annule une demande pas encore planifiée.
         allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status','updatedAt'])
           && resource.data.status in ['nouvelle','vue']
           && request.resource.data.status == 'annulee'
-          && request.resource.data.updatedAt == request.time;
+          && customerRequestCurrent(resource.data, workspaceId)
+          && matchingCustomerStatus(request.resource.data, getAfter(customerStatusPath(workspaceId, requestId)).data);
+        allow delete: if isMember(workspaceId) && memberRole(workspaceId) in ['owner','manager'];
+      }
+
+      // Reçu sans noms, coordonnées ni note ; aucune liste publique.
+      match /clientRequestStatus/{requestId} {
+        function receiptManager() { return isTeamManager(workspaceId); }
+        function historicalReceipt() {
+          let item = get(customerRequestPath(workspaceId, requestId)).data;
+          return requestId.matches('^[A-Za-z0-9]{20,24}$')
+            && customerRequestCurrent(item, workspaceId)
+            && customerStatusShape(item, request.resource.data);
+        }
+        allow get: if receiptManager() || (exists(customerRequestPath(workspaceId, requestId))
+          && customerRequestCurrent(get(customerRequestPath(workspaceId, requestId)).data, workspaceId));
+        allow list: if false;
+        allow create: if (receiptManager() && historicalReceipt())
+          || matchingCustomerStatus(getAfter(customerRequestPath(workspaceId, requestId)).data, request.resource.data);
+        allow update: if matchingCustomerStatus(getAfter(customerRequestPath(workspaceId, requestId)).data, request.resource.data);
         allow delete: if isMember(workspaceId) && memberRole(workspaceId) in ['owner','manager'];
       }
 
@@ -463,17 +563,8 @@ service cloud.firestore {
         return fieldUid() && exists(fieldAccessPath(fieldAccessId())) && fieldDoc().active == true
           && fieldDoc().expiresAt > request.time.toMillis() && scope in fieldDoc().scopes;
       }
-      // Fiche de travail publiée (board) : jamais de client, de prix, de téléphone ni de facture (contrôle côté application).
-      function boardOk(b) {
-        return b is map && b.keys().hasOnly(['farmName','day','items','sheets','docs','publishedAt'])
-          && b.get('farmName', '') is string && b.get('farmName', '').size() <= 120
-          && b.get('day', '') is string && b.get('day', '').size() <= 10
-          && b.get('items', []) is list && b.get('items', []).size() <= 60
-          && b.get('sheets', []) is list && b.get('sheets', []).size() <= 60
-          && b.get('docs', []) is list && b.get('docs', []).size() <= 5
-          && (!('publishedAt' in b) || b.publishedAt is number);
-      }
-      function boardFine(b) { return b.keys().size() == 0 || boardOk(b); }
+      // La publication d'une planche non vide est exclusivement serveur.
+      function boardFitsScope(d) { return 'board' in d.scopes || (d.board is map && d.board.keys().size() == 0); }
       // Fin d'accès posée par le responsable : jamais après la sienne (memberExpiresAt), 366 jours au plus.
       function withinOwnFieldExpiry(expiresAt) {
         return get(memberPath(workspaceId, request.auth.uid)).data.get('memberExpiresAt', null) == null
@@ -482,35 +573,36 @@ service cloud.firestore {
 
       match /fieldAccess/{accessId} {
         function accessShape(d) {
-          return d.keys().hasOnly(['v','label','scopes','siteId','active','expiresAt','board','createdBy','createdAt','updatedAt'])
+          return d.keys().hasOnly(['v','label','scopes','siteId','active','expiresAt','board','boardServerAt','createdBy','createdAt','updatedAt'])
             && d.v == 1 && d.label is string && d.label.size() >= 1 && d.label.size() <= 60
             && d.scopes is list && d.scopes.size() >= 1 && d.scopes.hasOnly(['board','site'])
             && d.siteId is string && d.siteId.size() <= 80 && d.active is bool
-            && d.expiresAt is number && d.board is map && boardFine(d.board);
+            && d.expiresAt is number && d.board is map && boardFitsScope(d);
         }
         function changedOnly(fields) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(fields); }
         // Créé et supprimé par le Worker seul (le lot de création porte aussi fieldSecrets).
         allow create, delete: if false;
         allow read: if (isMember(workspaceId) && memberRole(workspaceId) in ['owner','manager','editor'])
-          || (fieldUid() && fieldAccessId() == accessId);
-        // Responsable (propriétaire compris) : libellé, arrêt, fin, site, fiche de travail. Fin plafonnée.
+          || (fieldUid() && fieldAccessId() == accessId && resource.data.active == true
+            && resource.data.expiresAt > request.time.toMillis() && boardFitsScope(resource.data));
+        // La gestion peut modifier les métadonnées et vider la planche en retirant
+        // son périmètre, mais ne peut pas publier un contenu par accès direct.
         allow update: if isTeamManager(workspaceId)
           && changedOnly(['label','active','expiresAt','siteId','scopes','board','updatedAt'])
+          && (request.resource.data.board == resource.data.board || request.resource.data.board.keys().size() == 0)
+          && (('board' in resource.data.scopes) || !('board' in request.resource.data.scopes)
+            || request.resource.data.board.keys().size() == 0)
           && accessShape(request.resource.data)
           && request.resource.data.updatedAt == request.time
           && request.resource.data.expiresAt <= request.time.toMillis() + 366 * 86400000
           && withinOwnFieldExpiry(request.resource.data.expiresAt);
-        // Collaborateur : seulement la fiche de travail publiée et sa date.
-        allow update: if isMember(workspaceId) && memberRole(workspaceId) == 'editor'
-          && changedOnly(['board','updatedAt'])
-          && accessShape(request.resource.data)
-          && request.resource.data.updatedAt == request.time;
+
       }
 
       // Signalements de la session terrain (pointage, travail fait, note, accusé) : traités par la gestion.
       match /fieldReports/{reportId} {
         allow read: if (isMember(workspaceId) && memberRole(workspaceId) in ['owner','manager','editor'])
-          || (fieldUid() && resource.data.authorUid == request.auth.uid);
+          || (fieldOk('board') && resource.data.accessId == fieldAccessId() && resource.data.authorUid == request.auth.uid);
         allow create: if reportId.matches('^[A-Za-z0-9]{20,24}$')
           && fieldOk('board')
           && request.resource.data.keys().hasOnly(['v','kind','accessId','authorUid','authorName','refId','refVersion','text','minutes','clientAt','createdAt','status'])
@@ -678,9 +770,13 @@ service cloud.firestore {
       // Le responsable n'invite qu'à un grade inférieur au sien (canAssignRole).
       allow create: if signedIn() && canAssignRole(request.resource.data.workspaceId, request.resource.data.role)
         && invitableRole(request.resource.data.role)
-        && request.resource.data.email is string
+        && request.resource.data.keys().hasOnly(['workspaceId','workspaceName','email','role','createdBy','createdAt','expiresAt','memberExpiresAt'])
+        && request.resource.data.email is string && request.resource.data.email.size() <= 320
+        && request.resource.data.get('workspaceName','') is string && request.resource.data.get('workspaceName','').size() <= 120
+        && (!('createdAt' in request.resource.data) || request.resource.data.createdAt is number)
         && request.resource.data.createdBy == request.auth.uid
         && request.resource.data.expiresAt is number
+        && request.resource.data.expiresAt > request.time.toMillis()
         && request.resource.data.expiresAt <= request.time.toMillis() + 31 * 86400000
         && validAccessEnd(request.resource.data)
         && withinOwnAccess(request.resource.data.workspaceId, request.resource.data);
@@ -935,7 +1031,7 @@ service cloud.firestore {
     }
 
     match /forumReports/{reportId} {
-      allow create: if signedIn()
+      allow create: if signedIn() && forumThrottled()
         && request.resource.data.keys().hasOnly(['path', 'reason', 'reporterUid', 'createdAt'])
         && request.resource.data.keys().hasAll(['path', 'reason', 'reporterUid', 'createdAt'])
         && request.resource.data.reporterUid == request.auth.uid
@@ -984,29 +1080,17 @@ service cloud.firestore {
     }
 
     // 10.62 : fiches machine par lien (terrain.html#fiche/<jeton>). Lues sans compte tant qu'elles sont actives ; liste interdite.
-    // Écrites par la gestion de l'exploitation (propriétaire, responsable, collaborateur).
+    // Création et modification du contenu : Worker uniquement ; arrêt direct par la gestion.
     match /publicSheets/{token} {
       function sheetManager(ws) { return isMember(ws) && memberRole(ws) in ['owner','manager','editor']; }
-      function sheetPageShape(d) {
-        return d.keys().hasOnly(['v','workspaceId','equipmentId','machineName','farmName','sheets','active','createdAt','createdBy','updatedAt'])
-          && d.keys().hasAll(['v','workspaceId','equipmentId','machineName','farmName','sheets','active','createdAt','createdBy','updatedAt'])
-          && d.v == 1 && d.workspaceId is string && d.equipmentId is string && d.equipmentId.size() <= 80
-          && d.machineName is string && d.machineName.size() <= 120 && d.farmName is string && d.farmName.size() <= 120
-          && d.sheets is list && d.sheets.size() <= 30 && d.active is bool && d.createdBy is string;
-      }
-      allow get: if resource.data.active == true;
-      allow list: if false;
-      allow create: if token.matches('^[A-Za-z0-9]{24}$')
-        && sheetManager(request.resource.data.workspaceId)
-        && sheetPageShape(request.resource.data)
-        && request.resource.data.createdBy == request.auth.uid
-        && request.resource.data.createdAt == request.time && request.resource.data.updatedAt == request.time;
+      // Les QR imprimés restent lisibles un an après la dernière publication.
+      allow get: if resource.data.active == true && resource.data.updatedAt is timestamp
+        && request.time < resource.data.updatedAt + duration.value(365, 'd');
+      allow list, create, delete: if false;
       allow update: if sheetManager(resource.data.workspaceId)
-        && sheetPageShape(request.resource.data)
-        && request.resource.data.workspaceId == resource.data.workspaceId
-        && request.resource.data.createdBy == resource.data.createdBy && request.resource.data.createdAt == resource.data.createdAt
+        && request.resource.data.active == false
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active', 'updatedAt'])
         && request.resource.data.updatedAt == request.time;
-      allow delete: if sheetManager(resource.data.workspaceId);
     }
     // 10.62 : fieldSecrets/{accessId} (code haché, compteurs, uid des sessions terrain) n'a AUCUNE règle : refusé à tous
     // les clients, lu et écrit seulement par le Worker (compte de service).
@@ -1023,7 +1107,7 @@ service cloud.firestore {
           && d.clientName is string && d.clientName.size() <= 120 && d.etaName is string && d.etaName.size() <= 120
           && d.parcels is list && d.parcels.size() <= 300 && d.active is bool;
       }
-      allow get: if true;
+      allow get: if customerLinkCurrent(resource.data) || linkManager(resource.data.workspaceId);
       allow list: if false;
       allow create: if token.matches('^[A-Za-z0-9]{24}$')
         && linkManager(request.resource.data.workspaceId)
@@ -1035,7 +1119,7 @@ service cloud.firestore {
         && validLink(request.resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['clientName','etaName','parcels','active','updatedAt'])
         && request.resource.data.updatedAt == request.time;
-      allow update: if resource.data.active == true
+      allow update: if customerLinkCurrent(resource.data)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['lastRequestAt'])
         && request.resource.data.lastRequestAt == request.time
         && (resource.data.get('lastRequestAt', null) == null || request.time > resource.data.lastRequestAt + duration.value(20, 's'));

@@ -4,13 +4,10 @@
 // ou un numéro de téléphone. Ce qu'elle renvoie (fait, heures, note, lu) est un retour que le responsable accepte ou refuse.
 import {finishPunch, isMine, isoDay, itemTitle, normalizeName} from './team-work.js';
 
-export const ACCESS_ID_RE = /^[A-Za-z0-9]{24}$/;
+import {ACCESS_ID_RE, BOARD_MAX_ITEMS, BOARD_MAX_SHEETS, BOARD_MAX_DOCS, parseDayIso, boardErrors} from './terrain-board-schema.js';
+export {ACCESS_ID_RE, BOARD_MAX_ITEMS, BOARD_MAX_SHEETS, BOARD_MAX_DOCS, BOARD_MAX_LINES, parseDayIso, boardErrors, boardSignature} from './terrain-board-schema.js';
 export const FIELD_CODE_RE = /^\d{6}$/;
 export const MAX_ACCESS_DAYS = 366;
-export const BOARD_MAX_ITEMS = 60;
-export const BOARD_MAX_SHEETS = 60;
-export const BOARD_MAX_DOCS = 5;
-export const BOARD_MAX_LINES = 200;
 export const REPORT_KINDS = Object.freeze(['hours', 'done', 'note', 'ack']);
 export const REPORT_TEXT_MAX = 1000;
 export const QUEUE_MAX = 200;
@@ -22,19 +19,10 @@ export const ACCESS_CHOICES = Object.freeze([
 const DAY = 86400000, HOUR = 3600000, MINUTE = 60000;
 const CLOSED = new Set(['Terminé', 'Terminée', 'Annulé', 'Annulée']);
 const BASE62 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-const ITEM_KEYS = ['ref', 'title', 'parcel', 'lat', 'lng', 'date', 'note'];
 
 export const clip = (value, max) => String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
 // --- Durée et validité ---
-export function parseDayIso(value) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(value || ''));
-  if (!m) return null;
-  const y = Number(m[1]), mo = Number(m[2]), d = Number(m[3]);
-  const date = new Date(y, mo - 1, d);
-  if (date.getMonth() !== mo - 1 || date.getDate() !== d) return null;
-  return {y, mo, d};
-}
 
 export function endOfDay(value) {
   const p = parseDayIso(value);
@@ -67,13 +55,36 @@ export function validateAccess(input = {}, {now = Date.now(), memberExpiresAt = 
   if (end.error) return {error: end.error};
   const siteId = String(input.siteId || '');
   if (!/^[A-Za-z0-9_-]{0,80}$/.test(siteId)) return {error: 'Chantier inconnu.'};
-  return {value: {label, scopes: siteId ? ['board', 'site'] : ['board'], siteId, expiresAt: end.value}};
+  const showBoard = input.showBoard !== false;
+  if (!showBoard && !siteId) return {error: 'Choisissez un chantier ou incluez les travaux et les fiches.'};
+  return {value: {label, scopes: [...(showBoard ? ['board'] : []), ...(siteId ? ['site'] : [])], siteId, expiresAt: end.value}};
 }
 
 export function accessStatus(doc = {}, now = Date.now()) {
   if (doc?.active === false) return 'stopped';
   if (!(Number(doc?.expiresAt) > now)) return 'expired';
   return 'active';
+}
+
+export const hasFieldScope = (access, scope) => Array.isArray(access?.scopes) && access.scopes.includes(scope);
+export function legacyBoardToClear(access) {
+  return Boolean(hasFieldScope(access,'site') && !hasFieldScope(access,'board') && access?.board
+    && typeof access.board === 'object' && Object.keys(access.board).length > 0);
+}
+export function localFieldView(access) {
+  const board = access?.board;
+  return {...access, board: hasFieldScope(access,'board') && board && !boardErrors(board).length ? board : {}};
+}
+export function cachedFieldView(entry, session, {now = Date.now(), age = 8*HOUR} = {}) {
+  if (!session?.uid || !session.workspaceId || !Number.isFinite(session.expiresAt) || session.expiresAt <= now
+    || entry?.uid !== session.uid || entry.workspaceId !== session.workspaceId
+    || !Number.isFinite(entry.at) || entry.at > now || now-entry.at >= age
+    || !entry.doc || entry.doc.active !== true || !Number.isFinite(entry.doc.expiresAt) || entry.doc.expiresAt <= now) return null;
+  return localFieldView(entry.doc);
+}
+export function terrainSections(access) {
+  return [...(hasFieldScope(access,'board') ? [['travail','Mon travail'],['fiches','Fiches']] : []),
+    ...(hasFieldScope(access,'site') && access.siteId ? [['chantier','Chantier']] : [])];
 }
 
 export function remainingText(expiresAt, now = Date.now()) {
@@ -143,31 +154,7 @@ export function boardFromSelection(state = {}, {farmName = '', day = isoDay(), r
   };
 }
 
-// Problèmes qui empêcheraient la publication (liste blanche de champs : aucun client, prix, téléphone ni e-mail).
-export function boardErrors(board) {
-  if (!board || typeof board !== 'object') return ['Planche absente.'];
-  const errors = [];
-  const only = (obj, keys) => Object.keys(obj || {}).every(k => keys.includes(k));
-  if (!Array.isArray(board.items) || board.items.length > BOARD_MAX_ITEMS) errors.push('Trop de travaux sur la planche.');
-  for (const item of Array.isArray(board.items) ? board.items : []) {
-    if (!item || !only(item, ITEM_KEYS)) errors.push('Champ non autorisé sur un travail.');
-    else if (!/^(interventions|tasks):[^:]{1,120}$/.test(String(item.ref))) errors.push('Référence de travail invalide.');
-  }
-  if (!Array.isArray(board.sheets) || board.sheets.length > BOARD_MAX_SHEETS) errors.push('Trop de fiches sur la planche.');
-  for (const s of Array.isArray(board.sheets) ? board.sheets : []) if (!s || !only(s, ['token', 'title'])) errors.push('Champ non autorisé sur une fiche.');
-  if (!Array.isArray(board.docs) || board.docs.length > BOARD_MAX_DOCS) errors.push('Trop de documents sur la planche.');
-  for (const d of Array.isArray(board.docs) ? board.docs : []) {
-    if (!d || !only(d, ['id', 'version', 'title', 'lines']) || !Array.isArray(d.lines) || d.lines.length > BOARD_MAX_LINES) {
-      errors.push('Document mal formé sur la planche.');
-      continue;
-    }
-    for (const line of d.lines) if (!line || !['h', 'p', 'li'].includes(line.t) || typeof line.x !== 'string' || !only(line, ['t', 'x'])) errors.push('Ligne de document invalide.');
-  }
-  return errors;
-}
 
-// Signature du contenu : sans publishedAt, pour ne republier que si quelque chose a changé.
-export const boardSignature = board => JSON.stringify({...board, publishedAt: undefined});
 
 // --- Retours : ce que la personne renvoie ---
 export function refKind(refId = '') {

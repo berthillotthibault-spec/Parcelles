@@ -38,6 +38,7 @@ const REQUIRED_ASSETS = [
   ,/* release */'./herd-lot.js'
   ,/* release */'./crop-colors.js'
   ,/* release */'./phyto-register.css','./field-access.css','./machine-sheets.css','./duer.css','./live-site.css','./bsv.css','./phyto-revisions.js','./phyto-register.js','./oepp-codes.js','./phyto-register-ui.js','./field-access-ui.js','./field-access.js','./machine-sheets.js','./duer.js','./read-acks.js','./machine-sheets-ui.js','./duer-ui.js','./live-site-ui.js','./live-site.js','./live-site-backend.js','./live-site-view.js','./bsv-ui.js','./bsv.js'
+  ,/* release */'./terrain-board-schema.js','./machine-sheet-page.js','./machine-sheet-publisher.js','./terrain-fiche.js'
 ];
 
 function sameOriginUrl(path){return new URL(path, location.href).href;}

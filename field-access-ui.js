@@ -4,7 +4,7 @@
 import {ctx} from './app-context.js';
 import {
   ACCESS_CHOICES, validateAccess, accessEndFor, accessStatus, remainingText, candidateItems, defaultSelection, boardFromSelection,
-  boardErrors, boardSignature, planAccept, refKind, shareMessage, terrainUrl
+  boardErrors, boardSignature, hasFieldScope, legacyBoardToClear, planAccept, refKind, shareMessage, terrainUrl
 } from './field-access.js';
 import {qrSvg} from './qr.js';
 import {confirmInPlace, haptic} from './motion.js';
@@ -18,7 +18,6 @@ import {needsFinishDetails, finishWithDetails} from './work-actions.js';
 loadSheet('field-access.css');
 
 const PICK_KEY = ws => `parcelles.fieldPick:${ws}`;
-const SIG_KEY = id => `parcelles.fieldBoardSig:${id}`;
 const KIND_LABEL = {hours: 'Heures', done: 'Travail fait', note: 'Note', ack: 'Lu'};
 const live = {unsub: null, listening: false, reports: new Map(), primed: false, active: -1, checkedAt: 0, openedFor: ''};
 const dateFr = ms => new Date(ms).toLocaleString('fr-FR', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'});
@@ -95,16 +94,19 @@ export async function publishBoards({only = ''} = {}) {
   for (const d of snap.docs) {
     const access = {...d.data(), id: d.id};
     if (only && access.id !== only) continue;
-    if (accessStatus(access, now) !== 'active') continue;
+    if (accessStatus(access, now) !== 'active' || !hasFieldScope(access,'board')) continue;
     const rows = candidateItems(state, {day, person: access.label});
     const board = boardFromSelection(state, {farmName: farmName(), day, refs: selectionFor(access, rows), sheets, docs, centres, now});
     const errors = boardErrors(board);
-    if (errors.length) { console.warn('[Parcelles] planche refusée', errors); continue; }
+    if (errors.length) {
+      if (only) throw new Error(errors[0]);
+      console.warn('[Parcelles] planche refusée', errors); continue;
+    }
     const signature = boardSignature(board);
-    if (localStorage.getItem(SIG_KEY(access.id)) === signature) continue;
-    await d.ref.update({board, updatedAt: s.serverTimestamp()});
-    localStorage.setItem(SIG_KEY(access.id), signature);
-    published++;
+    if (access.boardServerAt && boardSignature(access.board) === signature) continue;
+    const result = await callWorker('/field/board',{idToken:await s.user.getIdToken(),workspaceId:s.workspaceId,accessId:access.id,board});
+    if (result.ok!==true || typeof result.changed!=='boolean') throw new Error('Publication serveur non confirmée.');
+    if (result.changed) published++;
   }
   return published;
 }
@@ -188,7 +190,8 @@ function formHtml(siteId) {
     <fieldset class="fa-fieldset"><legend>Durée de l’accès</legend>${choiceBox('today')}
       <input type="hidden" name="choice" value="today"><label class="fa-date" data-fa-date hidden>Jusqu’au<input name="date" type="date"></label></fieldset>
     <label>Chantier à suivre (facultatif)<select name="siteId">${chantierOptions(siteId)}</select></label>
-    <p class="form-note">Il verra ses travaux du jour, les fiches et documents que vous publiez. Jamais les clients, les prix ni les numéros de téléphone.</p>
+    <label class="fa-pick"><input name="showBoard" type="checkbox" checked> Inclure les travaux et les fiches</label>
+    <p class="form-note">Décochez cette option pour donner accès uniquement au chantier choisi.</p>
     <p class="form-error hidden" role="alert"></p>
     <button class="button primary fa-submit" type="submit">Créer l’accès</button></form>`;
 }
@@ -197,9 +200,10 @@ function rowHtml(a, now) {
   const status = accessStatus(a, now);
   const label = status === 'active' ? remainingText(a.expiresAt, now) : status === 'stopped' ? 'arrêté' : 'expiré';
   const manage = canManage() && status === 'active';
-  const details = [label, a.siteId ? 'chantier suivi' : ''].filter(Boolean).join(' · ');
+  const details = [label, hasFieldScope(a,'site') ? 'chantier suivi' : '', hasFieldScope(a,'board') ? 'travaux et fiches' : ''].filter(Boolean).join(' · ');
   return `<li class="fa-row fa-${status}"><div class="fa-who"><strong>${e(a.label || 'Sans nom')}</strong><small>${e(details)}</small></div>
-    <div class="fa-row-actions">${manage ? `<button class="button secondary" data-fa-act="pick" data-fa-id="${e(a.id)}">Travaux</button>
+    <div class="fa-row-actions">${manage ? `${hasFieldScope(a,'board') ? `<button class="button secondary" data-fa-act="pick" data-fa-id="${e(a.id)}">Travaux</button>` : ''}
+    ${legacyBoardToClear(a) ? `<button class="button secondary" data-fa-act="clean-board" data-fa-id="${e(a.id)}">Retirer l’ancienne planche</button>` : ''}
     <button class="button secondary" data-fa-act="code" data-fa-id="${e(a.id)}">Nouveau code</button>
     <button class="button secondary" data-fa-act="end" data-fa-id="${e(a.id)}">Changer la fin</button>
     <button class="button secondary" data-fa-act="stop" data-fa-id="${e(a.id)}">Arrêter</button>` : ''}</div></li>`;
@@ -238,7 +242,7 @@ function wireScreen(s) {
 async function createAccess(form, s) {
   const err = form.querySelector('.form-error'), submit = form.querySelector('.fa-submit');
   const check = validateAccess({label: form.elements.label.value, choice: form.elements.choice.value, date: form.elements.date.value,
-    siteId: form.elements.siteId.value}, {now: Date.now(), memberExpiresAt: memberEnd()});
+    siteId: form.elements.siteId.value, showBoard: form.elements.showBoard.checked}, {now: Date.now(), memberExpiresAt: memberEnd()});
   if (check.error) { err.textContent = check.error; err.classList.remove('hidden'); return; }
   err.classList.add('hidden');
   submit.disabled = true;
@@ -287,7 +291,17 @@ async function rowAction(act, id, s) {
         ctx.toast('Accès arrêté.', 'success'); openFieldAccess();
       };
     } else if (act === 'end') endScreen(a, s);
-    else if (act === 'pick') pickScreen(a, s);
+    else if (act === 'pick' && hasFieldScope(a,'board')) pickScreen(a, s);
+    else if (act === 'clean-board' && canManage()) {
+      const ref = accessesRef(s).doc(id);
+      const cleaned = await s.db.runTransaction(async tx => {
+        if (!legacyBoardToClear((await tx.get(ref)).data())) return false;
+        tx.update(ref,{board:{},updatedAt:s.serverTimestamp()});
+        return true;
+      });
+      if (cleaned) ctx.toast('Ancienne planche retirée. Le chantier reste accessible.', 'success');
+      await openFieldAccess();
+    }
   } catch (error) { fail(error); }
 }
 
@@ -321,9 +335,8 @@ function pickScreen(a, s) {
   document.querySelector('[data-fa-pick-save]').onclick = async () => {
     const refs = [...document.querySelectorAll('#fa-pick input[type=checkbox]:checked')].map(x => x.value);
     localStorage.setItem(PICK_KEY(a.id), JSON.stringify(refs));
-    localStorage.removeItem(SIG_KEY(a.id));
-    await publishBoards({only: a.id}).catch(fail);
-    ctx.toast('Travaux publiés.', 'success'); openFieldAccess();
+    try { await publishBoards({only:a.id}); ctx.toast('Planche à jour.', 'success'); openFieldAccess(); }
+    catch (error) { fail(error); }
   };
 }
 

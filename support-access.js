@@ -12,6 +12,18 @@ export const COMMANDS = Object.freeze({
 export const GRANT_FLAG = 'parcelles.supportAccess';
 export const COPY_PATH = uid => `supportCopies/${uid}/copie.json`;
 
+// Téléchargement authentifié à chaque lecture : pas de création de lien réutilisable.
+export async function readSupportCopy({bucket,uid,user,fetchImpl=globalThis.fetch}={}){
+  if(!/^[a-z0-9._-]{3,222}$/.test(String(bucket||''))||typeof uid!=='string'||!uid||uid.includes('/')||!user?.getIdToken)throw new Error('Copie d’assistance indisponible.');
+  const url=new URL(`https://firebasestorage.googleapis.com/v0/b/${encodeURIComponent(bucket)}/o/${encodeURIComponent(COPY_PATH(uid))}`);
+  url.searchParams.set('alt','media');
+  const token=await user.getIdToken();
+  if(!token)throw new Error('Session d’assistance indisponible.');
+  const r=await fetchImpl(url.href,{headers:{Authorization:`Firebase ${token}`},cache:'no-store',redirect:'error',referrerPolicy:'no-referrer'});
+  if(!r.ok)throw new Error('Lecture de la copie refusée ou accord expiré.');
+  return r.json();
+}
+
 const ms = v => typeof v === 'number' ? v : typeof v?.toMillis === 'function' ? v.toMillis() : Number(v) || 0;
 const short = (v, max) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 

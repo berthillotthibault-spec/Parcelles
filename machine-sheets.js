@@ -2,6 +2,9 @@
 // Une fiche = un enregistrement farmKind « machineSheet » ; la fiche générale de l’exploitation a equipmentId ''.
 // La page publique (QR sans compte) ne contient que les fiches cochées « published » : voir publicSheetDoc.
 
+import {SHEET_PAGE_LIMITS as SHEET_LIMITS, SHEET_PAGE_TOKEN as PAGE_TOKEN} from './machine-sheet-page.js';
+export {SHEET_LIMITS};
+
 export const SHEET_KIND = 'machineSheet';
 export const SHEET_PAGE_KIND = 'sheetPage';
 export const SHEET_PAGE_ID = 'sheetPage_general';
@@ -11,10 +14,8 @@ export const SHEET_TOPICS = [
   {key: 'entretien', label: 'Entretien'},
   {key: 'protocole', label: 'Protocole'}
 ];
-export const SHEET_LIMITS = {title: 120, body: 5000, machineName: 120, farmName: 120, sheets: 30};
 const TOPIC_ORDER = new Map(SHEET_TOPICS.map((t, i) => [t.key, i]));
 const BASE62 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789';
-const PAGE_TOKEN = /^[A-Za-z0-9]{24}$/;
 
 export const topicLabel = key => SHEET_TOPICS.find(t => t.key === key)?.label || '';
 export const validPageToken = token => PAGE_TOKEN.test(String(token ?? ''));
@@ -98,7 +99,7 @@ export function activePageToken(holder) {
   return link && link.active === true && validPageToken(link.token) ? link.token : '';
 }
 
-// Document publicSheets/{token} : seulement les fiches publiées, texte borné (les règles ne bornent pas les textes imbriqués).
+// Document publicSheets/{token} : seulement les fiches publiées, texte borné, validé par le Worker avant sa publication.
 export function publicSheetDoc({workspaceId = '', equipmentId = '', machineName = '', farmName = '', sheets = []} = {}) {
   const list = (Array.isArray(sheets) ? sheets : [])
     .filter(s => s && s.published === true && !s.deletedAt && TOPIC_ORDER.has(s.topic))

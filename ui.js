@@ -1,3 +1,4 @@
+import {escapeText} from './safe-html.js';
 const PATHS={
   // n° 161 : icônes des applis (Troupeau, Réglementaire) et des onglets À faire / Pâturage.
   herd:['M9 3h6l4 5v6a7 7 0 0 1-14 0V8z','M10.4 8a1.6 1.6 0 1 0 3.2 0a1.6 1.6 0 1 0-3.2 0','M9 14h6'],
@@ -67,8 +68,8 @@ const PATHS={
 
 export function icon(name,{size=20,className='ui-icon',label=''}={}){
   const paths=PATHS[name]||PATHS.more;
-  const title=label?`<title>${String(label).replace(/[<&]/g,'')}</title>`:'';
-  return `<svg class="${className}" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="${label?'false':'true'}" focusable="false">${title}${paths.map(d=>`<path d="${d}"/>`).join('')}</svg>`;
+  const title=label?`<title>${escapeText(label)}</title>`:'';
+  return `<svg class="${escapeText(className)}" width="${escapeText(size)}" height="${escapeText(size)}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="${label?'false':'true'}" focusable="false">${title}${paths.map(d=>`<path d="${d}"/>`).join('')}</svg>`;
 }
 
 // n° 35 : états vides illustrés. Petits dessins au trait (viewBox 64) colorés par currentColor, comme les icônes.
@@ -82,7 +83,7 @@ const ART={
   check:['M32 54a22 22 0 1 0 0-44 22 22 0 0 0 0 44z','M22 32l7 7 13-14'],
   search:['M28 42a14 14 0 1 0 0-28 14 14 0 0 0 0 28z','M38 38l14 14','M22 28h12']
 };
-const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
+const esc=value=>escapeText(value??'');
 export const EMPTY_ART_NAMES=Object.freeze(Object.keys(ART));
 export function emptyArt(name,size=64){
   const paths=ART[name]||ART.furrow;

@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.62.4",
+      "date": "2026-12-21",
+      "title": "Accès et liens mieux protégés",
+      "items": [
+        "Les fiches publiques sont contrôlées avant publication.",
+        "Au remplacement d’un QR, l’ancien est retiré et ne peut pas être réactivé.",
+        "Les droits d’accès et les contrôles de restauration sont renforcés."
+      ]
+    },
+    {
       "version": "10.62.3",
       "date": "2026-12-20",
       "title": "Import SHP plus fiable",

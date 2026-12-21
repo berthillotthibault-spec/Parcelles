@@ -1,3 +1,4 @@
+import {cleanDataKeys} from './utils.js';
 import {APP_VERSION, BUILD_ID, ENTITY_TYPES, clone, uid} from './utils.js';
 import {assignableRoles, canMutate, normalizeRole, readFilters, roleCan, roleLabel} from './permissions.js';
 import {ACCESS_END_MAX_DAYS, accessActive, accessEndWithinActor, accessLabel, assignableRolesFor, canLeave, canManageMember, canRevokeInvite, canSetAccessEnd, canTransferOwnership} from './team-roles.js';
@@ -67,7 +68,8 @@ export const isNewerRemoteSchema=doc=>{const v=remoteSchemaVersion(doc);return v
 // Curseurs après un lot avec des documents retenus : ils restent avant le plus ancien, pour être relus après la mise à jour.
 export function heldCursor(cursor,last,held,key){const marks=held.map(item=>Number(item[key])||0).filter(Boolean);return marks.length?Math.max(last,Math.min(cursor,Math.min(...marks)-1)):(held.length&&key==='serverUpdatedAt'?Math.min(cursor,last):cursor);}
 export function decodeCloudDocument(doc){
-  if(!doc||doc.payloadEncoding!=='nested-arrays-v1')return doc;
+  if(!doc)return doc;
+  if(doc.payloadEncoding!=='nested-arrays-v1')return {...doc,payload:cleanDataKeys(doc.payload)};
   // Seules les formes produites par encodeCloudPayload sont décodées : un objet échappé contient lui-même une
   // clé réservée, un tableau échappé contient un tableau, et la racine n'est jamais échappée. Sinon un payload
   // lu autrement par firestore.rules (farmKind '' ou objet) deviendrait ici une facture : document ignoré.
@@ -81,7 +83,7 @@ export function decodeCloudDocument(doc){
     }
     return value;
   };
-  try{return {...doc,payload:decode(doc.payload,true)};}
+  try{return {...doc,payload:cleanDataKeys(decode(doc.payload,true))};}
   catch(error){console.warn('[Parcelles] document cloud ignoré',doc.entityType,doc.entityId,error?.message);return {...doc,payload:null,invalidPayload:true};}
 }
 
@@ -160,11 +162,11 @@ export class SyncService{
 
   // Phase 6 : forfait déclaré de l'exploitation (aucun paiement), écrit par le propriétaire seul (firestore.rules : validSubscription).
   async setSubscription(sub){this.requireNotDemo();if(!this.db||!this.workspaceId||this.member?.role!=='owner')throw new Error('Seul le propriétaire de l’exploitation choisit le forfait.');const subscription={...sub,declaredBy:this.user.uid};await this.db.collection('workspaces').doc(this.workspaceId).update({subscription,updatedAt:Date.now()});this.workspace={...this.workspace,subscription};await this.audit('subscription-declare','workspace',this.workspaceId,{plan:subscription.plan,cycle:subscription.cycle}).catch(()=>{});return subscription;}
-  async listMembers(){if(!this.db||!this.workspaceId)return[];const snap=await this.db.collection('workspaces').doc(this.workspaceId).collection('members').get();return snap.docs.map(d=>({id:d.id,...d.data()}));}
-  async listDevices(){if(!this.db||!this.workspaceId)return[];const snap=await this.db.collection('workspaces').doc(this.workspaceId).collection('devices').orderBy('lastSeen','desc').limit(50).get();return snap.docs.map(d=>({id:d.id,...d.data()}));}
-  async listActivity(limit=50){if(!this.db||!this.workspaceId)return[];const snap=await this.db.collection('workspaces').doc(this.workspaceId).collection('audit').orderBy('createdAt','desc').limit(limit).get();return snap.docs.map(d=>({id:d.id,...d.data()}));}
+  async listMembers(){if(!this.db||!this.workspaceId)return[];const ref=this.db.collection('workspaces').doc(this.workspaceId).collection('members');if(readFilters(this.role)){const d=await ref.doc(this.user?.uid||'').get();return d.exists?[{id:d.id,...d.data()}]:[];}const snap=await ref.get();return snap.docs.map(d=>({id:d.id,...d.data()}));}
+  async listDevices(){if(!this.db||!this.workspaceId)return[];const ref=this.db.collection('workspaces').doc(this.workspaceId).collection('devices');if(readFilters(this.role)){if(!this.deviceId)return[];const d=await ref.doc(this.deviceId).get();return d.exists?[{id:d.id,...d.data()}]:[];}const snap=await ref.orderBy('lastSeen','desc').limit(50).get();return snap.docs.map(d=>({id:d.id,...d.data()}));}
+  async listActivity(limit=50){if(!this.db||!this.workspaceId||readFilters(this.role))return[];const snap=await this.db.collection('workspaces').doc(this.workspaceId).collection('audit').orderBy('createdAt','desc').limit(limit).get();return snap.docs.map(d=>({id:d.id,...d.data(),createdAt:serverMillis(d.data().createdAt)||0}));}
 
-  async heartbeat(){if(!this.user||!this.db||!this.workspaceId)return;this.deviceId=this.deviceId||localDeviceId();const stamp=this.serverTimestamp();await this.db.collection('workspaces').doc(this.workspaceId).collection('devices').doc(this.deviceId).set({deviceId:this.deviceId,name:safeLocalGet('parcelles:device-name')||defaultDeviceName(),userId:this.user.uid,email:emailKey(this.user.email),lastSeen:Date.now(),build:BUILD_ID,userAgent:String(navigator.userAgent||'').slice(0,300),...(stamp?{serverSeenAt:stamp}:{})},{merge:true});}
+  async heartbeat(){if(!this.user||!this.db||!this.workspaceId)return;this.deviceId=this.deviceId||localDeviceId();const stamp=this.serverTimestamp();await this.db.collection('workspaces').doc(this.workspaceId).collection('devices').doc(this.deviceId).set({deviceId:this.deviceId,name:String(safeLocalGet('parcelles:device-name')||defaultDeviceName()).slice(0,120),userId:this.user.uid,email:emailKey(this.user.email),lastSeen:Date.now(),build:BUILD_ID,userAgent:String(navigator.userAgent||'').slice(0,300),...(stamp?{serverSeenAt:stamp}:{})},{merge:true});}
   // Décalage d’horloge de l’appareil : heure serveur posée par le heartbeat, comparée au milieu de l’aller-retour.
   // deviceOffsetMs > 0 : l’appareil avance ; < 0 : il retarde. Un échec de lecture n’interrompt pas la synchronisation.
   async measureClockOffset(){
@@ -195,7 +197,7 @@ export class SyncService{
   async updateMemberAccessEnd(uidValue,memberExpiresAt){this.requireTeamOnline();if(uidValue===this.user.uid)throw new Error('Vous ne pouvez pas modifier votre propre accès.');const target=await this.memberRecord(uidValue);if(!canSetAccessEnd(this.role,target.role))throw new Error('Votre grade ne permet pas de gérer ce membre.');const end=memberExpiresAt===null||memberExpiresAt===undefined?null:Number(memberExpiresAt);if(end!==null&&(!(end>Date.now())||end>Date.now()+ACCESS_END_MAX_DAYS*86400000))throw new Error('Date de fin d’accès invalide.');const beyond=accessEndWithinActor(this.member?.memberExpiresAt,end);if(beyond)throw new Error(beyond);const FieldValue=this.firebaseSdk()?.firestore?.FieldValue;if(end===null&&!FieldValue?.delete)throw new Error('Suppression de la date indisponible.');const ref=this.db.collection('workspaces').doc(this.workspaceId).collection('members').doc(uidValue);await ref.set({memberExpiresAt:end===null?FieldValue.delete():end,updatedAt:Date.now(),updatedBy:this.user.uid},{merge:true});await this.audit('member-access-end','member',uidValue,{role:normalizeRole(target.role),email:target.email||'',memberExpiresAt:end});}
   async transferOwnership(uidValue,confirmEmail){this.requireTeamOnline();const target=await this.memberRecord(uidValue);if(target.memberExpiresAt)throw new Error('Retirez d’abord la date de fin d’accès de ce membre avant de lui transférer la propriété.');if(!canTransferOwnership(this.role,target.role,{self:uidValue===this.user.uid}))throw new Error('Seul le propriétaire peut transférer la propriété à un autre membre.');if(!target.email||emailKey(confirmEmail)!==emailKey(target.email))throw new Error('L’adresse saisie ne correspond pas au nouveau propriétaire.');const ws=this.db.collection('workspaces').doc(this.workspaceId),members=ws.collection('members'),at=Date.now(),batch=this.db.batch();batch.update(ws,{ownerUid:uidValue,updatedAt:at});batch.set(members.doc(uidValue),{role:'owner',updatedAt:at,updatedBy:this.user.uid},{merge:true});batch.set(members.doc(this.user.uid),{role:'manager',updatedAt:at,updatedBy:this.user.uid},{merge:true});await batch.commit();await this.db.collection('users').doc(this.user.uid).collection('workspaces').doc(this.workspaceId).set({role:'manager',updatedAt:at},{merge:true}).catch(()=>{});await this.refreshMembership();await this.audit('ownership-transfer','member',uidValue,{role:'owner',email:target.email||'',previousOwner:this.user.uid});}
 
-  async audit(action,entity='',entityId='',details=null){if(!this.db||!this.workspaceId||!this.user||liveState(this.store).preferences?.securityAuditEnabled===false)return;try{await this.db.collection('workspaces').doc(this.workspaceId).collection('audit').add({action,entity,entityId,userId:this.user.uid,email:emailKey(this.user.email),deviceId:this.deviceId||'',build:BUILD_ID,details:details?clean(details):null,createdAt:Date.now()});}catch{}}
+  async audit(action,entity='',entityId='',details=null){if(!this.db||!this.workspaceId||!this.user||liveState(this.store).preferences?.securityAuditEnabled===false)return;try{await this.db.collection('workspaces').doc(this.workspaceId).collection('audit').add({action,entity,entityId,userId:this.user.uid,email:emailKey(this.user.email),deviceId:this.deviceId||'',build:BUILD_ID,details:details?clean(details):null,createdAt:this.serverTimestamp()});}catch{}}
   remoteRef(entity,entityId){return this.db.collection('workspaces').doc(this.workspaceId).collection('data').doc(`${entity}__${entityId}`);}
   // updatedAt reste la date métier (horloge de l’appareil) ; serverUpdatedAt est posée par le serveur et sert au curseur.
   async writeRemoteEntity(entity,entityId,payload,action='update'){const safe=clean(payload),stamp=this.serverTimestamp(),doc={entityType:entity,entityId,payload:encodeCloudPayload(safe),payloadEncoding:'nested-arrays-v1',version:Number(safe?.version||0),updatedAt:Number(safe?.updatedAt||safe?.deletedAt||Date.now()),deletedAt:safe?.deletedAt||null,modifiedBy:this.user.uid,modifiedEmail:emailKey(this.user.email),deviceId:this.deviceId||'',build:BUILD_ID,schemaVersion:APP_VERSION,action};if(stamp)doc.serverUpdatedAt=stamp;if(this.schemaFieldRefused)delete doc.schemaVersion;const ref=this.remoteRef(entity,entityId);
@@ -280,8 +282,8 @@ export class SyncService{
   // n° 129 : requêtes de lecture bornées au périmètre du rôle (readFilters) ; sans restriction, la collection entière.
   // Le conseiller / technicien n'a le droit de lire que ces périmètres : une requête plus large serait refusée en bloc.
   scopedQueries(ref){const filters=readFilters(this.role);return filters?filters.map(conds=>conds.reduce((q,[field,op,value])=>q.where(field,op,value),ref)):[ref];}
-  async collectScoped(ref,build){const docs=[];for(const q of this.scopedQueries(ref))docs.push(...await this.collectDocs(build(q)));return docs;}
-  async collectDocs(query){const docs=[];let lastDocument=null;while(true){const snap=await (lastDocument?query.startAfter(lastDocument):query).get();docs.push(...snap.docs);if(snap.docs.length<PAGE_SIZE)break;lastDocument=snap.docs[snap.docs.length-1];}return docs;}
+  async collectScoped(ref,build){const docs=[];for(const q of this.scopedQueries(ref)){const next=await this.collectDocs(build(q));if(docs.length+next.length>20000)throw new Error('Synchronisation suspendue : lot de fiches trop volumineux.');docs.push(...next);}return docs;}
+  async collectDocs(query){const docs=[];let lastDocument=null;while(true){const snap=await (lastDocument?query.startAfter(lastDocument):query).get();if(docs.length+snap.docs.length>20000)throw new Error('Synchronisation suspendue : trop de fiches pour ce lot. Les données locales sont conservées.');docs.push(...snap.docs);if(snap.docs.length<PAGE_SIZE)break;lastDocument=snap.docs[snap.docs.length-1];}return docs;}
 
   // Deux lectures complémentaires :
   // - curseur serveur (serverUpdatedAt > dernier curseur serveur) : insensible à l’horloge des appareils ;
@@ -334,15 +336,13 @@ export class SyncService{
       const p=liveState(this.store).queue.find(q=>['pending','error','conflict'].includes(q.status)&&q.entity===remote.entityType&&q.entityId===remote.entityId);
       const local=this.store.get(remote.entityType,remote.entityId,{includeDeleted:true});
       const differs=canonicalData(clean(local||p?.payload))!==canonicalData(clean(remote.payload));
-      // Arrivé au serveur depuis le dernier pull mais daté avant la copie locale : horloge d’appareil en retard
-      // (successeur direct si sa version est supérieure) ou modification locale non envoyée (fusion ou conflit, jamais ignoré).
+      // Fraîcheur serveur et version identifient le successeur, sans comparer deux horloges clientes.
       const remoteServer=serverMillis(remote.serverUpdatedAt),fresh=remoteServer!==null&&remoteServer>serverLast;
       const datedBeforeLocal=Boolean(local)&&Number(remote.updatedAt||0)<Number(local.updatedAt||0);
       const successor=Boolean(local)&&Number(remote.payload.version||remote.version||0)>Number(local.version||0);
-      // Sans droit d’écriture sur ce type, aucune modification locale n’est possible : la version du serveur fait foi.
       const canWrite=this.canWriteEntity(remote.entityType,'update');
-      const ambiguous=!p&&fresh&&datedBeforeLocal&&differs&&!successor&&canWrite;
-      if((p&&differs)||(last===0&&local&&differs)||ambiguous){
+      const ambiguous=!p&&fresh&&local&&differs&&!successor&&canWrite;
+      if((p&&differs)||(last===0&&local&&differs&&canWrite)||ambiguous){
         const suggestion=await this.suggestMerge(remote.entityType,remote.entityId,local||p?.payload,remote.payload);
         if(liveState(this.store).preferences?.syncAutoMerge!==false&&suggestion.canMerge){
           await apply(remote.entityType,suggestion.merged,p?.id||null,async()=>{if(canWrite)await this.writeRemoteEntity(remote.entityType,remote.entityId,suggestion.merged,'auto-merge');await this.saveBase(remote.entityType,canWrite?suggestion.merged:remote.payload);merged++;pulled++;changes.push({entityType:remote.entityType,entityId:remote.entityId,before:local||null,after:suggestion.merged,modifiedBy:remote.modifiedBy||'',modifiedEmail:remote.modifiedEmail||'',deviceId:remote.deviceId||'',action:remote.action||'update',merged:true});});
@@ -352,7 +352,7 @@ export class SyncService{
       }
       // Copie locale déjà identique : rien à écrire (évite un enregistrement complet par document relu).
       if(local&&!differs){await this.saveBase(remote.entityType,remote.payload);continue;}
-      if(!local||Number(remote.updatedAt||0)>=Number(local.updatedAt||0)||(!p&&fresh&&(successor||!canWrite))){
+      if(!local||(remoteServer===null&&!datedBeforeLocal)||(!p&&fresh&&(successor||!canWrite))){
         await apply(remote.entityType,remote.payload,p?.id||null,async()=>{await this.saveBase(remote.entityType,remote.payload);pulled++;changes.push({entityType:remote.entityType,entityId:remote.entityId,before:local||null,after:remote.payload,modifiedBy:remote.modifiedBy||'',modifiedEmail:remote.modifiedEmail||'',deviceId:remote.deviceId||'',action:remote.action||'update'});});
       }
     }

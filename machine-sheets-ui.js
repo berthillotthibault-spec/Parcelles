@@ -10,11 +10,15 @@ import {appBaseUrl} from './qr-labels.js';
 import {SHEET_KIND, SHEET_PAGE_KIND, SHEET_PAGE_ID, SHEET_TOPICS, SHEET_TEMPLATES, sheetsFor, validateSheet, nextSheetVersion,
   bodyBlocks, sensitiveHits, publicSheetDoc, activePageToken, validPageToken, newPageToken, templateById, isTemplateBody,
   topicLabel} from './machine-sheets.js';
+import {publishQrPage} from './machine-sheet-publisher.js';
 import {ackStatus, hasRead, saveAck} from './read-acks.js';
 
 const session = {key: '', people: []};
-const pending = new Map(); // clé d’engin ('' = consignes générales) -> 'create' | 'refresh', en attente du réseau
+const pending = new Map(); // exploitation + membre + engin : mises à jour en attente du réseau
 let onlineHooked = false;
+const qrActions = new Set(['create','refresh','stop','newlink','recover']);
+const qrBusy = new Set();
+const qrUnconfirmed = new Map();
 const OFFLINE_WAIT = 'Hors connexion : la page se met à jour au retour du réseau.';
 const fold = value => String(value ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
 const me = () => String(ctx.state().preferences?.teamIdentity || '').trim();
@@ -50,7 +54,13 @@ function pageDoc(key) {
   });
 }
 
-async function setLink(key, link) {
+function sessionKey() {
+  const s = ctx.sync;
+  return JSON.stringify([s?.workspaceId || '', s?.user?.uid || '']);
+}
+
+async function setLink(key, link, scope) {
+  if (scope !== sessionKey()) throw new Error('Le QR a été modifié dans l’exploitation précédente. Revenez-y pour le vérifier.');
   if (key) {
     const m = machine(key);
     if (!m) throw new Error('Matériel introuvable.');
@@ -59,20 +69,14 @@ async function setLink(key, link) {
   return saveFarmRecord(ctx.store, SHEET_PAGE_KIND, {name: 'Consignes générales (page)', token: link.token, active: link.active}, {id: SHEET_PAGE_ID});
 }
 
-// Crée la page, la remet en ligne (même jeton, même QR) si elle était arrêtée, ou la met à jour si elle est active.
+// Une révocation est définitive pour ce jeton : une republication crée un nouveau QR.
 async function publishPage(key) {
   const c = cloud();
   if (!c.ok) throw new Error(c.why);
-  const {s} = c, col = s.db.collection('publicSheets'), known = linkToken(linkHolder(key));
-  if (known) {
-    await col.doc(known).update({...pageDoc(key), active: true, updatedAt: s.serverTimestamp()});
-    if (!activePageToken(linkHolder(key))) await setLink(key, {token: known, active: true});
-    return known;
-  }
-  const token = newPageToken(), stamps = {createdAt: s.serverTimestamp(), createdBy: s.user.uid, updatedAt: s.serverTimestamp()};
-  await col.doc(token).set({...pageDoc(key), active: true, ...stamps});
-  await setLink(key, {token, active: true});
-  return token;
+  const known = activePageToken(linkHolder(key));
+  if (!known) return newLink(key);
+  await publishQrPage(c.s.user, {action:'update', token:known, page:pageDoc(key)});
+  return known;
 }
 
 async function stopPage(key) {
@@ -80,30 +84,63 @@ async function stopPage(key) {
   if (!c.ok) throw new Error(c.why);
   const token = linkToken(linkHolder(key));
   if (!token) return;
+  const scope = sessionKey();
   await c.s.db.collection('publicSheets').doc(token).update({active: false, updatedAt: c.s.serverTimestamp()});
-  await setLink(key, {token, active: false});
+  await setLink(key, {token, active: false}, scope);
 }
 
 // Nouveau lien : l’ancien jeton est désactivé, son QR ne montre plus rien.
 async function newLink(key) {
   const c = cloud();
   if (!c.ok) throw new Error(c.why);
-  const {s} = c, old = linkToken(linkHolder(key)), token = newPageToken();
-  const stamps = {createdAt: s.serverTimestamp(), createdBy: s.user.uid, updatedAt: s.serverTimestamp()};
-  await s.db.collection('publicSheets').doc(token).set({...pageDoc(key), active: true, ...stamps});
-  await setLink(key, {token, active: true});
-  if (old) await s.db.collection('publicSheets').doc(old).update({active: false, updatedAt: s.serverTimestamp()});
+  const scope = sessionKey(), id = JSON.stringify([scope,key]);
+  if (qrUnconfirmed.has(id)) throw new Error('Vérifiez d’abord le QR dont la publication est en attente.');
+  const previousToken = activePageToken(linkHolder(key)), token = newPageToken();
+  const candidate = {token, previousToken, uid:c.s.user.uid, workspaceId:c.s.workspaceId};
+  let written = false;
+  try {
+    await publishQrPage(c.s.user, {action:previousToken ? 'rotate' : 'create', token,
+      ...(previousToken ? {previousToken} : {}), page:pageDoc(key)});
+    written = true;
+    await setLink(key, {token, active: true}, scope);
+  } catch (error) {
+    if (!written && !error.uncertain) throw error;
+    qrUnconfirmed.set(id,candidate);
+    ctx.toast('Publication non confirmée. Vérifiez le nouveau QR avant de réessayer.', 'info');
+    if (scope === sessionKey()) publishView();
+    return '';
+  }
   return token;
 }
 
+async function recoverQr(key) {
+  const scope = sessionKey(), id = JSON.stringify([scope,key]), candidate = qrUnconfirmed.get(id);
+  if (!candidate) return false;
+  const {fetchSheet} = await import('./terrain-fiche.js');
+  const {state,doc} = await fetchSheet(candidate.token);
+  if (state !== 'ok' || doc.workspaceId !== candidate.workspaceId || doc.equipmentId !== key || doc.createdBy !== candidate.uid)
+    throw new Error('Le nouveau QR n’est pas confirmé. Aucun autre lien n’a été créé.');
+  if (activePageToken(linkHolder(key)) !== candidate.previousToken)
+    throw new Error('Le QR courant a changé sur cet appareil. Vérifiez les liens avant de les modifier.');
+  await setLink(key, {token:candidate.token, active:true}, scope);
+  qrUnconfirmed.delete(id);
+  return true;
+}
+
 // Après une modification d’une fiche publiée : mise à jour de la page, ou attente du retour du réseau.
-async function syncPage(key, kind = 'refresh') {
-  if (!activePageToken(linkHolder(key))) return 'none';
+async function syncPage(key) {
+  const token = activePageToken(linkHolder(key));
+  if (!token) return 'none';
+  const scope = sessionKey(), id = JSON.stringify([scope,key]);
   try {
     await publishPage(key);
+    pending.delete(id);
     return 'done';
   } catch (error) {
-    if (cloud().offline || !navigator.onLine) { pending.set(key, kind); return 'pending'; }
+    if (scope === sessionKey() && (cloud().offline || !navigator.onLine)) {
+      pending.set(id, {scope,key,token});
+      return 'pending';
+    }
     throw error;
   }
 }
@@ -112,12 +149,13 @@ function hookOnline() {
   if (onlineHooked || typeof window === 'undefined') return;
   onlineHooked = true;
   window.addEventListener('online', async () => {
-    for (const [key, kind] of [...pending]) {
-      if (kind === 'refresh' && !activePageToken(linkHolder(key))) { pending.delete(key); continue; }
+    for (const [id, {scope,key,token}] of [...pending]) {
+      if (scope !== sessionKey()) continue;
+      if (activePageToken(linkHolder(key)) !== token) { pending.delete(id); continue; }
       try {
         await publishPage(key);
-        pending.delete(key);
-        ctx.toast('Page du QR mise à jour après le retour du réseau.', 'success');
+        pending.delete(id);
+        if (scope === sessionKey()) ctx.toast('Page du QR mise à jour après le retour du réseau.', 'success');
       } catch { /* reste en attente jusqu’au prochain retour du réseau */ }
     }
   });
@@ -158,7 +196,7 @@ function listView() {
     ${write ? html`<span class="ms-row-actions"><button type="button" class="button secondary" data-ms="edit" data-id="${s.id}">Modifier</button>
       <button type="button" class="button secondary" data-ms="dup" data-id="${s.id}">Dupliquer</button>
       <button type="button" class="button secondary" data-ms="del" data-id="${s.id}">Supprimer</button></span>` : ''}</li>`;
-  const waiting = pending.has(session.key) ? notice(false, 'La page du QR attend le retour du réseau.') : '';
+  const waiting = pending.has(JSON.stringify([sessionKey(),session.key])) ? notice(false, 'La page du QR attend le retour du réseau.') : '';
   const toolbar = write
     ? html`<button type="button" class="button primary" data-ms="new">Nouvelle fiche</button>
       <button type="button" class="button secondary" data-ms="templates">Modèles à adapter</button>`
@@ -245,7 +283,10 @@ function publishView() {
   const stopNote = key ? 'Arrêter la page rend le QR muet. « Nouveau lien » rend l’ancien QR muet : il faudra réimprimer l’étiquette.'
     : 'Cette fiche générale n’a pas d’étiquette : partagez le lien ou ajoutez-le au carnet de terrain.';
   let controls;
-  if (active) {
+  if (qrUnconfirmed.has(JSON.stringify([sessionKey(),key]))) {
+    controls = html`<p class="form-note">Le serveur n’a pas confirmé le nouveau QR. Vérifiez-le : Parcelles n’en crée pas un deuxième.</p>
+      <button type="button" class="button secondary" data-ms="recover">Vérifier le nouveau QR</button>`;
+  } else if (active) {
     const admin = write ? html`<button type="button" class="button secondary" data-ms="refresh">Mettre la page à jour</button>
       <button type="button" class="button secondary" data-ms="newlink">Nouveau lien</button>
       <button type="button" class="button secondary" data-ms="stop">Arrêter la page</button>` : '';
@@ -253,7 +294,7 @@ function publishView() {
       <div class="ms-actions"><button type="button" class="button secondary" data-ms="copy">Copier le lien</button>${admin}</div>
       <p class="form-note">${stopNote}</p>`;
   } else if (token) {
-    controls = html`<p class="form-note">La page est arrêtée : le QR ne montre rien.</p>
+    controls = html`<p class="form-note">L’ancien QR est arrêté définitivement. Une nouvelle publication crée un QR à partager.</p>
       ${write ? html`<div class="ms-actions"><button type="button" class="button primary" data-ms="create">Remettre la page en ligne</button></div>` : ''}`;
   } else if (write) {
     const confirm = hits.length
@@ -263,7 +304,7 @@ function publishView() {
     controls = html`<p class="form-note">Seuls le propriétaire, le gérant et les éditeurs créent la page.</p>`;
   }
   const offline = c.ok ? '' : notice(false, c.why);
-  const queue = pending.has(key) ? notice(false, 'En attente du réseau : la page se mettra à jour au retour de la connexion.') : '';
+  const queue = pending.has(JSON.stringify([sessionKey(),key])) ? notice(false, 'En attente du réseau : la page se mettra à jour au retour de la connexion.') : '';
   const body = html`${head}${controls}${offline}${queue}<p class="form-error hidden" role="alert"></p>
     <div class="ms-actions"><button type="button" class="button secondary" data-ms="list">Retour aux fiches</button></div>`;
   return paint('Page pour le QR', `${machineTitle()} · lecture sans compte`, body);
@@ -315,7 +356,14 @@ async function onClick(event) {
   const t = event.target.closest('[data-ms]');
   if (!t) return;
   const act = t.dataset.ms, id = t.dataset.id || '', screen = document.getElementById('ms-screen');
-  const run = fn => Promise.resolve().then(fn).catch(error => fail(screen, error?.message || 'Action impossible.') ?? undefined);
+  const run = async fn => {
+    const lockKey = qrActions.has(act) ? JSON.stringify([sessionKey(),session.key]) : '';
+    if (lockKey && qrBusy.has(lockKey)) return;
+    if (lockKey) qrBusy.add(lockKey);
+    try { return await fn(); }
+    catch (error) { return fail(screen, error?.message || 'Action impossible.') ?? undefined; }
+    finally { if (lockKey) qrBusy.delete(lockKey); }
+  };
   const guard = () => { if (!writable()) throw new Error('Votre rôle ne permet pas cette modification.'); };
   switch (act) {
     case 'list': return listView();
@@ -357,16 +405,12 @@ async function onClick(event) {
     case 'create': return run(async () => {
       guard();
       const c = cloud();
-      if (c.offline) {
-        pending.set(session.key, 'create');
-        ctx.toast('Hors connexion : la page sera créée au retour du réseau.', 'info');
-        return publishView();
-      }
+      if (c.offline) throw new Error('Reconnectez-vous pour créer le QR.');
       if (!c.ok) throw new Error(c.why);
       const confirm = screen.querySelector('[name=confirmPrivate]');
       const hits = sensitiveHits(publishedText(sheetsFor(ctx.state(), session.key).filter(s => s.published)));
       if (hits.length && !confirm?.checked) throw new Error('Cochez la confirmation : une fiche incluse contient peut-être un téléphone ou un code.');
-      await publishPage(session.key);
+      if (!(await publishPage(session.key))) return undefined;
       ctx.toast('Page créée : le QR ouvre cette fiche sans compte.', 'success');
       return publishView();
     });
@@ -379,8 +423,13 @@ async function onClick(event) {
     });
     case 'newlink': return run(async () => {
       guard();
-      await newLink(session.key);
+      if (!(await newLink(session.key))) return undefined;
       ctx.toast('Nouveau lien créé. Réimprimez l’étiquette.', 'success');
+      return publishView();
+    });
+    case 'recover': return run(async () => {
+      guard();
+      if (await recoverQr(session.key)) ctx.toast('Nouveau QR vérifié et enregistré.', 'success');
       return publishView();
     });
     case 'copy': return run(async () => {

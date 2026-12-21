@@ -103,7 +103,7 @@ test('aller-retour cloud : 500 valeurs aléatoires (graine fixe)',()=>{
     assert.deepEqual(roundTrip(value),value,`valeur ${i} : aller-retour différent`);
   }
   // Document ancien, sans encodage : rendu tel quel.
-  const legacy={payload:{a:[1,2]}};assert.equal(decodeCloudDocument(legacy),legacy);
+  const legacy={payload:{a:[1,2]}};assert.deepEqual(decodeCloudDocument(legacy),legacy);
 });
 
 test('transport cloud : une racine ou un champ échappés à la main ne deviennent jamais une facture',()=>{

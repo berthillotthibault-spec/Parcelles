@@ -1,3 +1,4 @@
+import {cleanDataKeys} from './utils.js';
 import {APP_VERSION, BUILD_ID, ENTITY_TYPES, campaignFor, checksum, clone, csvFormulaSafe, escapeHtml, geometryBbox, normalize, pointInGeometry, parseImportDate, toNullableNumber, uid, validateGeometry, validateIntervention, validateParcel} from './utils.js';
 import {migrateData, newerSchemaError, normalizeEntity, storedSchemaVersion} from './state.js';
 import {assertShpDbfAlignment, dbfEncoding, parseDbf, parseShpDbf} from './shapefile-fallback.js';
@@ -135,23 +136,14 @@ async function parseShapefileParts({name,shp,dbf,prj='',cpg=''}){
 
 async function readZipEntries(file){
   try{return await readZip(file);}catch(internalError){
-    // Keep JSZip only as a compatibility fallback for unusual ZIP variants.
-    if(!window.JSZip)throw new Error(`ZIP illisible : ${internalError.message}`);
-    try{
-      const zip=await window.JSZip.loadAsync(file);
-      return Object.values(zip.files).filter(entry=>!entry.dir).map(entry=>({
-        name:entry.name,
-        arrayBuffer:()=>entry.async('arraybuffer'),
-        text:()=>entry.async('text'),
-        blob:(type='application/octet-stream')=>entry.async('blob').then(blob=>blob.type?blob:new Blob([blob],{type}))
-      }));
-    }catch(error){throw new Error(`ZIP illisible : ${error.message}`);}
+    // Ne jamais contourner le budget, l'intégrité ou la validation ZIP par un autre lecteur.
+    throw new Error(`ZIP illisible : ${internalError.message}`);
   }
 }
 async function zipContent(file){
   const entries=await readZipEntries(file);
   const task=entries.find(entry=>/(^|\/)TASKDATA\.XML$/i.test(entry.name));if(task)return[{name:task.name,type:'isoxml',value:await readImportText(task)}]; // n° 124
-  const geo=entries.find(entry=>/\.(geo)?json$/i.test(entry.name));if(geo)return[{name:geo.name,type:'geojson',value:parseJsonText(await readImportText(geo),geo.name),engine:'json'}];
+  const geo=entries.find(entry=>/\.(geo)?json$/i.test(entry.name));if(geo)return[{name:geo.name,type:'geojson',value:cleanDataKeys(parseJsonText(await readImportText(geo),geo.name)),engine:'json'}];
   const csv=entries.find(entry=>/\.csv$/i.test(entry.name));if(csv)return[{name:csv.name,type:'csv',value:await readImportText(csv),engine:'csv'}];
   const groups=new Map();
   for(const entry of entries){const ext=extensionOf(entry.name);if(!['.shp','.shx','.dbf','.prj','.cpg'].includes(ext))continue;const base=baseNameOf(entry.name.split('/').pop()),key=normalize(base);if(!groups.has(key))groups.set(key,{base,parts:{}});groups.get(key).parts[ext.slice(1)]=entry;}
@@ -223,7 +215,7 @@ export async function inspectFiles(files,state,mapping={}){
       const ext=extensionOf(file.name);let sources=[];
       if(ext==='.csv'){const sets=csvRows(await readImportText(file));sources=sets.map(s=>({file:file.name,type:'csv',...s,hasGeometry:false,engine:'PapaParse'}));}
       else if(['.xlsx','.xls'].includes(ext)){const sets=await spreadsheetRows(await file.arrayBuffer());sources=sets.map(s=>({file:file.name,type:'sheet',...s,hasGeometry:false,engine:'SheetJS'}));}
-      else if(['.json','.geojson'].includes(ext)){const value=parseJsonText(await readImportText(file),file.name),rows=flattenGeoJson(value);sources=[{file:file.name,type:'geojson',sheet:null,rows,headers:Object.keys(rows[0]||{}).filter(k=>!['_feature','geometry'].includes(k)),hasGeometry:rows.some(r=>r.geometry),engine:'JSON'}];}
+      else if(['.json','.geojson'].includes(ext)){const value=cleanDataKeys(parseJsonText(await readImportText(file),file.name)),rows=flattenGeoJson(value);sources=[{file:file.name,type:'geojson',sheet:null,rows,headers:Object.keys(rows[0]||{}).filter(k=>!['_feature','geometry'].includes(k)),hasGeometry:rows.some(r=>r.geometry),engine:'JSON'}];}
       else if(ext==='.xml'){const text=await readImportText(file);if(isTaskDataXml(text))sources=[isoxmlSource(file.name,text,state,warnings)];else{const sets=xmlRows(text);sources=sets.map(s=>({file:file.name,type:'xml',...s,hasGeometry:false,engine:'DOMParser'}));}}
       else if(ext==='.kml'||ext==='.kmz'){const value=await kmlContent(file,ext),rows=flattenGeoJson(value);sources=[{file:file.name,type:'geojson',sheet:null,rows,headers:Object.keys(rows[0]||{}).filter(k=>!['_feature','geometry'].includes(k)),hasGeometry:true,engine:'KML'}];}
       else if(ext==='.zip'){const inputs=await zipContent(file);for(const input of inputs){if(input.type==='isoxml')sources.push(isoxmlSource(`${file.name}/${input.name}`,input.value,state,warnings));else if(input.type==='csv'){const sets=csvRows(input.value);sources.push(...sets.map(s=>({file:`${file.name}/${input.name}`,type:'csv',...s,hasGeometry:false,engine:'PapaParse'})));}else{const rows=flattenGeoJson(input.value);sources.push({file:`${file.name}/${input.name}`,type:'geojson',sheet:null,rows,headers:Object.keys(rows[0]||{}).filter(k=>!['_feature','geometry'].includes(k)),hasGeometry:true,engine:input.engine,diagnostic:input.diagnostic});}}}
@@ -409,7 +401,7 @@ export async function validateBackup(raw){
   if(!raw||!['parcelles-backup-json','parcelles-backup'].includes(raw.format)||!raw.data)throw new Error('Ce fichier n’est pas une sauvegarde Parcelles valide.');
   const validChecksum=!raw.checksum||raw.checksum===await checksum(raw.data);if(!validChecksum)throw new Error('La somme de contrôle ne correspond pas : le fichier peut être altéré.');
   assertBackupNotNewer(raw.formatVersion,raw.data);
-  return{data:migrateData(raw.data),meta:{createdAt:raw.createdAt,counts:raw.counts||{},formatVersion:raw.formatVersion,validChecksum,complete:false}};
+  return{data:migrateData(cleanDataKeys(raw.data)),meta:{createdAt:raw.createdAt,counts:raw.counts||{},formatVersion:raw.formatVersion,validChecksum,complete:false}};
 }
 
 export async function createCompleteBackup(store){
@@ -445,7 +437,7 @@ export async function parseCompleteBackup(file){
     blobs.push({meta,blob});
   }
   if(missing.length||invalid.length)throw new Error(`Sauvegarde incomplète ou altérée${missing.length?` — manquants : ${missing.join(', ')}`:''}${invalid.length?` — invalides : ${invalid.join(', ')}`:''}`);
-  return{data:migrateData(rawState),blobs,meta:{...manifest,complete:true,verified:true,verifiedAt:Date.now()}};
+  return{data:migrateData(cleanDataKeys(rawState)),blobs,meta:{...manifest,complete:true,verified:true,verifiedAt:Date.now()}};
 }
 
 export async function verifyCompleteBackupBlob(blob){

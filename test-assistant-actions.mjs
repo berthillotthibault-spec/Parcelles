@@ -169,7 +169,8 @@ test('mode anonyme : alias stables à l’envoi, réponse retraduite sur l’app
   for (const name of ['Grand Pré', 'grand pré', 'Les Combes', 'Paul Durand', 'GAEC des Tilleuls']) assert.ok(!json.includes(name), name);
   assert.equal(body.anonymized, true);
   assert.match(body.question, /Personne #\d+ .*Parcelle #1/);
-  assert.equal(buildRemoteRequest({question: 'Grand Pré', state}).body.question, 'Grand Pré');
+  assert.equal(buildRemoteRequest({question:'Grand Pré',state}).body.question,'Parcelle #1');
+  assert.equal(buildRemoteRequest({question:'Grand Pré',state,anonymize:false}).body.question,'Grand Pré');
   // « Parcelle #12 » n'est pas pris pour « Parcelle #1 ».
   assert.equal(deanonymizeValue('Parcelle #1 et Parcelle #12', aliases), 'Grand Pré et Parcelle #12');
   assert.equal(anonymizeValue({a: ['Les Combes !']}, aliases).a[0], 'Parcelle #2 !');

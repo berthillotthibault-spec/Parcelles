@@ -41,13 +41,16 @@ test('robuste : estimation qui échoue, état vide', () => {
   assert.deepEqual(farmSummary(emptyState(), {today: '2026-11-14'}).parcels, []);
 });
 
-test('requête : le résumé part avec toute question, et il est anonymisé', () => {
+test('requête : résumé détaillé et historique restent sur l’appareil', () => {
   const state = farm(), summary = farmSummary(state, {today: '2026-11-14', decisions});
   const plain = buildRemoteRequest({question: 'Que dois-je faire cette semaine ?', state, context: {summary}});
-  assert.equal(plain.body.context.summary.parcels.length, 3);
+  assert.equal(plain.body.context.summary,null);
+  assert.deepEqual(plain.body.context.conversation,[]);
+  assert.equal(Object.hasOwn(plain.body.context.farm,'commune'),false);
   assert.equal(buildRemoteRequest({question: 'Bonjour', state, context: {}}).body.context.summary, null);
   const anon = buildRemoteRequest({question: 'Et Parcelle 1 ?', state, context: {summary}, anonymize: true});
-  assert.ok(!JSON.stringify(anon.body.context.summary).includes('Parcelle 1'), 'noms de parcelles remplacés');
+  assert.equal(anon.body.context.summary,null);
+  assert.ok(!anon.body.question.includes('Parcelle 1'),'nom remplacé');
 });
 
 test('anonymisation : nom long jamais tronqué, client de facturation jamais envoyé', () => {

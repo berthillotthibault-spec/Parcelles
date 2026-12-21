@@ -14,6 +14,7 @@ import {geometryCentroid} from './utils.js';
 
 export const LINKS = 'clientLinks';
 export const REQUESTS = 'clientRequests';
+export const REQUEST_STATUS = 'clientRequestStatus';
 export const STATUSES = Object.freeze({
   nouvelle: 'Envoyée', vue: 'Vue par l’entreprise', planifiee: 'Planifiée', terminee: 'Terminée',
   refusee: 'Refusée', annulee: 'Annulée'
@@ -52,7 +53,7 @@ export function linkParcels(parcels = [], clientId) {
       const ok = Number.isFinite(lat) && Number.isFinite(lng);
       return {id: String(p.id), name: clip(p.nom || 'Parcelle', LIMITS.name), culture: clip(p.culture, 60),
         areaHa: Number.isFinite(Number(p.surfaceHa)) ? round(Number(p.surfaceHa), 2) : null,
-        lat: ok ? round(lat, 6) : null, lng: ok ? round(lng, 6) : null};
+        lat: ok ? round(lat, 2) : null, lng: ok ? round(lng, 2) : null};
     });
 }
 
@@ -154,6 +155,13 @@ export const fromRestDoc = d => ({id: String(d?.name || '').split('/').pop(), ..
 export const restBase = projectId => `projects/${projectId}/databases/(default)/documents`;
 
 // Un seul lot : lastRequestAt du lien (limite d'envoi, vérifiée par les règles) et création de la demande.
+export function receiptPatch(status, plannedDate = '') {
+  return {status, plannedDate:status === 'planifiee' ? String(plannedDate || '').slice(0, 10) : ''};
+}
+function receiptWrite(base, workspaceId, id, status, exists) {
+  return {update:{name:`${base}/workspaces/${workspaceId}/${REQUEST_STATUS}/${id}`,fields:toRest(receiptPatch(status)).mapValue.fields},
+    updateTransforms:[{fieldPath:'updatedAt',setToServerValue:'REQUEST_TIME'}],currentDocument:{exists}};
+}
 export function requestCommit(projectId, {token, workspaceId, id, doc}) {
   const base = restBase(projectId);
   return {writes: [
@@ -161,13 +169,14 @@ export function requestCommit(projectId, {token, workspaceId, id, doc}) {
       currentDocument: {exists: true}},
     {update: {name: `${base}/workspaces/${workspaceId}/${REQUESTS}/${id}`, fields: toRest(doc).mapValue.fields},
       updateTransforms: [{fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME'}, {fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME'}],
-      currentDocument: {exists: false}}
+      currentDocument: {exists: false}},
+    receiptWrite(base, workspaceId, id, 'nouvelle', false)
   ]};
 }
 export function cancelCommit(projectId, {workspaceId, id}) {
   return {writes: [{update: {name: `${restBase(projectId)}/workspaces/${workspaceId}/${REQUESTS}/${id}`, fields: {status: toRest('annulee')}},
     updateMask: {fieldPaths: ['status']}, updateTransforms: [{fieldPath: 'updatedAt', setToServerValue: 'REQUEST_TIME'}],
-    currentDocument: {exists: true}}]};
+    currentDocument: {exists: true}}, receiptWrite(restBase(projectId), workspaceId, id, 'annulee', true)]};
 }
 // Identifiant de demande : 20 caractères base 62, comme ceux de Firestore.
 export const newRequestId = random => shareId(random).slice(0, 20);

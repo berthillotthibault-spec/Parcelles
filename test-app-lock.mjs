@@ -60,6 +60,6 @@ test('WebAuthn : absence ou échec retombe sur le code', async () => {
   const nav = {credentials: {get: async () => { throw new DOMException('Annulé', 'NotAllowedError'); }}};
   assert.equal(await unlockWithPlatform({credentialId: 'AAEC'}, {nav}), false);
   const ok = {credentials: {get: async () => ({rawId: new Uint8Array([0, 1, 2]).buffer})}};
-  assert.equal(await unlockWithPlatform({credentialId: 'AAEC'}, {nav: ok}), true);
+  assert.equal(await unlockWithPlatform({credentialId: 'AAEC'}, {nav: ok}), false);
   assert.equal(await unlockWithPlatform({credentialId: ''}, {nav: ok}), false);
 });

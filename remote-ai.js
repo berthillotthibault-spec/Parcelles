@@ -54,9 +54,16 @@ export function anonymizeValue(value,aliases){const fn=replacer([...aliases].map
 export function deanonymizeValue(value,aliases){const fn=replacer([...aliases]);return deep(value,fn);}
 
 // Corps exact de la requête envoyée au service (aussi affiché par l'aperçu « Ce que j'envoie »).
-export function buildRemoteRequest({question,state,context={},stream=false,anonymize=false}={}){
+const SENSITIVE_CONTEXT_FIELDS=new Set(['address','commune','lat','lng','latitude','longitude','coordinates','geometry','gps','gpsAccuracy','contact','phone','telephone','email','iban','siret','pacage','lot','notes','note','cost','price','amount','iban','postalCode']);
+function minimizeContext(value){
+  if(Array.isArray(value))return value.map(minimizeContext);
+  if(!value||typeof value!=='object')return value;
+  return Object.fromEntries(Object.entries(value).filter(([k])=>!SENSITIVE_CONTEXT_FIELDS.has(k)).map(([k,v])=>[k,minimizeContext(v)]));
+}
+export function buildRemoteRequest({question,state,context={},stream=false,anonymize=true}={}){
   const q=String(question||'').slice(0,1200);
-  const body={question:q,context:buildAssistantContext(state,{...context,question:String(question||'')}),client:'Parcelles',mode:'assistant-v7.0',stream,allowedActions:[...ALLOWED_ACTIONS]};
+  const summary=buildAssistantContext(state,{...context,question:String(question||'')});
+  const body={question:q,context:minimizeContext({...summary,conversation:[],summary:null}),client:'Parcelles',mode:'assistant-v7.0',stream,allowedActions:[...ALLOWED_ACTIONS]};
   if(!anonymize)return{body,aliases:null};
   const aliases=buildAliases(state);
   return{body:{...anonymizeValue(body,aliases),anonymized:true},aliases};
@@ -185,9 +192,15 @@ function finalAnswer(data){
   return{answer:String(answer).slice(0,6000),actions:(Array.isArray(data.actions)?data.actions:[]).map(sanitizeAction).filter(Boolean).slice(0,6)};
 }
 
-export async function askRemoteAssistant({endpoint,question,state,context={},timeoutMs=15000,onDelta=null,anonymize=false,fetchImpl=(...a)=>fetch(...a)}={}){
+export function assistantEndpoint(endpoint,base=globalThis.location?.href){
   if(!endpoint)throw new Error('Aucun endpoint IA configuré.');
-  const url=new URL(endpoint,location.href);if(!/^https:$/.test(url.protocol)&&url.hostname!=='localhost')throw new Error('L’endpoint IA doit utiliser HTTPS.');
+  const url=new URL(endpoint,base);
+  if(url.username||url.password||!(url.protocol==='https:'||(url.protocol==='http:'&&url.hostname==='localhost')))
+    throw new Error('L’endpoint IA doit utiliser HTTPS sans identifiants.');
+  return url;
+}
+export async function askRemoteAssistant({endpoint,question,state,context={},timeoutMs=15000,onDelta=null,anonymize=true,fetchImpl=(...a)=>fetch(...a)}={}){
+  const url=assistantEndpoint(endpoint);
   const controller=new AbortController();let timer=setTimeout(()=>controller.abort(),timeoutMs);
   // En flux, le délai s'applique entre deux morceaux reçus, pas à la réponse entière.
   const rearm=()=>{clearTimeout(timer);timer=setTimeout(()=>controller.abort(),timeoutMs);};
@@ -195,7 +208,7 @@ export async function askRemoteAssistant({endpoint,question,state,context={},tim
   // Mode anonyme : le texte reçu en flux et la réponse finale sont retraduits avant affichage.
   const local=value=>aliases?deanonymizeValue(value,aliases):value,delta=stream?text=>onDelta(local(text)):null;
   try{
-    const response=await fetchImpl(url.href,{method:'POST',headers:{'content-type':'application/json',accept:stream?'text/event-stream, application/x-ndjson, application/json;q=0.9':'application/json'},body:JSON.stringify(body),signal:controller.signal});
+    const response=await fetchImpl(url.href,{method:'POST',redirect:'error',referrerPolicy:'no-referrer',headers:{'content-type':'application/json',accept:stream?'text/event-stream, application/x-ndjson, application/json;q=0.9':'application/json'},body:JSON.stringify(body),signal:controller.signal});
     if(!response.ok)throw new Error(`Service IA ${response.status}`);
     const format=streamFormat(response.headers?.get?.('content-type'));
     // Repli : réponse JSON complète (comportement historique) si le service ne diffuse pas en flux.
@@ -221,14 +234,13 @@ export function liveAnswer(thread){
 // n° 106 — Extraction d'une facture ou d'une étiquette par le même endpoint IA (mode 'extract-document').
 // L'appelant a recueilli le consentement explicite ; aucune clé n'est envoyée par le client.
 export async function extractDocument({endpoint,file,fetchImpl=(...a)=>fetch(...a),timeoutMs=30000}={}){
-  if(!endpoint)throw new Error('Aucun endpoint IA configuré.');
-  const url=new URL(endpoint,location.href);if(!/^https:$/.test(url.protocol)&&url.hostname!=='localhost')throw new Error('L’endpoint IA doit utiliser HTTPS.');
+  const url=assistantEndpoint(endpoint);
   if(!file||!/^image\/|^application\/pdf$/.test(file.type||''))throw new Error('Image ou PDF attendu.');
   if(file.size>8*1024*1024)throw new Error('Fichier trop lourd (8 Mo au plus).');
   const bytes=new Uint8Array(await file.arrayBuffer());let binary='';for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeoutMs);
   try{
-    const response=await fetchImpl(url.href,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({mode:EXTRACT_MODE,client:'Parcelles',document:{name:String(file.name||'document').slice(0,120),mimeType:file.type,dataBase64:btoa(binary)},expected:{lignes:[{produit:'',quantité:0,unité:'',prix:0,AMM:'',lot:''}]}}),signal:controller.signal});
+    const response=await fetchImpl(url.href,{method:'POST',redirect:'error',referrerPolicy:'no-referrer',headers:{'content-type':'application/json'},body:JSON.stringify({mode:EXTRACT_MODE,client:'Parcelles',document:{name:String(file.name||'document').slice(0,120),mimeType:file.type,dataBase64:btoa(binary)},expected:{lignes:[{produit:'',quantité:0,unité:'',prix:0,AMM:'',lot:''}]}}),signal:controller.signal});
     if(!response.ok)throw new Error(`Service IA ${response.status}`);
     return validateExtraction(await response.json());
   }finally{clearTimeout(timer);}
