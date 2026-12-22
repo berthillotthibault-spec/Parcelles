@@ -377,3 +377,77 @@ test('rappels du service worker : état recomposé depuis la nouvelle forme',asy
   assert.deepEqual(titles(state),['Rappel']);
   assert.equal(JSON.stringify(state),JSON.stringify(store.state));
 });
+
+import {createRestoreUI} from './restore-ui.js';
+async function restoreFixture(){
+  const idb=fakeIndexedDB(),{storage,store}=await openTab(idb);
+  await store.switchWorkspace('fixture-cloud',{seed:emptyState()});
+  await store.setPreferences({autoBackup:false,syncEnabled:true});
+  await store.upsertMany('parcelles',[{id:'p1',nom:'Avant',surfaceHa:2,geometry:null}]);
+  const context=store.workspaceContext(),baseline=store.snapshot(),data=structuredClone(baseline);
+  data.parcelles[0].nom='Après';data.parcelles[0].updatedAt=1;
+  await storage.blobPut('blob-fixture',new Blob(['original']));
+  const backup={data,blobs:[{meta:{id:'blob-fixture'},blob:new Blob(['nouveau'])}],meta:{complete:true}};
+  const makeUI=(role='owner',exportFn=async()=>true)=>createRestoreUI({store,sync:{role},modal(){},closeModal(){},toast(){},exportCompleteBackup:exportFn,restoreCompleteBackup:async()=>{}});
+  return {idb,storage,store,context,baseline,backup,makeUI};
+}
+test('restauration cloud : état, file et pièce jointe dans une seule transaction réelle du service',async()=>{
+  const {idb,storage,store,context,backup,makeUI}=await restoreFixture();
+  const writes=dbOf(idb).commits.length;
+  await makeUI().restoreAll(backup);
+  const state=assembled(idb,context.key);
+  assert.equal(state.parcelles[0].nom,'Après');
+  assert.equal(state.queue.filter(x=>x.entity==='parcelles'&&x.entityId==='p1'&&x.status==='pending').length,1);
+  assert.equal(state.queue.find(x=>x.entityId==='p1').payload.nom,'Après');
+  assert.equal(await (await storage.blobGet('blob-fixture')).text(),'nouveau');
+  assert.equal(dbOf(idb).commits.length,writes+1);
+  assert.ok(lastCommit(idb).includes('blob-fixture'));
+  assert.ok(lastCommit(idb).includes(stateCollectionKey(context.key,'queue')));
+  assert.equal(store.snapshot().parcelles[0].nom,'Après');
+});
+for(const fail of ['blobs','app'])test('restauration : erreur '+fail+' annule état, file et pièces jointes',async()=>{
+  const {idb,storage,store,context,baseline,backup,makeUI}=await restoreFixture();
+  const disk=assembled(idb,context.key);
+  dbOf(idb).failPut=(key,name)=>name===fail&&(fail==='blobs'||key===stateCollectionKey(context.key,'queue'))?new Error('fixture quota'):null;
+  await assert.rejects(makeUI().restoreAll(backup),/fixture quota/);
+  assert.deepEqual(assembled(idb,context.key),disk);
+  assert.deepEqual(store.snapshot(),baseline);
+  assert.equal(await (await storage.blobGet('blob-fixture')).text(),'original');
+  dbOf(idb).failPut=null;
+  await makeUI().restoreAll(backup);
+  assert.equal(assembled(idb,context.key).parcelles[0].nom,'Après');
+  assert.equal(assembled(idb,context.key).queue.filter(x=>x.entityId==='p1'&&x.status==='pending').length,1);
+});
+test('restauration : rôle non propriétaire refusé avant export et écriture',async()=>{
+  const {store,baseline,backup,makeUI}=await restoreFixture();let exports=0;
+  await assert.rejects(makeUI('editor',async()=>{exports++;return true}).restoreAll(backup),/propriétaire/);
+  assert.equal(exports,0);assert.deepEqual(store.snapshot(),baseline);
+});
+test('restauration : mutation pendant sauvegarde empêche restauration',async()=>{
+  const {store,backup,makeUI}=await restoreFixture();
+  await assert.rejects(makeUI('owner',async()=>{await store.setPreferences({weatherDays:9});return true}).restoreAll(backup),/changé/);
+  assert.equal(store.snapshot().parcelles[0].nom,'Avant');assert.equal(store.snapshot().preferences.weatherDays,9);
+});
+test('restauration : changement espace pendant sauvegarde interdit',async()=>{
+  const {store,backup,makeUI}=await restoreFixture();
+  await assert.rejects(makeUI('owner',async()=>{await store.switchWorkspace('autre');return true}).restoreAll(backup),/changé/);
+  assert.equal(store.workspaceContext().id,'autre');assert.equal(store.snapshot().parcelles.length,0);
+});
+test('restauration : autre onglet interdit écrasement et pièce jointe',async()=>{
+  const {idb,storage,store,context,backup,makeUI}=await restoreFixture();
+  const tab=await openTab(idb);if(tab.store.workspaceContext().id!==context.id)await tab.store.switchWorkspace(context.id);
+  await tab.store.setPreferences({weatherDays:12});
+  await assert.rejects(makeUI().restoreAll(backup),/autre fenêtre|concurrent/);
+  assert.equal(assembled(idb,context.key).preferences.weatherDays,12);
+  assert.equal(assembled(idb,context.key).parcelles[0].nom,'Avant');
+  assert.equal(await (await storage.blobGet('blob-fixture')).text(),'original');
+});
+test('restauration : stockage de repli refuse toute pièce jointe sans écrire',async()=>{
+  const {storage,store,baseline,backup,makeUI}=await restoreFixture();storage.usingFallback=true;
+  await assert.rejects(makeUI().restoreAll(backup),/atomique/);
+  assert.deepEqual(store.snapshot(),baseline);
+});
+test('restauration : synchronisation désactivée ne promet pas une file vide',async()=>{
+  const {store,backup,makeUI}=await restoreFixture();await store.setPreferences({syncEnabled:false});const baseline=store.snapshot();
+  await assert.rejects(makeUI().restoreAll(backup),/synchronisation/);assert.deepEqual(store.snapshot(),baseline);
+});

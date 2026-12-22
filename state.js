@@ -615,10 +615,11 @@ export class Store{
   notify(event){const data=this.listeners.size?Object.freeze({...this.view()}):null;for(const listener of this.listeners){try{const result=listener(data,event);if(result?.catch)result.catch(error=>console.error('[Parcelles] Mise à jour de l’affichage impossible.',error));}catch(error){console.error('[Parcelles] Mise à jour de l’affichage impossible.',error);}}}
 
   // Écrit l’état seulement si personne d’autre ne l’a enregistré depuis la dernière lecture ou écriture de cet onglet.
-  async _writeState(){
+  async _writeState({blobs=[]}={}){
     // Dernier rempart : des données plus récentes ne sont jamais écrasées par ce build.
     this.assertSchemaWritable();
     const expected=this.persistedStamp;
+    if(blobs.length&&(typeof this.storage.writeState!=='function'||this.legacyOnlyKeys.has(this.storageKey)||this.storage.usingFallback))throw new Error('Stockage atomique des pièces jointes indisponible.');
     if(typeof this.storage.writeState==='function'&&!this.legacyOnlyKeys.has(this.storageKey)){
       // n° 137 : seules les collections modifiées, la méta et la vérification de révision, en une transaction atomique.
       // Le plan est calculé dans la transaction, juste avant les écritures : empreintes et contenu écrit concordent.
@@ -628,12 +629,12 @@ export class Store{
           converting=format!=='collections';
           const plan=planCollections(this.state,converting?null:this.persistedCollections);
           fingerprints=plan.fingerprints;stamp=stateStamp(this.state);return plan;
-        },{isCurrent:stored=>stateStamp(stored)===expected});
+        },{isCurrent:stored=>stateStamp(stored)===expected,blobs});
         this.persistedCollections=fingerprints;this.persistedStamp=stamp;this._fp={state:this.state,stamp,map:fingerprints};return;
       }catch(error){
         // Conversion impossible (quota presque plein…) : rien n’a été écrit, l’ancienne clé est intacte. On reste sur
         // l’ancienne forme pour cette session plutôt que de bloquer l’enregistrement ; nouvel essai au prochain lancement.
-        if(!converting||error?.name==='StaleStateError'||typeof this.storage.setIfCurrent!=='function'||this.storage.usingFallback)throw error;
+        if(blobs.length||!converting||error?.name==='StaleStateError'||typeof this.storage.setIfCurrent!=='function'||this.storage.usingFallback)throw error;
         console.warn('[Parcelles] stockage par collection différé ; enregistrement sous l’ancienne forme.',error);
         this.legacyOnlyKeys.add(this.storageKey);this.persistedCollections=new Map();
       }
@@ -643,9 +644,9 @@ export class Store{
     this.persistedStamp=stateStamp(this.state);
   }
 
-  async persist(){
+  async persist({blobs=[]}={}){
     this.state.metadata.updatedAt=now();
-    await this._writeState();
+    await this._writeState({blobs});
     this._announcePersisted();
     // Démonstration : aucune sauvegarde automatique.
     if(!this.isDemo&&this.state.preferences.autoBackup&&now()>=this.backupRetryAt){
@@ -933,7 +934,9 @@ export class Store{
   async setExploitation(patch,{farmKind=''}={}){return this.mutate('Informations de l’exploitation mises à jour.',state=>Object.assign(state.exploitation,patch,{updatedAt:now()}),{queue:false,kind:'settings',entity:'exploitation',action:'update',...(farmKind?{farmKind}:{})});}
 
   replaceState(next,label='Données remplacées',options={}){return this.enqueueWrite(()=>this._replaceState(next,label,options));}
-  async _replaceState(next,label='Données remplacées',{kind='restore',log=true,bypassPermissions=false}={}){
+  async _replaceState(next,label='Données remplacées',{kind='restore',log=true,bypassPermissions=false,operations=[],blobs=[],expectedWorkspace=null,expectedStamp=null}={}){
+    if(expectedWorkspace&&(this.workspaceId!==expectedWorkspace.id||this.storageKey!==expectedWorkspace.key))throw new Error('L’espace a changé : recommencez la restauration.');
+    if(expectedStamp!==null&&stateStamp(this.state)!==expectedStamp)throw new Error('Les données ont changé : recommencez la restauration.');
     this.assertTabWritable();
     if(!bypassPermissions&&this.writeGuard&&!this.writeGuard({entity:'state',action:'restore'}))throw new Error('Votre rôle ne permet pas de restaurer les données.');
     // Une sauvegarde d’une version plus récente serait rétrogradée : refus, rien n’est modifié.
@@ -943,13 +946,15 @@ export class Store{
     try{
       this.state=migrated;
       this.state.metadata.revision=(previous.metadata?.revision||0)+1;
+      if(operations.length&&(this.isDemo||!this.state.preferences.syncEnabled))throw new Error('Activez la synchronisation avant la restauration cloud.');
+      for(const op of operations)this.queue(op);
       if(log)this.log(kind,label);
-      await this.persist();
+      await this.persist({blobs});
       this.notify({label,kind,queue:false});
     }catch(error){
       // Une restauration n’est jamais rejouée en silence : on affiche la version de l’autre fenêtre et on demande de recommencer.
       if(error?.name==='StaleStateError'){await this._recoverStale(previous);throw concurrentWriteError(error);}
-      this.state=clone(previous);throw error;
+      this.state=clone(previous);this.invalidateView();throw error;
     }
   }
 }

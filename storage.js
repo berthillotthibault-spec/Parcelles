@@ -163,7 +163,9 @@ export class StorageService{
   // Un refus (StaleStateError) ou une erreur (quota, valeur non clonable…) annule l’ensemble : rien n’est écrit.
   // collect({format}) est appelé dans la transaction, juste avant les écritures, et renvoie {state,keys,changed} :
   // changed liste les collections à écrire, ou vaut null pour une écriture complète (conversion, autre espace…).
-  async writeState(base,collect,{isCurrent=null}={}){
+  async writeState(base,collect,{isCurrent=null,blobs=[]}={}){
+    if(!Array.isArray(blobs)||blobs.some(item=>!item||typeof item.id!=='string'||!item.id.trim()||!(item.blob instanceof Blob))||new Set(blobs.map(item=>item.id)).size!==blobs.length)throw new Error('Pièces jointes de restauration invalides.');
+    if(blobs.length&&this.usingFallback)throw new Error('Restauration des pièces jointes impossible sans IndexedDB.');
     if(this.usingFallback){
       // Repli localStorage : l’état reste un seul objet (aucune transaction à plusieurs clés).
       const current=await this.getStored(base);
@@ -171,7 +173,7 @@ export class StorageService{
       const {state}=collect({format:current?'legacy':null});
       return this.set(base,state);
     }
-    const tx=this.transaction('app','readwrite'),store=tx.objectStore('app');let stale=false,failure=null;
+    const tx=this.transaction(blobs.length?['app','blobs']:'app','readwrite'),store=tx.objectStore('app');let stale=false,failure=null;
     const abort=error=>{failure=error;try{tx.abort();}catch{}};
     const proceed=(stored,format,meta,marked)=>{
       if(isCurrent){let current=false;try{current=Boolean(isCurrent(stored));}catch(error){console.warn('[Parcelles] vérification de révision impossible.',error);}if(!current){stale=true;tx.abort();return;}}
@@ -185,6 +187,7 @@ export class StorageService{
         store.put(stateMetaFor(state,keys),stateMetaKey(base));
         // Témoin posé une fois (conversion, ou ancienne clé réécrite par une version antérieure) : rien de plus à chaque saisie.
         if(!marked)store.put(stateMarkerFor(state),base);
+        if(blobs.length){const attachments=tx.objectStore('blobs');for(const {id,blob} of blobs)attachments.put(blob,id);}
       }catch(error){abort(error);}
     };
     // Les réponses arrivent dans l’ordre des demandes : méta et ancienne clé sont connues ensemble.

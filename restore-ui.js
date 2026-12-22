@@ -2,6 +2,7 @@
 // Restauration sélective : store.upsertMany (historique, Annuler, synchronisation).
 // Restauration complète : ZIP de sécurité d'abord ; dans un espace cloud, réservée au propriétaire, avec mise en file.
 import {escapeHtml} from './utils.js';
+import {stateStamp} from './state.js';
 import {diffBackup, prepareCloudRestore, previewSentence, restorableItems, selectiveEntities, typeName} from './restore-preview.js';
 
 const KIND_LABELS = {added: 'revient', changed: 'version de la sauvegarde', deletedSince: 'supprimé depuis'};
@@ -42,18 +43,21 @@ export function createRestoreUI({store, sync, modal, closeModal, toast, exportCo
   }
 
   async function restoreAll(backup) {
+    const context=store.workspaceContext(),snapshot=store.snapshot(),stamp=stateStamp(snapshot);
+    if (!context.isLocal && role() !== 'owner') throw new Error('Réservée à la personne propriétaire de l’exploitation.');
     // Sans copie de sécurité, on ne remplace rien (exportCompleteBackup renvoie false après son propre toast).
-    if (!(await exportCompleteBackup({deliver: false}))) throw new Error('sauvegarde de sécurité non faite, aucune donnée n’a été remplacée.');
-    if (!cloudSpace()) {
+    if (!(await exportCompleteBackup({deliver: false,record: false}))) throw new Error('sauvegarde de sécurité non faite, aucune donnée n’a été remplacée.');
+    const current=store.workspaceContext();
+    if(current.id!==context.id||current.key!==context.key||stateStamp(store.snapshot())!==stamp)throw new Error('Les données ou l’espace ont changé : recommencez la restauration.');
+    if (context.isLocal) {
       if (backup.meta?.complete) await restoreCompleteBackup(backup, store);
       else await store.replaceState(backup.data, 'Sauvegarde restaurée.', {kind: 'restore'});
       return;
     }
     if (role() !== 'owner') throw new Error('Réservée à la personne propriétaire de l’exploitation.');
-    const {data, ops} = prepareCloudRestore(store.snapshot(), backup.data);
-    await store.replaceState(data, 'Sauvegarde restaurée dans l’espace cloud.', {kind: 'restore'});
-    for (const item of backup.blobs || []) await store.storage.blobPut(item.meta.id, item.blob);
-    if (ops.length) await store.mutate(`Restauration : ${ops.length} fiche${ops.length > 1 ? 's' : ''} à synchroniser.`, () => {for (const op of ops) store.queue(op);}, {queue: false, kind: 'restore', entity: 'state', action: 'restore'});
+    const {data, ops} = prepareCloudRestore(snapshot, backup.data);
+    const blobs=(backup.blobs||[]).map(item=>({id:item.meta.id,blob:item.blob}));
+    await store.replaceState(data, 'Sauvegarde restaurée dans l’espace cloud.', {kind: 'restore',operations:ops,blobs,expectedWorkspace:context,expectedStamp:stamp});
   }
 
   function openSelection(backup, diff) {

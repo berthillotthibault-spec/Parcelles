@@ -1648,7 +1648,7 @@ function showImportPreview(preview){if(lazy.wait('importExport',()=>showImportPr
 
 // Sauvegarde hors de l’appareil : partage natif sur mobile (Drive, iCloud, e-mail…), dossier choisi sur ordinateur, sinon téléchargement.
 // deliver:false (copie de sécurité avant une restauration) garde le simple téléchargement.
-async function exportCompleteBackup({deliver=true}={}){
+async function exportCompleteBackup({deliver=true,record=true}={}){
   // Le dossier est préparé avant le ZIP : l’autorisation d’écriture exige que le geste de l’utilisateur soit encore récent.
   const folder=deliver&&!prefersShareSheet()?await backupFolder():null;
   try{
@@ -1656,7 +1656,7 @@ async function exportCompleteBackup({deliver=true}={}){
     const ws=String(store.workspaceId||'local'),filename=`parcelles-sauvegarde-complete-${isoDate(manifest.createdAt)}${ws!=='local'?`-${ws.replace(/[^a-zA-Z0-9_-]/g,'_').slice(0,40)}`:''}.zip`; // même nom que backupFileName (backup-vault.js)
     const result=deliver?await deliverBackupFile(filename,blob,'application/zip',folder):(downloadBlob(filename,blob),{label:'téléchargée'});
     if(!result){toast('Envoi annulé : aucune sauvegarde n’a quitté l’appareil.');return false;}
-    await recordExternalBackup('zip');
+    if(record)await recordExternalBackup('zip');
     toast(`Sauvegarde vérifiée et ${result.label} · ${verification.attachments} ${(verification.attachments)>1?'pièces':'pièce'} ${(verification.attachments)>1?'jointes':'jointe'}.`);
     return true;
   }catch(error){toast(`Sauvegarde impossible : ${error.message}`,'error');return false;}
