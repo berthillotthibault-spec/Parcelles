@@ -361,6 +361,24 @@ export const DEMO_WORKSPACE_ID='demo';
 export const isDemoState=data=>Boolean(data?.metadata?.demo);
 export const TAB_READ_ONLY_MESSAGE='Parcelles est ouvert dans une autre fenêtre : celle-ci est en lecture seule. Touchez « Utiliser ici » pour y travailler.';
 function concurrentWriteError(cause){const error=new Error('Parcelles a été modifié dans une autre fenêtre. Les données affichées ont été rechargées : recommencez votre dernière action.');error.name='StaleStateError';error.cause=cause;return error;}
+// Une relance automatique ne doit jamais réinterpréter une saisie sur une fiche modifiée ailleurs.
+const entityFingerprint=value=>value===undefined||value===null?null:JSON.stringify(value);
+function assertEntityUnchanged(current,expected){
+  if(entityFingerprint(current)!==expected){
+    const error=new Error('Cette fiche a été modifiée dans une autre fenêtre. Les données ont été rechargées : vérifiez votre saisie avant de la recommencer.');
+    error.name='ConcurrentEntityError';throw error;
+  }
+}
+function assertRotationUnique(rotations,value){
+  if(!value.deletedAt&&rotations.some(item=>!item.deletedAt&&item.id!==value.id&&item.parcelId===value.parcelId&&item.campaignId===value.campaignId))
+    throw new Error('Une rotation existe déjà pour cette parcelle et cette campagne.');
+}
+function assertRotationBatch(rotations,values){
+  const ids=new Set(values.map(value=>value.id));
+  if(ids.size!==values.length)throw new Error('Un même identifiant de rotation figure plusieurs fois dans cette saisie groupée.');
+  const projected=[...rotations.filter(value=>!ids.has(value.id)),...values];
+  for(const value of values)assertRotationUnique(projected,value);
+}
 function tabReadOnlyError(message){const error=new Error(message||TAB_READ_ONLY_MESSAGE);error.name='TabReadOnlyError';return error;}
 
 // Garde de version du schéma : des données écrites par une version plus récente de Parcelles
@@ -428,7 +446,7 @@ export class Store{
   async _backupBeforeMigration(saved,workspaceId=this.workspaceId){
     const from=storedSchemaVersion(saved)||1;
     if(!saved||from>=APP_VERSION||workspaceId===DEMO_WORKSPACE_ID||isDemoState(saved))return null;
-    const createdAt=now(),id=`pre_migration_v${from}_${createdAt}`;
+    const createdAt=now(),id=uid(`pre_migration_v${from}`);
     try{
       await this.storage.backupPut({id,workspaceId,period:'migration',fromVersion:from,toVersion:APP_VERSION,createdAt,state:clone(saved)});
       await this.storage.pruneBackups?.({migration:PRE_MIGRATION_BACKUP_LIMIT});
@@ -441,9 +459,9 @@ export class Store{
   }
   // n° 137 (étape 2) : lecture de l’état d’un espace, par collection si le stockage le permet (sinon un seul objet).
   // Résultat : {value,format,unchanged,legacy} (voir StorageService.readState).
-  async _readStored(key,{fresh=false,unchanged=null}={}){
-    if(typeof this.storage.readState==='function')return this.storage.readState(key,{unchanged});
-    const value=fresh&&typeof this.storage.getStored==='function'?await this.storage.getStored(key):await this.storage.get(key);
+  async _readStored(key,{fresh=false,unchanged=null,captureSwitchToken=false,startup=false}={}){
+    if(typeof this.storage.readState==='function')return this.storage.readState(key,{unchanged,...(captureSwitchToken?{captureSwitchToken:true}:{}),...(startup?{startup:true}:{})});
+    const value=(fresh||captureSwitchToken)&&typeof this.storage.getStored==='function'?await this.storage.getStored(key):await this.storage.get(key);
     if(value&&unchanged?.(value))return {value:null,format:'legacy',unchanged:true,legacy:null};
     return {value:value??null,format:value?'legacy':null,unchanged:false,legacy:null};
   }
@@ -463,7 +481,7 @@ export class Store{
   // un retour arrière garde ainsi une restauration complète possible. Jamais pour la démonstration ; jamais bloquant.
   async _backupStoredForm(saved,reason,workspaceId=this.workspaceId){
     if(!saved||typeof this.storage.writeState!=='function'||this.storage.usingFallback||workspaceId===DEMO_WORKSPACE_ID||isDemoState(saved))return null;
-    const createdAt=now(),version=storedSchemaVersion(saved),id=`pre_${reason}_${createdAt}`;
+    const createdAt=now(),version=storedSchemaVersion(saved),id=uid(`pre_${reason}`);
     try{
       await this.storage.backupPut({id,workspaceId,period:'migration',fromVersion:version,toVersion:version,storageFormat:reason,createdAt,state:clone(saved)});
       await this.storage.pruneBackups?.({migration:PRE_MIGRATION_BACKUP_LIMIT});
@@ -520,31 +538,83 @@ export class Store{
   }
 
   async init(){
+    this.startupFailed=false;
+    try{return await this._initStored();}catch(error){
+      this.startupFailed=true;
+      this.setTabReadOnly('Ouverture du stockage non confirmée. Rechargez l’application avant toute modification.');
+      throw error;
+    }
+  }
+  async _initStored(){
     await this.storage.init();
-    const active=await this.storage.get('active-workspace');
+    const strict=typeof this.storage.getStartupValue==='function';
+    const active=strict?await this.storage.getStartupValue('active-workspace'):await this.storage.get('active-workspace');
+    const invalid=message=>{const error=new Error(message);error.name='StorageBusyError';return error;};
+    if(strict&&active!=null&&(typeof active.id!=='string'||!active.id.trim()||active.id!==active.id.trim()))throw invalid('L’espace actif est illisible. Aucune donnée n’a été remplacée.');
     this.workspaceId=String(active?.id||'local');
     this.storageKey=this.workspaceStorageKey(this.workspaceId);
-    let stored=await this._readStored(this.storageKey);
-    // Compatibilité : les données historiques vivent dans `state`.
-    if(!stored.value&&this.workspaceId==='local'&&this.storageKey!=='state')stored=await this._readStored('state');
+    let stored=await this._readStored(this.storageKey,{captureSwitchToken:strict,startup:strict});
+    if(!stored.value&&this.workspaceId==='local'&&this.storageKey!=='state')stored=await this._readStored('state',{captureSwitchToken:strict,startup:strict});
     const saved=stored.value,savedVersion=saved?.version;
+    if(strict){
+      const known=v=>v==null||typeof v==='object'&&!Object.hasOwn(v,'storageMarker')&&(storedSchemaVersion(v)!==null||v.version===undefined&&(Array.isArray(v.parcelles)||v.exploitation&&typeof v.exploitation==='object'));
+      if(typeof stored.switchToken!=='string'||!known(saved)||!known(stored.legacy))throw invalid('Format du stockage inconnu. Aucune donnée n’a été remplacée.');
+      if(!saved&&this.workspaceId!=='local')throw invalid('L’espace actif est introuvable. Aucune donnée n’a été recréée.');
+      if(this.storage.usingFallback&&saved&&(storedSchemaVersion(saved)||1)<APP_VERSION)throw invalid('La migration nécessite une sauvegarde IndexedDB. Aucune donnée n’a été remplacée.');
+    }
     this.persistedStamp=stateStamp(saved);
     this._adoptStored(stored);
     this.state=this._loadSaved(saved);
     if(this.workspaceId!=='local')this.state.preferences.workspaceId=this.workspaceId;
-    // Données plus récentes que ce build : ni migration ni écriture.
     if(this.schemaLock)return this.state;
+    const needsMigration=saved&&(storedSchemaVersion(saved)||1)<APP_VERSION;
+    const backupRequired=strict&&!this.storage.usingFallback&&!this.isDemo&&!isDemoState(saved);
+    const backups=[];
+    const requireBackup=(id,value)=>{if(!backupRequired)return;if(!id)throw invalid('La sauvegarde avant conversion a échoué. Les données originales sont conservées.');backups.push({id,state:value});};
     const backupId=saved?await this._backupBeforeMigration(saved):null;
-    // n° 137 : l’ancienne forme est convertie par l’enregistrement ci-dessous (instantané d’abord, pour un retour arrière) ;
-    // une ancienne clé réécrite par une version antérieure à côté de la nouvelle forme est conservée en instantané.
-    if(!backupId&&stored.format==='legacy')await this._backupStoredForm(saved,'collections');
-    if(stored.legacy)await this._backupStoredForm(stored.legacy,'legacy');
+    if(needsMigration)requireBackup(backupId,saved);
+    if(!backupId&&stored.format==='legacy'){
+      const id=await this._backupStoredForm(saved,'collections');
+      requireBackup(id,saved);
+    }
+    if(stored.legacy){
+      const id=await this._backupStoredForm(stored.legacy,'legacy');
+      requireBackup(id,stored.legacy);
+    }
     if(saved && savedVersion!==this.state.version)this.log('migration',`Données mises à jour vers le format v${this.state.version}.`,{from:savedVersion,to:this.state.version,backupId});
-    // Une autre fenêtre a écrit pendant l’ouverture : on reprend sa version plutôt que de l’écraser.
-    try{await this.persist();}catch(error){if(error?.name!=='StaleStateError')throw error;await this._reloadFromStorage({notify:false});}
+    // L'observation exacte est conservée pendant toute la préparation et contrôlée avec le pointeur dans la transaction.
+    if(strict){try{await this.persist({startup:{token:stored.switchToken,active,backups}});}catch(error){if(error?.name==='StaleStateError'){const conflict=new Error('Le stockage a changé pendant l’ouverture. Rechargez l’application : aucune donnée concurrente n’a été remplacée.');conflict.name='StaleStateError';conflict.cause=error;throw conflict;}throw error;}}
+    else try{await this.persist();}catch(error){if(error?.name!=='StaleStateError')throw error;await this._reloadFromStorage({notify:false});}
     return this.state;
   }
 
+  // L'état de destination et le pointeur sont publiés ensemble en IndexedDB, après comparaison
+  // du contenu observé AVANT préparation/migration. Une autre fenêtre gagnante n'est jamais compensée.
+  async _commitWorkspaceSwitch(key,next,stored,pointer){
+    let fingerprints=new Map();
+    if(typeof stored.switchToken==='string'&&typeof this.storage.writeState==='function'){
+      try{
+        await this.storage.writeState(key,next===null?null:()=>{const plan=planCollections(next,null);fingerprints=plan.fingerprints;return plan;},{workspaceSwitch:{token:stored.switchToken,pointer,readOnly:next===null}});
+      }catch(error){
+        if(error?.name!=='StaleStateError')throw error;
+        const conflict=new Error('Cet espace a été modifié dans une autre fenêtre. Vous êtes resté dans votre espace actuel : recommencez le changement d’espace.');
+        conflict.name='StaleStateError';conflict.cause=error;throw conflict;
+      }
+      if(next!==null)this.legacyOnlyKeys.delete(key);
+      return fingerprints;
+    }
+    // Compatibilité des anciens adaptateurs à objet unique : ne jamais écrire sans comparaison.
+    // Le pointeur séparé de ces adaptateurs n'a pas la garantie atomique d'IndexedDB.
+    if(stored.format==='collections'||stored.value?.storageMarker||typeof this.storage.setIfCurrent!=='function')throw new Error('Le stockage ne permet pas un changement d’espace sûr. Rechargez l’application.');
+    const matches=current=>JSON.stringify(current??null)===JSON.stringify(stored.value??null);
+    if(next!==null)await this.storage.setIfCurrent(key,next,matches);
+    else{
+      const current=typeof this.storage.getStored==='function'?await this.storage.getStored(key):await this.storage.get(key);
+      if(!matches(current))throw concurrentWriteError();
+    }
+    await this.storage.set('active-workspace',pointer);
+    return fingerprints;
+  }
   switchWorkspace(id,options={}){return this.enqueueWrite(()=>this._switchWorkspace(id,options));}
   async _switchWorkspace(id,{seed=null,name=''}={}){
     const nextId=String(id||'local').trim()||'local';
@@ -552,17 +622,21 @@ export class Store{
     if(this.tabReadOnly)throw tabReadOnlyError(this.tabReadOnly);
     // Tout est déjà enregistré après chaque modification : si une autre fenêtre a écrit depuis, sa version est conservée.
     // Un espace verrouillé (version plus récente) n’est jamais réécrit : on peut seulement le quitter.
-    if(!this.schemaLock){try{await this.persist();}catch(error){if(error?.name!=='StaleStateError')throw error;}}
+    if(!this.schemaLock){try{await this.persist();}catch(error){if(error?.name!=='StaleStateError')throw error;await this._reloadFromStorage();}}
     const nextKey=this.workspaceStorageKey(nextId);
-    const stored=await this._readStored(nextKey);let saved=stored.value;const savedFromStorage=Boolean(saved);
+    const stored=await this._readStored(nextKey,{captureSwitchToken:true});let saved=stored.value;const savedFromStorage=Boolean(saved);
     if(!saved&&seed){saved=clone(seed);saved.queue=[];saved.syncConflicts=[];saved.preferences={...(saved.preferences||{}),workspaceId:nextId,cloudRole:null,syncEnabled:true};saved.metadata={...(saved.metadata||{}),lastSyncAt:null,lastSyncError:null,syncFailureCount:0,syncBackoffUntil:null,syncCursors:{},syncServerCursors:{}};}
     const previous={workspaceId:this.workspaceId,storageKey:this.storageKey,state:this.state,persistedStamp:this.persistedStamp,persistedCollections:this.persistedCollections,schemaLock:this.schemaLock};
     if(saved&&isNewerSchema(saved)){
       // Destination écrite par une version plus récente : affichée en lecture seule, jamais réécrite.
+      const version=storedSchemaVersion(saved),next=migrateData(saved);
+      next.version=version;next.preferences.workspaceId=nextId==='local'?'':nextId;
+      const fingerprints=stored.format==='collections'&&stored.value?collectionFingerprints(stored.value):new Map();
       try{
-        await this.storage.set('active-workspace',{id:nextId,updatedAt:now()});
-        this.workspaceId=nextId;this.storageKey=nextKey;this.backupRetryAt=0;this.persistedStamp=stateStamp(saved);this._adoptStored(stored);
-        this.state=this._loadSaved(saved);this.state.preferences.workspaceId=nextId==='local'?'':nextId;
+        await this._commitWorkspaceSwitch(nextKey,null,stored,{id:nextId,updatedAt:now()});
+        this.workspaceId=nextId;this.storageKey=nextKey;this.backupRetryAt=0;this.persistedStamp=stateStamp(saved);this.persistedCollections=fingerprints;
+        if(stored.format==='collections')this.legacyOnlyKeys.clear();
+        this.state=next;this.schemaLock={storedVersion:version,appVersion:APP_VERSION,storageKey:nextKey,detectedAt:now()};
       }catch(error){Object.assign(this,previous);throw error;}
       this.notify({label:'Espace de travail changé.',kind:'workspace-switch',entity:'state',workspaceId:nextId});
       return this.state;
@@ -578,9 +652,8 @@ export class Store{
     next.metadata.lastWorkspaceSwitchAt=now();next.metadata.updatedAt=now();
     if(name&&(!next.exploitation.nom||next.exploitation.nom==='Mon exploitation'))next.exploitation.nom=String(name);
     try{
-      // Persist the destination before changing the startup pointer.
-      const fingerprints=await this._writeFull(nextKey,next);
-      await this.storage.set('active-workspace',{id:nextId,updatedAt:now()});
+      // IndexedDB : comparaison, état de destination et pointeur dans une transaction unique.
+      const fingerprints=await this._commitWorkspaceSwitch(nextKey,next,stored,{id:nextId,updatedAt:now()});
       this.workspaceId=nextId;this.storageKey=nextKey;this.state=next;this.backupRetryAt=0;this.persistedStamp=stateStamp(next);this.persistedCollections=fingerprints;this.schemaLock=null;
     }catch(error){Object.assign(this,previous);throw error;}
     if(migrationBackupId)this.log('migration','Instantané conservé avant la mise à jour du format des données.',{backupId:migrationBackupId});
@@ -615,7 +688,8 @@ export class Store{
   notify(event){const data=this.listeners.size?Object.freeze({...this.view()}):null;for(const listener of this.listeners){try{const result=listener(data,event);if(result?.catch)result.catch(error=>console.error('[Parcelles] Mise à jour de l’affichage impossible.',error));}catch(error){console.error('[Parcelles] Mise à jour de l’affichage impossible.',error);}}}
 
   // Écrit l’état seulement si personne d’autre ne l’a enregistré depuis la dernière lecture ou écriture de cet onglet.
-  async _writeState({blobs=[]}={}){
+  async _writeState({blobs=[],startup=null}={}){
+    if(this.startupFailed)throw new Error('Ouverture du stockage non confirmée. Rechargez l’application.');
     // Dernier rempart : des données plus récentes ne sont jamais écrasées par ce build.
     this.assertSchemaWritable();
     const expected=this.persistedStamp;
@@ -625,16 +699,16 @@ export class Store{
       // Le plan est calculé dans la transaction, juste avant les écritures : empreintes et contenu écrit concordent.
       let fingerprints=null,stamp=null,converting=false;
       try{
-        await this.storage.writeState(this.storageKey,({format})=>{
+        const result=await this.storage.writeState(this.storageKey,({format})=>{
           converting=format!=='collections';
           const plan=planCollections(this.state,converting?null:this.persistedCollections);
           fingerprints=plan.fingerprints;stamp=stateStamp(this.state);return plan;
-        },{isCurrent:stored=>stateStamp(stored)===expected,blobs});
-        this.persistedCollections=fingerprints;this.persistedStamp=stamp;this._fp={state:this.state,stamp,map:fingerprints};return;
+        },{isCurrent:stored=>stateStamp(stored)===expected,blobs,...(startup?{startup}:{})});
+        this.persistedCollections=fingerprints;this.persistedStamp=stamp;this._fp={state:this.state,stamp,map:fingerprints};return result?.startupToken;
       }catch(error){
         // Conversion impossible (quota presque plein…) : rien n’a été écrit, l’ancienne clé est intacte. On reste sur
         // l’ancienne forme pour cette session plutôt que de bloquer l’enregistrement ; nouvel essai au prochain lancement.
-        if(blobs.length||!converting||error?.name==='StaleStateError'||typeof this.storage.setIfCurrent!=='function'||this.storage.usingFallback)throw error;
+        if(startup||blobs.length||!converting||error?.name==='StaleStateError'||typeof this.storage.setIfCurrent!=='function'||this.storage.usingFallback)throw error;
         console.warn('[Parcelles] stockage par collection différé ; enregistrement sous l’ancienne forme.',error);
         this.legacyOnlyKeys.add(this.storageKey);this.persistedCollections=new Map();
       }
@@ -644,9 +718,9 @@ export class Store{
     this.persistedStamp=stateStamp(this.state);
   }
 
-  async persist({blobs=[]}={}){
+  async persist({blobs=[],startup=null}={}){
     this.state.metadata.updatedAt=now();
-    await this._writeState({blobs});
+    const postToken=await this._writeState({blobs,startup});
     this._announcePersisted();
     // Démonstration : aucune sauvegarde automatique.
     if(!this.isDemo&&this.state.preferences.autoBackup&&now()>=this.backupRetryAt){
@@ -655,6 +729,7 @@ export class Store{
         const d=new Date(); const weekStart=new Date(d); weekStart.setDate(d.getDate()-((d.getDay()+6)%7));weekStart.setHours(0,0,0,0);
         const week=localIsoDate(weekStart); const month=day.slice(0,7);
         const snapshot=clone(this.state), createdAt=now();
+        let confirming=false;
         try{
           await this.storage.backupPut({id:`auto_daily_${this.workspaceId}_${day}`,workspaceId:this.workspaceId,period:'daily',createdAt,state:snapshot});
           await this.storage.backupPut({id:`auto_weekly_${this.workspaceId}_${week}`,workspaceId:this.workspaceId,period:'weekly',createdAt,state:snapshot});
@@ -662,8 +737,11 @@ export class Store{
           await this.storage.pruneBackups?.({daily:7,weekly:4,monthly:3,preimport:5});
           this.state.metadata.lastAutoBackupDay=day;
           this.state.metadata.lastAutoBackupError=null;this.invalidateView();
-          await this._writeState();
+          if(startup&&typeof postToken!=='string')throw new Error('Confirmation de la sauvegarde automatique indisponible.');
+          confirming=true;
+          await this._writeState(startup?{startup:{token:postToken,active:startup.active,backups:[]}}:{});
         }catch(error){
+          if(startup&&confirming&&['StaleStateError','StorageBusyError'].includes(error?.name))throw error;
           // The primary write above already succeeded. A secondary backup failure
           // must neither block startup nor roll back that saved change in memory.
           this.backupRetryAt=now()+5*60*1000;
@@ -779,17 +857,17 @@ export class Store{
     const existing=entity.id?this.get(type,entity.id,{includeDeleted:true}):null;
     const normalized=normalizeEntity(type,entity,existing);
     const errors=validate(type,normalized);if(errors.length)throw new Error(errors.join(' — '));
-    if(type==='rotations'){
-      const duplicate=this.state.rotations.find(item=>!item.deletedAt&&item.id!==normalized.id&&item.parcelId===normalized.parcelId&&item.campaignId===normalized.campaignId);
-      if(duplicate)throw new Error('Une rotation existe déjà pour cette parcelle et cette campagne.');
-    }
+    const expected=entityFingerprint(existing);
     let before=null;let final=normalized;const mutationLabel=label||(existing?'Élément modifié':'Élément créé');
     const mutation={entity:type,entityId:normalized.id,action:existing?'update':'create',payload:normalized,queue};
     // Trace du registre phytosanitaire calculée dans la mutation : une nouvelle tentative après écriture concurrente la refait.
     await this._mutate(mutationLabel,state=>{
       const index=state[type].findIndex(item=>item.id===normalized.id);
-      before=index>=0?clone(state[type][index]):null;
-      final=type==='interventions'?withRevision(index>=0?state[type][index]:null,normalized,{by:this.revisionActor(),reason,label:mutationLabel}):normalized;
+      const current=index>=0?state[type][index]:null;
+      assertEntityUnchanged(current,expected);
+      if(type==='rotations')assertRotationUnique(state.rotations,normalized);
+      before=current?clone(current):null;
+      final=type==='interventions'?withRevision(current,normalized,{by:this.revisionActor(),reason,label:mutationLabel}):normalized;
       mutation.payload=final;
       if(index>=0)state[type][index]=final;else state[type].push(final);
     },mutation);
@@ -801,25 +879,34 @@ export class Store{
   revisionActor(){try{return String((typeof this.historyActor==='function'?this.historyActor():this.historyActor)||'');}catch{return'';}}
 
   upsertMany(type,entities,options={}){return this.enqueueWrite(()=>this._upsertMany(type,entities,options));}
-  async _upsertMany(type,entities,options={}){
+  async _upsertMany(type,entities,options={},prepared=null,retry=false){
     const {label='Mise à jour groupée',reason=''}=options;
     if(!ENTITY_TYPES.includes(type))throw new Error(`Type inconnu : ${type}`);
     this.assertTabWritable();
-    // Contrôle fiche par fiche (comme upsert) : le rôle peut dépendre de la nature de la fiche (farmKind, ancienne version).
-    if(this.writeGuard)for(const entity of entities){const existing=entity?.id?this.get(type,entity.id,{includeDeleted:true}):null;if(!this.writeGuard({entity:type,action:existing?'update':'create',...(entity?.id?{entityId:entity.id}:{}),farmKind:entity?.farmKind??existing?.farmKind,payload:entity}))throw new Error('Votre rôle ne permet pas cette modification.');}
+    // Les identifiants et les empreintes sont capturés une seule fois. La relance ne transforme pas
+    // une création en modification ni une ancienne fiche complète en une écriture sur la version récente.
+    if(!prepared)prepared=entities.map(entity=>{
+      const raw=clone(entity),existing=raw.id?this.get(type,raw.id,{includeDeleted:true}):null;
+      const value=normalizeEntity(type,raw,existing),errors=validate(type,value);
+      if(errors.length)throw new Error(errors.join(' — '));
+      return{raw,value,expected:entityFingerprint(existing),existed:Boolean(existing)};
+    });
+    // Les droits sont réévalués après tout rechargement, sur la fiche courante.
+    if(this.writeGuard)for(const {raw:entity,value} of prepared){const existing=this.get(type,value.id,{includeDeleted:true});if(!this.writeGuard({entity:type,action:existing?'update':'create',...(entity?.id?{entityId:entity.id}:{}),farmKind:entity?.farmKind??existing?.farmKind,payload:entity}))throw new Error('Votre rôle ne permet pas cette modification.');}
+    for(const {value,expected} of prepared)assertEntityUnchanged(this.get(type,value.id,{includeDeleted:true}),expected);
+    if(type==='rotations')assertRotationBatch(this.state.rotations,prepared.map(entry=>entry.value));
     const previous=this.view();this.invalidateView();
     try{
-      const normalized=entities.map(entity=>{const existing=entity.id?this.get(type,entity.id,{includeDeleted:true}):null;const value=normalizeEntity(type,entity,existing);const errors=validate(type,value);if(errors.length)throw new Error(errors.join(' — '));return{value,existing};});
+      const normalized=prepared;
       const changes=[],finals=[];
-      for(const {value:incoming,existing} of normalized){const index=this.state[type].findIndex(item=>item.id===incoming.id);const current=index>=0?this.state[type][index]:null;const value=type==='interventions'?withRevision(current,incoming,{by:this.revisionActor(),reason,label}):incoming;finals.push(value);changes.push({type,before:current?clone(current):null,after:value});if(index>=0)this.state[type][index]=value;else this.state[type].push(value);this.queue({entity:type,entityId:value.id,action:existing?'update':'create',payload:value});}
+      for(const {value:incoming,existed} of normalized){const index=this.state[type].findIndex(item=>item.id===incoming.id);const current=index>=0?this.state[type][index]:null;const value=type==='interventions'?withRevision(current,incoming,{by:this.revisionActor(),reason,label}):incoming;finals.push(value);changes.push({type,before:current?clone(current):null,after:value});if(index>=0)this.state[type][index]=value;else this.state[type].push(value);this.queue({entity:type,entityId:value.id,action:existed?'update':'create',payload:value});}
       this.state.metadata.revision+=1;this.log('modification',label,{count:normalized.length,type,entityType:type,...(normalized.length===1?{entityId:normalized[0].value.id}:{})});await this.persist();this.notify({label,kind:'batch',entity:type,count:normalized.length});
       await this._recordHistory(changes,{label});
       return finals;
     }catch(error){
-      if(error?.name==='StaleStateError'&&!options.staleRetry){
-        // Recharge la version de l’autre fenêtre puis rejoue la saisie groupée une seule fois.
+      if(error?.name==='StaleStateError'&&!retry){
         try{await this._reloadFromStorage();}catch(reloadError){this.state=clone(previous);console.warn('[Parcelles] rechargement après écriture concurrente impossible.',reloadError);throw error;}
-        return this._upsertMany(type,entities,{...options,staleRetry:true});
+        return this._upsertMany(type,entities,options,prepared,true);
       }
       if(error?.name==='StaleStateError'){await this._recoverStale(previous);throw concurrentWriteError(error);}
       this.state=clone(previous);throw error;
@@ -838,7 +925,8 @@ export class Store{
   async restore(type,id){
     const found=this.get(type,id,{includeDeleted:true});if(!found?.deletedAt)throw new Error('Élément introuvable dans la corbeille.');
     const label='Élément restauré.';let before=null,after=null;
-    await this.mutate(label,state=>{const item=state[type].find(v=>v.id===id);before=clone(item);item.deletedAt=null;item.updatedAt=now();item.version=(item.version||0)+1;after=clone(item);},{entity:type,entityId:id,action:'update',payload:{id,deletedAt:null},previous:found});
+    const expected=entityFingerprint(found);
+    await this.mutate(label,state=>{const item=state[type].find(v=>v.id===id);if(type==='rotations'){assertEntityUnchanged(item,expected);assertRotationUnique(state.rotations,{...item,deletedAt:null});}before=clone(item);item.deletedAt=null;item.updatedAt=now();item.version=(item.version||0)+1;after=clone(item);},{entity:type,entityId:id,action:'update',payload:{id,deletedAt:null},previous:found});
     await this._recordHistory([{type,before,after,action:'restore'}],{label});
   }
 

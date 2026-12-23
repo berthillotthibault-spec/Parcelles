@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.62.5 · Intégrité des données locales — 2026-12-23
+
+- La restauration du cloud enregistre ensemble les données et les pièces jointes.
+- Les modifications concurrentes d'une même fiche ou d'une rotation sont refusées plutôt qu'écrasées.
+- Le changement d’espace et la migration au démarrage vérifient les données présentes avant d'enregistrer ; une sauvegarde de migration est contrôlée avant conversion.
+
 ## 10.62.4 · Accès et partages — 2026-12-21
 
 - Renforce les droits des liens clients, des accès Terrain et des fiches ouvertes par QR.

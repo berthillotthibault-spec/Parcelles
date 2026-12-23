@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.62.5",
+      "date": "2026-12-23",
+      "title": "Données locales mieux protégées",
+      "items": [
+        "Les restaurations cloud protègent les données et les pièces jointes.",
+        "Les saisies concurrentes contradictoires sont refusées.",
+        "Les changements d’espace et migrations vérifient les données avant écriture."
+      ]
+    },
+    {
       "version": "10.62.4",
       "date": "2026-12-21",
       "title": "Accès et liens mieux protégés",

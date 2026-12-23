@@ -31,6 +31,59 @@ function legacyValue(value){return value===undefined||isStateMarker(value)?null:
 export function stateMetaFor(state,keys=Object.keys(state||{})){const meta=state?.metadata||{};return {format:STATE_FORMAT,keys:[...keys],version:state?.version??null,metadata:{revision:meta.revision??0,updatedAt:meta.updatedAt??null},savedAt:Date.now()};}
 // Toutes les entrées de la nouvelle forme d’un espace (« state/… » n’inclut jamais « state:workspace:… »).
 function stateRange(base){return IDBKeyRange.bound(`${base}/`,`${base}/￿`);}
+// Observation réservée au changement d'espace : métadonnées, ancienne clé/témoin, présence et collections.
+// Les états sont du JSON (contrat de sauvegarde/synchronisation) ; les valeurs absentes sont distinguées de null.
+function switchValue(value,seen=new Set()){
+  if(value===undefined)return 'u';
+  if(value===null)return 'null';
+  if(typeof value==='number'){if(!Number.isFinite(value))throw invalidWorkspaceStorage();return Object.is(value,-0)?'-0':JSON.stringify(value);}
+  if(typeof value==='string'||typeof value==='boolean')return JSON.stringify(value);
+  if(typeof value!=='object'||seen.has(value))throw invalidWorkspaceStorage();
+  seen.add(value);
+  let serialized;
+  if(Array.isArray(value)){
+    if(Object.keys(value).some(k=>!/^0$|^[1-9]\d*$/.test(k)||Number(k)>=value.length))throw invalidWorkspaceStorage();
+    serialized='['+Array.from({length:value.length},(_,i)=>Object.hasOwn(value,i)?switchValue(value[i],seen):'h').join(',')+']';
+  }else{
+    const proto=Object.getPrototypeOf(value);
+    if(proto!==Object.prototype&&proto!==null)throw invalidWorkspaceStorage();
+    serialized='{'+Object.keys(value).map(k=>JSON.stringify(k)+':'+switchValue(value[k],seen)).join(',')+'}';
+  }
+  seen.delete(value);return serialized;
+}
+function switchObservationToken(meta,legacy,present,keys,parts){
+  return switchValue([meta,present,legacy,keys,parts]);
+}
+function invalidWorkspaceStorage(){return storageBusyError('Le stockage de cet espace est incomplet ou d’un format inconnu. Aucune donnée n’a été remplacée.');}
+function observeWorkspaceSwitch(store,base,complete,fail){
+  const metadata=store.get(stateMetaKey(base)),legacy=store.get(base),primary=store.getKey(base),allKeys=store.getAllKeys(stateRange(base));
+  allKeys.onsuccess=()=>{
+    try{
+      const meta=metadata.result,raw=legacy.result,present=primary.result!==undefined,keys=allKeys.result;
+      if(meta!==undefined&&!isStateMeta(meta))throw invalidWorkspaceStorage();
+      if(raw!=null&&(!raw||typeof raw!=='object'||Array.isArray(raw)))throw invalidWorkspaceStorage();
+      if(!meta){
+        if(keys.length||isStateMarker(raw))throw invalidWorkspaceStorage();
+        const value=legacyValue(raw),format=value?'legacy':null;
+        complete({value,format,unchanged:false,legacy:null,switchToken:switchObservationToken(meta,raw,present,keys,[]),meta:null,marked:false});return;
+      }
+      if(meta.keys.some(k=>typeof k!=='string'||!k||['__proto__','constructor','prototype'].includes(k))||new Set(meta.keys).size!==meta.keys.length)throw invalidWorkspaceStorage();
+      const expected=[stateMetaKey(base),...meta.keys.map(k=>stateCollectionKey(base,k))].sort();
+      if(JSON.stringify(keys)!==JSON.stringify(expected))throw invalidWorkspaceStorage();
+      const parts=[],value={};
+      const finish=()=>{
+        if(value.version!==meta.version)throw invalidWorkspaceStorage();
+        complete({value,format:'collections',unchanged:false,legacy:legacyValue(raw),switchToken:switchObservationToken(meta,raw,present,keys,parts),meta,marked:isStateMarker(raw)});
+      };
+      if(!meta.keys.length){finish();return;}
+      meta.keys.forEach((name,index)=>{
+        const request=store.get(stateCollectionKey(base,name));
+        request.onsuccess=()=>{try{parts[index]=request.result;if(request.result!==undefined)value[name]=request.result;if(index===meta.keys.length-1)finish();}catch(error){fail(error);}};
+      });
+    }catch(error){fail(error);}
+  };
+}
+
 // Recompose l’état complet à partir d’entrées déjà lues (secours, rappels du service worker).
 export function assembleStateEntries(base,read){
   const meta=read(stateMetaKey(base));
@@ -132,9 +185,30 @@ export class StorageService{
   // - format : 'collections' (nouvelle forme), 'legacy' (ancienne clé seule) ou null (rien d’enregistré) ;
   // - unchanged : vrai si unchanged(méta ou ancienne valeur) l’a confirmé, sans relire les collections ;
   // - legacy : ancienne clé encore présente à côté de la nouvelle forme (écrite par une version antérieure après un retour arrière).
-  async readState(base,{unchanged=null}={}){
+  // Au démarrage, ne jamais confondre un localStorage corrompu/inaccessible avec une absence.
+  async getStartupValue(key){
+    if(!this.usingFallback)return this.get(key);
+    try{const raw=localStorage.getItem(`parcelles:${key}`);return raw===null?null:JSON.parse(raw);}
+    catch{throw invalidWorkspaceStorage();}
+  }
+  async readState(base,{unchanged=null,captureSwitchToken=false,startup=false}={}){
+    if(captureSwitchToken&&!this.usingFallback){
+      const tx=this.transaction('app','readonly'),done=transactionDone(tx);let observed=null,failure=null;
+      observeWorkspaceSwitch(tx.objectStore('app'),base,value=>{observed=value;},error=>{failure=error;try{tx.abort();}catch{}});
+      try{await done;}catch(error){throw failure||error;}
+      if(!observed)throw invalidWorkspaceStorage();
+      if(startup&&observed.format==='collections'){
+        const {meta,value}=observed,metadata=value.metadata;
+        if(!Number.isInteger(meta.version)||meta.version<1||!metadata||typeof metadata!=='object'||Array.isArray(metadata)||!meta.metadata||switchValue(meta.metadata.revision)!==switchValue(metadata.revision??0)||switchValue(meta.metadata.updatedAt)!==switchValue(metadata.updatedAt??null)||meta.keys.some(k=>!Object.hasOwn(value,k)))throw invalidWorkspaceStorage();
+      }
+      const {meta,marked,...result}=observed;return result;
+    }
     if(this.usingFallback){
-      const value=await this.getStored(base);
+      const value=startup?await this.getStartupValue(base):await this.getStored(base);
+      if(captureSwitchToken){
+        if(isStateMarker(value)||value!=null&&(typeof value!=='object'||Array.isArray(value)))throw invalidWorkspaceStorage();
+        return {value:value??null,format:value?'legacy':null,unchanged:false,legacy:null,switchToken:switchObservationToken(undefined,value,value!=null,[],[])};
+      }
       if(value&&unchanged?.(value))return {value:null,format:'legacy',unchanged:true,legacy:null};
       return {value:value??null,format:value?'legacy':null,unchanged:false,legacy:null};
     }
@@ -163,21 +237,39 @@ export class StorageService{
   // Un refus (StaleStateError) ou une erreur (quota, valeur non clonable…) annule l’ensemble : rien n’est écrit.
   // collect({format}) est appelé dans la transaction, juste avant les écritures, et renvoie {state,keys,changed} :
   // changed liste les collections à écrire, ou vaut null pour une écriture complète (conversion, autre espace…).
-  async writeState(base,collect,{isCurrent=null,blobs=[]}={}){
+  async writeState(base,collect,{isCurrent=null,blobs=[],workspaceSwitch=null,startup=null}={}){
+    if(startup&&(workspaceSwitch||typeof startup.token!=='string'||!Object.hasOwn(startup,'active')||!Array.isArray(startup.backups)||startup.backups.some(x=>!x||typeof x.id!=='string'||!x.state)||new Set(startup.backups.map(x=>x.id)).size!==startup.backups.length||blobs.length||typeof collect!=='function'))throw new Error('Démarrage invalide.');
+    if(workspaceSwitch){
+      const {token,pointer,readOnly}=workspaceSwitch;
+      const id=pointer?.id,expectedKey=id==='local'?'state':typeof id==='string'&&id?`state:workspace:${id.replace(/[^a-zA-Z0-9_-]/g,'_')}`:null;
+      if(typeof token!=='string'||expectedKey!==base||!Number.isFinite(pointer?.updatedAt)||typeof readOnly!=='boolean'||blobs.length||(!readOnly&&typeof collect!=='function'))throw new Error('Changement d’espace invalide.');
+    }
     if(!Array.isArray(blobs)||blobs.some(item=>!item||typeof item.id!=='string'||!item.id.trim()||!(item.blob instanceof Blob))||new Set(blobs.map(item=>item.id)).size!==blobs.length)throw new Error('Pièces jointes de restauration invalides.');
     if(blobs.length&&this.usingFallback)throw new Error('Restauration des pièces jointes impossible sans IndexedDB.');
     if(this.usingFallback){
       // Repli localStorage : l’état reste un seul objet (aucune transaction à plusieurs clés).
-      const current=await this.getStored(base);
+      const current=startup?await this.getStartupValue(base):await this.getStored(base);
+      if(startup){
+        if(startup.backups.length||switchValue(await this.getStartupValue('active-workspace'))!==switchValue(startup.active)||switchObservationToken(undefined,current,current!=null,[],[])!==startup.token)throw staleStateError();
+        const {state}=collect({format:current?'legacy':null});await this.set(base,state);
+        return {startupToken:switchObservationToken(undefined,JSON.parse(JSON.stringify(state)),true,[],[])};
+      }
+      if(workspaceSwitch){
+        // Repli localStorage : vérification au mieux, sans garantie transactionnelle inter-onglets.
+        if(isStateMarker(current)||switchObservationToken(undefined,current,current!=null,[],[])!==workspaceSwitch.token)throw staleStateError();
+        if(!workspaceSwitch.readOnly){const {state}=collect({format:current?'legacy':null});await this.set(base,state);}
+        return this.set('active-workspace',workspaceSwitch.pointer);
+      }
       if(isCurrent&&!isCurrent(current))throw staleStateError();
       const {state}=collect({format:current?'legacy':null});
       return this.set(base,state);
     }
-    const tx=this.transaction(blobs.length?['app','blobs']:'app','readwrite'),store=tx.objectStore('app');let stale=false,failure=null;
+    const tx=this.transaction(blobs.length?['app','blobs']:startup?.backups.length?['app','backups']:'app','readwrite'),store=tx.objectStore('app');let stale=false,failure=null,postToken=null;
     const abort=error=>{failure=error;try{tx.abort();}catch{}};
     const proceed=(stored,format,meta,marked)=>{
       if(isCurrent){let current=false;try{current=Boolean(isCurrent(stored));}catch(error){console.warn('[Parcelles] vérification de révision impossible.',error);}if(!current){stale=true;tx.abort();return;}}
       try{
+        if(workspaceSwitch?.readOnly){store.put(workspaceSwitch.pointer,'active-workspace');return;}
         const {state,keys=Object.keys(state),changed=null}=collect({format});
         const full=changed===null||!meta;
         // Écriture complète : toutes les anciennes entrées de cet espace sont retirées d’abord (collections disparues comprises).
@@ -188,9 +280,31 @@ export class StorageService{
         // Témoin posé une fois (conversion, ou ancienne clé réécrite par une version antérieure) : rien de plus à chaque saisie.
         if(!marked)store.put(stateMarkerFor(state),base);
         if(blobs.length){const attachments=tx.objectStore('blobs');for(const {id,blob} of blobs)attachments.put(blob,id);}
+        if(workspaceSwitch)store.put(workspaceSwitch.pointer,'active-workspace');
+        if(startup)observeWorkspaceSwitch(store,base,observed=>{postToken=observed.switchToken;},abort);
       }catch(error){abort(error);}
     };
     // Les réponses arrivent dans l’ordre des demandes : méta et ancienne clé sont connues ensemble.
+    if(workspaceSwitch){
+      observeWorkspaceSwitch(store,base,observed=>{
+        if(observed.switchToken!==workspaceSwitch.token){stale=true;tx.abort();return;}
+        proceed(observed.meta||observed.value,observed.format,observed.meta,observed.marked);
+      },abort);
+      try{await transactionDone(tx);}catch(error){if(stale)throw staleStateError();throw failure||error;}
+      return;
+    }
+    if(startup){
+      const active=store.get('active-workspace'),required=startup.backups.map(x=>({expected:x,request:tx.objectStore('backups').get(x.id)}));
+      observeWorkspaceSwitch(store,base,observed=>{
+        try{
+          if(observed.switchToken!==startup.token||switchValue(active.result)!==switchValue(startup.active)){stale=true;tx.abort();return;}
+          if(required.some(({expected,request})=>!request.result?.verified||switchValue(request.result.state)!==switchValue(expected.state)))throw invalidWorkspaceStorage();
+          proceed(observed.meta||observed.value,observed.format,observed.meta,observed.marked);
+        }catch(error){abort(error);}
+      },abort);
+      try{await transactionDone(tx);}catch(error){if(stale)throw staleStateError();throw failure||error;}
+      return {startupToken:postToken};
+    }
     const metaRequest=store.get(stateMetaKey(base)),legacyRequest=store.get(base);
     legacyRequest.onsuccess=()=>{
       const meta=isStateMeta(metaRequest.result)?metaRequest.result:null,marked=isStateMarker(legacyRequest.result);

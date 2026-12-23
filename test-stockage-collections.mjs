@@ -63,6 +63,7 @@ class FakeObjectStore{
   constructor(tx,name){this.tx=tx;this.name=name;this.keyPath=tx.db.stores.get(name).keyPath;}
   data(staged){return staged.get(this.name);}
   get(key){return this.tx.request(staged=>{const value=this.data(staged).get(key);return value===undefined?undefined:structuredClone(value);});}
+  getKey(query){return this.tx.request(staged=>sortedKeys(this.data(staged),query)[0]);}
   getAll(query){return this.tx.request(staged=>{const data=this.data(staged);return sortedKeys(data,query).map(key=>structuredClone(data.get(key)));});}
   getAllKeys(query){return this.tx.request(staged=>sortedKeys(this.data(staged),query));}
   put(value,key){
@@ -167,21 +168,18 @@ test('migration de l’ancienne forme : lecture en repli, conversion atomique, a
   assert.equal((await storage.backupList('local')).filter(row=>row.id.startsWith('pre_collections_')).length,1);
 });
 
-test('conversion impossible (quota) : l’ancienne clé reste intacte et l’application continue sous l’ancienne forme',async()=>{
+test('conversion impossible (quota) : l’ancienne clé reste intacte, ouverture refusée puis reprise après libération',async()=>{
   const legacy=realisticState(),idb=await legacyDatabase(legacy);
   const quota=Object.assign(new Error('Quota dépassé'),{name:'QuotaExceededError'});
   dbOf(idb).failPut=(key,storeName)=>storeName==='app'&&String(key).startsWith('state/c/')?quota:null;
-  const {store}=await openTab(idb);
-  assert.ok(appData(idb).has('state'),'ancienne clé conservée');
-  assert.equal([...appData(idb).keys()].some(key=>String(key).startsWith('state/')),false,'aucune entrée partielle de la nouvelle forme');
-  await store.upsert('tasks',{title:'Pendant le quota'});
-  assert.deepEqual(titles(appData(idb).get('state')),['Clôture','Pendant le quota']);
-  // Lancement suivant, espace libéré : conversion réussie, rien de perdu.
+  const before=structuredClone(appData(idb).get('state'));
+  await assert.rejects(openTab(idb),{name:'QuotaExceededError'});
+  assert.deepEqual(appData(idb).get('state'),before,'ancienne clé conservée sans écriture de secours');
+  assert.equal([...appData(idb).keys()].some(key=>String(key).startsWith('state/')),false,'aucune entrée partielle');
   dbOf(idb).failPut=null;
   const next=await openTab(idb);
-  assert.deepEqual(titles(next.store.state),['Clôture','Pendant le quota']);
+  assert.deepEqual(titles(next.store.state),['Clôture']);
   assert.ok(isStateMarker(appData(idb).get('state')));
-  assert.deepEqual(titles(assembled(idb)),['Clôture','Pendant le quota']);
 });
 
 test('écriture partielle : seules les collections modifiées et la méta sont écrites, dans une seule transaction',async()=>{
@@ -334,13 +332,14 @@ test('changement d’espace : instantanés de l’ancienne forme et enregistreme
   assert.ok(rows.some(row=>row.id.startsWith('pre_collections_')),'ancienne forme sauvegardée avant sa conversion');
   assert.deepEqual(titles(rows.find(row=>row.id.startsWith('pre_legacy_'))?.state),['Saisie de l’ancienne version'],'ancienne clé réécrite conservée');
   assert.deepEqual(titles(store.state),['Ferme']);
-  // Conversion différée (quota) au lancement, puis réussie au retour sur l’espace : plus d’écriture sous l’ancienne clé.
+  // Quota au lancement : refus sans écriture de secours, puis ouverture normale après libération.
   const quota=Object.assign(new Error('Quota dépassé'),{name:'QuotaExceededError'});
   const idb2=await legacyDatabase(realisticState(2));
   dbOf(idb2).failPut=(key,storeName)=>storeName==='app'&&String(key).startsWith('state/c/')?quota:null;
-  const tab=await openTab(idb2);
-  assert.ok(tab.store.legacyOnlyKeys.has('state'));
+  await assert.rejects(openTab(idb2),{name:'QuotaExceededError'});
+  assert.equal(appData(idb2).has(stateMetaKey('state')),false);
   dbOf(idb2).failPut=null;
+  const tab=await openTab(idb2);
   await tab.store.switchWorkspace('ferme-2');await tab.store.switchWorkspace('local');
   assert.equal(tab.store.legacyOnlyKeys.has('state'),false);
   let reloaded=false;tab.store.subscribe((_,event)=>{if(event?.kind==='external-reload')reloaded=true;});
