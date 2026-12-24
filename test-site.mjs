@@ -14,24 +14,25 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const html = read('site/accueil.html');
 const site = path.join(root, 'site');
 
-// Médias de l'ancien accueil (jusqu'au 24/12/2026), plus affichés : à retirer avec site/site.js, site/site.css et site/fonts/.
-const FORMER = ['aide-centre.jpg', 'carte-point.jpg', 'decouverte.jpg', 'gestion-tresorerie.jpg', 'materiel-carburant.jpg', 'tp-fin-journee.jpg', 'troupeau-sante.jpg', 'video-recit.jpg', 'video-recit.webm'];
-
-test('médias : chaque fichier de site/media est utilisé, chaque média cité existe', () => {
-  const media = fs.readdirSync(path.join(site, 'media'));
-  const cited = new Set([
-    ...[...html.matchAll(/media\/([\w-]+\.(?:jpg|webm))/g)].map(m => m[1]),
+test('écrans : chaque fichier de site/ecrans est utilisé, au format de l’iPhone, produit par l’outil', () => {
+  const files = fs.readdirSync(path.join(site, 'ecrans')), cited = new Set([
+    ...[...html.matchAll(/ecrans\/([\w-]+\.(?:jpg|webm))/g)].map(m => m[1]),
     ...[...html.matchAll(/data-ecran="([\w-]+)"/g)].map(m => `${m[1]}.jpg`),
     ...SCREENS.flatMap(s => (s.video ? [`${s.media}.jpg`, `${s.media}.webm`] : [`${s.media}.jpg`]))
   ]);
-  assert.ok(cited.size >= 15, 'médias lus dans la page et dans la mise en scène');
-  for (const file of cited) assert.ok(media.includes(file), `média cité mais absent : ${file}`);
-  for (const file of FORMER) assert.ok(!cited.has(file), `de nouveau utilisé, à retirer de FORMER : ${file}`);
-  for (const file of media) assert.ok(cited.has(file) || FORMER.includes(file), `média non utilisé (à retirer de site/media) : ${file}`);
-  // Tous les médias sont produits par tools/make-site-media.mjs, rien d'ajouté à la main.
   const produced = new Set([...PHONE.map(s => `${s}.jpg`), ...VIDEOS.flatMap(v => [`${v}.webm`, `${v}.jpg`])]);
-  for (const file of media) assert.ok(produced.has(file), `site/media/${file} n'est pas produit par tools/make-site-media.mjs`);
-  for (const file of media) assert.ok(fs.statSync(path.join(site, 'media', file)).size < 1.5e6, `${file} trop lourd`);
+  for (const file of cited) assert.ok(files.includes(file), `écran cité mais absent : ${file}`);
+  for (const file of files) {
+    assert.ok(cited.has(file), `écran non utilisé (à retirer de site/ecrans) : ${file}`);
+    assert.ok(produced.has(file), `site/ecrans/${file} n'est pas produit par tools/make-site-media.mjs`);
+    const data = fs.readFileSync(path.join(site, 'ecrans', file));
+    assert.ok(data.length < (file.endsWith('.webm') ? 9e5 : 2.7e5), `${file} trop lourd : ${data.length} octets`);
+    // Taille lue dans l'en-tête JPEG (segment SOF) : 402 × 874 points à l'échelle 2.
+    if (file.endsWith('.jpg')) { let at = 2; while (!(data[at + 1] >= 0xc0 && data[at + 1] <= 0xc2)) at += 2 + data.readUInt16BE(at + 2); assert.deepEqual([data.readUInt16BE(at + 7), data.readUInt16BE(at + 5)], [804, 1748], `${file} : taille`); }
+  }
+  // site/media, site.js, site.css et fonts/ sont ceux de l'accueil d'avant le 24/12/2026 : plus rien ne les cite.
+  const scripts = fs.readdirSync(path.join(site, 'saisons')).map(f => read(`site/saisons/${f}`)).join('\n');
+  assert.ok(!/\.\/media\/|site\.(?:js|css)|\.\/fonts\//.test(html + scripts));
 });
 
 test('liens ?ouvrir= : chacun est reconnu par l’appli, l’adresse est nettoyée', () => {

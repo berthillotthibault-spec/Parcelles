@@ -12,10 +12,10 @@ body{margin:0;background:var(--sapin);color:var(--givre);font:400 1.0625rem/1.55
 h1,h2,h3,p,ul,dl,dd,figure{margin:0;padding:0}
 ul{list-style:none}
 /* Texte très agrandi : un mot long se coupe plutôt que de sortir de l'écran. */
-h1,h2,.applis li,.forfaits{overflow-wrap:anywhere}
+h1,h2,.appli-texte,.forfaits{overflow-wrap:anywhere}
 h1,h2{font-weight:600;letter-spacing:-.035em;line-height:1;text-wrap:balance}
 h1{font-size:clamp(2.7rem,min(5.4vw,9.4vh),5.6rem)}
-h2{font-size:clamp(2.1rem,min(4.2vw,7.6vh),4.1rem)}
+h2{font-size:clamp(2.1rem,min(4vw,7.4vh),3.8rem)}
 a{color:inherit}
 img{max-width:100%;height:auto}
 :focus-visible{outline:3px solid var(--paille);outline-offset:3px;border-radius:6px}
@@ -32,7 +32,7 @@ img{max-width:100%;height:auto}
 /* Barre du haut */
 .barre{position:fixed;inset:0 0 auto;z-index:10;display:flex;align-items:center;gap:2rem;height:var(--barre);padding:env(safe-area-inset-top) var(--marge) 0;color:var(--craie);transition:color .3s,background .3s}
 .marque{display:flex;align-items:center;gap:.6rem;min-height:2.75rem;font-weight:700;font-size:1.15rem;letter-spacing:-.02em;text-decoration:none}
-.marque img{border-radius:7px}
+.marque img{border-radius:8px;box-shadow:0 0 0 1px rgb(16 38 27/.1)}
 .barre nav{display:flex;gap:1.75rem;margin-left:auto}
 .barre nav a{display:flex;align-items:center;min-height:2.75rem;font-size:.95rem;font-weight:500;text-decoration:none;text-underline-offset:.4em}
 .barre.sur-clair{color:var(--sapin);background:rgb(243 248 244/.88);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
@@ -40,7 +40,8 @@ img{max-width:100%;height:auto}
 .pause .l,.pause[aria-pressed=true] .p{display:none}
 .pause[aria-pressed=true] .l{display:block}
 .pause[hidden]{display:none}
-.sur-clair .pause{visibility:hidden}
+/* Sans 3D, le menu passe sur les textes : il garde un fond. */
+html:not(.vivant) .barre:not(.sur-clair){background:rgb(16 38 27/.86);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
 .barre.sur-clair .bouton{background:var(--sapin);color:var(--craie)}
 
 /* Sans 3D : douze lamelles en dégradé, aux couleurs de chaque mois. */
@@ -73,8 +74,7 @@ main{position:relative;z-index:2;display:block}
 .chapitre,.fin{position:relative;background:var(--ton);scroll-margin-top:0}
 .chapitre .colle{display:grid;grid-template-columns:minmax(0,33rem) minmax(0,1fr);align-items:center;gap:3rem;min-height:92svh;max-width:84rem;margin:0 auto;padding:6rem var(--marge)}
 .texte>p{max-width:29rem;margin-top:1.35rem;font-size:1.125rem}
-.capture{justify-self:center;width:min(19rem,70vw);padding:.6rem;border-radius:2.6rem;background:#0b1512}
-.capture img{display:block;border-radius:2.1rem}
+.capture{--l:min(19rem,70vw);justify-self:center}
 .fin .colle{display:grid;grid-template-columns:minmax(0,1fr);place-items:center;min-height:80svh;text-align:center;padding:6rem var(--marge)}
 .fin .texte>.actions{max-width:none;justify-content:center;margin-top:1.6rem}
 
@@ -82,6 +82,7 @@ main{position:relative;z-index:2;display:block}
 .envoi{max-width:27rem;margin-top:1.8rem;font-size:.95rem}
 .reseau{display:flex;align-items:center;gap:.7rem;font-weight:600}
 .reseau rect{fill:currentColor;opacity:.28;transition:opacity .35s calc(var(--n,0)*90ms)}
+.compte{display:none}
 .reseau rect:nth-child(2){--n:1}.reseau rect:nth-child(3){--n:2}.reseau rect:nth-child(4){--n:3}
 .envoi.la rect{opacity:1}
 .envoi ul{margin-top:.7rem}
@@ -89,37 +90,42 @@ main{position:relative;z-index:2;display:block}
 .envoi li span{color:#c9d6ea}
 .envoi li.parti span{color:#ffdf9c}
 
-/* Applis */
-.applis{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:clamp(2rem,6vw,6rem);padding:clamp(5rem,12vh,8.5rem) var(--marge);background:var(--givre);color:var(--sapin)}
-.applis-liste{max-width:44rem}
+/* iPhone en CSS, aux cotes du modèle 3D (71,9 mm = 100 %) : cadre d'aluminium de 1,3 mm, bordure noire, boutons. */
+.iphone{position:relative;box-sizing:border-box;width:var(--l,19rem);aspect-ratio:71.9/150;padding:calc(var(--l,19rem)*.0369);border-radius:calc(var(--l,19rem)*.18);background:linear-gradient(100deg,#f3f4f4,#b9bcbc 6%,#e8eaea 14%,#d2d4d4 50%,#eceeee 86%,#a9acac 95%,#f0f1f1);box-shadow:inset 0 0 0 1px rgb(255 255 255/.55),inset 0 0 0 calc(var(--l,19rem)*.018) transparent,0 1px 2px rgb(0 0 0/.25)}
+.iphone::before{content:'';position:absolute;inset:calc(var(--l,19rem)*.018);border-radius:calc(var(--l,19rem)*.162);background:#040505}
+.iphone::after{content:'';position:absolute;z-index:-1;left:-.75%;right:-.75%;top:0;bottom:0;background:linear-gradient(#a7aaaa,#a7aaaa) 0 21.6%/1.6% 4.7%,linear-gradient(#a7aaaa,#a7aaaa) 0 30.9%/1.6% 7.5%,linear-gradient(#a7aaaa,#a7aaaa) 0 41.1%/1.6% 7.5%,linear-gradient(#a7aaaa,#a7aaaa) 100% 35.5%/1.6% 12%;background-repeat:no-repeat}
+.iphone img{position:relative;display:block;width:100%;height:100%;object-fit:cover;border-radius:calc(var(--l,19rem)*.143)}
+
+/* Applis : la liste, l'iPhone au milieu, le texte de l'appli choisie. Tout tient dans un écran, rien ne se déplace. */
+.applis{--appli:#34c759;overflow:clip;padding:clamp(5rem,12vh,8.5rem) var(--marge);background:var(--givre);color:var(--sapin)}
 .chapeau{max-width:34rem;margin-top:1.2rem;font-size:1.125rem}
-.applis ul{margin-top:clamp(2rem,5vh,3.2rem)}
-.applis li{border-top:1px solid #bccdc1}
-.applis li:last-child{border-bottom:1px solid #bccdc1}
-.applis h3{font-size:clamp(1.5rem,2.6vw,2.15rem);font-weight:600;letter-spacing:-.03em;line-height:1.1}
-.applis li button{display:flex;align-items:center;gap:.9rem;width:100%;min-height:3.7rem;padding:.4rem 0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:left;cursor:pointer}
-.applis li button::before{content:'';flex:none;width:.75rem;height:.75rem;border-radius:.2rem;background:var(--appli,var(--feuille));transition:width .5s var(--glisse)}
-.applis li.ouverte button::before{width:2.6rem}
-.applis li>div{display:grid;grid-template-rows:1fr;padding-bottom:1.2rem}
-.applis li p{max-width:33rem}
-.applis li>div>*{min-height:0;overflow:hidden}
-.apercu{display:none}
-.compte{display:none}
-.js .applis li>div{grid-template-rows:0fr;overflow:hidden;padding-bottom:0;visibility:hidden;transition:grid-template-rows .5s var(--glisse),padding .5s var(--glisse),visibility 0s .5s}
-.js .applis li.ouverte>div{grid-template-rows:1fr;padding-bottom:1.3rem;visibility:visible;transition-delay:0s}
-.vitrine{display:none}
-.js .vitrine{position:sticky;top:0;display:grid;place-items:center;align-self:start;height:100svh;margin:calc(clamp(5rem,12vh,8.5rem)*-1) 0;perspective:1500px}
-.tel{position:relative;width:min(19.5rem,34vh,100%);aspect-ratio:.474;transform-style:preserve-3d;transition:transform 1.05s var(--glisse);transform:rotateX(var(--rx,4deg)) rotateY(var(--ry,-18deg))}
-.tel>*{position:absolute;inset:0;border-radius:2.9rem}
-.tel i{background:#3c4a44}
-.tel i:nth-child(1){transform:translateZ(-8px)}.tel i:nth-child(2){transform:translateZ(-4px)}.tel i:nth-child(3){transform:none}.tel i:nth-child(4){transform:translateZ(4px)}.tel i:nth-child(5){transform:translateZ(8px)}
-.face{overflow:hidden;border:.62rem solid #0b1512;background:#0b1512 center/cover;backface-visibility:hidden;transform:translateZ(11px)}
-.face.dos{transform:rotateY(180deg) translateZ(11px)}
-.face img{display:block;width:100%;height:100%;object-fit:cover;object-position:top;border-radius:2.3rem}
-.face .icone{display:grid;place-items:center;width:100%;height:100%;border-radius:2.3rem;color:#10140f}
-.face .icone{align-content:center;gap:.9rem}
-.face .icone svg{width:38%;height:auto}
-.face .icone strong{font-size:1.35rem;letter-spacing:-.02em}
+.applis-tete .chapeau{max-width:27rem}
+.applis-note{font-size:.875rem;color:#4a6154}
+.pastille{display:inline-grid;flex:none;place-items:center;width:2.1rem;height:2.1rem;border-radius:.62rem;color:#10140f}
+.pastille svg{display:block}
+html:not(.js) .applis-liste{display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:1.8rem 2.4rem;margin:2.6rem 0 2rem}
+html:not(.js) .applis-liste h3{font-size:1.35rem;letter-spacing:-.02em}
+html:not(.js) .applis-liste p{margin-top:.4rem}
+.js .applis{display:grid;grid-template:'tete vitrine fiche' auto 'liste vitrine fiche' auto 'note vitrine fiche' 1fr/minmax(18rem,1.05fr) minmax(20rem,1fr) minmax(14rem,.72fr);column-gap:clamp(1.5rem,3vw,3.5rem);min-height:max(100svh,47rem);padding-block:calc(var(--barre) + 2.4rem) 2.6rem}
+.applis-tete{grid-area:tete}
+.applis-note{grid-area:note;align-self:end}
+.js .applis-liste{grid-area:liste;margin:1.9rem 0 1.4rem -.6rem}
+.applis-liste button{display:flex;align-items:center;gap:.9rem;width:100%;max-width:21rem;min-height:3rem;padding:.4rem .9rem .4rem .6rem;border:0;border-radius:1rem;background:none;color:#33493d;font:500 1.1875rem/1.15 'Instrument Sans',system-ui,sans-serif;letter-spacing:-.015em;text-align:left;cursor:pointer;transition:background .25s,color .25s}
+.applis-liste .pastille{transition:transform .5s var(--glisse)}
+.applis-liste button[aria-selected=true]{background:var(--craie);color:var(--sapin);font-weight:600;box-shadow:0 1px 2px rgb(16 38 27/.08),0 6px 18px -8px rgb(16 38 27/.22)}
+.vitrine{grid-area:vitrine;position:relative;display:grid;place-items:center;align-self:center;height:min(88svh,62rem);isolation:isolate}
+/* Halo à la couleur de l'appli et ombre portée au sol. */
+.vitrine::before{content:'';position:absolute;z-index:-1;inset:4% -8%;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--appli) 34%,transparent),transparent);opacity:.85}
+.vitrine::after{content:'';position:absolute;z-index:-1;left:20%;right:20%;bottom:1.2%;height:7%;border-radius:50%;background:radial-gradient(closest-side,rgb(16 38 27/.34),rgb(16 38 27/.10) 55%,transparent)}
+.vitrine canvas{position:absolute;inset:0;width:100%;height:100%}
+.vitrine .iphone{--l:min(19.5rem,38svh)}
+.vitrine.volume .iphone{visibility:hidden}
+.appli-fiche{grid-area:fiche;align-self:center}
+.appli-texte h3{margin-top:1.1rem;font-size:clamp(1.6rem,2.3vw,2.1rem);font-weight:600;letter-spacing:-.03em;line-height:1.1}
+.appli-texte p{max-width:24rem;margin-top:.8rem;font-size:1.125rem}
+.appli-texte .pastille{width:3.4rem;height:3.4rem;border-radius:1rem}
+.vivant .appli-texte{animation:arrive .6s var(--glisse)}
+@keyframes arrive{from{opacity:0;transform:translateY(10px)}}
 
 /* Tarifs : trois lamelles posées sur la même ligne. */
 .tarifs{padding:clamp(5rem,12vh,8.5rem) var(--marge) clamp(4rem,9vh,6.5rem);background:var(--craie);color:var(--sapin)}
@@ -128,19 +134,23 @@ main{position:relative;z-index:2;display:block}
 .rythme button{min-height:2.75rem;padding:0 1.2rem;border:0;border-radius:99px;background:none;color:inherit;font:600 .95rem/1.2 'Instrument Sans',system-ui,sans-serif;cursor:pointer}
 .rythme button[aria-pressed=true]{background:var(--sapin);color:var(--craie)}
 html:not(.js) .rythme{display:none}
-.forfaits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end;gap:.5rem;margin-top:clamp(2.5rem,6vh,4.5rem)}
-.forfaits article{padding:1.7rem clamp(1.2rem,2vw,2rem) 2.2rem;border-radius:12px 12px 0 0;background:#e3ece5}
-.forfaits article:nth-child(1){min-height:31rem}
-.forfaits article:nth-child(2){min-height:34.5rem;background:#c9ddcf}
-.forfaits article:nth-child(3){min-height:38rem;background:var(--sapin);color:var(--givre)}
-.forfaits h3{font-size:1.35rem;letter-spacing:-.02em}
-.prix{margin-top:clamp(1.2rem,4vh,2.6rem);font-weight:600;letter-spacing:-.04em;line-height:1}
-.prix span{display:inline-block;font-size:clamp(2.6rem,4.8vw,4.4rem);font-variant-numeric:tabular-nums}
+.forfaits{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin-top:clamp(2.2rem,5.5vh,3.6rem)}
+.forfaits article{padding:1.9rem clamp(1.3rem,2.1vw,2.1rem) 2.1rem;border-radius:1.6rem;background:linear-gradient(200deg,#f3f8f4,#e2ebe4 62%)}
+.forfaits article:nth-child(2){background:linear-gradient(200deg,#dbebdf,#c3dacb 62%)}
+.forfaits article:nth-child(3){background:linear-gradient(200deg,#27523c,var(--sapin) 58%);color:var(--givre)}
+.forfaits h3{font-size:1.5rem;letter-spacing:-.025em}
+.pour{min-height:3.1em;margin-top:.5rem}
+.prix{margin-top:1.5rem;font-weight:600;letter-spacing:-.04em;line-height:1}
+.prix span{display:inline-block;font-size:clamp(2.6rem,4.6vw,4.1rem);font-variant-numeric:tabular-nums}
 .prix small{margin-left:.35rem;font-size:1rem;font-weight:500;letter-spacing:0}
-.note{min-height:3.1em;margin:.6rem 0 .9rem;font-size:.95rem}
-.forfaits ul{margin-top:1.1rem}
-.forfaits li{padding:.55rem 0;border-top:1px solid rgb(16 38 27/.2)}
-.forfaits article:nth-child(3) li{border-color:rgb(237 243 238/.24)}
+.note{min-height:3.1em;margin:.6rem 0 0;font-size:.95rem}
+.forfaits ul{margin-top:.9rem;padding-top:1.2rem;border-top:1px solid rgb(16 38 27/.16)}
+.forfaits li{position:relative;padding:.36rem 0 .36rem 1.9rem}
+.forfaits li::before{content:'';position:absolute;left:0;top:.62rem;width:1.15rem;height:1.15rem;border-radius:50%;background:var(--feuille)}
+.forfaits li::after{content:'';position:absolute;left:.4rem;top:.84rem;width:.3rem;height:.52rem;border:solid var(--craie);border-width:0 .125rem .125rem 0;transform:rotate(42deg)}
+.forfaits article:nth-child(3) ul{border-color:rgb(237 243 238/.2)}
+.forfaits article:nth-child(3) li::before{background:#8fd3a8}
+.forfaits article:nth-child(3) li::after{border-color:var(--sapin)}
 .conditions{max-width:46rem;margin-top:1.8rem}
 .conditions a{font-weight:600;text-underline-offset:.3em;text-decoration-thickness:1px}
 .liens a,.pied a{display:inline-block;padding:.6rem 0;font-weight:600;text-underline-offset:.3em;text-decoration-thickness:1px}
@@ -148,9 +158,11 @@ html:not(.js) .rythme{display:none}
 /* Vos données */
 .donnees{padding:clamp(5rem,12vh,8.5rem) var(--marge);background:var(--givre);color:var(--sapin)}
 .donnees h2{max-width:13ch}
-.donnees dl{display:grid;grid-template-columns:1.35fr 1fr 1fr;gap:2.5rem clamp(1.5rem,4vw,4rem);margin-top:clamp(2.5rem,7vh,4.5rem)}
-.donnees dt{font-size:1.35rem;font-weight:600;letter-spacing:-.02em;line-height:1.2}
-.donnees dd{max-width:32rem;margin-top:.7rem}
+.donnees dl{display:grid;grid-template-columns:1.3fr 1fr 1fr;gap:1rem;margin-top:clamp(2.2rem,5.5vh,3.6rem)}
+.donnees dl>div{padding:1.9rem clamp(1.3rem,2.1vw,2.1rem) 2.2rem;border-radius:1.6rem;background:var(--craie)}
+.donnees dt{font-size:1.35rem;font-weight:600;letter-spacing:-.02em;line-height:1.2;text-wrap:balance}
+.donnees dt svg{display:block;box-sizing:content-box;margin-bottom:1.3rem;padding:.75rem;border-radius:1rem;background:#dcebe1;color:var(--feuille)}
+.donnees dd{max-width:34rem;margin-top:.7rem}
 .liens{display:flex;flex-wrap:wrap;gap:.2rem 2rem;margin-top:2.6rem}
 
 .pied{position:relative;z-index:2;display:flex;flex-wrap:wrap;justify-content:space-between;gap:1rem 3rem;padding:2.4rem var(--marge) calc(2.4rem + env(safe-area-inset-bottom));background:var(--sapin)}
@@ -163,13 +175,13 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
 .vivant main{pointer-events:none}
 .vivant main :is(a,button,.applis,.tarifs,.donnees,.texte){pointer-events:auto}
 .vivant .ouverture{height:170vh}
-.vivant .legende{position:absolute;left:calc(100%/12 + 4px);top:calc(100svh - var(--frise) - 21svh);margin:0;transform:translateY(-100%);transition:opacity .5s}
+.vivant .legende{position:absolute;left:calc(100%/12 + 1.1rem);top:calc(100svh - var(--frise) - 21.5svh);margin:0;transform:translateY(-100%);transition:opacity .5s}
 .vivant .chapitre,.vivant .fin{background:none}
 .vivant .chapitre{height:210vh}
 .vivant .colle{position:sticky;top:0;height:100svh;min-height:0;max-width:none;padding-block:var(--barre) var(--frise)}
 .vivant .capture{display:none}
 .vivant .chapitre .colle{align-items:end;padding-bottom:calc(var(--frise) + 5.5vh)}
-.vivant .texte{max-width:min(34rem,42vw)}
+.vivant .texte{max-width:min(36rem,44vw)}
 .vivant .fin{height:260vh}
 .vivant .pied{margin-top:calc(var(--pied,0px)*-1)}
 .vivant .fin .colle{place-items:start center;padding-top:calc(var(--barre) + 5vh)}
@@ -193,16 +205,27 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
   .bouton:hover{background:var(--paille)}
   .barre.sur-clair .bouton:hover{background:var(--feuille)}
   .barre nav a:hover,.pied a:hover{text-decoration:underline}
-  .applis li:not(.ouverte) button:hover::before{width:1.4rem}
+  .applis-liste button:hover{background:rgb(251 253 251/.65)}
+  .applis-liste button[aria-selected=true]:hover{background:var(--craie)}
 }
 
 @media (max-width:60rem){
   .barre nav{display:none}
   .barre .pause{margin-left:auto}
   .barre .pause[hidden]+.bouton{margin-left:auto}
-  .applis{grid-template-columns:minmax(0,1fr)}
-  .js .vitrine{display:none}
-  .apercu{display:block;width:min(17rem,74vw);height:24rem;margin-top:1rem;border:.5rem solid #0b1512;border-bottom:0;border-radius:2rem 2rem 0 0;background:#0b1512;object-fit:cover;object-position:top}
+  /* Téléphone et tablette étroite : les onglets défilent de côté, l'iPhone dessous, puis le texte. */
+  .js .applis{grid-template:'tete' auto 'liste' auto 'vitrine' auto 'fiche' auto 'note' auto/minmax(0,1fr);min-height:0;padding-block:clamp(4.5rem,11vh,6rem) 3.4rem}
+  .js .applis-liste{display:flex;gap:.5rem;margin:1.6rem calc(var(--marge)*-1) 0;padding:.3rem var(--marge) 1rem;overflow-x:auto;scroll-snap-type:x proximity;scroll-padding-inline:var(--marge);scrollbar-width:none;overscroll-behavior-x:contain}
+  .applis-liste::-webkit-scrollbar{display:none}
+  .applis-liste li{flex:none;scroll-snap-align:center}
+  .applis-liste button{width:auto;gap:.6rem;padding:.35rem 1rem .35rem .45rem;border-radius:99px;font-size:1.0625rem;background:#dfe9e1}
+  .applis-liste .pastille{border-radius:50%}
+  .vitrine{height:min(74svh,40rem);margin-top:.4rem}
+  .vitrine .iphone{--l:min(17rem,33svh)}
+  .appli-fiche{margin-top:.6rem;min-height:11.5rem}
+  .appli-texte .pastille{display:none}
+  .appli-texte h3{margin-top:0}
+  .applis-note{margin-top:1.2rem}
   .donnees dl{grid-template-columns:minmax(0,1fr)}
 }
 @media (max-width:47rem),(orientation:portrait){
@@ -210,8 +233,7 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
   html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 34svh)}
   .chapitre .colle{grid-template-columns:minmax(0,1fr);gap:2.4rem;align-content:center}
   .forfaits{grid-template-columns:minmax(0,1fr)}
-  .forfaits article{min-height:0!important;border-radius:12px}
-  .note{min-height:0}
+  .note,.pour{min-height:0}
   .mois .nom{font-size:.75rem}
   .vivant .chapitre .colle{align-items:start;align-content:start;padding-bottom:0;padding-top:calc(var(--barre) + 1.2vh)}
   .vivant .texte{max-width:34rem}

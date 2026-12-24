@@ -80,18 +80,19 @@ export function vertexArray(gl, data, layout, instance = null) {
   return {vao, count: mesh.count, instances: inst ? inst.count : 0, buffer: mesh.buffer};
 }
 
-export function texture(gl, {source = null, data = null, w = 0, h = 0, format = 'RGBA8', filter = 'LINEAR', wrap = 'CLAMP_TO_EDGE', mips = false}) {
-  const t = gl.createTexture(), base = {RGBA8: gl.RGBA, R8: gl.RED}[format];
+/** Réglages d'une image vue de biais : mips et filtrage anisotrope, pour des textes nets. */
+export function sharpen(gl) {
+  for (const [k, v] of [['MIN_FILTER', 'LINEAR_MIPMAP_LINEAR'], ['MAG_FILTER', 'LINEAR'], ['WRAP_S', 'CLAMP_TO_EDGE'], ['WRAP_T', 'CLAMP_TO_EDGE']]) gl.texParameteri(gl.TEXTURE_2D, gl[`TEXTURE_${k}`], gl[v]);
+  const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
+  if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(16, gl.getParameter(aniso.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+}
+
+export function texture(gl, {source = null, data = null, w = 0, h = 0, mips = false}) {
+  const t = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
-  if (source) gl.texImage2D(gl.TEXTURE_2D, 0, gl[format], base, gl.UNSIGNED_BYTE, source);
-  else gl.texImage2D(gl.TEXTURE_2D, 0, gl[format], w, h, 0, base, gl.UNSIGNED_BYTE, data);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl[filter]);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, mips ? gl.LINEAR_MIPMAP_LINEAR : gl[filter]);
-  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl[wrap]); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  if (mips) {
-    gl.generateMipmap(gl.TEXTURE_2D);
-    const aniso = gl.getExtension('EXT_texture_filter_anisotropic');
-    if (aniso) gl.texParameterf(gl.TEXTURE_2D, aniso.TEXTURE_MAX_ANISOTROPY_EXT, 8);
-  }
+  if (source) gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, source);
+  else gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+  sharpen(gl);
+  if (mips) gl.generateMipmap(gl.TEXTURE_2D); else gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
   return t;
 }

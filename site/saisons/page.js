@@ -1,41 +1,20 @@
 // Page « Douze mois » : défilement, lumière, lamelles, applis et tarifs. Le studio 3D est chargé à part ;
 // si elle échoue, la classe « vivant » est retirée et la page reste complète, immobile.
-import {APPS} from '../../apps.js';
-import {icon} from '../../ui.js';
 import {PLANS, planPrice, formatPrice, priceNote} from '../../pricing.js';
 import {DAY_HOURS} from './annee.js';
-import {direct, clamp, smooth, mix} from './mise-en-scene.js';
+import {direct, clamp, smooth, mix, TEAM} from './mise-en-scene.js';
+import {mountApps} from './vitrine.js';
 
 const doc = document.documentElement;
 const $ = (sel, root = document) => root.querySelector(sel), $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const easeOut = t => 1 - (1 - clamp(t)) ** 4;
 
-// ——— Applis : la ligne choisie s'ouvre et le téléphone se retourne sur son écran ———
-const rows = $$('.applis li'), phone = $('[data-tel]'), faces = $$('.face', phone);
-let turn = 0, tiltX = 4, tiltY = -18;
-const appOf = id => APPS.find(app => app.id === id);
-const setTilt = () => { phone.style.setProperty('--ry', `${turn * 180 + tiltY}deg`); phone.style.setProperty('--rx', `${tiltX}deg`); };
-function openApp(row, first = false) {
-  if (!first && row.classList.contains('ouverte')) return;
-  for (const r of rows) { const on = r === row; r.classList.toggle('ouverte', on); $('button', r).setAttribute('aria-expanded', String(on)); }
-  if (!first) turn++;
-  const face = faces[turn % 2], app = appOf(row.dataset.appli);
-  if (row.dataset.ecran) {
-    // Chargées à l'approche seulement (loading se pose avant src).
-    const picture = props => Object.assign(new Image(), {loading: 'lazy', alt: '', ...props, src: `./media/${row.dataset.ecran}.jpg`});
-    face.replaceChildren(picture());
-    if (!$('.apercu', row)) $('div', row).append(picture({className: 'apercu', width: 600, height: 1300}));
-  }
-  else { const tile = document.createElement('div'); tile.className = 'icone'; tile.style.background = app.color; tile.innerHTML = icon(app.icon, {size: 120}); tile.append(Object.assign(document.createElement('strong'), {textContent: app.title})); face.replaceChildren(tile); }
-  setTilt();
-}
-for (const row of rows) { row.style.setProperty('--appli', appOf(row.dataset.appli).color); $('button', row).addEventListener('click', () => openApp(row)); }
-// La première ligne est ouverte dès la page servie : rien ne change de hauteur ensuite sous les yeux du visiteur.
-openApp(rows[0], true);
-$('.applis').addEventListener('pointermove', e => {
-  if (e.pointerType !== 'mouse' || calm()) return;
-  tiltY = (e.clientX / innerWidth - 0.78) * 46; tiltX = 4 - (e.clientY / innerHeight - 0.5) * 16; setTilt();
-});
+// ——— Menu : encre sombre sur les sections claires, avec ou sans 3D ———
+const bar = $('.barre'), light = $$('.applis, .tarifs, .donnees');
+let asked = false;
+const ink = () => { asked = false; const y = bar.offsetHeight / 2; bar.classList.toggle('sur-clair', light.some(el => { const r = el.getBoundingClientRect(); return r.top <= y && r.bottom > y; })); };
+for (const type of ['scroll', 'resize', 'load']) addEventListener(type, () => { if (!asked) { asked = true; requestAnimationFrame(ink); } }, {passive: true});
+ink();
 
 // ——— Tarifs : le prix défile jusqu'à sa nouvelle valeur ———
 for (const button of $$('[data-rythme]')) button.addEventListener('click', () => {
@@ -67,7 +46,7 @@ if (goal && performance.getEntriesByType('navigation')[0]?.type === 'navigate') 
 
 // ——— Titres éclairés par le balayage de lumière : lettres séparées pour l'œil, phrase entière pour les lecteurs d'écran ———
 function splitTitle(h) {
-  const text = h.textContent.trim().replace(/\s+/g, ' '), read = Object.assign(document.createElement('span'), {className: 'lu', textContent: text}), seen = document.createElement('span');
+  const text = h.textContent.trim().replace(/[ \n\t]+/g, ' '), read = Object.assign(document.createElement('span'), {className: 'lu', textContent: text}), seen = document.createElement('span');
   seen.setAttribute('aria-hidden', 'true');
   text.split(' ').forEach((word, i) => { if (i) seen.append(' '); seen.append(Object.assign(document.createElement('span'), {className: 'mot', textContent: word})); });
   h.replaceChildren(read, seen);
@@ -80,7 +59,7 @@ let paused = false;
 
 // ——— Studio ———
 async function live() {
-  const canvas = $('.scene'), nav = $('.mois'), months = $$('a', nav), bar = $('.barre'), pauseButton = $('.pause'), send = $('[data-envoi]'), sendItems = $$('li', send);
+  const canvas = $('.scene'), nav = $('.mois'), months = $$('a', nav), pauseButton = $('.pause'), send = $('[data-envoi]'), sendItems = $$('li', send);
   const steps = $$('[data-etape]').sort((a, b) => a.dataset.etape - b.dataset.etape), titles = $$('[data-lumiere]').map(splitTitle), cues = $$('.colle').map(box => ({box, text: $('.texte', box), show: ''}));
   // Un chapitre raconte un ou plusieurs mois (avril : de février à avril) : la frise les marque tous. [premier, nombre]
   const covers = steps.map(el => { const own = months.flatMap((a, i) => (a.hash === `#${el.id}` ? [i] : [])); return own.length ? [own[0], own.length] : null; });
@@ -147,7 +126,6 @@ async function live() {
     const y = scrollY, seen = onScreen(y), raw = t - before, dt = Math.min(0.05, raw / 1000);
     before = t;
     if (document.hidden) { scene.playScreen(-1, false); return; }
-    bar.classList.toggle('sur-clair', !seen || document.elementsFromPoint(8, 8).some(el => el.closest('.applis,.tarifs,.donnees')));
     // Sous les sections opaques, la frise est cachée : elle ne doit pas non plus recevoir le clavier.
     if (!seen) { showRuler(false); scene.playScreen(-1, false); return; }
     const target = locate(y), jump = Math.abs(target.p - now.p), moved = Math.abs(y - now.scroll);
@@ -204,15 +182,15 @@ async function live() {
     for (const i of [0, 1]) lean[i] = mix(lean[i], aim[i], 1 - Math.exp(-dt * 4));
 
     const active = nearest >= 1 && nearest <= 7 ? nearest - 1 : -1;
-    for (const i of [active, active + 1]) if (i >= 0 || now.time > 1) scene.loadScreen(Math.max(0, i));
+    for (const i of [active, active + 1, ...(active > 3 ? [TEAM] : [])]) if (i >= 0 || now.time > 1) scene.loadScreen(Math.max(0, i));
     scene.playScreen(Math.abs(p - nearest) < 0.4 ? active : -1, !paused);
     const amount = p < 1 ? smooth(clamp((p - 0.35) * 2)) : 1, end = p > 7.6;
     if (!wide) { const i = Math.min(last - 1, Math.floor(p)), u = fits[i], v = fits[Math.min(last - 1, i + 1)], q = smooth(clamp(p - i)); st.scale = mix(u.scale, v.scale, q); st.dy = mix(u.dy, v.dy, q); st.pose[1] -= 6 * mix(u.away, v.away, q); }
     // Au chargement, le téléphone monte avec les lamelles.
     if (p < 0.5) st.pose[1] -= 6.2 * (1 - clamp((age - 0.45) / 1.9)) ** 4;
     scene.render({
-      ...st, dx: end ? 0 : st.dx, dy: end ? (wide ? -0.1 : 0.005) : st.dy, time: now.time, lean, front, slats, received, back: [16 / 255, 38 / 255, 27 / 255],
-      send: gone ? 1 : 0, heads: [0, 1].map(i => ((now.time * 0.42 + i * 0.5) % 1.25)), markScale: wide ? 0.86 : 0.5, assemble: end ? 1 - (1 - clamp(now.local * 2.4)) ** 3 : 0,
+      ...st, dx: end ? 0 : st.dx, dy: end ? (wide ? -0.1 : 0.005) : st.dy, time: now.time, lean, front, slats, received,
+      send: gone ? 1 : 0, heads: [0, 1].map(i => ((now.time * 0.42 + i * 0.5) % 1.25)), markScale: wide ? 0.64 : 0.44, assemble: end ? 1 - (1 - clamp(now.local * 2.4)) ** 3 : 0,
       text: end ? [0.12, 0.5, 1, 0.9] : wide ? [0.72, p > 5.4 && p < 6.6 ? 1.02 : 0.86, 2, 0.94 * amount] : [0.16, 0.5, 1, 0.94 * amount], halo: [0.5 + st.dx, 0.5 + st.dy, 0.52 * st.scale, end ? 0.3 : 0.72 * Math.max(amount, 0.75)]
     });
 
@@ -227,7 +205,7 @@ async function live() {
     }
   }
   function stop() {
-    dead = true; scene.playScreen(-1, false); doc.classList.remove('vivant'); pauseButton.hidden = true;
+    dead = true; scene.playScreen(-1, false); apps.stop(); doc.classList.remove('vivant'); pauseButton.hidden = true;
     nav.removeAttribute('style'); months.forEach(a => { a.removeAttribute('style'); a.removeAttribute('aria-current'); }); cues.forEach(c => c.text.removeAttribute('style')); titles.forEach(q => q.words.forEach(w => w.el.removeAttribute('style')));
   }
 
@@ -245,4 +223,13 @@ async function live() {
   requestAnimationFrame(t => { before = t; frame(t); });
 }
 
-if (doc.classList.contains('vivant')) live().catch(error => { console.warn('Scène 3D indisponible, page simple affichée :', error); doc.classList.remove('vivant'); });
+// ——— Applis : la petite scène attend que le visiteur s'en approche, la grande passe d'abord ———
+const apps = mountApps($('.applis'), {calm: () => calm(), paused: () => paused});
+if (doc.classList.contains('vivant')) {
+  new IntersectionObserver((entries, watch) => {
+    if (!entries.some(e => e.isIntersecting)) return;
+    watch.disconnect();
+    if (doc.classList.contains('vivant')) apps.live().catch(error => console.warn('Vitrine 3D indisponible, image fixe affichée :', error));
+  }, {rootMargin: '900px'}).observe(apps.show);
+  live().catch(error => { console.warn('Scène 3D indisponible, page simple affichée :', error); doc.classList.remove('vivant'); });
+}

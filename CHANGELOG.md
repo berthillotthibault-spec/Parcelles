@@ -1,5 +1,13 @@
 # Changelog
 
+## Site vitrine · iPhone 18 Pro et écrans refaits — 2026-12-24
+
+- Le téléphone est modelé aux cotes de l’iPhone 18 Pro : châssis en aluminium, bouton de l’appareil photo, plateau à trois objectifs, écran de 402 × 874 points.
+- Les huit applis se parcourent au doigt ou au clavier : l’iPhone se retourne sur l’écran choisi. Marchés montre les cours, qui manquaient.
+- Tous les écrans sont refaits dans une ferme d’exemple complète (`tools/site-farm.mjs`) : quinze parcelles, un calendrier de cultures, registre, soins, trésorerie, chantiers et cours fictifs. Les vidéos de la saisie et de la carte montrent les touchers.
+- Corrigé : menu illisible sur les sections claires quand la 3D est coupée, débordement sur petit écran, téléphones de l’équipe coupés sur mobile, reflets en pointillés sur le cadre. Tarifs, données et logo repris.
+- Captures et vidéos : `node tools/make-site-media.mjs`. L’appli, son cache et son numéro de version ne changent pas.
+
 ## Site vitrine · « Douze mois de ferme dans la poche » — 2026-12-24
 
 - Nouvel accueil du site (`site/accueil.html`, même adresse) : douze lamelles de verre, une par mois, dont la hauteur suit la durée du jour, puis l’année d’octobre à septembre racontée au défilement par un téléphone en 3D et les vrais écrans de l’appli. Suivent les huit applis, les tarifs au mois ou à l’année, les données et la marque en volume.

@@ -1,4 +1,5 @@
 // Nuanceurs GLSL du studio : éclairage par panneaux lumineux, matières physiques, mur de verre cannelé.
+import {MM, PHONE} from './modeles.js';
 export const COMMON = `
 precision highp float; precision highp int;
 uniform mat4 uVP; uniform vec3 uEye; uniform vec2 uRes; uniform float uTime, uDark; uniform vec3 uTint[3];
@@ -40,10 +41,12 @@ void main(){
   vec2 uv=vQ*.5+.5; int k=0; for(int i=1;i<12;i++) if(uv.x>=uEdges[i]) k=i;
   float a0=uEdges[k], w=uEdges[k+1]-a0, u=(uv.x-a0)/w, n=u*2.-1., open=1.-uMerge, wp=w*uRes.x;
   vec3 A=mix(lin(uPal[k*3]),uTint[0],uMerge), B=mix(lin(uPal[k*3+1]),uTint[1],uMerge), C=mix(lin(uPal[k*3+2]),uTint[2],uMerge);
-  // Chaque lame se comporte en lentille cylindrique : elle comprime ce qui est derrière et sépare un peu les couleurs.
-  float bend=n*(.55+.45*n*n); vec2 s=vec2((a0+w*.5)*uAspect*1.65,uv.y*1.65+.4); float amp=w*uAspect*1.65; vec3 c;
-  c.r=silk(s+vec2(bend*amp*1.02,0.),uTime,A,B,C).r; c.g=silk(s+vec2(bend*amp*1.10,0.),uTime,A,B,C).g; c.b=silk(s+vec2(bend*amp*1.18,0.),uTime,A,B,C).b;
-  float edge=1.-abs(n); c*=.52+.48*smoothstep(0.,.5,edge); c+=C*(.16*smoothstep(.10,.0,abs(n+.62))+.05*smoothstep(.05,.0,abs(n-.74)))*(.35+.65*uv.y);
+  // À l'ouverture, chaque lame est une lentille cylindrique ; une fois réunies, chacune porte quatre cannelures fines, comme un vrai verre strié.
+  float fu=u*4., fn=fract(fu)*2.-1., fc=a0+w*(floor(fu)+.5)*.25, bar=n*(.55+.45*n*n), rib=fn*(.62+.38*fn*fn), k1=uAspect*1.65, amp=w*k1, m=smoothstep(.0,.9,uMerge);
+  float at=mix((a0+w*.5)*k1+bar*amp*1.1,fc*k1+rib*amp*.62,m), spread=mix(bar*amp*.08,rib*amp*.045,m), high=uv.y*1.65+.4; vec3 c;
+  c.r=silk(vec2(at-spread,high),uTime,A,B,C).r; c.g=silk(vec2(at,high),uTime,A,B,C).g; c.b=silk(vec2(at+spread,high),uTime,A,B,C).b;
+  float edge=1.-abs(n), fine=1.-abs(fn); c*=mix(.52+.48*smoothstep(0.,.5,edge),.74+.26*smoothstep(0.,.55,fine),m);
+  float glint=mix(.16*smoothstep(.10,.0,abs(n+.62))+.05*smoothstep(.05,.0,abs(n-.74)),.07*smoothstep(.22,.0,abs(fn+.62))+.03*smoothstep(.12,.0,abs(fn-.78)),m); c+=C*glint*(.35+.65*uv.y)*mix(1.,.35+dot(c,vec3(.8)),m);
   c*=1.+uHot[k]*.55;
   // Le front de lumière passe d'une lame à l'autre.
   float f=(a0+w*.5)-uFront; c*=1.+1.1*exp(-f*f*90.);
@@ -67,38 +70,56 @@ layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2)
 void main(){ vec4 w=uM*vec4(aP,1.); vP=w.xyz; vN=mat3(uM)*aN; vC=aC; vO=aP; vON=aN; gl_Position=uVP*w; }`;
 export const SOLID_FS = `${COMMON}
 in vec3 vP; in vec3 vN; in vec4 vC; in vec3 vO; in vec3 vON; out vec4 o; uniform mat4 uM; uniform vec3 uColor; uniform float uGlow;
+const float MM=${MM.toFixed(6)};
+float hole(vec2 q,float len,float r){ return length(vec2(max(abs(q.x)-len,0.),q.y))-r; }
 void main(){
-  vec3 N=normalize(vN), V=normalize(uEye-vP); float m=vC.a; vec3 base=lin(vC.rgb), col;
-  if(m<.5){ // titane brossé
-    float br=(vnoise(vec2(vO.z*260.,(vO.y+vO.x)*2.5))-.5)*.05*(1.-smoothstep(.25,.8,fwidth(vO.z*260.))); N=normalize(N+mat3(uM)*vec3(0.,0.,br)); vec3 R=reflect(-V,N); float f=pow(1.-max(dot(N,V),0.),5.); vec3 F=base*.86+(1.-base)*f;
-    float ant=abs(vON.x)>.6||abs(vON.y)>.6?smoothstep(.012,.007,min(abs(abs(vO.y)-1.72),abs(vON.y)>.6?abs(abs(vO.x)-.62):9.)):0.;
-    col=(panels(vP,R,.34)*.62+panels(vP,R,.6)*.38+room(R,.4)*.55)*F; col=mix(col,base*diffusePanels(vP,N)*.12,ant*.75);
-  } else if(m<1.5||(m>2.5&&m<3.5)){ // verre noir, lentilles
-    vec3 R=reflect(-V,N); float f=.04+.96*pow(1.-max(dot(N,V),0.),5.); col=(panels(vP,R,.05)+room(R,.1)*.6)*f+base*.4; if(m>2.) col+=vec3(.012,.022,.05)*(1.+3.*pow(max(dot(N,V),0.),8.));
-  } else if(m<2.5){ // dos dépoli
-    vec3 R=reflect(-V,N); float f=.04+.5*pow(1.-max(dot(N,V),0.),5.); col=base*(diffusePanels(vP,N)*.42+room(N,1.)*.35)+(panels(vP,R,.58)+room(R,.7)*.5)*f*1.1;
-  } else { // céramique satinée
-    vec3 b=lin(uColor), R=reflect(-V,N); float f=.045+.6*pow(1.-max(dot(N,V),0.),5.), top=smoothstep(.93,.998,vON.z);
-    col=b*mix(.42,1.,smoothstep(0.,.12,vO.z))*(diffusePanels(vP,N)*.8+room(N,1.)*.5)+(panels(vP,R,.42)+room(R,.5)*.5)*f; col+=b*uGlow*(.32+.3*top);
-  }
+  vec3 N=normalize(vN), V=normalize(uEye-vP), col; float m=vC.a; if(dot(N,V)<0.) N=normalize(N-dot(N,V)*V*1.02);
+  // Une arête plus fine qu'un pixel devient plus mate : pas de perles de lumière le long du cadre.
+  vec3 nx=dFdx(vN), ny=dFdy(vN); float thin=min(.55,1.6*(dot(nx,nx)+dot(ny,ny)));
+  if(m<.5||m>5.5){ // aluminium anodisé, grain sablé ; flash
+    vec3 base=m>5.5?vec3(.93,.88,.76):lin(vC.rgb); vec2 w=fwidth(vO.xy)+fwidth(vO.yz); float fine=1.-smoothstep(.2,.9,max(w.x,w.y)*300.);
+    N=normalize(N+(vec3(vnoise(vO.xy*300.+vO.z*170.),vnoise(vO.yz*300.+7.),vnoise(vO.zx*300.+3.))-.5)*.05*fine);
+    vec3 R=reflect(-V,N); float f=pow(1.-max(dot(N,V),0.),5.); vec3 F=base*.88+(1.-base*.88)*f;
+    col=(panels(vP,R,sqrt(.1024+thin))*.5+panels(vP,R,sqrt(.3844+thin))*.5+room(R,.5)*.7)*F;
+    if(m>5.5){ float r=length(vC.xy); col=base*diffusePanels(vP,N)*(.55+.2*sin(r*34.))+panels(vP,R,.12)*.10; }
+    else {
+      // Lignes d'antenne sur les chants, connecteur et haut-parleurs sous le châssis.
+      float px=fwidth(vO.y)/MM+.02, y=vO.y/MM, band=min(abs(y-64.2),abs(y+59.)), a=abs(vON.x)>.35?1.-smoothstep(.42-px,.42+px,band):0.; col=mix(col,col*.62+base*.03,a);
+      if(vON.y<-.75){ vec2 q=vec2(vO.x,vO.z)/MM; float d=hole(q,2.9,1.55), s=abs(q.x); for(int i=0;i<5;i++) d=min(d,length(vec2(s-11.6-float(i)*2.7,q.y))-.78); float e=fwidth(q.x)+.03; col=mix(col,vec3(.004),1.-smoothstep(-e,e,d)); col+=.10*base*smoothstep(e*2.,0.,abs(d-.12))*step(0.,d); col=mix(col,col*.35,1.-smoothstep(-e,e,length(vec2(s-7.2,q.y))-.62)); }
+    }
+  } else if(m<1.5){ // verre noir de la face avant
+    vec3 R=reflect(-V,N); float f=.04+.96*pow(1.-max(dot(N,V),0.),5.); col=(panels(vP,R,sqrt(.0016+thin))+room(R,.1)*.5)*f*(1.-thin)+lin(vC.rgb)*.3;
+  } else if(m<2.5){ // dos en verre satiné
+    vec3 base=lin(vC.rgb), R=reflect(-V,N); float f=.05+.6*pow(1.-max(dot(N,V),0.),5.); col=base*(diffusePanels(vP,N)*.75+room(N,1.)*.55)+(panels(vP,R,.5)+room(R,.6)*.6)*(.10+f)*1.1;
+  } else if(m<3.5){ // objectif : bague, diaphragme, lentille bombée et traitement antireflet
+    vec2 q=vC.xy; float r=length(q), px=fwidth(r)+.004; vec3 X=normalize(mat3(uM)*vec3(1.,0.,0.)), Y=normalize(mat3(uM)*vec3(0.,1.,0.)); float dome=1.-smoothstep(.50,.56,r); vec3 L=normalize(N+(X*q.x+Y*q.y)*1.5*dome), R=reflect(-V,L); float c=max(dot(L,V),0.), f=.045+.9*pow(1.-c,5.);
+    col=(panels(vP,R,.03)+room(R,.08)*.4)*f; col+=vec3(.010,.010,.011)*(1.-smoothstep(.0,px*1.5,abs(r-.82)-.012))+vec3(.006)*(1.-smoothstep(.0,px*1.5,abs(r-.56)-.02));
+    col+=dome*(vec3(.010,.020,.075)*pow(c,2.)*smoothstep(.5,.05,length(q-vec2(-.12,.14)))+vec3(.05,.012,.055)*smoothstep(.34,.0,length(q+vec2(-.16,.15)))*.7);
+  } else if(m<4.5){ // émail satiné
+    vec3 b=lin(uColor), R=reflect(-V,N); float f=.045+.8*pow(1.-max(dot(N,V),0.),5.); col=b*(diffusePanels(vP,N)*.95+room(N,1.)*.6)+(panels(vP,R,sqrt(.0196+thin))*.9+panels(vP,R,.5)*.5+room(R,.35)*.5)*f+b*uGlow;
+  } else col=lin(vC.rgb)*.4;
   o=vec4(tone(col*mix(1.,.55,uDark)),1.);
 }`;
 
-// Écran : image, volet à douze bandes entre deux écrans, ombres des blocs détachés, reflet du verre.
+// Écran (en points d'iPhone, 402 × 874) : image, volet à douze bandes entre deux écrans, ombres des blocs détachés, reflet du verre.
 export const SCREEN_VS = `${COMMON}
-layout(location=0) in vec2 aP; uniform mat4 uM; uniform vec4 uRect; uniform float uZ; out vec2 vU; out vec3 vP; out vec3 vN; out vec2 vL;
-void main(){ vec2 c=mix(uRect.xy,uRect.zw,aP*.5+.5); vU=vec2(c.x/600.,c.y/1300.); vL=c; vec4 w=uM*vec4((vU.x-.5)*2.,(.5-vU.y)*4.333,uZ,1.); vP=w.xyz; vN=normalize(mat3(uM)*vec3(0.,0.,1.)); gl_Position=uVP*w; }`;
+layout(location=0) in vec2 aP; uniform mat4 uM; uniform vec4 uRect; uniform float uZ, uGrow; out vec2 vU; out vec3 vP; out vec3 vN; out vec2 vL;
+void main(){ vec2 mid=(uRect.xy+uRect.zw)*.5, c=mix(uRect.xy,uRect.zw,aP*.5+.5); vU=c/vec2(402.,874.); vL=c; vec2 s=mid+(c-mid)*uGrow; vec4 w=uM*vec4((s.x/402.-.5)*2.,(.5-s.y/874.)*${PHONE.h.toFixed(5)},uZ,1.); vP=w.xyz; vN=normalize(mat3(uM)*vec3(0.,0.,1.)); gl_Position=uVP*w; }`;
 export const SCREEN_FS = `${COMMON}
-in vec2 vU; in vec3 vP; in vec3 vN; in vec2 vL; out vec4 o; uniform sampler2D uA, uB; uniform float uMix, uLit, uCard, uRound, uFade; uniform vec4 uRect; uniform vec4 uCuts[10]; uniform float uLift[10]; uniform float uCorner[10];
-float box(vec2 p,vec4 r,float k){ vec2 c=(r.xy+r.zw)*.5,h=(r.zw-r.xy)*.5-k; vec2 q=abs(p-c)-h; return length(max(q,0.))+min(max(q.x,q.y),0.)-k; }
+in vec2 vU; in vec3 vP; in vec3 vN; in vec2 vL; out vec4 o; uniform sampler2D uA, uB; uniform float uMix, uLit, uCard, uRound, uCurve, uFade; uniform vec4 uRect; uniform vec4 uCuts[8]; uniform float uLift[8]; uniform float uCorner[8];
+float box(vec2 p,vec4 r,float k,float n){ vec2 c=(r.xy+r.zw)*.5,h=(r.zw-r.xy)*.5-k, q=abs(p-c)-h, a=max(q,0.); return (a.x>0.&&a.y>0.?pow(pow(a.x,n)+pow(a.y,n),1./n):max(a.x,a.y))+min(max(q.x,q.y),0.)-k; }
 void main(){
-  float d=box(vL,uRect,uRound), aa=fwidth(d), alpha=clamp(.5-d/max(aa,.0001),0.,1.); if(alpha<=0.) discard;
-  float strip=floor(vU.x*12.), t=smoothstep(0.,1.,clamp(uMix*1.9-strip*.075,0.,1.)); vec3 a=texture(uA,vU,-.4).rgb, b=texture(uB,vU,-.4).rgb; float cut=step(1.-t,fract(vU.x*12.)); vec3 c=mix(a,b,uMix<=0.?0.:uMix>=1.?1.:cut);
-  if(uCard<.5) for(int i=0;i<10;i++) if(uLift[i]>.001){ // sous un bloc détaché : creux clair et ombre portée
-    float l=uLift[i], q=box(vL,uCuts[i],uCorner[i]); c=mix(c,vec3(.90,.905,.92)*mix(1.,.93,l),clamp(.5-q/aa,0.,1.)*smoothstep(0.,.25,l)); float s=8.+70.*l, z=box(vL-vec2(10.,34.)*l,uCuts[i],uCorner[i]+s*.4); c*=1.-.24*smoothstep(s,-s,z)*smoothstep(0.,.2,l); }
-  c=mix(vec3(.012),c,uLit); if(uCard>.5) c+=.05*smoothstep(2.6,.0,abs(d+1.6));
-  vec3 V=normalize(uEye-vP), R=reflect(-V,vN); float f=.03+.97*pow(1.-max(dot(vN,V),0.),5.); vec3 g=(panels(vP,R,.05)*.55+room(R,.1)*.35)*f; if(uCard>.5) g*=.35;
-  o=vec4(c+g*(1.-c*.7),alpha*uFade);
+  float d=box(vL,uRect,uRound,uCurve), aa=fwidth(d), alpha=clamp(.5-d/max(aa,.0001),0.,1.); if(alpha<=0.) discard;
+  float strip=floor(vU.x*12.), t=smoothstep(0.,1.,clamp(uMix*1.9-strip*.075,0.,1.)); vec3 a=texture(uA,vU,-.6).rgb, b=texture(uB,vU,-.6).rgb; float cut=step(1.-t,fract(vU.x*12.)); vec3 c=mix(a,b,uMix<=0.?0.:uMix>=1.?1.:cut);
+  if(uCard<.5) for(int i=0;i<8;i++) if(uLift[i]>.001){ // sous un bloc soulevé : la couleur de la page autour, et une ombre large et douce
+    float l=uLift[i]; vec4 r=uCuts[i]; vec2 beside=vec2(max(r.x-5.,3.),(r.y+r.w)*.5)/vec2(402.,874.); vec3 page=uMix<.5?textureLod(uA,beside,1.).rgb:textureLod(uB,beside,1.).rgb;
+    c=mix(c,page,clamp(.5-box(vL,r,uCorner[i],2.4)/aa,0.,1.)*smoothstep(0.,.12,l));
+    float s=5.+44.*l; float near=box(vL-vec2(0.,4.+12.*l),r,uCorner[i]+4.,2.), far=box(vL-vec2(0.,10.+30.*l),r,uCorner[i]+s*.5,2.);
+    c*=1.-(.10*smoothstep(4.+10.*l,-6.,near)+.13*smoothstep(s,-s*.6,far))*smoothstep(0.,.15,l); }
+  c=mix(vec3(.012),c,uLit);
+  vec3 V=normalize(uEye-vP), R=reflect(-V,vN); float f=.028+.97*pow(1.-max(dot(vN,V),0.),5.); vec3 g=(panels(vP,R,.05)*.5+room(R,.1)*.3)*f;
+  if(uCard>.5){ g*=.25; c+=.05*smoothstep(1.4,0.,abs(d+.8)); }
+  o=vec4(c+g*(1.-c*.7),1.)*vec4(1.,1.,1.,alpha*uFade);
 }`;
 
 // Envoi entre appareils : fil de lumière très fin, tête brillante.
@@ -108,6 +129,9 @@ void main(){ float u=float(gl_VertexID)/399., t=u; vec3 m=(uFrom+uTo)*.5+vec3(0.
 export const THREAD_FS = `precision highp float; in float vA; out vec4 o; uniform float uFade; uniform vec3 uColor; void main(){ float d=length(gl_PointCoord-.5); o=vec4(uColor,vA*uFade*smoothstep(.5,.1,d)); }`;
 
 export const FINAL_FS = `
-precision highp float; in vec2 vQ; out vec4 o; uniform sampler2D uScene; uniform vec2 uRes; uniform float uTime, uBloom;
+precision highp float; in vec2 vQ; out vec4 o; uniform sampler2D uScene; uniform vec2 uRes; uniform float uTime, uBloom, uBare;
 float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
-void main(){ vec2 uv=vQ*.5+.5; vec3 c=textureLod(uScene,uv,0.).rgb; vec3 b=textureLod(uScene,uv,4.).rgb*.5+textureLod(uScene,uv,6.).rgb*.5; c+=b*b*uBloom*(1.-c); c+=(hash(gl_FragCoord.xy+fract(uTime)*61.)-.5)/170.; o=vec4(c,1.); }`;
+void main(){
+  vec2 uv=vQ*.5+.5; vec4 s=textureLod(uScene,uv,0.); if(uBare>.5){ o=s; return; }
+  vec3 c=s.rgb, b=textureLod(uScene,uv,4.).rgb*.5+textureLod(uScene,uv,6.).rgb*.5; c+=b*b*uBloom*(1.-c); c+=(hash(gl_FragCoord.xy+fract(uTime)*61.)-.5)/170.; o=vec4(c,1.);
+}`;

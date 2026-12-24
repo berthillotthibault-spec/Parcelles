@@ -9,11 +9,11 @@ import {APPS} from './apps.js';
 import {LINK_TARGETS} from './site-links.js';
 import {LIGHT, DAY_HOURS, MARK, dayLength} from './site/saisons/annee.js';
 import {STEPS, SCREENS, direct} from './site/saisons/mise-en-scene.js';
-import {buildPhone, buildTile} from './site/saisons/modeles.js';
+import {PHONE, buildPhone, buildTile, buildSlab} from './site/saisons/modeles.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url)), site = path.join(root, 'site');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
-const html = read('site/accueil.html'), css = read('site/saisons/saisons.css'), page = read('site/saisons/page.js');
+const html = read('site/accueil.html'), css = read('site/saisons/saisons.css'), page = read('site/saisons/page.js'), apps = read('site/saisons/vitrine.js');
 const scripts = fs.readdirSync(path.join(site, 'saisons')).filter(f => f.endsWith('.js')), all = scripts.map(f => read(`site/saisons/${f}`)).join('\n');
 
 test('liens, médias et ancres : tous présents', () => {
@@ -24,8 +24,8 @@ test('liens, médias et ancres : tous présents', () => {
     assert.ok(fs.existsSync(path.resolve(site, url.replace(/\?.*$/, ''))), `lien cassé : ${url}`);
   }
   for (const [, what] of html.matchAll(/\?ouvrir=(\w+)/g)) assert.ok(LINK_TARGETS[what], `?ouvrir=${what} inconnu de l’appli`);
-  for (const s of SCREENS) for (const ext of s.video ? ['jpg', 'webm'] : ['jpg']) assert.ok(fs.existsSync(path.join(site, 'media', `${s.media}.${ext}`)), `écran absent : ${s.media}.${ext}`);
-  for (const [, file] of html.matchAll(/data-ecran="([\w-]+)"/g)) assert.ok(fs.existsSync(path.join(site, 'media', `${file}.jpg`)), `écran absent : ${file}`);
+  for (const s of SCREENS) for (const ext of s.video ? ['jpg', 'webm'] : ['jpg']) assert.ok(fs.existsSync(path.join(site, 'ecrans', `${s.media}.${ext}`)), `écran absent : ${s.media}.${ext}`);
+  for (const [, file] of html.matchAll(/data-ecran="([\w-]+)"/g)) assert.ok(fs.existsSync(path.join(site, 'ecrans', `${file}.jpg`)), `écran absent : ${file}`);
   for (const [, url] of css.matchAll(/url\(([^)]+)\)/g)) assert.ok(fs.existsSync(path.resolve(site, 'saisons', url)), `police absente : ${url}`);
 });
 
@@ -47,13 +47,19 @@ test('tarifs = pricing.js, prix annoncés comme provisoires', () => {
   assert.match(html, /Prix provisoires/); assert.match(html, /rien n’est prélevé aujourd’hui/);
 });
 
-test('huit applis : toutes celles du lanceur, hors Réglages', () => {
-  assert.deepEqual([...html.matchAll(/data-appli="(\w+)"/g)].map(m => m[1]).sort(), APPS.map(a => a.id).filter(id => id !== 'reglages').sort());
+test('huit applis : toutes celles du lanceur, hors Réglages, chacune avec son écran et son texte', () => {
+  const items = [...html.matchAll(/<li data-appli="(\w+)"([^>]*)><h3>([^<]+)<\/h3><p>([^<]{20,})<\/p><\/li>/g)].map(m => ({id: m[1], screen: m[2].match(/data-ecran="([\w-]+)"/)?.[1], title: m[3]}));
+  assert.deepEqual(items.map(i => i.id).sort(), APPS.map(a => a.id).filter(id => id !== 'reglages').sort());
+  for (const i of items) { assert.ok(i.screen, `${i.id} : aucun écran à montrer`); assert.equal(i.title, APPS.find(a => a.id === i.id).title); }
+  assert.equal(new Set(items.map(i => i.screen)).size, 8, 'huit écrans différents');
+  assert.match(html, /noms, montants et cours sont fictifs/);
+  // Onglets accessibles : rôles, sélection annoncée, flèches du clavier.
+  for (const part of ["'tablist'", "'tab'", "'tabpanel'", 'aria-selected', 'ArrowDown']) assert.ok(apps.includes(part), part);
 });
 
-test('ferme d’exemple : les parcelles et surfaces citées sont celles de tools/seed-demo.mjs', () => {
-  const seed = [...read('tools/seed-demo.mjs').matchAll(/\['p\d', '([^']+)', '([^']+)', ([\d.]+),/g)].map(([, nom, culture, ha]) => ({nom, culture, ha}));
-  assert.equal(seed.length, 5);
+test('ferme d’exemple : les parcelles et surfaces citées sont celles de tools/site-farm.mjs', () => {
+  const seed = [...read('tools/site-farm.mjs').matchAll(/^ {2}\['([^']+)', ([\d.]+), \[/gm)].map(([, nom, ha]) => ({nom, ha}));
+  assert.equal(seed.length, 15);
   for (const [, nom] of html.matchAll(/<li>[^,<]+, ([^<]+)<span>Gardé/g)) assert.ok(seed.some(p => p.nom === nom), `parcelle inconnue : ${nom}`);
   for (const [, nom, ha] of html.matchAll(/(Les Noues|Grand Champ|Le Pré Bas|La Côte|Le Grand Pré) : [^,"]+, ([\d,]+) hectares/g)) assert.equal(seed.find(p => p.nom === nom).ha, ha.replace(',', '.'));
 });
@@ -102,12 +108,14 @@ test('mise en scène : une étape par bloc de la page, valeurs finies et continu
     if (wide) { if (last) st.pose.forEach((v, k) => assert.ok(Math.abs(v - last.pose[k]) < 0.5, `saut de pose à p = ${p.toFixed(2)}`)); last = st; }
   }
   // Blocs détachés : dans la capture, et refermés quand l'écran change.
-  for (const s of SCREENS) for (const [x0, y0, x1, y1] of s.cuts) assert.ok(x0 >= 0 && y0 >= 0 && x1 <= 600 && y1 <= 1300 && x1 > x0 && y1 > y0);
+  for (const s of SCREENS) for (const [x0, y0, x1, y1] of s.cuts) assert.ok(x0 >= 0 && y0 >= 0 && x1 <= PHONE.points[0] && y1 <= PHONE.points[1] && x1 > x0 && y1 > y0);
   for (let p = 1; p < 6; p += 0.01) { const st = direct(p); if (st.screen[2] > 0 && st.screen[2] < 1) assert.equal(st.out, 0, `blocs ouverts pendant un changement d’écran (p = ${p.toFixed(2)})`); }
 });
 
 test('volumes : nombres finis, normales unitaires', () => {
-  for (const mesh of [buildPhone(), buildTile(MARK[0].poly.map(([x, y]) => [x / 128, -y / 128]))]) for (let i = 0; i < mesh.length; i += 10) {
+  // iPhone 18 Pro : châssis 71,9 × 150 × 8,75 mm, écran de 402 × 874 points.
+  assert.ok(Math.abs(PHONE.body / PHONE.tall - 71.9 / 150) < 1e-6 && Math.abs(PHONE.deep / PHONE.tall - 8.75 / 150) < 1e-6 && Math.abs(PHONE.w / PHONE.h - 402 / 874) < 1e-3);
+  for (const mesh of [buildSlab(4, 0.42), buildPhone(), buildTile(MARK[0].poly.map(([x, y]) => [x / 128, -y / 128]))]) for (let i = 0; i < mesh.length; i += 10) {
     assert.ok(mesh.slice(i, i + 10).every(Number.isFinite)); const n = Math.hypot(mesh[i + 3], mesh[i + 4], mesh[i + 5]); assert.ok(n > 0.7 && n < 1.01, `normale ${n}`);
   }
 });
@@ -118,7 +126,7 @@ test('repli : la page est complète sans 3D ni animation', () => {
   // Script introuvable : ni scène, ni listes repliées que rien ne rouvrirait.
   assert.match(html, /onerror="document\.documentElement\.classList\.remove\('vivant', 'js'\)"/);
   assert.match(css, /prefers-reduced-motion:reduce/);
-  for (const section of html.matchAll(/<section class="chapitre" [\s\S]*?<\/section>/g)) assert.match(section[0], /<figure class="capture"><img [^>]*alt="[^"]{20,}"/);
+  for (const section of html.matchAll(/<section class="chapitre" [\s\S]*?<\/section>/g)) assert.match(section[0], /<figure class="capture iphone"><img [^>]*alt="[^"]{20,}"/);
   // Un moyen d'arrêter le mouvement (WCAG 2.2.2).
   assert.match(html, /class="pause"[^>]*aria-label="Mettre les animations en pause"/);
 });

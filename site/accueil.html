@@ -16,13 +16,13 @@
   <meta property="og:url" content="https://berthillotthibault-spec.github.io/Parcelles/site/accueil.html">
   <meta property="og:image" content="https://berthillotthibault-spec.github.io/Parcelles/og-image.png">
   <link rel="preload" href="../instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./saisons/saisons.css?v=1">
+  <link rel="stylesheet" href="./saisons/saisons.css?v=2">
   <!-- La scène 3D ne s'active qu'avec WebGL2 et sans demande de réduction des animations ; sinon la page reste immobile,
        avec les captures. « js » est posé tout de suite : les listes repliables ne changent pas de hauteur après l'affichage. -->
   <script>document.documentElement.classList.add('js'); if (window.WebGL2RenderingContext && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('vivant');</script>
   <link rel="modulepreload" href="./saisons/scene.js">
   <link rel="modulepreload" href="./saisons/nuanceurs.js">
-  <script type="module" src="./saisons/page.js?v=1" onerror="document.documentElement.classList.remove('vivant', 'js')"></script>
+  <script type="module" src="./saisons/page.js?v=2" onerror="document.documentElement.classList.remove('vivant', 'js')"></script>
 </head>
 <body>
 <a class="evite" href="#contenu">Aller au contenu</a>
@@ -67,7 +67,7 @@
         <h2 data-lumiere>Le blé est semé, le travail est noté</h2>
         <p>Le type de travail, la parcelle, Enregistrer. Le semis des Noues est au carnet avant que vous ne quittiez le champ.</p>
       </div>
-      <figure class="capture"><img src="./media/saisie.jpg" alt="Saisie d’un travail : choix entre pâturage, désherbage, semis, récolte, traitement et fertilisation" loading="lazy" width="600" height="1300"></figure>
+      <figure class="capture iphone"><img src="./ecrans/video-saisie.jpg" alt="Accueil de l’appli le 14 octobre : météo du matin et semis des Noues à faire" loading="lazy" width="804" height="1748"></figure>
     </div>
   </section>
 
@@ -77,27 +77,27 @@
         <h2 data-lumiere>L’hiver, les papiers se mettent à jour</h2>
         <p>Les travaux terminés pour un client attendent dans la liste à facturer&nbsp;: vous les ajoutez à la facture sans les ressaisir. Les relances se suivent au même endroit, la trésorerie et les marges dans Gestion.</p>
       </div>
-      <figure class="capture"><img src="./media/facturation-accueil.jpg" alt="Accueil de l’appli Facturation : nouvelle facture, clients et prestations, demandes des clients" loading="lazy" width="600" height="1300"></figure>
+      <figure class="capture iphone"><img src="./ecrans/facturation.jpg" alt="Suivi des factures : montants facturé, encaissé et en retard, deux factures à relancer" loading="lazy" width="804" height="1748"></figure>
     </div>
   </section>
 
   <section class="chapitre" id="avril" data-etape="3" style="--ton:#45421c">
     <div class="colle">
       <div class="texte">
-        <h2 data-lumiere>Avant le contrôle, vous savez ce qui manque</h2>
+        <h2 data-lumiere>Avant le contrôle, vous&nbsp;savez ce&nbsp;qui&nbsp;manque</h2>
         <p>Le registre phytosanitaire et le plan azote se remplissent à partir des travaux que vous notez. Parcelles signale les champs à compléter, puis exporte le registre.</p>
       </div>
-      <figure class="capture"><img src="./media/reglementaire-azote.jpg" alt="Plan azote : alertes, plan prévisionnel par parcelle et PDF" loading="lazy" width="600" height="1300"></figure>
+      <figure class="capture iphone"><img src="./ecrans/registre.jpg" alt="Registre phytosanitaire 2027 : quatre traitements prêts, un numéro AMM à compléter, exports CSV, XML, JSON et PDF" loading="lazy" width="804" height="1748"></figure>
     </div>
   </section>
 
   <section class="chapitre" id="mai" data-etape="4" style="--ton:#1c4430">
     <div class="colle">
       <div class="texte">
-        <h2 data-lumiere>Vingt-quatre vaches, un seul carnet</h2>
+        <h2 data-lumiere>Vingt-quatre vaches, un&nbsp;seul&nbsp;carnet</h2>
         <p>Qui pâture au Pré Bas, depuis combien de jours, quel vêlage arrive. Le carnet sanitaire tient les soins, les pesées et les délais d’attente.</p>
       </div>
-      <figure class="capture"><img src="./media/troupeau-accueil.jpg" alt="Accueil de l’appli Troupeau : 24 vaches au Pré Bas, deux vêlages prévus" loading="lazy" width="600" height="1300"></figure>
+      <figure class="capture iphone"><img src="./ecrans/troupeau.jpg" alt="Appli Troupeau : 24 vaches laitières au Pré Bas, 18 génisses au Grand Pré, deux vêlages attendus" loading="lazy" width="804" height="1748"></figure>
     </div>
   </section>
 
@@ -107,7 +107,7 @@
         <h2 data-lumiere>À la moisson, tout le monde a la même carte</h2>
         <p>Chacun voit ses consignes, ses chantiers et la prochaine parcelle. Ce qui est fini s’affiche sur les téléphones de l’équipe dès qu’ils ont du réseau.</p>
       </div>
-      <figure class="capture"><img src="./media/carte.jpg" alt="Carte des parcelles, avec la fiche des Noues : blé tendre, 11,3 hectares" loading="lazy" width="600" height="1300"></figure>
+      <figure class="capture iphone"><img src="./ecrans/carte.jpg" alt="Carte de la ferme sur photo aérienne, quinze parcelles colorées selon leur culture" loading="lazy" width="804" height="1748"></figure>
     </div>
   </section>
 
@@ -120,12 +120,12 @@
           <p class="reseau"><svg viewBox="0 0 22 16" width="22" height="16" aria-hidden="true"><rect x="0" y="11" width="4" height="5" rx="1"/><rect x="6" y="7.5" width="4" height="8.5" rx="1"/><rect x="12" y="4" width="4" height="12" rx="1"/><rect x="18" y="0" width="4" height="16" rx="1"/></svg><span data-reseau>Pas de réseau</span><span class="compte" data-compte>3 saisies gardées</span></p>
           <ul>
             <li>Déchaumage, Les Noues<span>Gardé dans le téléphone</span></li>
-            <li>Semis du colza, La Côte<span>Gardé dans le téléphone</span></li>
+            <li>Semis du colza, Les Brosses<span>Gardé dans le téléphone</span></li>
             <li>Clôture réparée, Le Pré Bas<span>Gardé dans le téléphone</span></li>
           </ul>
         </div>
       </div>
-      <figure class="capture"><img src="./media/accueil.jpg" alt="Accueil de l’appli : météo du matin et travaux à faire aujourd’hui" loading="lazy" width="600" height="1300"></figure>
+      <figure class="capture iphone"><img src="./ecrans/planning.jpg" alt="Planning du 24 août sans réseau : déchaumage, semis du colza et clôture réparée, tous terminés" loading="lazy" width="804" height="1748"></figure>
     </div>
   </section>
 
@@ -135,26 +135,28 @@
         <h2 data-lumiere>Chaque parcelle garde son histoire</h2>
         <p>Semis, traitements, récoltes et pâtures restent sur la fiche de la parcelle, avec sa surface et sa culture. De quoi préparer la rotation suivante.</p>
       </div>
-      <figure class="capture"><img src="./media/fiche.jpg" alt="Fiche de la parcelle Grand Champ : maïs grain, 8,2 hectares, récolte prévue" loading="lazy" width="600" height="1300"></figure>
+      <figure class="capture iphone"><img src="./ecrans/fiche.jpg" alt="Fiche des Noues, 6,8 hectares : historique du déchaumage, du pressage et de la récolte" loading="lazy" width="804" height="1748"></figure>
     </div>
   </section>
 
+  <!-- Avec le script (vitrine.js) : une liste d'onglets, l'iPhone qui se retourne sur l'écran choisi, le texte de l'appli.
+       Sans lui : huit titres et leurs textes. -->
   <section class="applis" id="applis" aria-labelledby="applis-titre">
-    <div class="applis-liste">
+    <div class="applis-tete">
       <h2 id="applis-titre">Huit applis pour une même ferme</h2>
       <p class="chapeau">Elles partagent les mêmes parcelles et les mêmes travaux&nbsp;: ce que vous notez dans l’une sert dans les autres.</p>
-      <ul>
-        <li class="ouverte" data-appli="champs" data-ecran="fiche"><h3><button type="button">Champs</button></h3><div><p>Carte, import PAC, telepac, SHP ou Excel, fiche de chaque parcelle avec son historique, travaux à faire et faits.</p></div></li>
-        <li data-appli="troupeau" data-ecran="troupeau-pature"><h3><button type="button">Troupeau</button></h3><div><p>Lots et animaux, pâturage parcelle par parcelle, carnet sanitaire avec délais d’attente, vêlages et pesées.</p></div></li>
-        <li data-appli="facturation" data-ecran="facturation-suivi"><h3><button type="button">Facturation</button></h3><div><p>Devis, factures et relances, clients, prestations ajoutées à partir des travaux réalisés. Dès le forfait Équipe.</p></div></li>
-        <li data-appli="materiel" data-ecran="materiel-accueil"><h3><button type="button">Matériel</button></h3><div><p>Engins, entretien, carburant, coûts d’utilisation et missions.</p></div></li>
-        <li data-appli="gestion" data-ecran="gestion-marges"><h3><button type="button">Gestion</button></h3><div><p>Trésorerie, marges par culture, stocks d’intrants et préparation de la comptabilité.</p></div></li>
-        <li data-appli="reglementaire" data-ecran="reglementaire-phyto"><h3><button type="button">Réglementaire</button></h3><div><p>Registre phytosanitaire, plan azote, simulation PAC et liste de ce qui manque avant un contrôle.</p></div></li>
-        <li data-appli="marches"><h3><button type="button">Marchés</button></h3><div><p>Cours agricoles, actualités, échéances, forum entre agriculteurs et suggestions pour Parcelles.</p></div></li>
-        <li data-appli="tp" data-ecran="tp-chantiers"><h3><button type="button">Travaux publics</button></h3><div><p>Chantiers, engins, heures et quantités, fin de journée saisie sur place.</p></div></li>
-      </ul>
     </div>
-    <div class="vitrine" aria-hidden="true"><div class="tel" data-tel><i></i><i></i><i></i><i></i><i></i><div class="face avant"></div><div class="face dos"></div></div></div>
+    <ul class="applis-liste">
+      <li data-appli="champs" data-ecran="parcelles"><h3>Champs</h3><p>Carte, import PAC, telepac, SHP ou Excel, fiche de chaque parcelle avec son historique, travaux à faire et faits.</p></li>
+      <li data-appli="troupeau" data-ecran="troupeau-sante"><h3>Troupeau</h3><p>Lots et animaux, pâturage parcelle par parcelle, carnet sanitaire avec délais d’attente, vêlages et pesées.</p></li>
+      <li data-appli="facturation" data-ecran="facturation"><h3>Facturation</h3><p>Devis, factures et relances, clients, prestations ajoutées à partir des travaux réalisés. Dès le forfait Équipe.</p></li>
+      <li data-appli="materiel" data-ecran="materiel"><h3>Matériel</h3><p>Engins, entretien, carburant, coûts d’utilisation et missions.</p></li>
+      <li data-appli="gestion" data-ecran="gestion"><h3>Gestion</h3><p>Trésorerie, marges par culture, stocks d’intrants et préparation de la comptabilité.</p></li>
+      <li data-appli="reglementaire" data-ecran="azote"><h3>Réglementaire</h3><p>Registre phytosanitaire, plan azote, simulation PAC et liste de ce qui manque avant un contrôle.</p></li>
+      <li data-appli="marches" data-ecran="marches"><h3>Marchés</h3><p>Cours agricoles, actualités, échéances, forum entre agriculteurs et suggestions pour Parcelles.</p></li>
+      <li data-appli="tp" data-ecran="travaux-publics"><h3>Travaux publics</h3><p>Chantiers, engins, heures et quantités, fin de journée saisie sur place.</p></li>
+    </ul>
+    <p class="applis-note">Écrans d’une ferme d’exemple&nbsp;: noms, montants et cours sont fictifs.</p>
   </section>
 
   <section class="tarifs" id="tarifs" aria-labelledby="tarifs-titre">
@@ -166,23 +168,23 @@
     <div class="forfaits">
       <article data-plan="solo">
         <h3>Solo</h3>
+        <p class="pour">Pour l’exploitant qui travaille seul, sur tous ses appareils.</p>
         <p class="prix"><span data-price="solo">12 €</span> <small>par mois</small></p>
         <p class="note" data-note="solo">Payé chaque mois après l’essai</p>
-        <p>Pour l’exploitant qui travaille seul, sur tous ses appareils.</p>
         <ul><li>Parcelles, carte et travaux sans limite</li><li>Synchronisation sur vos appareils</li><li>Hors connexion, import PAC, SHP et Excel</li><li>Export et sauvegardes complètes</li></ul>
       </article>
       <article data-plan="team">
         <h3>Équipe</h3>
+        <p class="pour">Pour travailler à plusieurs sur une exploitation.</p>
         <p class="prix"><span data-price="team">29 €</span> <small>par mois</small></p>
         <p class="note" data-note="team">Payé chaque mois après l’essai</p>
-        <p>Pour travailler à plusieurs sur une exploitation.</p>
         <ul><li>Tout Solo</li><li>Jusqu’à 5 utilisateurs</li><li>Grades, consignes et journal d’activité</li><li>Devis, factures et relances</li></ul>
       </article>
       <article data-plan="pro">
         <h3>ETA</h3>
+        <p class="pour">Pour les ETA, les CUMA et les très grandes exploitations.</p>
         <p class="prix"><span data-price="pro">59 €</span> <small>par mois</small></p>
         <p class="note" data-note="pro">Payé chaque mois après l’essai</p>
-        <p>Pour les ETA, les CUMA et les très grandes exploitations.</p>
         <ul><li>Tout Équipe</li><li>Utilisateurs sans limite</li><li>Plusieurs exploitations et clients</li><li>Demandes de vos clients en temps réel</li><li>Travaux publics et facturation des prestations</li><li>Assistance prioritaire</li></ul>
       </article>
     </div>
@@ -192,9 +194,9 @@
   <section class="donnees" id="donnees" aria-labelledby="donnees-titre">
     <h2 id="donnees-titre">Vos données restent à vous</h2>
     <dl>
-      <div><dt>Sans compte, vos données restent dans le téléphone</dt><dd>Vos parcelles et vos travaux y sont enregistrés. Pour la météo, la carte ou les zones vulnérables, l’appli interroge des services extérieurs avec la position des parcelles. Le compte sert à synchroniser vos appareils, à travailler en équipe et à écrire au support.</dd></div>
-      <div><dt>Export à tout moment</dt><dd>Une sauvegarde complète, dans un format ouvert, quand vous voulez et sans rien demander à personne.</dd></div>
-      <div><dt>Aide à distance avec votre accord</dt><dd>L’équipe ne voit vos données que si vous ouvrez vous-même un accès, pour 24 heures au plus. Chaque action est notée.</dd></div>
+      <div><dt><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.4 5.4h3.2M9.6 13.2l1.7 1.7 3.2-3.4"/></svg>Sans compte, vos données restent dans le téléphone</dt><dd>Vos parcelles et vos travaux y sont enregistrés. Pour la météo, la carte ou les zones vulnérables, l’appli interroge des services extérieurs avec la position des parcelles. Le compte sert à synchroniser vos appareils, à travailler en équipe et à écrire au support.</dd></div>
+      <div><dt><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v11m0 0 4-4m-4 4-4-4M4.5 15.5v2.8a2.2 2.2 0 0 0 2.2 2.2h10.6a2.2 2.2 0 0 0 2.2-2.2v-2.8"/></svg>Export à tout moment</dt><dd>Une sauvegarde complète, dans un format ouvert, quand vous voulez et sans rien demander à personne.</dd></div>
+      <div><dt><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15.5" r="4.3"/><path d="m11.1 12.4 8.4-8.4M16 7.5l2.8 2.8M13.4 10.1l1.9 1.9"/></svg>Aide à distance avec votre accord</dt><dd>L’équipe ne voit vos données que si vous ouvrez vous-même un accès, pour 24 heures au plus. Chaque action est notée.</dd></div>
     </dl>
     <p class="liens"><a href="../confidentialite.html">Confidentialité et RGPD</a><a href="../cgu.html">Conditions d’utilisation</a></p>
   </section>

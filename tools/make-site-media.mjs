@@ -1,10 +1,12 @@
-// Phase 10 : régénère les images et les vidéos du site vitrine (site/media/), à partir de la ferme d'exemple.
-// Usage : node tools/make-site-media.mjs [--only captures|videos] ; SITE_VIDEO=video-recit pour une seule vidéo
-// - Captures : style Épuré clair par tools/captures-refonte.mjs (390 px), converties en JPEG par `sips` (macOS) : <écran>.jpg.
-// - Vidéos : courts parcours (WebM VP9), 390 x 844 en
-//   qualité Retina, avec un rond qui montre chaque toucher ; leur première image sert d'affiche (<nom>.jpg).
-//   Images prises par Page.startScreencast (Chrome), encodées en VP9 par le ffmpeg livré avec Playwright.
-// Profil de navigateur neuf, service worker bloqué : jamais les données de l'utilisateur.
+// Régénère les captures du site vitrine (site/ecrans/) : écrans de l'appli dans un iPhone 18 Pro simulé
+// (402 x 874 points, zones sûres par CDP, barre d'état et indicateur d'accueil dessinés en SVG).
+// Usage : node tools/make-site-media.mjs [--ecran nom,nom]
+//   --ecran : captures ou vidéos voulues (noms de PHONE et de VIDEOS, séparés par des virgules). Sans option : toutes.
+// Données : tools/site-farm.mjs (ferme fictive, météo, cours et actualités simulés). Réseau : seules les tuiles IGN
+// passent ; toute autre requête externe est interceptée (réponse simulée) ou bloquée.
+// Sortie : site/ecrans/<nom>.jpg (804 x 1748, qualité 82) ; vidéos <nom>.webm et leur affiche <nom>.jpg. Profil de navigateur neuf, service worker bloqué.
+// Captures à l'échelle 3 (1206 x 2622), réduites à 804 x 1748 par `sips`. Vidéos : images de Page.startScreencast
+// (Chrome), encodées en VP9 à 30 images par seconde par le ffmpeg livré avec Playwright.
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -12,144 +14,344 @@ import {execFileSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
 import {startStaticServer} from './static-server.mjs';
-import {seedDemoFarm} from './seed-demo.mjs';
+import {buildSiteFarm, marketSeries, newsFeedXml, weatherJson} from './site-farm.mjs';
+import {HELP} from '../help.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = path.join(ROOT, 'site', 'media');
-// Écrans du site (noms de tools/captures-refonte.mjs).
-export const PHONE = ['accueil', 'carte', 'carte-point', 'fiche', 'saisie', 'troupeau-accueil', 'troupeau-pature', 'troupeau-sante', 'facturation-accueil', 'facturation-suivi',
-  'materiel-accueil', 'materiel-carburant', 'gestion-tresorerie', 'gestion-marges', 'reglementaire-phyto', 'reglementaire-azote', 'tp-chantiers', 'tp-fin-journee', 'aide-centre', 'decouverte'];
-export const VIDEOS = ['video-saisie', 'video-carte', 'video-planning', 'video-recit'];
+const OUT = path.join(ROOT, 'site', 'ecrans');
 
-const only = (() => { const i = process.argv.indexOf('--only'); return i > -1 ? process.argv[i + 1] : ''; })();
+// Écrans : nom du fichier -> date de la ferme, heure affichée (Paris), scène, encre de la barre d'état, barres de réseau.
+// `ref` est la date de référence de la ferme et de l'horloge (AAAA-MM-JJ), `offset` le décalage horaire de Paris.
+export const SCREENS = {
+  'facturation': {ref: '2027-01-12', time: '10:24', offset: '+01:00', scene: 'facturation'},
+  'marches': {ref: '2026-12-18', time: '10:05', offset: '+01:00', scene: 'marches'},
+  'carte': {ref: '2027-07-15', time: '14:05', offset: '+02:00', scene: 'carte'},
+  'registre': {ref: '2027-04-08', time: '07:46', offset: '+02:00', scene: 'registre'},
+  'azote': {ref: '2027-04-08', time: '07:46', offset: '+02:00', scene: 'azote'},
+  'troupeau': {ref: '2027-05-20', time: '18:30', offset: '+02:00', scene: 'troupeau'},
+  'troupeau-sante': {ref: '2027-05-20', time: '18:30', offset: '+02:00', scene: 'troupeau-sante'},
+  'materiel': {ref: '2027-05-20', time: '18:30', offset: '+02:00', scene: 'materiel'},
+  'gestion': {ref: '2027-01-12', time: '10:24', offset: '+01:00', scene: 'gestion'},
+  'travaux-publics': {ref: '2027-05-20', time: '18:30', offset: '+02:00', scene: 'travaux-publics'},
+  'planning': {ref: '2027-08-24', time: '19:40', offset: '+02:00', scene: 'planning', bars: 0},
+  'planning-equipe': {ref: '2027-08-24', time: '19:52', offset: '+02:00', scene: 'planning-equipe'},
+  'fiche': {ref: '2027-09-18', time: '09:15', offset: '+02:00', scene: 'fiche'},
+  'parcelles': {ref: '2026-10-14', time: '08:12', offset: '+02:00', scene: 'parcelles'}
+};
+export const PHONE = Object.keys(SCREENS);
+const FILMS = {
+  'video-saisie': {ref: '2026-10-14', time: '11:40', offset: '+02:00', plain: true},
+  'video-carte': {ref: '2027-07-15', time: '14:05', offset: '+02:00'}
+};
+export const VIDEOS = Object.keys(FILMS);
+
+const only = (flag) => { const i = process.argv.indexOf(flag); return i > -1 ? process.argv[i + 1] : ''; };
 const wait = ms => new Promise(r => setTimeout(r, ms));
-const jpeg = (src, dest, size, quality = 74) => execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', String(quality), '-Z', String(size), src, '--out', dest], {stdio: 'ignore'});
+const sips = (src, dest, quality) => execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', String(quality), '-z', '1748', '804', src, '--out', dest], {stdio: 'ignore'});
 
-function captures() {
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'parcelles-site-'));
-  const run = (screens, width) => execFileSync(process.execPath, [path.join(ROOT, 'tools/captures-refonte.mjs'), '--out', path.join(tmp, String(width)), '--screens', screens.join(','), '--styles', 'epure', '--width', String(width)], {stdio: 'inherit'});
-  run(PHONE, 390);
-  for (const screen of PHONE) {
-    const png = path.join(tmp, '390', `epure-${screen}.png`);
-    if (!fs.existsSync(png)) throw new Error(`capture manquante : ${screen}`);
-    jpeg(png, path.join(OUT, `${screen}.jpg`), 1300);
-    console.log(`site/media/${screen}.jpg`);
-  }
-  fs.rmSync(tmp, {recursive: true, force: true});
-}
-
-// Rond qui suit chaque toucher : l'enregistrement ne montre pas le doigt.
-const TOUCH_SCRIPT = () => {
-  addEventListener('pointerdown', e => {
-    const dot = document.createElement('div');
-    dot.style.cssText = `position:fixed;left:${e.clientX - 22}px;top:${e.clientY - 22}px;width:44px;height:44px;border-radius:50%;background:rgba(29,29,31,.22);border:2px solid rgba(255,255,255,.9);box-shadow:0 2px 10px rgba(0,0,0,.25);pointer-events:none;z-index:2147483647`;
-    document.documentElement.append(dot);
-    dot.animate([{transform: 'scale(.6)', opacity: 1}, {transform: 'scale(1.25)', opacity: 0}], {duration: 650, easing: 'ease-out'}).onfinish = () => dot.remove();
-  }, true);
+// Toucher par sélecteur (clic DOM), comme les captures de la refonte.
+const tap = (page, selector) => page.evaluate(sel => {
+  const el = [...document.querySelectorAll(sel)].find(e => e.offsetParent !== null) || document.querySelector(sel);
+  if (!el) throw new Error(`élément introuvable : ${sel}`);
+  el.click();
+}, selector);
+// Toucher sur l'élément visible dont le texte contient `text` (sélection par nom de parcelle).
+const tapText = (page, selector, text) => page.evaluate(([sel, t]) => {
+  const el = [...document.querySelectorAll(sel)].find(e => e.offsetParent !== null && e.textContent.includes(t));
+  if (!el) throw new Error(`« ${t} » introuvable : ${sel}`);
+  el.click();
+}, [selector, text]);
+const openApp = async (page, id) => {
+  await page.evaluate(h => { location.hash = h; }, `#app/${id}`);
+  await page.waitForFunction(appId => document.documentElement.dataset.app === appId, id, {timeout: 8000});
+  await wait(900);
 };
-
-// Toucher réel (le rond s'affiche) au centre de l'élément, puis une pause pour que l'œil suive.
-async function touch(page, selector, pause = 700) {
-  // Le premier élément visible (la barre latérale de l'écran large porte les mêmes boutons, masquée sur téléphone).
-  const visible = page.locator(selector).locator('visible=true');
-  const el = (await visible.count()) ? visible.first() : page.locator(selector).first();
-  await el.scrollIntoViewIfNeeded();
-  const box = await el.boundingBox();
-  if (!box) throw new Error(`élément introuvable : ${selector}`);
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await wait(pause);
-}
-
-// Carte Leaflet gardée pour la piloter (vol vers les parcelles) : Leaflet ne l'expose pas, on l'attrape à sa création.
-const MAP_HOOK = () => {
-  let leaflet;
-  Object.defineProperty(window, 'L', {configurable: true, get: () => leaflet, set: value => {
-    leaflet = value;
-    value?.Map?.addInitHook(function () { window.__recMap = this; });
-  }});
+const tabOf = async (page, selector, ms = 900) => { await tap(page, `#app-nav ${selector}`); await wait(ms); };
+// Écran d'une appli : ouvre l'appli, puis clique l'onglet voulu (l'accueil de Troupeau est la vue herd).
+// Fait remonter un bloc en haut de sa zone défilante, `gap` points sous le bord.
+const scrollTo = async (page, selector, gap = 0) => {
+  await page.evaluate(([sel, top]) => {
+    const el = document.querySelector(sel);
+    if (!el) throw new Error(`élément introuvable : ${sel}`);
+    let box = el.parentElement;
+    while (box && !(box.scrollHeight > box.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement;
+    box = box || document.scrollingElement;
+    box.scrollTop += el.getBoundingClientRect().top - (box === document.scrollingElement ? 0 : box.getBoundingClientRect().top) - top;
+  }, [selector, gap]);
+  await wait(400);
 };
-
-// Mise en place hors enregistrement (la vidéo commence sur un écran déjà prêt).
-const PREPARE = {
-  // Récit du site : la carte déjà chargée, vue de loin, avant le vol vers les parcelles.
-  'video-recit': async page => {
-    await touch(page, 'button[data-view="map"]', 300);
-    await page.waitForSelector('#map path', {state: 'attached', timeout: 15000});
-    await wait(2500);
-    await page.evaluate(() => { const map = window.__recMap; map.setView(map.getCenter(), map.getZoom() - 3, {animate: false}); });
-    await wait(2500); // tuiles de la vue éloignée chargées
-  }
+const appScene = (id, tab) => async page => {
+  await openApp(page, id);
+  if (tab) await tabOf(page, tab);
+  else await tabOf(page, id === 'troupeau' ? '[data-view="herd"]' : '[data-view="space"]');
 };
 
 const SCENES = {
-  // Saisir un semis en quelques touchers : « + », le type, la parcelle, la dose, le tracteur, Enregistrer.
-  'video-saisie': async page => {
+  facturation: appScene('facturation', '[data-action="open-invoices"][data-tab="suivi"]'),
+  // Marchés : appli à part (onglet « Cours » de la barre), cours et courbes après les séries simulées.
+  marches: async page => {
+    await appScene('marches', '[data-action="open-markets"]')(page);
     await wait(1200);
+    await tap(page, '[data-mk="group"][data-value="cereales"]');
+    await wait(1500);
+  },
+  // Registre officiel : la liste des traitements, ce qui manque et les exports.
+  registre: async page => {
+    await appScene('reglementaire', '[data-action="open-phyto-register"]')(page);
+    await tapText(page, 'dialog button, #modal-root button', 'Registre 2027');
+    await wait(900);
+    await scrollTo(page, '.pr-table-wrap', 60);
+  },
+  azote: async page => {
+    await appScene('reglementaire', '[data-action="open-nitrogen"]')(page);
+    await scrollTo(page, '.nz-cards', 70);
+  },
+  troupeau: appScene('troupeau'),
+  'troupeau-sante': appScene('troupeau', '[data-action="open-herd-health"]'),
+  materiel: appScene('materiel', '[data-action="materiel-engins"]'),
+  gestion: appScene('gestion', '[data-action="open-treasury"]'),
+  'travaux-publics': async page => {
+    await appScene('tp', '[data-action="open-public-works"]')(page);
+    await scrollTo(page, '#tp-project-list', 16);
+  },
+  carte: async page => {
+    await tap(page, 'button[data-view="map"]');
+    await page.waitForSelector('#map path', {state: 'attached', timeout: 15000});
+    await wait(900);
+    // Cadrage serré sur le cœur de la ferme (les quinze parcelles), au zoom où les contours suivent l'image.
+    await page.evaluate(() => window.__siteMap.setView([46.3288, 5.1233], 15, {animate: false}));
+    await wait(2500);
+  },
+  planning: async page => { await tap(page, 'button.nav-item[data-view="work"]'); await wait(1200); await scrollTo(page, '#work-tabs', 130); },
+  'planning-equipe': async page => {
+    await tap(page, 'button.nav-item[data-view="work"]'); await wait(700);
+    await tap(page, '#work-tabs [data-work-tab="team"]');
+    await page.waitForSelector('#work-team #plan-body .eq-cal', {state: 'attached', timeout: 8000});
+    await wait(700);
+    await scrollTo(page, '#work-tabs', 130);
+  },
+  fiche: async page => {
+    await tap(page, 'button[data-view="parcels"]'); await wait(700);
+    await tapText(page, '#parcel-list [data-action="open-parcel"]', 'Les Noues');
+    await wait(900);
+    await tap(page, '[data-action="parcel-tab"][data-tab="activity"]');
+    await wait(700);
+  },
+  parcelles: async page => { await tap(page, 'button[data-view="parcels"]'); await wait(1200); }
+};
+
+// Iphone : barre d'état, îlot et indicateur d'accueil en SVG, par-dessus la page (jamais cliquables).
+const frameOverlay = ({time, ink, bars}) => {
+  const signal = [0, 1, 2, 3].map(i => `<rect x="${i * 5.2}" y="${12 - (i + 1) * 3}" width="3.6" height="${(i + 1) * 3}" rx="1.1" fill="${ink}" opacity="${i < bars ? 1 : 0.3}"/>`).join('');
+  // Popover (couche du haut), remontré après chaque fenêtre ouverte par l'appli : il reste au-dessus d'elle.
+  document.getElementById('site-frame')?.remove();
+  const frame = document.createElement('div');
+  frame.id = 'site-frame';
+  frame.popover = 'manual';
+  frame.style.cssText = `position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:transparent;pointer-events:none;color:${ink};font-family:-apple-system,'SF Pro Text',system-ui,sans-serif;overflow:visible`;
+  frame.innerHTML = `
+    <div style="position:absolute;top:14px;left:50%;transform:translateX(-50%);width:96px;height:37px;border-radius:18.5px;background:#000"></div>
+    <div style="position:absolute;top:0;left:0;right:0;height:62px;display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 44px;box-sizing:border-box">
+      <span style="font-size:17px;font-weight:600;letter-spacing:-0.2px">${time}</span>
+      <span style="display:flex;align-items:center;gap:6px">
+        <svg width="18" height="12" viewBox="0 0 18 12" style="display:block">${signal}</svg>
+        <span style="font-size:15px;font-weight:600;letter-spacing:-0.2px">5G</span>
+        <svg width="27" height="13" viewBox="0 0 27 13" style="display:block"><rect x="0.5" y="0.5" width="23" height="12" rx="3.8" fill="none" stroke="${ink}" opacity=".4"/><rect x="2" y="2" width="20" height="9" rx="2.4" fill="${ink}"/><path d="M25 4.5v4c.8-.3 1.3-1.1 1.3-2s-.5-1.7-1.3-2z" fill="${ink}" opacity=".45"/></svg>
+      </span>
+    </div>
+    <div style="position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:140px;height:5px;border-radius:3px;background:${ink}"></div>`;
+  document.body.append(frame);
+  frame.showPopover();
+  if (window.__siteFrame) return;
+  window.__siteFrame = true;
+  const native = HTMLDialogElement.prototype.showModal;
+  HTMLDialogElement.prototype.showModal = function showModal() {
+    native.call(this);
+    const top = document.getElementById('site-frame');
+    if (top?.matches(':popover-open')) { top.hidePopover(); top.showPopover(); }
+  };
+};
+
+// Réseau simulé : Open-Meteo, INSEE (SDMX), relais de la veille (Commission, actualités). Tout le reste est bloqué.
+function routeNetwork(context, screen) {
+  const ref = screen.ref;
+  return context.route('**/*', async route => {
+    const url = new URL(route.request().url());
+    const json = body => route.fulfill({status: 200, contentType: 'application/json', headers: {'access-control-allow-origin': '*'}, body: JSON.stringify(body)});
+    if (url.hostname === 'api.open-meteo.com') return json(weatherJson(ref));
+    if (url.hostname === 'api.insee.fr') return route.fulfill({status: 200, contentType: 'application/xml', body: inseeXml(url, ref)});
+    // Relais de la veille (adresse de config.js) : toujours simulé, jamais appelé pour de vrai.
+    if (/^parcelles-veille\./.test(url.hostname)) {
+      if (url.pathname === '/eu/cereal') return json(marketSeries(ref).cerealRows());
+      if (url.pathname === '/eu/fertiliser') return json(marketSeries(ref).fertiliserRows());
+      if (url.pathname === '/feed') return route.fulfill({status: 200, contentType: 'application/xml', body: newsFeedXml(ref)});
+      return route.fulfill({status: 404, body: ''});
+    }
+    if (url.hostname === 'data.geopf.fr' || url.hostname === 'localhost' || url.hostname === '127.0.0.1') return route.continue();
+    return route.abort();
+  });
+}
+
+// Séries INSEE fictives : une valeur mensuelle par série, tendance douce, sur deux ans jusqu'à la date de référence.
+function inseeXml(url, ref) {
+  const ids = (url.pathname.split('/').pop() || '').split('+').filter(id => /^\d{9}$/.test(id));
+  const end = new Date(`${ref}T12:00:00Z`), months = [];
+  for (let m = 23; m >= 0; m--) months.push(new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() - m, 1)).toISOString().slice(0, 7));
+  const series = ids.map((id, k) => {
+    const base = 96 + ((k * 37) % 40), obs = months.map((period, i) => `<Obs TIME_PERIOD="${period}" OBS_VALUE="${(base + i * 0.4 + 3 * Math.sin(i / 2 + k)).toFixed(2)}"/>`).join('');
+    return `<Series IDBANK="${id}" TITLE_FR="Indice ${id}" LAST_UPDATE="${ref}">${obs}</Series>`;
+  }).join('');
+  return `<?xml version="1.0" encoding="UTF-8"?><message:GenericData xmlns:message="x"><DataSet>${series}</DataSet></message:GenericData>`;
+}
+
+// Garde la carte Leaflet de l'appli sous la main (cadrage) et le contour des Noues (toucher de la vidéo).
+const MAP_HOOK = ring => {
+  window.__nouesRing = ring;
+  let leaflet;
+  Object.defineProperty(window, 'L', {configurable: true, get: () => leaflet, set(value) {
+    leaflet = value;
+    value?.Map?.addInitHook?.(function keep() { if (this.getContainer().id === 'map') window.__siteMap = this; });
+  }});
+};
+
+// Mise en place : ferme, préférences, horloge. Mêmes données à chaque capture (profil neuf).
+async function prepare(browser, server, screen, name, film = false) {
+  const context = await browser.newContext({
+    viewport: {width: 402, height: 874}, deviceScaleFactor: film ? 2 : 3, isMobile: true, hasTouch: true, locale: 'fr-FR', timezoneId: 'Europe/Paris',
+    serviceWorkers: 'block', reducedMotion: film ? 'no-preference' : 'reduce', colorScheme: 'light'
+  });
+  await routeNetwork(context, screen);
+  const page = await context.newPage();
+  await page.addInitScript(MAP_HOOK, buildSiteFarm(screen.ref).parcelles[0].geometry.coordinates[0]);
+  page.setDefaultTimeout(10000);
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', {insets: {top: 62, topMax: 62, bottom: 34, bottomMax: 34, left: 0, leftMax: 0, right: 0, rightMax: 0}});
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  await page.clock.setFixedTime(new Date(`${screen.ref}T${screen.time}:00${screen.offset}`));
+  await page.goto(`${server.origin}/index.html`, {waitUntil: 'load'});
+  const farm = buildSiteFarm(screen.ref);
+  // Saisie filmée : travaux nommés comme les tuiles de base (Semis, Récolte…), sans la culture.
+  if (screen.plain) farm.interventions = farm.interventions.map(w => ({...w, type: w.type.replace(/^(Semis|Récolte) .*/, '$1')}));
+  const cfg = {
+    ...farm.preferences, visualStyle: 'epure', theme: 'light', discoverySeenAt: Date.now(), onboardingComplete: true, mapLayer: name.endsWith('carte') ? 'ign-photo' : 'osm',
+    weatherWindThreshold: 35, weatherRainThreshold: 5, gettingStartedHidden: true,
+    // Rappels d'habitudes et de saison (ferme fictive) : hors de la pastille de notifications de l'écran d'accueil.
+    habitReminders: false,
+    // Astuces de première ouverture déjà lues.
+    seenTips: Object.keys(HELP)
+  };
+  await page.evaluate(async ([state, prefs]) => {
+    const {Store} = await import('./state.js'); const {StorageService} = await import('./storage.js');
+    const s = new Store(new StorageService()); await s.init();
+    await s.replaceState(state, 'Ferme fictive du site');
+    await s.setPreferences(prefs);
+  }, [farm, cfg]);
+  await page.reload({waitUntil: 'load'});
+  await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 20000});
+  // Pastille des notifications masquée. Captures : aucune animation, aucun message passager, tuiles de carte opaques.
+  await page.addStyleTag({content: `.profile-chip .header-sync-dot{display:none!important}.profile-chip::after,.profile-chip::before{content:none!important}#map .leaflet-tile{opacity:1!important}${film ? '' : '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}#toast-root{display:none!important}'}`});
+  // Fenêtres du lancement (Nouveautés…) : on les laisse passer, puis on les ferme.
+  await wait(3000);
+  await page.evaluate(async () => (await import('./app-context.js')).ctx.closeModal?.());
+  await wait(500);
+  return {context, page, cdp, errors};
+}
+
+async function shoot(browser, server, name) {
+  const screen = SCREENS[name];
+  let lastError = '';
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    let env = null;
+    try {
+      env = await prepare(browser, server, screen, name);
+      await SCENES[screen.scene](env.page);
+      await env.page.waitForTimeout(400);
+      const ink = screen.ink || '#000';
+      await env.page.evaluate(frameOverlay, {time: screen.time, ink, bars: screen.bars ?? 4});
+      const tmp = path.join(os.tmpdir(), `site-${name}-${process.pid}.png`);
+      await env.page.screenshot({path: tmp, fullPage: false});
+      const dest = path.join(OUT, `${name}.jpg`);
+      sips(tmp, dest, 82);
+      fs.rmSync(tmp, {force: true});
+      const size = fs.statSync(dest).size;
+      return {ok: true, dest, size, errors: env.errors};
+    } catch (e) {
+      lastError = e.message.split('\n')[0];
+    } finally {
+      await env?.context.close().catch(() => {});
+    }
+  }
+  return {ok: false, error: lastError};
+}
+
+// Vidéos : touchers visibles (un disque sous le doigt), une vraie séquence de l'appli.
+const FINGER = () => {
+  const dot = document.createElement('div');
+  dot.id = 'site-finger'; dot.popover = 'manual';
+  dot.style.cssText = 'position:fixed;inset:auto;margin:0;padding:0;border:0;width:46px;height:46px;border-radius:50%;background:rgba(20,24,28,.26);box-shadow:0 0 0 1.5px rgba(255,255,255,.75);pointer-events:none;opacity:0;transform:scale(1.35);transition:opacity .16s,transform .16s';
+  document.body.append(dot);
+  window.__finger = (x, y, on) => {
+    if (on) { dot.style.left = `${x - 23}px`; dot.style.top = `${y - 23}px`; if (dot.matches(':popover-open')) dot.hidePopover(); dot.showPopover(); void dot.offsetWidth; }
+    dot.style.opacity = on ? '1' : '0'; dot.style.transform = on ? 'scale(1)' : 'scale(1.35)';
+  };
+};
+const press = async (page, x, y, after) => {
+  await page.evaluate(([u, v]) => window.__finger(u, v, true), [x, y]);
+  await wait(210);
+  await page.touchscreen.tap(x, y);
+  await wait(90);
+  await page.evaluate(() => window.__finger(0, 0, false));
+  await wait(after);
+};
+const touch = async (page, selector, after = 700) => {
+  const spot = await page.evaluate(sel => {
+    const el = [...document.querySelectorAll(sel)].find(e => e.offsetParent !== null && e.getBoundingClientRect().width > 0);
+    if (!el) throw new Error(`élément introuvable : ${sel}`);
+    const box = el.getBoundingClientRect(), seen = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+    if (!el.contains(seen)) el.scrollIntoView({block: 'center', inline: 'nearest', behavior: 'instant'});
+    const r = el.getBoundingClientRect();
+    return {x: r.left + r.width / 2, y: r.top + r.height / 2};
+  }, selector);
+  await wait(260);
+  await press(page, spot.x, spot.y, after);
+};
+const STORIES = {
+  // Saisir un semis en quelques touchers : « + », le type, la parcelle prévue, le semoir, Enregistrer.
+  'video-saisie': async page => {
+    await wait(1000);
     await touch(page, '.nav-plus[data-action="new-work"]', 1000);
     await touch(page, '[data-qw="type"][data-type="Semis"]', 900);
-    await touch(page, '[data-qw="parcel"][data-id="p2"]', 600);
-    await touch(page, '[data-qw="next"]', 1000);
-    for (let i = 0; i < 3; i++) await touch(page, '[data-qw="dose"][data-dir="1"]', 280);
-    await touch(page, '[data-qw="machine"][data-id="m1"]', 800);
-    await touch(page, '[data-qw="next"]', 2600);
+    // Les Noues sont déjà cochées : le semis y est prévu aujourd'hui.
+    await touch(page, '[data-qw="next"]', 1100);
+    await touch(page, '[data-qw="machine"][data-id="demo_m5"]', 900);
+    await touch(page, '[data-qw="next"]', 2800);
   },
-  // La carte : les parcelles, puis la fiche basse d'une parcelle.
+  // La carte : les parcelles, puis la fiche basse des Noues.
   'video-carte': async page => {
-    await wait(800);
-    await touch(page, 'button[data-view="map"]', 300);
-    await page.waitForSelector('#map path', {state: 'attached', timeout: 15000});
-    await wait(2200);
-    // Le plus grand tracé visible de la carte (une parcelle), cliqué au centre par une vraie souris.
-    const trace = await page.evaluate(() => {
-      const boxes = [...document.querySelectorAll('#map path')].map(p => p.getBoundingClientRect()).filter(r => r.width > 8 && r.height > 8 && r.top > 60 && r.bottom < innerHeight - 120);
-      const r = boxes.sort((a, b) => b.width * b.height - a.width * a.height)[0];
-      return r ? {x: r.left + r.width / 2, y: r.top + r.height / 2} : {x: innerWidth / 2, y: innerHeight / 2};
+    await wait(1200);
+    const spot = await page.evaluate(() => {
+      const box = document.querySelector('#map').getBoundingClientRect(), at = window.__noues;
+      return {x: box.left + at.x, y: box.top + at.y};
     });
-    await page.mouse.click(trace.x, trace.y);
-    await wait(1400);
-    await page.evaluate(() => document.querySelector('#map-parcel-sheet')?.scrollIntoView({block: 'end', behavior: 'smooth'}));
-    await wait(2600);
-  },
-  // Récit de l'ancien accueil du site (remplacé le 24/12/2026, la page actuelle ne s'en sert plus) : vol vers les parcelles
-  // (0,4 à 3 s), pause pendant que le site posait ses repères (3 à 4 s), puis toucher sur « Les Noues » et sa fiche
-  // (4 à 6,4 s). Renvoie la place des parcelles à la fin du vol, en fraction de l'écran.
-  'video-recit': async page => {
-    await wait(400);
+    await press(page, spot.x, spot.y, 3600);
+  }
+};
+// Mise en place avant l'enregistrement : la carte est déjà ouverte, tuiles chargées.
+const OPENING = {
+  'video-carte': async page => {
+    await SCENES.carte(page);
+    await wait(1500);
     await page.evaluate(() => {
-      const map = window.__recMap, bounds = L.latLngBounds([]);
-      map.eachLayer(layer => { if (layer.feature?.geometry && layer.getBounds) bounds.extend(layer.getBounds()); });
-      map.flyToBounds(bounds.pad(0.25), {duration: 2.5, maxZoom: 16});
+      const ring = window.__nouesRing, map = window.__siteMap, box = map.getContainer().getBoundingClientRect();
+      const points = ring.map(([lon, lat]) => map.latLngToContainerPoint([lat, lon]));
+      const mid = k => points.reduce((sum, q) => sum + q[k], 0) / points.length;
+      window.__noues = {x: Math.min(box.width - 30, Math.max(30, mid('x'))), y: mid('y')};
     });
-    await wait(2700);
-    const spots = await page.evaluate(() => {
-      const map = window.__recMap, box = map.getContainer().getBoundingClientRect(), out = {};
-      map.eachLayer(layer => {
-        if (!layer.feature?.geometry || !layer.getBounds) return;
-        const p = map.latLngToContainerPoint(layer.getBounds().getCenter());
-        const key = layer.getBounds().getCenter().toString();
-        if (!(key in out)) out[key] = [+((box.left + p.x) / innerWidth).toFixed(3), +((box.top + p.y) / innerHeight).toFixed(3)];
-      });
-      return out;
-    });
-    await wait(1000);
-    // Les tracés n'ont pas d'identifiant : le premier est la première parcelle de la ferme d'exemple, Les Noues (p1).
-    const [u, v] = Object.values(spots)[0];
-    const noues = {x: u * 390, y: v * 844};
-    await page.mouse.click(noues.x, noues.y);
-    await wait(2400);
-    return spots;
-  },
-  // Le Planning : en retard, aujourd'hui, à venir ; on fait défiler.
-  'video-planning': async page => {
-    await wait(800);
-    await touch(page, 'button[data-view="work"]', 1600);
-    for (let i = 0; i < 3; i++) { await page.mouse.wheel(0, 260); await wait(900); }
-    await page.mouse.wheel(0, -780);
-    await wait(1600);
   }
 };
 
-// ffmpeg livré avec Playwright (décode et encode le VP9, lit le WebM, écrit le PNG) : pas d'outil à installer.
+// ffmpeg livré avec Playwright (décode et encode le VP9, écrit le PNG) : pas d'outil à installer.
 function playwrightFfmpeg() {
   const cache = path.join(os.homedir(), 'Library', 'Caches', 'ms-playwright');
   const dir = fs.readdirSync(cache).filter(d => d.startsWith('ffmpeg-')).sort().at(-1);
@@ -158,83 +360,78 @@ function playwrightFfmpeg() {
   return bin;
 }
 
-const PREFS = {visualStyle: 'epure', theme: 'light', discoverySeenAt: Date.now(), onboardingComplete: true};
-const setPrefs = (page, prefs) => page.evaluate(async p => {
-  const {Store} = await import('./state.js'); const {StorageService} = await import('./storage.js');
-  const s = new Store(new StorageService()); await s.init(); await s.setPreferences(p);
-}, prefs);
-const ready = page => page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 20000});
-
-async function videos() {
-  const ffmpeg = playwrightFfmpeg();
-  const server = await startStaticServer(ROOT, {port: 0, gzip: false});
-  const browser = await chromium.launch();
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'parcelles-video-'));
-  const base = {viewport: {width: 390, height: 844}, locale: 'fr-FR', timezoneId: 'Europe/Paris', serviceWorkers: 'block', colorScheme: 'light'};
+async function record(browser, server, name) {
+  const screen = FILMS[name], ffmpeg = playwrightFfmpeg(), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'site-film-'));
+  let env = null;
   try {
-    for (const name of VIDEOS.filter(v => !process.env.SITE_VIDEO || v === process.env.SITE_VIDEO)) {
-      // 1) Ferme d'exemple semée dans un profil neuf, hors enregistrement ; son IndexedDB passe au contexte enregistré.
-      const setup = await browser.newContext(base);
-      const page = await setup.newPage();
-      await page.goto(`${server.origin}/index.html`, {waitUntil: 'load'});
-      await setPrefs(page, PREFS); await page.evaluate(seedDemoFarm); await setPrefs(page, PREFS);
-      await page.reload({waitUntil: 'load'}); await ready(page);
-      const storageState = await setup.storageState({indexedDB: true});
-      await setup.close();
-      // 2) Enregistrement par le protocole de Chrome (images JPEG horodatées) : il commence quand l'appli est prête,
-      //    puis ffmpeg en fait une vidéo à 30 images par seconde (la dernière image reste tant que rien ne bouge).
-      const ctx = await browser.newContext({...base, storageState, deviceScaleFactor: 2, isMobile: true, hasTouch: true});
-      const rec = await ctx.newPage();
-      await rec.addInitScript(TOUCH_SCRIPT);
-      await rec.addInitScript(MAP_HOOK);
-      await rec.goto(`${server.origin}/index.html`, {waitUntil: 'load'});
-      await ready(rec);
-      // Les fenêtres du lancement (Nouveautés…) s'ouvrent avec un délai : on les laisse passer, puis on les ferme.
-      // Messages passagers (toasts) masqués : ceux du lancement n'ont rien à faire dans la démonstration.
-      await rec.addStyleTag({content: '#toast-root{display:none!important}'});
-      await wait(3500);
-      await rec.evaluate(async () => (await import('./app-context.js')).ctx.closeModal?.());
-      await wait(600);
-      await PREPARE[name]?.(rec);
-      const cdp = await ctx.newCDPSession(rec);
-      const frames = [];
-      cdp.on('Page.screencastFrame', f => {
-        frames.push({t: f.metadata.timestamp, data: Buffer.from(f.data, 'base64')});
-        cdp.send('Page.screencastFrameAck', {sessionId: f.sessionId}).catch(() => {});
-      });
-      await cdp.send('Page.startScreencast', {format: 'jpeg', quality: 90, maxWidth: 780, maxHeight: 1688});
-      await wait(300);
-      const t0 = Date.now() / 1000;
-      const info = await SCENES[name](rec);
-      if (info) console.log(`${name} :`, JSON.stringify(info));
-      await wait(400);
-      const t1 = Date.now() / 1000;
-      await cdp.send('Page.stopScreencast');
-      await ctx.close();
-      if (!frames.length) throw new Error(`${name} : aucune image enregistrée`);
-      const FPS = 30, out = [];
-      for (let k = 0, i = 0; k < (t1 - t0) * FPS; k++) {
-        while (i + 1 < frames.length && frames[i + 1].t <= t0 + k / FPS) i++;
-        out.push(frames[i].data);
-      }
-      const mjpeg = path.join(tmp, `${name}.mjpeg`), webm = path.join(OUT, `${name}.webm`), png = path.join(tmp, `${name}.png`);
-      fs.writeFileSync(mjpeg, Buffer.concat(out));
-      // Hauteur paire exigée par VP9 en 4:2:0 ; 780 x 1688 l'est déjà, scale garantit le cas général.
-      execFileSync(ffmpeg, ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', mjpeg,
-        '-vf', 'scale=trunc(iw/2)*2:trunc(ih/2)*2', '-pix_fmt', 'yuv420p', '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '38', '-row-mt', '1', '-deadline', 'good', '-cpu-used', '2', webm]);
-      execFileSync(ffmpeg, ['-y', '-loglevel', 'error', '-i', webm, '-frames:v', '1', png]);
-      jpeg(png, path.join(OUT, `${name}.jpg`), 1300);
-      console.log(`site/media/${name}.webm (${(fs.statSync(webm).size / 1e6).toFixed(2)} Mo, ${(t1 - t0).toFixed(1)} s, ${frames.length} images reçues) + affiche .jpg`);
+    env = await prepare(browser, server, screen, name, true);
+    const {page, cdp} = env;
+    await page.evaluate(() => document.querySelector('#toast-root')?.replaceChildren());
+    await OPENING[name]?.(page);
+    await page.evaluate(frameOverlay, {time: screen.time, ink: '#000', bars: 4});
+    await page.evaluate(FINGER);
+    const frames = [];
+    cdp.on('Page.screencastFrame', f => {
+      frames.push({t: f.metadata.timestamp, data: Buffer.from(f.data, 'base64')});
+      cdp.send('Page.screencastFrameAck', {sessionId: f.sessionId}).catch(() => {});
+    });
+    await cdp.send('Page.startScreencast', {format: 'jpeg', quality: 92, maxWidth: 804, maxHeight: 1748});
+    await wait(300);
+    const t0 = Date.now() / 1000;
+    await STORIES[name](page);
+    const t1 = Date.now() / 1000;
+    await cdp.send('Page.stopScreencast');
+    if (!frames.length) throw new Error('aucune image enregistrée');
+    const FPS = 30, out = [];
+    for (let k = 0, i = 0; k < (t1 - t0) * FPS; k++) {
+      while (i + 1 < frames.length && frames[i + 1].t <= t0 + k / FPS) i++;
+      out.push(frames[i].data);
     }
+    const mjpeg = path.join(tmp, 'film.mjpeg'), webm = path.join(OUT, `${name}.webm`), png = path.join(tmp, 'affiche.png');
+    fs.writeFileSync(mjpeg, Buffer.concat(out));
+    execFileSync(ffmpeg, ['-y', '-loglevel', 'error', '-f', 'image2pipe', '-framerate', String(FPS), '-c:v', 'mjpeg', '-i', mjpeg,
+      '-vf', 'scale=804:1748', '-pix_fmt', 'yuv420p', '-c:v', 'libvpx-vp9', '-b:v', '0', '-crf', '34', '-row-mt', '1', '-deadline', 'good', '-cpu-used', '2', webm]);
+    execFileSync(ffmpeg, ['-y', '-loglevel', 'error', '-i', webm, '-frames:v', '1', png]);
+    sips(png, path.join(OUT, `${name}.jpg`), 82);
+    return {ok: true, size: fs.statSync(webm).size, seconds: t1 - t0, frames: frames.length, errors: env.errors};
+  } catch (e) {
+    return {ok: false, error: e.message.split('\n')[0]};
   } finally {
-    await browser.close().catch(() => {});
-    await server.close();
+    await env?.context.close().catch(() => {});
     fs.rmSync(tmp, {recursive: true, force: true});
   }
 }
 
+async function medias() {
+  const server = await startStaticServer(ROOT, {port: 0, gzip: false});
+  // Langue du processus : les champs de date natifs suivent le système, pas la langue de la page.
+  const browser = await chromium.launch({args: ['--lang=fr-FR'], env: {...process.env, LANG: 'fr_FR.UTF-8', LC_ALL: 'fr_FR.UTF-8', LANGUAGE: 'fr'}});
+  const names = only('--ecran') ? only('--ecran').split(',') : [...PHONE, ...VIDEOS];
+  let failed = 0;
+  try {
+    for (const name of names) if (!SCREENS[name] && !FILMS[name]) throw new Error(`écran inconnu : ${name}`);
+    const queue = names.filter(name => SCREENS[name]);
+    await Promise.all(Array.from({length: 4}, async () => {
+      for (let name = queue.shift(); name; name = queue.shift()) {
+        const r = await shoot(browser, server, name);
+        if (r.ok) console.log(`OK    ${name}.jpg ${(r.size / 1024).toFixed(0)} Ko${r.errors.length ? ` · ${r.errors[0]}` : ''}`);
+        else { failed++; console.log(`ECHEC ${name} : ${r.error}`); }
+      }
+    }));
+    // Une vidéo à la fois : l'enregistrement a besoin de toute la machine pour rester fluide.
+    for (const name of names.filter(n => FILMS[n])) {
+      const r = await record(browser, server, name);
+      if (r.ok) console.log(`OK    ${name}.webm ${(r.size / 1e6).toFixed(2)} Mo, ${r.seconds.toFixed(1)} s, ${r.frames} images reçues${r.errors.length ? ` · ${r.errors[0]}` : ''}`);
+      else { failed++; console.log(`ECHEC ${name} : ${r.error}`); }
+    }
+  } finally {
+    await browser.close().catch(() => {});
+    await server.close();
+  }
+  if (failed) process.exitCode = 1;
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   fs.mkdirSync(OUT, {recursive: true});
-  if (only !== 'videos') captures();
-  if (only !== 'captures') await videos();
+  await medias();
 }

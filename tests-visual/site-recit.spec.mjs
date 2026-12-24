@@ -45,6 +45,15 @@ test.describe('site vitrine, douze mois', () => {
     await expect.poll(() => page.evaluate(() => Math.abs(document.querySelector('#tarifs').getBoundingClientRect().top)), {timeout: 15000}).toBeLessThan(3);
   });
 
+  test('vitrine des applis : l’iPhone en volume se retourne sur l’écran choisi', async ({page}) => {
+    await openLive(page, `${PAGE}#applis`);
+    await expect(page.locator('.vitrine')).toHaveClass(/volume/, {timeout: 40000});
+    await page.getByRole('tab', {name: 'Marchés'}).click();
+    await page.waitForTimeout(2500);
+    await expect(page.getByRole('tabpanel')).toContainText('Cours agricoles');
+    expect(await noOverflow(page)).toBe(true);
+  });
+
   test('petits écrans : les lamelles restent sous le texte, l’en-tête tient sur une ligne', async ({page}) => {
     for (const [width, height] of [[844, 390], [390, 844], [320, 640]]) {
       await page.setViewportSize({width, height});
@@ -80,9 +89,21 @@ test.describe('site vitrine, douze mois', () => {
     await expect(page.locator('.pause')).toBeHidden();
     await expect(page.locator('.chapitre .capture')).toHaveCount(7);
     for (const box of await page.locator('.chapitre .capture').all()) await expect(box).toBeVisible();
-    // Première appli ouverte ; les autres s'ouvrent au toucher.
-    await page.getByRole('button', {name: 'Marchés'}).click();
-    await expect(page.locator('[data-appli="marches"] p')).toBeVisible();
+    // Les huit applis : chaque onglet montre son écran et son texte, au doigt comme au clavier.
+    const tabs = page.getByRole('tab');
+    await expect(tabs).toHaveCount(8);
+    for (const tab of await tabs.all()) {
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+      await expect(page.locator('.vitrine .iphone img')).toBeVisible();
+      await expect.poll(() => page.evaluate(() => document.querySelector('.vitrine .iphone img').naturalWidth)).toBe(804);
+      await expect(page.getByRole('tabpanel')).toContainText(await tab.textContent());
+    }
+    await page.keyboard.press('Home');
+    await expect(tabs.first()).toBeFocused();
+    // Menu lisible sur les sections claires, même sans 3D.
+    await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; document.querySelector('#tarifs').scrollIntoView(); });
+    await expect(page.locator('.barre')).toHaveClass(/sur-clair/);
     expect(await noOverflow(page)).toBe(true);
   });
 });
