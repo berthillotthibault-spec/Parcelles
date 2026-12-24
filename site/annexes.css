@@ -1,0 +1,72 @@
+/* Pages annexes du site (conditions, confidentialité, page introuvable) : mêmes couleurs, même lettre et mêmes lamelles
+   que site/accueil.html. Aucun script : tout est dans la page. */
+@font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url(../instrument-sans-latin.woff2) format('woff2')}
+:root{--sapin:#10261b;--feuille:#286a4a;--givre:#edf3ee;--craie:#fbfdfb;--paille:#e9c46a;--marge:clamp(1.25rem,4vw,3.5rem)}
+*,*::before,*::after{box-sizing:border-box}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--craie);color:var(--sapin);font:400 1.0625rem/1.6 'Instrument Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-wrap:anywhere}
+a{color:inherit;text-underline-offset:.25em;text-decoration-thickness:1px}
+:focus-visible{outline:3px solid var(--feuille);outline-offset:3px;border-radius:6px}
+.tete :focus-visible{outline-color:var(--paille)}
+
+/* En-tête : la nuit du site, le titre, et l'année en douze lamelles posée au bord. */
+.tete{position:relative;display:grid;grid-template-rows:auto 1fr;min-height:clamp(21rem,52svh,30rem);padding:0 var(--marge);overflow:hidden;background:var(--sapin);color:var(--givre)}
+.tete nav{position:relative;z-index:1;display:flex;flex-wrap:wrap;align-items:center;gap:.4rem 1.6rem;min-height:4.25rem;padding-top:.75rem}
+.tete nav a{display:inline-flex;align-items:center;min-height:2.75rem;font-weight:600;text-decoration:none}
+.tete nav a:not(.bouton):hover{text-decoration:underline}
+.marque{gap:.6rem;margin-right:auto;font-size:1.15rem;letter-spacing:-.02em}
+.marque img{border-radius:8px}
+.bouton{display:inline-flex;align-items:center;min-height:3.25rem;padding:.4rem 1.6rem;border-radius:99px;background:var(--craie);color:var(--sapin);font-weight:600;text-decoration:none;transition:background .2s}
+.tete nav .bouton{min-height:2.75rem;padding:.3rem 1.15rem;font-size:.95rem}
+.bouton:hover{background:var(--paille)}
+.titre{position:relative;z-index:1;align-self:end;max-width:min(40rem,100%);padding:2.4rem 0 clamp(2rem,6vh,3.4rem)}
+h1{margin:0;font-size:clamp(2.4rem,5.2vw,4.4rem);font-weight:600;letter-spacing:-.035em;line-height:1;text-wrap:balance}
+.titre p{margin:1.1rem 0 0;color:#c9d8ce}
+.lamelles{position:absolute;inset:0 0 0 auto;display:flex;align-items:flex-end;width:min(46%,46rem);-webkit-mask:linear-gradient(90deg,transparent,#000 40%);mask:linear-gradient(90deg,transparent,#000 40%)}
+.lamelles i{flex:1;height:calc(var(--h)*122%);margin:0 1.5px;border-radius:6px 6px 0 0;background:linear-gradient(90deg,rgb(0 0 0/.42),rgb(255 255 255/.34) 13%,transparent 32%,transparent 66%,rgb(0 0 0/.4)),linear-gradient(to top,var(--c1),var(--c2) 52%,color-mix(in srgb,var(--c3) 72%,var(--c2)));box-shadow:inset 0 1.5px rgb(255 255 255/.55)}
+.lamelles i:nth-child(1){--h:.29;--c1:#140a06;--c2:#8f4a26;--c3:#ffd9b0}
+.lamelles i:nth-child(2){--h:.2;--c1:#100d0b;--c2:#5e4f44;--c3:#e6dace}
+.lamelles i:nth-child(3){--h:.17;--c1:#090e14;--c2:#3d5061;--c3:#dbe6ef}
+.lamelles i:nth-child(4){--h:.18;--c1:#0a1119;--c2:#64809c;--c3:#f7fbff}
+.lamelles i:nth-child(5){--h:.25;--c1:#0a1211;--c2:#4a6d66;--c3:#dcece5}
+.lamelles i:nth-child(6){--h:.34;--c1:#091410;--c2:#3b6a49;--c3:#d3e8c4}
+.lamelles i:nth-child(7){--h:.46;--c1:#10120a;--c2:#86803a;--c3:#fbf2c0}
+.lamelles i:nth-child(8){--h:.58;--c1:#08140d;--c2:#33704a;--c3:#cdebc2}
+.lamelles i:nth-child(9){--h:.64;--c1:#0d150b;--c2:#6c8446;--c3:#eef0c0}
+.lamelles i:nth-child(10){--h:.61;--c1:#171008;--c2:#a87a3a;--c3:#ffebc6}
+.lamelles i:nth-child(11){--h:.51;--c1:#05070d;--c2:#283c66;--c3:#c3d0f2}
+.lamelles i:nth-child(12){--h:.38;--c1:#140d08;--c2:#855c3c;--c3:#ffe0c2}
+
+/* Texte : le sommaire reste à gauche, la lecture à droite. */
+.corps{display:grid;grid-template-columns:minmax(0,17rem) minmax(0,43rem);column-gap:clamp(2rem,6vw,6rem);padding:clamp(2.4rem,7vh,4.4rem) var(--marge) clamp(4rem,10vh,7rem)}
+.sommaire{position:sticky;top:2rem;align-self:start}
+.sommaire ol{margin:0;padding:0;list-style:none}
+.sommaire a{display:block;padding:.42rem 0;font-weight:500;line-height:1.35;text-decoration:none}
+.sommaire a:hover{color:var(--feuille);text-decoration:underline}
+main{min-width:0}
+h2{margin:0 0 .7rem;padding-top:2.4rem;font-size:1.6rem;font-weight:600;letter-spacing:-.028em;line-height:1.15;scroll-margin-top:0}
+main>h2:first-child{padding-top:0}
+main p,main ul{margin:0 0 1rem}
+main ul{padding:0;list-style:none}
+main li{padding:.75rem 0;border-top:1px solid rgb(16 38 27/.15)}
+main p a,main li a{font-weight:600}
+@media (max-width:60rem){
+  .corps{grid-template-columns:minmax(0,43rem);row-gap:2.4rem}
+  .sommaire{position:static;padding-bottom:1.6rem;border-bottom:1px solid rgb(16 38 27/.2)}
+}
+@media (max-width:47rem){
+  .tete{min-height:23rem}
+  .titre{align-self:start;padding-bottom:10.4rem}
+  .lamelles{inset:auto 0 0;width:100%;height:8.6rem;-webkit-mask:none;mask:none}
+  .lamelles i{height:calc(var(--h)*150%)}
+}
+
+/* Page introuvable : l'ouverture du site, sans rien d'autre. */
+.perdue .tete{min-height:100vh;min-height:100svh}
+.perdue .titre{align-self:center;padding-bottom:12vh}
+.perdue .titre p{max-width:27rem;font-size:1.125rem}
+.perdue .actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1.6rem;margin-top:1.8rem}
+.perdue .actions a:not(.bouton){display:inline-flex;align-items:center;min-height:3.25rem;font-weight:600}
+@media (max-width:47rem){.perdue .titre{align-self:start;padding:3rem 0 40svh}.perdue .lamelles{height:42svh}}
+@media print{.tete{min-height:0;background:none;color:inherit}.lamelles,.tete nav,.sommaire{display:none}.corps{display:block;padding:0}}
+@media (forced-colors:active){.lamelles{display:none}.bouton{border:1px solid}}

@@ -22,15 +22,15 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Parcelles","url":"https://berthillotthibault-spec.github.io/Parcelles/","image":"https://berthillotthibault-spec.github.io/Parcelles/site/partage.jpg","applicationCategory":"BusinessApplication","operatingSystem":"iOS, Android, Windows, macOS (navigateur web)","inLanguage":"fr","description":"Gestion agricole au champ et sans réseau : parcelles, travaux, troupeau, factures, registre phytosanitaire, plan azote.","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}</script>
   <link rel="preload" href="../instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./saisons/saisons.css?v=3">
+  <link rel="stylesheet" href="./saisons/saisons.css?v=4">
   <!-- Une seule version pour tous les modules : un ancien fichier gardé en cache ne se mélange jamais aux nouveaux. -->
-  <script type="importmap">{"imports":{"./saisons/annee.js":"./saisons/annee.js?v=3","./saisons/gl.js":"./saisons/gl.js?v=3","./saisons/mise-en-scene.js":"./saisons/mise-en-scene.js?v=3","./saisons/modeles.js":"./saisons/modeles.js?v=3","./saisons/nuanceurs.js":"./saisons/nuanceurs.js?v=3","./saisons/scene.js":"./saisons/scene.js?v=3","./saisons/vitrine.js":"./saisons/vitrine.js?v=3","../pricing.js":"../pricing.js?v=3","../apps.js":"../apps.js?v=3","../ui.js":"../ui.js?v=3","../safe-html.js":"../safe-html.js?v=3"}}</script>
+  <script type="importmap">{"imports":{"./saisons/annee.js":"./saisons/annee.js?v=4","./saisons/carte.js":"./saisons/carte.js?v=4","./saisons/gl.js":"./saisons/gl.js?v=4","./saisons/mise-en-scene.js":"./saisons/mise-en-scene.js?v=4","./saisons/modeles.js":"./saisons/modeles.js?v=4","./saisons/nuanceurs.js":"./saisons/nuanceurs.js?v=4","./saisons/scene.js":"./saisons/scene.js?v=4","./saisons/vitrine.js":"./saisons/vitrine.js?v=4","../pricing.js":"../pricing.js?v=4","../apps.js":"../apps.js?v=4","../ui.js":"../ui.js?v=4","../safe-html.js":"../safe-html.js?v=4"}}</script>
   <!-- La scène 3D ne s'active qu'avec WebGL2, sans demande de réduction des animations ni contraste forcé ; sinon la page
        reste immobile, avec les captures. « js » est posé tout de suite : rien ne change de hauteur après l'affichage. -->
   <script>document.documentElement.classList.add('js'); if (window.WebGL2RenderingContext && !matchMedia('(prefers-reduced-motion: reduce)').matches && !matchMedia('(forced-colors: active)').matches) document.documentElement.classList.add('vivant');</script>
-  <link rel="modulepreload" href="./saisons/scene.js?v=3">
-  <link rel="modulepreload" href="./saisons/nuanceurs.js?v=3">
-  <script type="module" src="./saisons/page.js?v=3" onerror="document.documentElement.classList.remove('vivant', 'js')"></script>
+  <link rel="modulepreload" href="./saisons/scene.js?v=4">
+  <link rel="modulepreload" href="./saisons/nuanceurs.js?v=4">
+  <script type="module" src="./saisons/page.js?v=4" onerror="document.documentElement.classList.remove('vivant', 'js')"></script>
 </head>
 <body>
 <a class="evite" href="#contenu">Aller au contenu</a>
@@ -52,7 +52,7 @@
       <p class="actions"><a class="bouton" href="../">Ouvrir l’appli</a><a class="lien" href="#octobre">Parcourir l’année</a></p>
       <p class="gratuit">Gratuite aujourd’hui, sans compte ni carte bancaire.</p>
     </div>
-    <p class="legende">Plus le jour est long, plus la lamelle est haute.</p>
+    <p class="legende">Plus le jour est long, plus la lamelle est haute. Écrans d’une ferme d’exemple.</p>
     <!-- Frise des mois : elle étiquette les lamelles de l'ouverture, puis sert de repère et de raccourci au fil des chapitres. -->
     <nav class="mois" aria-label="Les mois de l’année agricole">
       <a href="#octobre" data-mois="0" aria-label="Octobre : semis du blé"><span class="tache">Semis du blé</span><span class="nom">oct.</span></a>
@@ -152,6 +152,7 @@
   <!-- Avec le script (vitrine.js) : une liste d'onglets, l'iPhone qui se retourne sur l'écran choisi, le texte de l'appli.
        Sans lui : huit titres et leurs textes. -->
   <section class="applis" id="applis" aria-labelledby="applis-titre">
+    <div class="passage" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <div class="applis-tete">
       <h2 id="applis-titre">Huit applis pour une même ferme</h2>
       <p class="chapeau">Tout tient dans une seule installation. Elles partagent les mêmes parcelles et les mêmes travaux&nbsp;: ce que vous notez dans l’une sert dans les autres.</p>
@@ -170,28 +171,114 @@
   </section>
 
   <section class="demarrer" id="demarrer" aria-labelledby="demarrer-titre">
-    <div class="demarrer-tete">
-      <h2 id="demarrer-titre">Vos parcelles sont déjà sur la carte</h2>
-      <p class="chapeau">Trois étapes pour commencer, sans logiciel à installer ni compte à créer.</p>
+    <div class="carte">
+      <!-- Parcellaire imaginaire, dessiné par tools/make-parcellaire.mjs. carte.js le rend sensible au toucher. -->
+      <!-- parcellaire -->
+      <svg class="plan" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice" role="group" aria-label="Parcellaire imaginaire : touchez une parcelle pour la choisir">
+        <path class="ruisseau" d="M-629 811L-582 807L-535 805L-487 805L-438 805L-389 807L-341 809L-293 812L-245 815L-198 817L-152 819L-107 820L-63 820L-19 820L24 819L67 817L110 815L154 813L199 810L244 807L290 804L337 801L385 798L433 794L482 790L531 785L579 780L628 773L675 766L722 758L768 750L813 741L857 731L900 722L944 713L987 705L1030 697L1074 691L1119 687L1165 684L1211 683L1258 684L1307 686L1355 689L1404 693L1453 697L1502 702L1550 706L1597 709L1644 711L1690 712L1735 712L1779 710L1822 707L1866 703L1909 697L1953 692L1997 685L2042 678L2088 671L2135 665L2183 658L2231 652L2280 645L2329 639L2378 633"/><path class="chemin" d="M-814 228L-772 229L-731 231L-689 233L-647 235L-604 238L-559 242L-512 248L-464 254L-416 261L-367 270L-319 280L-272 291L-227 304L-184 317L-142 330L-101 344L-60 358L-19 373L24 387L68 400L113 413L160 425L208 435L257 445L305 453L352 460L398 465L442 470L485 473L526 475L567 476L608 477L650 478L693 478L738 479L784 480L832 481L880 484L929 487L977 492L1024 497L1069 504L1112 512L1154 521L1196 532L1237 543L1278 555L1321 568L1365 581L1410 594L1458 608L1506 621L1555 634L1603 646L1651 658L1698 669L1742 678L1785 687L1827 695L1869 702L1910 708L1953 713L1996 718L2041 722L2088 725M682 -1169L691 -1124L702 -1078L713 -1032L722 -986L729 -939L733 -893L734 -847L734 -802L734 -757L736 -713L741 -670L750 -628L763 -586L778 -545L793 -503L807 -461L820 -419L831 -376L841 -332L851 -288L862 -243L877 -197L893 -150L912 -103L931 -57L947 -10L961 36L971 82L976 127L980 171L981 214L984 257L989 299L995 341L1004 383L1013 426L1021 469L1028 512L1032 557L1035 602L1037 648L1041 695L1047 742L1057 789L1072 837L1089 884L1108 931L1126 977L1143 1023L1157 1068L1168 1112L1178 1155L1188 1198L1199 1241L1212 1284L1226 1327L1241 1371L1256 1416L1268 1461L1276 1507L1281 1554L1282 1601L1282 1649L1281 1698L1283 1746M821 -778L800 -731L781 -686L764 -643L749 -600L736 -559L724 -517L713 -475L703 -431L693 -385L682 -338L671 -290L658 -241L646 -193L632 -145L618 -99L603 -55L589 -12L574 30L560 71L545 113L531 155L516 199L501 244L485 291L467 339L449 387L429 434L408 480L386 525L363 567L340 609L317 649L295 689L275 729L256 771L240 814L226 858L214 904L204 950L195 997L187 1042L180 1086L172 1129L163 1170L153 1209L141 1248L127 1286L112 1326L95 1366L77 1408L59 1452L39 1497L20 1542L1 1588L-18 1632L-36 1674L-55 1715L-72 1755L-90 1793L-109 1831L-127 1869L-146 1908L-165 1949L-184 1992L-204 2036"/>
+        <g class="parcelles">
+          <path d="M179 1054L109 1051L92 1008L76 964L64 920L55 875L49 830L94 828L139 825L185 823L232 819L217 865L205 913L195 960L187 1008Z" data-ha="8.4" data-culture="Triticale" data-au="134 921" data-sens="110" style="--c:#e3c39a"/>
+          <path d="M2 630L58 626L112 623L99 667L86 712L72 759L59 806L2 808L3 763L4 718L4 673Z" data-ha="4.2" data-culture="Prairie permanente" data-au="47 707" data-sens="102" style="--c:#14803c"/>
+          <path d="M47 623L-12 627L-71 631L-68 586L-64 541L-58 498L-50 456L-3 469L46 483L46 529L47 575Z" data-ha="5.0" data-culture="Triticale" data-au="-11 548" data-sens="-85" style="--c:#e3c39a"/>
+          <path d="M146 507L135 544L125 582L113 620L50 623L50 576L50 529L50 484L98 496Z" data-ha="2.9" data-culture="Tournesol" data-au="90 553" data-sens="-91" style="--c:#d6247f"/>
+          <path d="M-30 376L17 391L65 406L115 420L167 433L156 469L147 504L96 492L46 479L-2 466L-50 453L-40 414Z" data-ha="4.5" data-culture="Soja" data-au="54 442" data-sens="9" style="--c:#6a3fc7"/>
+          <path d="M172 801L135 803L98 804L62 806L76 755L91 706L106 658L150 666L193 674L185 715L178 757Z" data-ha="4.0" data-culture="Prairie permanente" data-au="131 736" data-sens="-78" style="--c:#14803c"/>
+          <path d="M289 690L271 725L255 760L240 797L175 800L181 757L188 715L196 674L243 683Z" data-ha="2.7" data-culture="Prairie permanente" data-au="224 735" data-sens="-87" style="--c:#14803c"/>
+          <path d="M331 613L310 650L290 687L245 680L200 672L154 663L107 654L120 609L133 565L175 576L216 586L256 596L294 605Z" data-ha="4.9" data-culture="Soja" data-au="216 630" data-sens="10" style="--c:#6a3fc7"/>
+          <path d="M170 434L212 443L254 451L296 458L293 506L288 553L281 598L234 587L185 575L134 562L146 519L158 477Z" data-ha="5.6" data-culture="Colza" data-au="222 518" data-sens="-170" style="--c:#f5dd00"/>
+          <path d="M300 459L353 467L405 473L382 521L358 566L333 610L284 599L291 553L296 507Z" data-ha="3.2" data-culture="Colza" data-au="335 530" data-sens="110" style="--c:#f5dd00"/>
+          <path d="M1127 998L1083 998L1039 999L994 999L988 955L983 909L980 862L980 814L983 765L990 716L1035 708L1043 757L1054 806L1070 854L1089 903L1108 951Z" data-ha="7.5" data-culture="Maïs ensilage" data-au="1029 879" data-sens="78" style="--c:#f04e23"/>
+          <path d="M918 730L952 723L986 716L980 766L977 816L976 864L924 859L874 853L888 813L902 772Z" data-ha="3.3" data-culture="Prairie permanente" data-au="936 796" data-sens="94" style="--c:#14803c"/>
+          <path d="M794 845L801 800L808 753L862 741L915 730L899 772L885 813L871 853L832 849Z" data-ha="2.8" data-culture="Soja" data-au="849 794" data-sens="109" style="--c:#6a3fc7"/>
+          <path d="M781 1007L739 1010L698 1014L692 974L688 935L685 896L682 857L678 817L673 777L718 770L762 762L805 753L798 798L792 842L786 884L782 925L781 966Z" data-ha="7.3" data-culture="Tournesol" data-au="736 881" data-sens="96" style="--c:#d6247f"/>
+          <path d="M578 790L624 784L670 778L675 817L679 855L682 894L624 909L611 870L595 830Z" data-ha="2.6" data-culture="Maïs ensilage" data-au="639 840" data-sens="-107" style="--c:#f04e23"/>
+          <path d="M506 942L508 893L509 845L510 798L574 791L592 831L607 870L621 910L583 921L545 931Z" data-ha="3.6" data-culture="Maïs ensilage" data-au="555 867" data-sens="-83" style="--c:#f04e23"/>
+          <path d="M496 1036L444 1041L391 1047L384 998L377 949L368 902L360 856L354 811L405 807L455 803L507 798L506 843L505 889L503 937L500 985Z" data-ha="8.9" data-culture="Colza" data-au="439 914" data-sens="97" style="--c:#f5dd00"/>
+          <path d="M221 903L232 860L245 819L297 815L351 811L356 854L364 897L372 942L321 930L271 917Z" data-ha="4.0" data-culture="Blé tendre" data-au="299 872" data-sens="-163" style="--c:#e8a200"/>
+          <path d="M755 487L809 488L864 490L861 536L857 582L854 629L849 676L843 723L808 730L773 737L770 688L765 638L761 588L757 537Z" data-ha="6.4" data-culture="Maïs grain" data-au="809 602" data-sens="-94" style="--c:#f04e23"/>
+          <path d="M756 579L761 632L766 686L769 738L724 747L677 755L667 714L656 673L647 631L639 588L697 583Z" data-ha="5.1" data-culture="Soja" data-au="709 664" data-sens="-101" style="--c:#6a3fc7"/>
+          <path d="M674 756L621 764L567 771L512 777L508 733L505 688L506 642L511 595L551 594L593 591L635 588L643 631L653 673L663 715Z" data-ha="7.4" data-culture="Prairie permanente" data-au="578 685" data-sens="-91" style="--c:#14803c"/>
+          <path d="M531 483L573 484L616 485L659 486L705 486L752 487L753 531L756 575L705 579L655 583L605 587L558 590L512 592L520 538Z" data-ha="6.7" data-culture="Prairie temporaire" data-au="627 536" data-sens="-176" style="--c:#8ee04e"/>
+          <path d="M395 652L428 668L464 683L502 698L504 738L509 777L463 781L416 785L405 741L398 697Z" data-ha="3.1" data-culture="Colza" data-au="447 726" data-sens="-101" style="--c:#f5dd00"/>
+          <path d="M253 796L271 751L292 708L314 666L338 623L364 637L391 651L394 696L401 741L413 785L358 789L305 793Z" data-ha="4.9" data-culture="Prairie permanente" data-au="339 724" data-sens="-70" style="--c:#14803c"/>
+          <path d="M364 577L391 527L417 475L455 478L491 481L528 483L520 521L513 558L463 566L414 573Z" data-ha="3.3" data-culture="Blé tendre" data-au="452 527" data-sens="177" style="--c:#e8a200"/>
+          <path d="M339 620L362 580L412 576L462 570L513 562L506 607L503 651L502 694L457 677L416 659L377 640Z" data-ha="4.0" data-culture="Maïs ensilage" data-au="438 620" data-sens="-155" style="--c:#f04e23"/>
+          <path d="M1083 847L1068 800L1056 753L1049 706L1100 700L1153 696L1207 694L1214 739L1224 784L1235 830L1184 835L1133 840Z" data-ha="6.4" data-culture="Prairie permanente" data-au="1139 766" data-sens="-4" style="--c:#14803c"/>
+          <path d="M1211 694L1257 695L1304 696L1317 739L1332 782L1346 826L1293 827L1238 830L1227 784L1218 739Z" data-ha="3.9" data-culture="Prairie permanente" data-au="1274 761" data-sens="-96" style="--c:#14803c"/>
+          <path d="M1389 1004L1349 1002L1309 1000L1268 999L1227 998L1185 998L1141 998L1123 949L1103 900L1084 851L1137 844L1190 838L1243 833L1295 830L1347 829L1360 872L1370 915L1380 959Z" data-ha="12.2" data-culture="Triticale" data-au="1248 917" data-sens="180" style="--c:#e3c39a"/>
+          <path d="M1539 1015L1489 1011L1440 1007L1392 1004L1383 958L1373 913L1362 868L1349 824L1335 781L1321 738L1307 696L1360 700L1412 704L1465 709L1517 713L1521 756L1524 798L1526 840L1528 882L1530 926L1533 970Z" data-ha="15.1" data-culture="Soja" data-au="1443 845" data-sens="86" style="--c:#6a3fc7"/>
+          <path d="M1649 857L1609 856L1570 856L1530 856L1528 808L1525 761L1520 714L1577 718L1633 722L1639 767L1644 812Z" data-ha="4.6" data-culture="Prairie permanente" data-au="1584 789" data-sens="-94" style="--c:#14803c"/>
+          <path d="M1149 674L1097 678L1046 684L1043 631L1085 617L1128 605L1171 595L1159 634Z" data-ha="2.1" data-culture="Prairie permanente" data-au="1105 642" data-sens="-16" style="--c:#14803c"/>
+          <path d="M1043 627L1041 586L1039 545L1034 506L1075 512L1115 520L1154 528L1192 537L1172 592L1129 602L1086 613Z" data-ha="3.6" data-culture="Triticale" data-au="1103 562" data-sens="9" style="--c:#e3c39a"/>
+          <path d="M1726 682L1724 701L1677 701L1629 700L1581 697L1531 694L1481 689L1430 685L1379 681L1329 677L1279 674L1283 638L1289 603L1297 567L1341 581L1387 594L1435 608L1484 622L1534 635L1583 648L1632 660L1680 672Z" data-ha="8.1" data-culture="Prairie permanente" data-au="1451 650" data-sens="176" style="--c:#14803c"/>
+          <path d="M1276 674L1234 673L1192 673L1152 674L1164 627L1178 582L1195 538L1244 552L1294 567L1285 602L1279 638Z" data-ha="4.0" data-culture="Orge d’hiver" data-au="1223 612" data-sens="-80" style="--c:#8a4b14"/>
+          <path d="M120 73L116 133L107 192L72 193L37 194L31 154L22 113L11 72L66 73Z" data-ha="3.1" data-culture="Triticale" data-au="71 130" data-sens="-101" style="--c:#e3c39a"/>
+          <path d="M116 -36L119 16L120 69L73 69L24 69L-24 67L-36 10L-48 -48L6 -44L61 -40Z" data-ha="4.9" data-culture="Triticale" data-au="41 13" data-sens="1" style="--c:#e3c39a"/>
+          <path d="M298 45L294 87L287 131L280 175L238 180L197 185L204 132L209 80L210 28L255 37Z" data-ha="3.5" data-culture="Orge d’hiver" data-au="248 107" data-sens="-87" style="--c:#8a4b14"/>
+          <path d="M193 185L152 189L110 192L117 147L122 102L124 56L123 11L165 20L207 28L206 80L201 132Z" data-ha="4.0" data-culture="Maïs grain" data-au="162 105" data-sens="-85" style="--c:#f04e23"/>
+          <path d="M-24 273L-23 235L-25 196L24 197L72 197L119 195L111 249L101 302L59 293L18 283Z" data-ha="3.6" data-culture="Tournesol" data-au="48 243" data-sens="-6" style="--c:#d6247f"/>
+          <path d="M85 398L45 386L7 374L-31 362L-27 319L-24 276L17 287L59 296L100 305L92 352Z" data-ha="3.2" data-culture="Tournesol" data-au="33 336" data-sens="5" style="--c:#d6247f"/>
+          <path d="M280 178L272 226L265 273L259 321L206 313L155 304L106 293L115 245L122 195L162 192L201 188L240 184Z" data-ha="5.4" data-culture="Maïs ensilage" data-au="195 249" data-sens="-6" style="--c:#f04e23"/>
+          <path d="M146 414L88 399L96 349L105 297L164 309L154 363Z" data-ha="1.8" data-culture="Triticale" data-au="125 355" data-sens="94" style="--c:#e3c39a"/>
+          <path d="M258 324L253 381L248 436L198 426L150 415L157 363L167 310L212 318Z" data-ha="3.0" data-culture="Maïs ensilage" data-au="204 373" data-sens="94" style="--c:#f04e23"/>
+          <path d="M299 -93L343 -91L386 -90L427 -89L437 -50L443 -10L449 29L454 69L459 109L419 92L380 74L342 55L302 35L304 -8L303 -51Z" data-ha="6.6" data-culture="Maïs ensilage" data-au="382 -5" data-sens="80" style="--c:#f04e23"/>
+          <path d="M431 -89L477 -90L523 -92L568 -95L612 -99L599 -58L585 -18L571 21L558 59L544 98L530 137L496 124L463 111L457 70L452 30L447 -10L440 -49Z" data-ha="7.7" data-culture="Maïs grain" data-au="514 0" data-sens="110" style="--c:#f04e23"/>
+          <path d="M355 222L317 206L281 190L289 138L297 88L302 39L345 60L388 81L431 101L406 140L381 180Z" data-ha="4.6" data-culture="Triticale" data-au="344 131" data-sens="24" style="--c:#e3c39a"/>
+          <path d="M529 140L515 181L501 224L486 268L442 254L400 239L358 223L384 182L409 141L433 102L480 121Z" data-ha="4.8" data-culture="Triticale" data-au="449 185" data-sens="-58" style="--c:#e3c39a"/>
+          <path d="M456 351L435 406L412 459L360 453L306 446L251 437L257 368L307 366L357 362L407 357Z" data-ha="4.6" data-culture="Blé tendre" data-au="351 406" data-sens="-2" style="--c:#e8a200"/>
+          <path d="M485 271L472 309L458 347L408 354L358 359L308 362L258 364L262 322L267 280L274 237L280 194L318 210L357 227L398 242L441 257Z" data-ha="7.4" data-culture="Maïs ensilage" data-au="355 293" data-sens="23" style="--c:#f04e23"/>
+          <path d="M750 -119L796 -126L842 -133L889 -140L908 -92L927 -45L944 3L957 49L905 74L852 97L833 55L812 13L790 -31L769 -75Z" data-ha="8.2" data-culture="Triticale" data-au="861 -29" data-sens="-108" style="--c:#e3c39a"/>
+          <path d="M795 121L749 140L701 158L654 177L606 196L558 216L510 237L525 191L540 146L555 103L569 61L613 74L658 86L704 98L750 109Z" data-ha="6.1" data-culture="Soja" data-au="625 138" data-sens="160" style="--c:#6a3fc7"/>
+          <path d="M775 -54L794 -15L814 24L832 61L849 99L800 119L755 107L708 95L661 83L615 71L570 58L591 0L636 -12L682 -25L728 -39Z" data-ha="8.2" data-culture="Colza" data-au="715 38" data-sens="-160" style="--c:#f5dd00"/>
+          <path d="M978 271L982 305L987 338L946 349L905 361L864 374L848 324L891 306L935 288Z" data-ha="2.3" data-culture="Soja" data-au="921 325" data-sens="-22" style="--c:#6a3fc7"/>
+          <path d="M976 242L978 268L934 285L891 303L847 321L836 278L825 236L862 237L900 238L938 240Z" data-ha="2.3" data-culture="Soja" data-au="893 268" data-sens="5" style="--c:#6a3fc7"/>
+          <path d="M861 375L807 395L754 416L769 369L786 323L802 279L817 236L821 236L830 270L839 305L849 340Z" data-ha="2.5" data-culture="Colza" data-au="810 339" data-sens="-81" style="--c:#f5dd00"/>
+          <path d="M958 53L967 105L972 155L926 165L880 174L833 184L843 143L850 102L904 78Z" data-ha="3.3" data-culture="Maïs ensilage" data-au="908 126" data-sens="172" style="--c:#f04e23"/>
+          <path d="M972 159L974 199L976 239L936 237L897 235L858 234L818 232L832 187L879 178L926 168Z" data-ha="2.7" data-culture="Triticale" data-au="907 204" data-sens="-175" style="--c:#e3c39a"/>
+          <path d="M726 160L735 203L740 246L742 289L741 334L740 379L696 369L652 358L674 306L694 256L711 208Z" data-ha="2.9" data-culture="Blé tendre" data-au="712 297" data-sens="79" style="--c:#e8a200"/>
+          <path d="M481 320L495 280L508 241L552 222L595 204L638 187L681 170L724 153L724 153L713 192L700 232L685 273L668 314L649 358L610 349L569 339L526 330Z" data-ha="7.7" data-culture="Blé tendre" data-au="611 264" data-sens="-20" style="--c:#e8a200"/>
+          <path d="M727 152L767 136L807 120L846 104L838 150L826 196L812 242L796 288L778 335L761 384L743 380L744 333L745 286L743 241L737 196Z" data-ha="4.8" data-culture="Orge d’hiver" data-au="783 223" data-sens="99" style="--c:#8a4b14"/>
+          <path d="M735 471L690 471L647 470L605 470L616 413L627 356L672 367L715 377L760 388L747 429Z" data-ha="3.8" data-culture="Blé tendre" data-au="678 420" data-sens="18" style="--c:#e8a200"/>
+          <path d="M602 470L558 469L515 467L470 464L423 460L443 415L462 369L480 323L530 335L579 345L624 356L613 412Z" data-ha="6.1" data-culture="Orge d’hiver" data-au="532 406" data-sens="-171" style="--c:#8a4b14"/>
+          <path d="M1184 85L1189 138L1195 190L1203 241L1211 292L1158 299L1105 306L1052 314L999 322L993 275L989 228L987 181L984 132L1024 122L1064 113L1104 103L1144 94Z" data-ha="12.0" data-culture="Prairie temporaire" data-au="1090 208" data-sens="-9" style="--c:#8ee04e" class="prise"/>
+          <path d="M1103 100L1063 109L1023 119L983 129L979 86L970 43L958 0L943 -44L995 -54L1046 -63L1096 -71L1102 -29L1104 14L1104 57Z" data-ha="6.9" data-culture="Orge d’hiver" data-au="1037 26" data-sens="-102" style="--c:#8a4b14"/>
+          <path d="M1168 -80L1176 -27L1181 27L1184 82L1145 90L1106 99L1107 56L1107 14L1105 -29L1100 -72L1134 -76Z" data-ha="3.5" data-culture="Tournesol" data-au="1143 9" data-sens="-95" style="--c:#d6247f"/>
+          <path d="M1460 106L1472 155L1481 205L1486 256L1442 261L1398 266L1353 272L1307 279L1261 285L1215 291L1206 237L1197 182L1191 126L1234 120L1279 115L1323 111L1369 108L1414 107Z" data-ha="12.8" data-culture="Colza" data-au="1337 192" data-sens="170" style="--c:#f5dd00" class="prise"/>
+          <path d="M1430 -13L1439 25L1449 64L1459 103L1413 103L1368 105L1323 108L1278 112L1234 117L1191 123L1187 76L1184 29L1224 18L1265 9L1306 1L1347 -5L1388 -10Z" data-ha="8.0" data-culture="Prairie temporaire" data-au="1319 53" data-sens="174" style="--c:#8ee04e"/>
+          <path d="M1487 259L1488 305L1486 351L1484 397L1481 443L1444 442L1408 441L1414 398L1419 355L1423 311L1424 267Z" data-ha="3.5" data-culture="Prairie temporaire" data-au="1453 356" data-sens="81" style="--c:#8ee04e"/>
+          <path d="M1405 441L1372 440L1339 439L1344 386L1347 332L1347 277L1383 272L1420 267L1419 311L1416 355L1411 398Z" data-ha="3.4" data-culture="Tournesol" data-au="1382 357" data-sens="85" style="--c:#d6247f"/>
+          <path d="M1335 439L1281 436L1226 435L1246 387L1265 337L1281 286L1343 277L1344 332L1341 386Z" data-ha="3.8" data-culture="Blé tendre" data-au="1298 369" data-sens="-75" style="--c:#e8a200"/>
+          <path d="M1481 446L1480 502L1484 557L1492 610L1444 597L1397 584L1352 570L1308 557L1266 544L1225 533L1184 521L1204 480L1224 438L1268 439L1311 441L1354 443L1396 444L1438 445Z" data-ha="10.1" data-culture="Orge d’hiver" data-au="1352 508" data-sens="-171" style="--c:#8a4b14"/>
+          <path d="M1156 515L1116 506L1075 498L1033 491L1025 449L1017 407L1008 366L1000 325L1056 316L1113 309L1125 350L1136 391L1145 432L1152 474Z" data-ha="6.5" data-culture="Maïs grain" data-au="1082 411" data-sens="74" style="--c:#f04e23"/>
+          <path d="M1181 521L1160 515L1155 474L1149 433L1140 392L1128 350L1116 308L1170 301L1224 294L1277 286L1264 328L1250 368L1234 408L1217 446L1199 483Z" data-ha="5.8" data-culture="Maïs grain" data-au="1193 383" data-sens="105" style="--c:#f04e23" class="prise"/>
+          <path d="M1646 338L1607 339L1568 341L1529 343L1490 346L1491 291L1488 236L1532 234L1576 233L1618 232L1661 232L1654 284Z" data-ha="5.1" data-culture="Maïs grain" data-au="1573 286" data-sens="-7" style="--c:#f04e23"/>
+          <path d="M1488 233L1482 188L1473 143L1462 99L1451 56L1502 63L1553 70L1554 108L1553 148L1549 189L1543 230Z" data-ha="3.8" data-culture="Blé tendre" data-au="1512 137" data-sens="-99" style="--c:#e8a200"/>
+          <path d="M1664 181L1661 228L1623 229L1585 229L1547 230L1552 191L1556 152L1611 167Z" data-ha="2.0" data-culture="Blé tendre" data-au="1604 197" data-sens="173" style="--c:#e8a200"/>
+          <path d="M1557 70L1608 78L1658 85L1663 131L1664 178L1611 163L1556 149L1558 109Z" data-ha="2.6" data-culture="Orge d’hiver" data-au="1612 121" data-sens="-172" style="--c:#8a4b14"/>
+          <path d="M1608 -17L1622 31L1634 78L1588 72L1542 65L1495 59L1450 53L1438 5L1427 -43L1471 -36L1516 -30L1562 -23Z" data-ha="4.8" data-culture="Blé tendre" data-au="1528 17" data-sens="-1" style="--c:#e8a200"/>
+          <path d="M1744 339L1739 381L1735 423L1733 466L1681 463L1630 459L1580 455L1532 451L1484 446L1487 398L1490 349L1532 347L1574 344L1615 343L1658 341L1700 340Z" data-ha="8.2" data-culture="Triticale" data-au="1616 399" data-sens="-7" style="--c:#e3c39a"/>
+          <path d="M1637 647L1590 636L1543 624L1496 611L1488 558L1484 505L1484 450L1526 454L1569 458L1613 461L1659 465L1652 511L1647 557L1642 602Z" data-ha="8.0" data-culture="Triticale" data-au="1566 541" data-sens="1" style="--c:#e3c39a"/>
+        </g>
+        <g class="bourg" aria-hidden="true"><rect x="916" y="426" width="16" height="10" transform="rotate(85 916 426)"/><rect x="940" y="567" width="9" height="9" transform="rotate(83 940 567)"/><rect x="927" y="505" width="15" height="9" transform="rotate(86 927 505)"/><rect x="929" y="543" width="10" height="8" transform="rotate(12 929 543)"/><rect x="927" y="452" width="12" height="8" transform="rotate(10 927 452)"/><rect x="991" y="458" width="19" height="10" transform="rotate(88 991 458)"/><rect x="1006" y="597" width="12" height="12" transform="rotate(86 1006 597)"/><rect x="995" y="529" width="11" height="13" transform="rotate(9 995 529)"/><rect x="902" y="525" width="9" height="11" transform="rotate(13 902 525)"/><rect x="960" y="528" width="16" height="12" transform="rotate(10 960 528)"/><rect x="875" y="460" width="21" height="11" transform="rotate(8 875 460)"/><rect x="902" y="459" width="13" height="11" transform="rotate(14 902 459)"/><rect x="1005" y="559" width="11" height="9" transform="rotate(12 1005 559)"/><rect x="943" y="422" width="11" height="8" transform="rotate(81 943 422)"/><rect x="875" y="510" width="20" height="8" transform="rotate(10 875 510)"/><rect x="947" y="599" width="10" height="9" transform="rotate(84 947 599)"/><rect x="966" y="452" width="12" height="12" transform="rotate(11 966 452)"/><rect x="952" y="499" width="21" height="9" transform="rotate(83 952 499)"/><rect x="976" y="558" width="20" height="12" transform="rotate(9 976 558)"/></g>
+      </svg>
+      <!-- /parcellaire -->
+      <div class="demarrer-tete">
+        <h2 id="demarrer-titre">Vos parcelles sont déjà sur la carte</h2>
+        <p class="chapeau">Dans l’appli, ce sont les îlots PAC de votre commune. Ici, le parcellaire est imaginaire&nbsp;: touchez-en quelques-uns.</p>
+      </div>
+      <div class="releve">
+        <p class="lu" role="status" data-annonce></p>
+        <p class="compteur"><strong data-parcelles>3 parcelles</strong><strong data-hectares>30,6&nbsp;ha</strong></p>
+        <div class="assolement" aria-hidden="true"></div>
+        <a class="bouton" href="../">Ajouter les miennes</a>
+      </div>
     </div>
     <ol class="etapes">
-      <li>
-        <div class="fenetre"><div class="iphone"><img src="./ecrans/depart-choix.webp" alt="Écran « Ajoutez vos parcelles » : carte PAC, telepac, fichier, autre logiciel" loading="lazy" width="804" height="1748"></div></div>
-        <h3>Choisissez votre départ</h3>
-        <p>La carte PAC, votre dossier telepac, un fichier Excel ou SHP, ou ce que vous aviez déjà dans Mes Parcelles, Smag ou Geofolia.</p>
-      </li>
-      <li>
-        <div class="fenetre bas"><div class="iphone"><img src="./ecrans/depart-pac.webp" alt="Carte PAC : huit parcelles touchées, 47,4 hectares, bouton Ajouter ces parcelles" loading="lazy" width="804" height="1748"></div></div>
-        <h3>Touchez vos parcelles</h3>
-        <p>Cherchez votre commune, puis touchez vos îlots&nbsp;: contours et surfaces sont repris. Rien n’est enregistré avant que vous ne validiez.</p>
-      </li>
-      <li>
-        <div class="fenetre"><div class="iphone"><img src="./ecrans/depart-travail.webp" alt="Saisie d’un travail : pâturage, récolte, semis, déchaumage, traitement, fertilisation" loading="lazy" width="804" height="1748"></div></div>
-        <h3>Notez le premier travail</h3>
-        <p>Un type, une parcelle, Enregistrer. Le carnet est ouvert, et le registre se remplit avec lui.</p>
-      </li>
+      <li><h3>Choisissez votre départ</h3><p>La carte PAC, votre dossier telepac, un fichier Excel ou SHP. Vous venez de Mes Parcelles, Smag ou Geofolia&nbsp;? Exportez votre historique en Excel ou CSV, il est repris.</p></li>
+      <li><h3>Touchez vos parcelles</h3><p>Cherchez votre commune, puis touchez vos îlots&nbsp;: contours et surfaces sont repris. Rien n’est enregistré avant que vous ne validiez.</p></li>
+      <li><h3>Notez le premier travail</h3><p>Un type, une parcelle, Enregistrer. Le carnet est ouvert, et le registre se remplit avec lui.</p></li>
     </ol>
-    <p class="exemple"><a class="bouton" href="../">Ouvrir l’appli</a><span>Envie de regarder d’abord&nbsp;? Le même écran propose une ferme d’exemple, à part de vos données.</span></p>
+    <p class="exemple">Envie de regarder d’abord&nbsp;? L’appli propose aussi une ferme d’exemple, à part de vos données.</p>
   </section>
 
   <section class="tarifs" id="tarifs" aria-labelledby="tarifs-titre">
@@ -203,11 +290,12 @@
     </div>
     <div class="tarifs-tete">
       <h3>Trois forfaits ensuite</h3>
-      <p class="chapeau">Prix provisoires. À l’ouverture du paiement, chaque forfait commencera par trois mois d’essai.</p>
+      <p class="chapeau">Prix provisoires. À l’ouverture du paiement, chaque forfait commencera par trois mois d’essai. Une lamelle, une personne.</p>
       <div class="rythme" role="group" aria-label="Rythme de paiement"><button type="button" aria-pressed="true" data-rythme="monthly">Au mois</button><button type="button" aria-pressed="false" data-rythme="annual">À l’année</button></div>
     </div>
     <div class="forfaits">
       <article data-plan="solo">
+        <div class="places" aria-hidden="true"><i></i></div>
         <h4>Solo</h4>
         <p class="pour">Pour l’exploitant qui travaille seul, sur tous ses appareils.</p>
         <p class="prix"><span data-price="solo">12 €</span> <small>par mois</small></p>
@@ -215,6 +303,7 @@
         <ul><li>Parcelles, carte et travaux sans limite</li><li>Synchronisation sur vos appareils</li><li>Hors connexion, import PAC, SHP et Excel</li><li>Export et sauvegardes complètes</li></ul>
       </article>
       <article data-plan="team">
+        <div class="places" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
         <h4>Équipe</h4>
         <p class="pour">Pour travailler à plusieurs sur une exploitation.</p>
         <p class="prix"><span data-price="team">29 €</span> <small>par mois</small></p>
@@ -222,6 +311,7 @@
         <ul><li>Tout Solo</li><li>Jusqu’à 5 utilisateurs</li><li>Grades, consignes et journal d’activité</li><li>Devis, factures et relances</li></ul>
       </article>
       <article data-plan="pro">
+        <div class="places" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
         <h4>ETA</h4>
         <p class="pour">Pour les ETA, les CUMA et les très grandes exploitations.</p>
         <p class="prix"><span data-price="pro">59 €</span> <small>par mois</small></p>
@@ -235,14 +325,16 @@
   <section class="donnees" id="donnees" aria-labelledby="donnees-titre">
     <h2 id="donnees-titre">Vos données restent à vous</h2>
     <dl>
-      <div><dt><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.4 5.4h3.2M9.6 13.2l1.7 1.7 3.2-3.4"/></svg><span>Sans compte, vos données restent dans le téléphone</span></dt><dd>Vos parcelles et vos travaux y sont enregistrés. Gardez une sauvegarde&nbsp;: effacer les données du navigateur efface aussi celles de Parcelles. Pour la météo, la carte ou les zones vulnérables, l’appli interroge des services extérieurs avec la position des parcelles.</dd></div>
-      <div><dt><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v11m0 0 4-4m-4 4-4-4M4.5 15.5v2.8a2.2 2.2 0 0 0 2.2 2.2h10.6a2.2 2.2 0 0 0 2.2-2.2v-2.8"/></svg><span>Export à tout moment</span></dt><dd>Une sauvegarde complète, dans un format ouvert, quand vous voulez et sans rien demander à personne.</dd></div>
-      <div><dt><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15.5" r="4.3"/><path d="m11.1 12.4 8.4-8.4M16 7.5l2.8 2.8M13.4 10.1l1.9 1.9"/></svg><span>Aide à distance avec votre accord</span></dt><dd>L’équipe ne voit vos données que si vous ouvrez vous-même un accès, pour 24 heures au plus. Chaque action est inscrite dans un journal.</dd></div>
+      <div><dt>Dans votre téléphone</dt><dd><strong>Parcelles, travaux, stocks, troupeau, clients, factures, photos</strong><span>Sans compte, elles ne sont nulle part ailleurs. Gardez une sauvegarde&nbsp;: effacer les données du navigateur efface aussi celles de Parcelles.</span></dd></div>
+      <div><dt>Demandé au réseau</dt><dd><strong>Météo, cartes, images satellite, zones vulnérables, communes</strong><span>L’appli interroge des services extérieurs avec la position des parcelles ou de l’exploitation.</span></dd></div>
+      <div><dt>Avec un compte</dt><dd><strong>Une copie en ligne, pour vos appareils et votre équipe</strong><span>Enregistrée chez Google Firebase, partagée avec les personnes que vous invitez, selon leur rôle. Pour suivre les comptes, le gérant de Parcelles voit les noms, les e-mails, le forfait, la surface totale et le nombre de fiches, pas leur contenu.</span></dd></div>
+      <div class="jamais"><dt>Jamais</dt><dd><strong><s>Publicité</s> <s>Mesure d’audience</s> <s>Revente de données</s></strong><span>Le contenu de vos fiches ne s’ouvre au support que si vous lui donnez un accès, pour 24 heures au plus. Chaque lecture et chaque correction est inscrite dans un journal.</span></dd></div>
     </dl>
     <p class="liens"><a href="../confidentialite.html">Confidentialité et RGPD</a><a href="../cgu.html">Conditions d’utilisation</a></p>
   </section>
 
   <section class="questions" id="questions" aria-labelledby="questions-titre">
+    <div class="passage bas" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
     <h2 id="questions-titre">Questions fréquentes</h2>
     <div class="reponses">
       <details open><summary>Faut-il créer un compte&nbsp;?</summary><p>Non. Sans compte, tout se note sur votre téléphone ou votre ordinateur. Le compte, facultatif, sert à retrouver vos données sur plusieurs appareils, à travailler en équipe et à écrire au support.</p></details>

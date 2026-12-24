@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {PLANS, formatPrice, PAYMENT_READY} from './pricing.js';
+import {cultureColor} from './crop-colors.js';
 import {APPS} from './apps.js';
 import {LINK_TARGETS} from './site-links.js';
 import {LIGHT, DAY_HOURS, MARK, dayLength} from './site/saisons/annee.js';
@@ -60,7 +61,38 @@ test('démarrer, questions : ce que la page promet existe dans l’appli', () =>
   assert.match(help, /Météo, carte PAC et images satellite attendent le réseau/); assert.match(help, /téléchargez les fonds de vos parcelles avant de partir/);
   assert.match(privacy, /« Exporter toutes mes données »/); assert.match(privacy, /« Tout effacer de cet appareil »/);
   assert.match(read('install-ui.js'), /Sur l’écran d’accueil/);
-  assert.equal([...html.matchAll(/<details[ >]/g)].length, 6); assert.equal([...html.matchAll(/<div class="fenetre/g)].length, 3);
+  assert.equal([...html.matchAll(/<details[ >]/g)].length, 6); assert.equal([...html.match(/<ol class="etapes">[\s\S]*?<\/ol>/)[0].matchAll(/<h3>/g)].length, 3);
+});
+
+test('carte à toucher : parcellaire imaginaire, cultures et couleurs de l’appli, relevé juste au départ', () => {
+  const lots = [...html.matchAll(/<path d="(M[^"]+Z)" data-ha="([\d.]+)" data-culture="([^"]+)" data-au="(-?\d+) (-?\d+)" data-sens="(-?\d+)" style="--c:(#\w{6})"( class="prise")?\/>/g)].map(m => ({shape: m[1], ha: Number(m[2]), crop: m[3], color: m[7], on: Boolean(m[8])}));
+  assert.ok(lots.length > 60 && lots.length < 110, `${lots.length} parcelles`); assert.equal((html.match(/data-culture="/g) || []).length, lots.length);
+  for (const lot of lots) { assert.ok(lot.ha > 0.5 && lot.ha < 30, `${lot.ha} ha`); assert.equal(lot.color, cultureColor(lot.crop), lot.crop); }
+  const chosen = lots.filter(l => l.on), total = chosen.reduce((s, l) => s + l.ha, 0);
+  assert.equal(chosen.length, 3); assert.equal(new Set(chosen.map(l => l.crop)).size, 3, 'trois cultures différentes');
+  assert.match(html, /data-parcelles>3 parcelles</); assert.ok(html.includes(`data-hectares>${total.toFixed(1).replace('.', ',')}&nbsp;ha<`), 'hectares annoncés sans script');
+  assert.match(html, /le parcellaire est imaginaire/);
+});
+
+test('lamelles des forfaits : une par personne, comme pricing.js', () => {
+  for (const plan of PLANS) { const n = (html.match(new RegExp(`data-plan="${plan.id}">\\s*<div class="places" aria-hidden="true">((?:<i></i>)+)</div>`))[1].match(/<i>/g) || []).length; assert.equal(n, Number.isFinite(plan.users) ? plan.users : 12, plan.name); }
+});
+
+test('vos données : ce qui est dit rester, sortir ou ne jamais arriver vient de la page Confidentialité', () => {
+  const privacy = read('confidentialite.html');
+  assert.match(privacy, /Ni publicité, ni mesure d’audience, ni revente de données/); for (const never of ['Publicité', 'Mesure d’audience', 'Revente de données']) assert.ok(html.includes(`<s>${never}</s>`), never);
+  for (const word of ['parcelles', 'travaux', 'stocks', 'clients', 'photos']) assert.ok(new RegExp(`Sur l’appareil</strong>[^<]*${word}`).test(privacy), word);
+  assert.match(privacy, /Open-Meteo \(coordonnées de l’exploitation ou d’une parcelle\)/); assert.match(html, /Enregistrée chez Google Firebase/);
+});
+
+test('pages annexes : la feuille, le menu et les lamelles du site, un sommaire qui mène partout', () => {
+  for (const file of ['cgu.html', 'confidentialite.html']) {
+    const doc = read(file), heads = [...doc.matchAll(/<h2 id="(s\d+)">([^<]+)<\/h2>/g)], links = [...doc.matchAll(/<li><a href="#(s\d+)">([^<]+)<\/a><\/li>/g)];
+    assert.ok(doc.includes('href="./site/annexes.css"') && doc.includes('href="./site/accueil.html"') && !/<style|<script/.test(doc), file);
+    assert.ok(heads.length > 5); assert.deepEqual(links.map(m => [m[1], m[2]]), heads.map(m => [m[1], m[2]]), file); assert.equal((doc.match(/<h2/g) || []).length, heads.length);
+  }
+  const lost = read('404.html'); assert.ok([...lost.matchAll(/(?:href|src)="([^"]+)"/g)].every(m => m[1].startsWith('/Parcelles/')), 'page introuvable : chemins absolus, elle est servie à toute profondeur');
+  for (const file of ['cgu.html', 'confidentialite.html', '404.html']) assert.equal((read(file).match(/<i><\/i>/g) || []).length, 12, file);
 });
 
 test('huit applis : toutes celles du lanceur, hors Réglages, chacune avec son écran et son texte', () => {

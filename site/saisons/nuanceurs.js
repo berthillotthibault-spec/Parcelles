@@ -50,7 +50,7 @@ void main(){
   float at=mix((a0+w*.5)*k1+bar*amp*1.1,fc*k1+rib*amp*.62,m), spread=mix(bar*amp*.08,rib*amp*.045,m), high=uv.y*1.65+.4; vec3 c;
   c.r=silk(vec2(at-spread,high),uTime,A,B,C).r; c.g=silk(vec2(at,high),uTime,A,B,C).g; c.b=silk(vec2(at+spread,high),uTime,A,B,C).b;
   if(uAstre.w>.001){ float s=spread*2.6; vec2 q0=orb(at-s,uv.y), q1=orb(at,uv.y), q2=orb(at+s,uv.y); c=c*uSoie.w+(C*1.25*vec3(q0.x,q1.x,q2.x)+B*.9*vec3(q0.y,q1.y,q2.y))*uAstre.w; }
-  float edge=1.-abs(n), fine=1.-abs(fn); c*=mix(.52+.48*smoothstep(0.,.5,edge),.74+.26*smoothstep(0.,.55,fine),m);
+  float edge=1.-abs(n), fine=1.-abs(fn); c*=mix(.52+.48*smoothstep(0.,.5,edge),.84+.16*smoothstep(0.,.42,fine),m);
   float glint=mix(.16*smoothstep(.10,.0,abs(n+.62))+.05*smoothstep(.05,.0,abs(n-.74)),.07*smoothstep(.22,.0,abs(fn+.62))+.03*smoothstep(.12,.0,abs(fn-.78)),m); c+=C*glint*(.35+.65*uv.y)*mix(1.,.35+dot(c,vec3(.8)),m);
   c*=1.+uHot[k]*.55;
   // Le front de lumière passe d'une lame à l'autre.
@@ -70,6 +70,31 @@ void main(){
   c*=mix(1.,mix(.26,1.,smoothstep(1.,.86,uv.y)),uMerge);
   vec2 v=uv-.5; c*=1.-uMerge*.55*smoothstep(.25,.95,length(v*vec2(1.15,1.)));
   o=vec4(tone(c),1.);
+}`;
+
+// Mur de jour (vitrine des applis) : le même verre cannelé en pleine lumière, et derrière lui un soleil à la couleur de l'appli.
+// Au changement d'appli, la nouvelle couleur gagne lame après lame (uFront va de 0 à 1, dans le sens uWay).
+export const DAY_FS = `${COMMON}
+in vec2 vQ; out vec4 o;
+uniform vec3 uOld, uNew, uPaper; uniform float uAspect, uFlutes, uFront, uWay, uLift; uniform vec4 uSun, uCast;
+vec2 orb(float x,float y){ float d=length(vec2(x-uSun.x*uAspect,y-uSun.y))/uSun.z; return vec2(smoothstep(1.035,.965,d),exp(-d*d*.62)); }
+float swell(vec2 p){ return sin(p.x*1.3+p.y*.9+uTime*.16)*.5+sin(p.x*2.6-p.y*1.7-uTime*.11+1.3)*.3+sin(p.y*3.1+p.x*.7+uTime*.09)*.2; }
+void main(){
+  vec2 uv=vQ*.5+.5; float fu=uv.x*uFlutes, k=floor(fu), n=fract(fu)*2.-1., w=uAspect/uFlutes, bend=n*(.55+.45*n*n);
+  float at=((k+.5)/uFlutes)*uAspect+bend*w*1.55, s=bend*w*.10;
+  float turn=uWay>0.?uv.x:1.-uv.x, lame=(floor(turn*uFlutes*.25)+.5)/(uFlutes*.25); vec3 hue=mix(uOld,uNew,smoothstep(0.,.16,uFront*1.18-lame));
+  vec2 a=orb(at-s,uv.y), b=orb(at,uv.y), c=orb(at+s,uv.y);
+  float h=swell(vec2(at*1.1,uv.y*1.5)), lit=.5+.5*h; vec3 paper=uPaper*mix(.955,1.045,lit);
+  // Ciel de jour : le papier, teinté de loin par le soleil ; le disque, plus dense en bas qu'en haut.
+  vec3 glow=mix(vec3(1.),hue,.42), disc=mix(hue*.86+.05,mix(hue,vec3(1.),.42),clamp((uv.y-uSun.y)/uSun.z*.5+.5,0.,1.));
+  vec3 q=paper*mix(vec3(1.),glow,vec3(a.y,b.y,c.y)*uSun.w); q=mix(q,disc,vec3(a.x,b.x,c.x)*uSun.w);
+  // Arêtes des cannelures : un creux fin, un filet clair.
+  float edge=1.-abs(n); q*=mix(.945,1.,smoothstep(0.,.30,edge)); q+=.034*smoothstep(.30,0.,abs(n+.55))*(.4+.6*lit)+.02*smoothstep(.12,0.,abs(n-.8));
+  // Haut du mur : il naît du papier, là où les lamelles du passage se posent.
+  q=mix(uPaper,q,smoothstep(1.,.86,uv.y));
+  // Ombre de l'iPhone sur le verre, plus basse et plus large que lui.
+  vec2 m=(vec2(uv.x*uAspect,uv.y)-uCast.xy)/uCast.zw; q*=1.-.30*exp(-dot(m,m)*1.25)*uLift;
+  o=vec4(pow(clamp(q,0.,1.),vec3(1./2.2)),1.);
 }`;
 
 export const SOLID_VS = `${COMMON}
@@ -139,6 +164,6 @@ export const FINAL_FS = `
 precision highp float; in vec2 vQ; out vec4 o; uniform sampler2D uScene; uniform vec2 uRes; uniform float uTime, uBloom, uBare;
 float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 void main(){
-  vec2 uv=vQ*.5+.5; vec4 s=textureLod(uScene,uv,0.); if(uBare>.5){ o=s; return; }
+  vec2 uv=vQ*.5+.5; vec4 s=textureLod(uScene,uv,0.); if(uBare>.5){ o=vec4(s.rgb+(hash(gl_FragCoord.xy)-.5)/200.*s.a,s.a); return; }
   vec3 c=s.rgb, b=textureLod(uScene,uv,4.).rgb*.5+textureLod(uScene,uv,6.).rgb*.5; c+=b*b*uBloom*(1.-c); c+=(hash(gl_FragCoord.xy+fract(uTime)*61.)-.5)/170.; o=vec4(c,1.);
 }`;

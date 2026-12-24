@@ -37,10 +37,6 @@ export const SCREENS = {
   'planning-equipe': {ref: '2027-08-24', time: '19:52', offset: '+02:00', scene: 'planning-equipe'},
   'fiche': {ref: '2027-09-18', time: '09:15', offset: '+02:00', scene: 'fiche'},
   'parcelles': {ref: '2026-10-14', time: '08:12', offset: '+02:00', scene: 'parcelles'},
-  // Premiers pas : ferme vide, vrai parcours d'accueil de l'appli.
-  'depart-choix': {ref: '2026-10-05', time: '08:02', offset: '+02:00', scene: 'depart-choix', vide: true},
-  'depart-pac': {ref: '2026-10-05', time: '08:04', offset: '+02:00', scene: 'depart-pac', vide: true},
-  'depart-travail': {ref: '2026-10-14', time: '08:12', offset: '+02:00', scene: 'depart-travail', plain: true},
   // Fin de la page : l'écran d'accueil du téléphone, où l'icône en volume vient se poser.
   'telephone': {ref: '2026-10-01', time: '07:00', offset: '+02:00', scene: 'telephone', ink: '#fff', fond: true}
 };
@@ -104,12 +100,6 @@ const appScene = (id, tab) => async page => {
   else await tabOf(page, id === 'troupeau' ? '[data-view="herd"]' : '[data-view="space"]');
 };
 
-// Parcours d'accueil d'un nouvel utilisateur, jusqu'au choix « Ajoutez vos parcelles ».
-async function toFirstParcels(page) {
-  await page.waitForSelector('#onboarding-next', {state: 'attached', timeout: 10000});
-  await tap(page, '#onboarding-next'); await wait(700);
-  await tap(page, '#onboarding-activities-all'); await wait(900);
-}
 
 const SCENES = {
   facturation: appScene('facturation', '[data-action="open-invoices"][data-tab="suivi"]'),
@@ -166,22 +156,6 @@ const SCENES = {
     await wait(700);
   },
   parcelles: async page => { await tap(page, 'button[data-view="parcels"]'); await wait(1200); },
-  'depart-choix': toFirstParcels,
-  // La carte PAC : quinze contours fictifs servis à la place du registre, neuf déjà touchés.
-  'depart-pac': async page => {
-    await toFirstParcels(page);
-    await tap(page, '#onboarding-rpg');
-    await page.waitForSelector('#rpg-pick-map path', {state: 'attached', timeout: 15000});
-    await wait(800);
-    await page.evaluate(() => window.__pickMap.setView([46.3262, 5.1225], 15, {animate: false}));
-    await wait(1800);
-    await page.evaluate(() => {
-      const paths = [...document.querySelectorAll('#rpg-pick-map path')];
-      for (const i of [0, 1, 2, 3, 6, 9, 10, 12]) paths[i]?.dispatchEvent(new MouseEvent('click', {bubbles: true}));
-    });
-    await wait(400);
-  },
-  'depart-travail': async page => { await tap(page, '.nav-plus[data-action="new-work"]'); await wait(1200); },
   // Fond d'écran dessiné ici : dégradé de lamelles, nom de l'appli sous la place de l'icône, dock vide.
   telephone: async page => {
     await page.evaluate(() => {
@@ -244,12 +218,6 @@ function routeNetwork(context, screen) {
       if (url.pathname === '/feed') return route.fulfill({status: 200, contentType: 'application/xml', body: newsFeedXml(ref)});
       return route.fulfill({status: 404, body: ''});
     }
-    // Recherche de commune et registre parcellaire : réponses fictives (contours de tools/site-farm.mjs), seules les tuiles passent.
-    if (url.hostname === 'data.geopf.fr' && /geocodage/.test(url.pathname)) return json({type: 'FeatureCollection', features: [{type: 'Feature', geometry: {type: 'Point', coordinates: [5.1225, 46.3262]}, properties: {city: 'Montrevel-en-Bresse', postcode: '01340'}}]});
-    if (url.hostname === 'data.geopf.fr' && /wfs/i.test(url.pathname)) {
-      const parcels = buildSiteFarm(ref).parcelles;
-      return json({type: 'FeatureCollection', totalFeatures: parcels.length, numberMatched: parcels.length, numberReturned: parcels.length, features: parcels.map((p, i) => ({type: 'Feature', id: `RPG.${i + 1}`, geometry: p.geometry, properties: {id_parcel: String(9000001 + i), surf_parc: p.surfaceHa, code_cultu: 'BTH', code_group: '1'}}))});
-    }
     if (url.hostname === 'data.geopf.fr' || url.hostname === 'localhost' || url.hostname === '127.0.0.1') return route.continue();
     return route.abort();
   });
@@ -273,7 +241,7 @@ const MAP_HOOK = ring => {
   let leaflet;
   Object.defineProperty(window, 'L', {configurable: true, get: () => leaflet, set(value) {
     leaflet = value;
-    value?.Map?.addInitHook?.(function keep() { const id = this.getContainer().id; if (id === 'map') window.__siteMap = this; else if (id === 'rpg-pick-map') window.__pickMap = this; });
+    value?.Map?.addInitHook?.(function keep() { const id = this.getContainer().id; if (id === 'map') window.__siteMap = this; });
   }});
 };
 
@@ -304,22 +272,19 @@ async function prepare(browser, server, screen, name, film = false) {
     // Astuces de première ouverture déjà lues.
     seenTips: Object.keys(HELP)
   };
-  // Nouvel utilisateur : rien que le nom de sa commune, présentation déjà vue.
-  if (screen.vide) Object.assign(cfg, {onboardingComplete: false, userName: ''});
-  await page.evaluate(async ([state, prefs, empty]) => {
+  await page.evaluate(async ([state, prefs]) => {
     const {Store} = await import('./state.js'); const {StorageService} = await import('./storage.js');
     const s = new Store(new StorageService()); await s.init();
-    if (empty) { const {emptyState} = await import('./state.js'), blank = emptyState(); await s.replaceState({...blank, exploitation: {...blank.exploitation, nom: state.exploitation.nom, commune: state.exploitation.commune}}, 'Ferme vide'); }
-    else await s.replaceState(state, 'Ferme fictive du site');
-    await s.setPreferences(empty ? {visualStyle: prefs.visualStyle, theme: prefs.theme, discoverySeenAt: prefs.discoverySeenAt, seenTips: prefs.seenTips, onboardingComplete: false} : prefs);
-  }, [farm, cfg, Boolean(screen.vide)]);
+    await s.replaceState(state, 'Ferme fictive du site');
+    await s.setPreferences(prefs);
+  }, [farm, cfg]);
   await page.reload({waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 20000});
   // Pastille des notifications masquée. Captures : aucune animation, aucun message passager, tuiles de carte opaques.
   await page.addStyleTag({content: `.profile-chip .header-sync-dot{display:none!important}.profile-chip::after,.profile-chip::before{content:none!important}.leaflet-tile{opacity:1!important}${film ? '' : '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}#toast-root{display:none!important}'}`});
   // Fenêtres du lancement (Nouveautés…) : on les laisse passer, puis on les ferme.
   await wait(3000);
-  if (!screen.vide) await page.evaluate(async () => (await import('./app-context.js')).ctx.closeModal?.());
+  await page.evaluate(async () => (await import('./app-context.js')).ctx.closeModal?.());
   await wait(500);
   return {context, page, cdp, errors};
 }

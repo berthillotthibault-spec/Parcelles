@@ -125,6 +125,71 @@ test.describe('site vitrine, douze mois', () => {
     expect(await noOverflow(page)).toBe(true);
   });
 
+  test('l’iPhone se tourne à la main : un tour, et l’appli voisine est à l’écran ; un petit geste le ramène', async ({page}) => {
+    await openLive(page, `${PAGE}#applis`);
+    await expect(page.locator('.vitrine')).toHaveClass(/volume/, {timeout: 40000});
+    await page.locator('.vitrine').evaluate(el => { document.documentElement.style.scrollBehavior = 'auto'; el.scrollIntoView({block: 'center'}); });
+    await page.waitForTimeout(400);
+    const chosen = () => page.locator('.applis-liste [aria-selected=true]').textContent(), box = await page.locator('.vitrine').boundingBox(), x = box.x + box.width / 2, y = box.y + box.height / 2;
+    const drag = async far => { await page.mouse.move(x - far / 2, y); await page.mouse.down(); await page.mouse.move(x + far / 2, y, {steps: 14}); await page.waitForTimeout(150); await page.mouse.up(); };
+    await drag(24); await page.waitForTimeout(900);
+    expect(await chosen()).toBe('Champs');
+    await drag(-Math.min(300, box.width * 0.8));
+    await expect.poll(chosen).toBe('Troupeau');
+    await expect(page.getByRole('tabpanel')).toContainText('carnet sanitaire', {timeout: 5000});
+    await page.getByRole('button', {name: 'Appli précédente'}).click();
+    await expect(page.getByRole('tabpanel')).toContainText('import PAC', {timeout: 5000});
+    // Les huit textes restent dans la page.
+    await expect(page.locator('.appli-fiche')).toHaveCount(8);
+  });
+
+  test('carte : toucher une parcelle l’ajoute au relevé, la retoucher l’enlève, au doigt comme au clavier', async ({page}) => {
+    await openLive(page, `${PAGE}#demarrer`);
+    const total = page.locator('[data-hectares]'), sum = () => page.evaluate(() => [...document.querySelectorAll('.parcelles .prise')].reduce((s, e) => s + Number(e.dataset.ha), 0).toFixed(1).replace('.', ','));
+    await expect(page.locator('[data-parcelles]')).toHaveText('3 parcelles');
+    const free = page.locator('.parcelles path:not(.prise)[data-ha^="6."]').first();
+    await free.evaluate(el => { el.id = 'essai'; el.dispatchEvent(new MouseEvent('click', {bubbles: true, detail: 0})); });
+    await expect(page.locator('[data-parcelles]')).toHaveText('4 parcelles');
+    await expect(page.locator('#essai')).toHaveClass(/prise/);
+    await expect(total).toHaveText(new RegExp(`^${await sum()}\\sha$`));
+    await expect(page.locator('[data-annonce]')).toContainText('4 parcelles');
+    await page.locator('#essai').focus(); await page.keyboard.press('Space');
+    await expect(page.locator('[data-parcelles]')).toHaveText('3 parcelles');
+    // Une seule étape de tabulation pour toute la carte ; les flèches vont à la voisine.
+    await page.keyboard.press('ArrowRight');
+    await expect(page.locator('.parcelles [tabindex="0"]')).toHaveCount(1);
+    expect(await page.evaluate(() => document.activeElement.closest('.parcelles') !== null && document.activeElement.id)).not.toBe('essai');
+  });
+
+  test('fin de page : à chaque hauteur de défilement, les lamelles de jour ne recouvrent ni le titre ni le bouton', async ({page}) => {
+    for (const [width, height] of [[1440, 900], [402, 714]]) {
+      await page.setViewportSize({width, height});
+      await openLive(page);
+      const covered = await page.evaluate(async () => {
+        document.documentElement.style.scrollBehavior = 'auto';
+        const top = document.querySelector('#fin').getBoundingClientRect().top + scrollY, bad = [];
+        for (let k = -0.9; k <= 0.6; k += 0.1) {
+          scrollTo(0, top + k * innerHeight);
+          await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+          const low = Math.max(...[...document.querySelectorAll('.passage.bas i')].map(i => i.getBoundingClientRect().bottom)), title = document.querySelector('#fin h2').getBoundingClientRect().top;
+          if (title < low - 1) bad.push([k.toFixed(1), Math.round(title), Math.round(low)]);
+        }
+        return bad;
+      });
+      expect(covered, `${width} × ${height}`).toEqual([]);
+    }
+  });
+
+  test('ouverture : au survol d’une lamelle, les noms des mois restent entiers', async ({page}) => {
+    await page.setViewportSize({width: 1440, height: 860});
+    await openLive(page);
+    await page.waitForTimeout(2500);
+    await page.mouse.move(420, 770); await page.waitForTimeout(900);
+    // Les étiquettes glissent avec les lamelles : la découpe du lien ne doit pas les rogner de côté.
+    const cut = await page.evaluate(() => getComputedStyle(document.querySelector('.mois a')).clipPath);
+    expect(cut).toMatch(/^inset\([^)]*-\d/);
+  });
+
   test('petits écrans : les lamelles restent sous le texte, l’en-tête tient sur une ligne', async ({page}) => {
     for (const [width, height] of [[844, 390], [874, 340], [390, 844], [402, 714], [320, 640]]) {
       await page.setViewportSize({width, height});

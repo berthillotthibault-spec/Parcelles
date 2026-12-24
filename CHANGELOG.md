@@ -1,5 +1,13 @@
 # Changelog
 
+## Site vitrine · Lamelles de jour et carte à toucher — 2026-12-24
+
+- Le langage des douze lamelles tient toute la page : elles se lèvent entre la nuit et le jour, éclairent les applis derrière l’iPhone à la couleur de chacune, et comptent les utilisateurs des forfaits. Les vides entre les chapitres sont resserrés.
+- L’iPhone se tourne au doigt ou à la souris, dans l’année comme dans les applis ; un demi-tour passe à l’appli voisine. Les huit descriptions sont dans la page, avec précédent et suivant.
+- « Vos parcelles sont déjà sur la carte » devient une vraie carte à toucher : parcellaire imaginaire de 81 parcelles, relevé des hectares qui suit, clavier et lecteur d’écran compris. Tracé : `node tools/make-parcellaire.mjs`.
+- « Vos données restent à vous » : un registre en quatre lignes, conforme à la page Confidentialité, y compris ce que le gérant voit des comptes synchronisés. Conditions, Confidentialité et page 404 prennent l’identité du site (`site/annexes.css`), sans changer un mot de leur texte.
+- Corrigé : noms des mois et bulles coupés au survol de l’ouverture, écran blanc quand une capture n’arrive pas (l’iPhone reste en veille, puis s’allume), prix qui changeait de format, anneau de focus peu visible sur fond clair, débordements à très petite largeur ou en texte agrandi. L’appli, son cache et son numéro de version ne changent pas.
+
 ## Site vitrine · Audit complet — 2026-12-24
 
 - Chaque chapitre a son cadrage et sa lumière : le texte et l’iPhone changent de côté, un soleil suit l’année derrière le verre (bas l’hiver, haut l’été, lune en août). À la fin, les douze lamelles se rouvrent et l’icône se pose sur l’iPhone.

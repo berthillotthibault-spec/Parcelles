@@ -4,19 +4,20 @@ import {PLANS, planPrice, formatPrice, priceNote} from '../../pricing.js';
 import {DAY_HOURS} from './annee.js';
 import {direct, clamp, smooth, mix, TEAM, HOME} from './mise-en-scene.js';
 import {mountApps} from './vitrine.js';
+import {mountMap} from './carte.js';
 
 const doc = document.documentElement;
 const $ = (sel, root = document) => root.querySelector(sel), $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const easeOut = t => 1 - (1 - clamp(t)) ** 4;
 
 // ——— Menu : encre sombre sur les sections claires, avec ou sans 3D ; panneau sur petit écran ———
-const bar = $('.barre'), menu = $('.menu'), light = $$('main > section:not([data-etape])'), under = new Set();
+const bar = $('.barre'), menu = $('.menu'), light = [...$$('main > section:not([data-etape]),.passage'), $('.carte')], under = new Set();
 let inkWatch = null;
 function watchInk() {
   inkWatch?.disconnect(); under.clear();
   // Une ligne au milieu du menu : la section qui la touche donne la couleur de l'encre.
   const y = Math.round(bar.offsetHeight / 2);
-  inkWatch = new IntersectionObserver(list => { for (const e of list) { if (e.isIntersecting) under.add(e.target); else under.delete(e.target); } bar.classList.toggle('sur-clair', under.size > 0); }, {rootMargin: `-${y}px 0px -${Math.max(0, innerHeight - y - 1)}px 0px`});
+  inkWatch = new IntersectionObserver(list => { for (const e of list) { if (e.isIntersecting) under.add(e.target); else under.delete(e.target); } const dark = under.has(light.at(-1)); bar.classList.toggle('sur-carte', dark); bar.classList.toggle('sur-clair', !dark && under.size > 0); }, {rootMargin: `-${y}px 0px -${Math.max(0, innerHeight - y - 1)}px 0px`});
   light.forEach(el => inkWatch.observe(el));
 }
 watchInk();
@@ -43,12 +44,16 @@ for (const button of $$('[data-rythme]')) button.addEventListener('click', () =>
     const step = now => {
       const k = calm() ? 1 : easeOut((now - t0) / 650);
       if (el.run !== run) return;
-      el.textContent = k < 1 ? `${Math.round(mix(from, to, k))} €` : formatPrice(to);
+      const v = mix(from, to, k); el.textContent = k < 1 ? `${Number.isInteger(to) ? Math.round(v) : v.toFixed(2).replace('.', ',')} €` : formatPrice(to);
       if (k < 1) requestAnimationFrame(step);
     };
     step(t0);
   }
 });
+
+// ——— Lamelles et ratures : elles prennent leur place à l'arrivée du visiteur, une fois ———
+const rise = new IntersectionObserver(list => { for (const e of list) if (e.isIntersecting) { e.target.style.removeProperty('--l'); rise.unobserve(e.target); } }, {rootMargin: '0px 0px -18% 0px'});
+if (doc.classList.contains('vivant')) for (const el of $$('.places,.jamais')) { el.style.setProperty('--l', '0'); $$('i', el).forEach((i, k) => { i.style.transitionDelay = `${k * 45}ms`; }); rise.observe(el); }
 
 // ——— Impression : réponses dépliées et images différées chargées ———
 let unfolded = [];
@@ -109,7 +114,10 @@ async function live() {
     vw = doc.clientWidth; vh = canvas.clientHeight || innerHeight;
     scene.resize(vw, vh, Math.min(devicePixelRatio || 1, Math.sqrt((small ? 1.9e6 : 4.2e6) / (vw * vh)), 2) * quality);
     const page = scrollY;
+    for (const c of cues) { c.slip = 0; c.text.style.transform = ''; }
     spans = steps.map(el => { const top = el.getBoundingClientRect().top + page; return {top, hold: Math.max(top, top + el.offsetHeight - innerHeight)}; });
+    // La fin attend sous les lamelles de jour : son contenu se pose un peu plus bas que le haut de la section.
+    spans[last].rest = spans[last].top + parseFloat(getComputedStyle(steps[last]).paddingTop);
     spans[0].hold = 0; strip = $('.nom', nav).offsetHeight / vh;
     // En portrait, les lamelles montent jusque sous les boutons de l'ouverture.
     roomy = clamp(1 - ($('.ouverture-texte').getBoundingClientRect().bottom + page + 26) / vh, 0.3, 0.72);
@@ -135,7 +143,7 @@ async function live() {
   // Défilement vers avancement : palier devant chaque étape, trajet entre deux.
   const last = steps.length - 1;
   function locate(y) {
-    if (y >= spans[last].top - innerHeight) return {p: last, local: clamp((y - spans[last].top + innerHeight * 0.5) / (spans[last].hold - spans[last].top + innerHeight * 0.5))};
+    if (y >= spans[last].top - innerHeight) return {p: last, local: clamp((y - spans[last].rest + innerHeight * 0.5) / (spans[last].hold - spans[last].rest + innerHeight * 0.5))};
     for (let i = last - 1; i >= 0; i--) if (y >= spans[i].top) {
       const {top, hold} = spans[i];
       if (y <= hold || i === last - 1) return {p: i, local: clamp((y - top) / Math.max(1, hold - top))};
@@ -143,7 +151,7 @@ async function live() {
     }
     return {p: 0, local: 0};
   }
-  const onScreen = y => y < spans[last - 1].hold + innerHeight || y > spans[last].top - innerHeight;
+  const onScreen = y => y < spans[last - 1].hold + innerHeight - 2 || y > spans[last].top - innerHeight;
 
   // Hauteur des lamelles : durée du jour, de la plus courte à la plus longue.
   const lo = Math.min(...DAY_HOURS), hi = Math.max(...DAY_HOURS), tall = DAY_HOURS.map(h => ((h - lo) / (hi - lo)) ** 1.3);
@@ -153,8 +161,27 @@ async function live() {
 
   const pointer = {x: 0.5, y: 0.5, on: false, moved: false};
   addEventListener('pointermove', e => { if (e.pointerType === 'mouse') Object.assign(pointer, {x: e.clientX / vw, y: e.clientY / vh, on: true, moved: true}); ask(); }, {passive: true, signal});
+  // L'iPhone se prend et se tourne, au doigt ou à la souris ; lâché, il revient de face par le chemin le plus court.
+  // Les lamelles de l'ouverture sont des liens : tant que le doigt n'a pas glissé, elles gardent leur clic.
+  const held = {id: -1, x: 0, y: 0, from: 0, angle: 0, speed: 0, when: 0, on: false};
+  for (const el of [canvas, nav]) el.addEventListener('pointerdown', e => { if (e.button || held.id >= 0) return; Object.assign(held, {id: e.pointerId, x: e.clientX, y: e.clientY, from: held.angle, speed: 0, when: e.timeStamp, on: false}); }, {signal});
+  nav.addEventListener('dragstart', e => e.preventDefault(), {signal});
+  addEventListener('pointermove', e => {
+    if (e.pointerId !== held.id) return;
+    const gone = e.clientX - held.x;
+    if (!held.on) { if (Math.abs(gone) < 7 || Math.abs(gone) < Math.abs(e.clientY - held.y)) return; held.on = true; canvas.setPointerCapture?.(e.pointerId); canvas.classList.add('tenu'); }
+    const to = held.from + gone * Math.PI / Math.min(520, vw * 0.8);
+    held.speed = (to - held.angle) / Math.max(1, e.timeStamp - held.when) * 1000; held.when = e.timeStamp; held.angle = to; pointer.moved = true; ask();
+  }, {signal});
+  for (const type of ['pointerup', 'pointercancel']) addEventListener(type, e => {
+    if (e.pointerId !== held.id) return;
+    held.id = -1; canvas.classList.remove('tenu');
+    const flung = held.on && type === 'pointerup' && e.timeStamp - held.when < 90 ? clamp(held.speed, -8, 8) * 0.3 : 0;
+    held.angle -= Math.round((held.angle + flung) / (2 * Math.PI)) * 2 * Math.PI; held.on = false; ask();
+  }, {signal});
   const now = {p: 0, local: 0, scroll: scrollY, time: 0}, lean = [0, 0], received = [0, 0];
-  let before = performance.now(), slow = 0, frames = 0, tried = 0, shownSend = -1, asked = 0, awake = performance.now(), odd = false;
+  const day = $$('.passage:not(.bas) i');
+  let before = performance.now(), slow = 0, frames = 0, tried = 0, shownSend = -1, shownDawn = '', asked = 0, awake = performance.now(), rest = 0;
   // Une seule image demandée à la fois ; rien n'est redemandé hors de l'écran ni en pause : défiler, bouger la souris ou
   // recevoir une capture réveille la scène.
   function ask() { if (!dead) asked ||= requestAnimationFrame(frame); }
@@ -163,10 +190,11 @@ async function live() {
   function frame(t) {
     asked = 0;
     if (dead) return;
-    // Page immobile depuis un moment : une image sur deux suffit à la respiration de la lumière.
+    // Page immobile depuis un moment : une image sur trois suffit à la respiration de la lumière.
     if (scrollY !== now.scroll || pointer.moved || hovered >= 0) awake = t;
-    const idle = t - awake > 1600 && now.time > 5;
-    if (idle && (odd = !odd)) { ask(); return; }
+    const idle = t - awake > 2200 && now.time > 5;
+    // Au passage vers la page claire, la vitrine dessine aussi : la nuit, presque couverte, lui laisse la carte graphique.
+    if ((idle || shownDawn > 0.28) && (rest = (rest + 1) % 3)) { ask(); return; }
     const y = scrollY, seen = onScreen(y), raw = t - before, dt = Math.min(0.05, raw / 1000);
     before = t;
     if (document.hidden) { scene.playScreen(-1, false); return; }
@@ -190,10 +218,11 @@ async function live() {
       const f = title.step === 0 ? (p < 0.02 ? front : 1) : p >= title.step ? 1 : p > title.step - 1 ? front : 0;
       for (const w of title.words) { const v = (0.14 + 0.86 * smooth(clamp((f * 1.35 - w.x) / 0.28))).toFixed(2); if (v !== w.now) { w.now = v; w.el.style.opacity = v; } }
     }
-    // Les textes s'effacent pendant les trajets : ils ne passent ni sous le menu ni devant le téléphone.
+    // Entre deux chapitres, le texte freine au lieu de filer avec la page, et s'efface juste avant que le suivant n'arrive.
     for (const c of cues) {
-      const {top, hold} = spans[c.step], off = (y < top && c.step ? top - y : y > hold ? hold - y : 0) / innerHeight, show = clamp(1.2 - Math.abs(off) / (off > 0 ? 0.3 : 0.2)).toFixed(3);
+      const {top, hold, rest: below} = spans[c.step], off = (y < (below || top) && c.step ? (below || top) - y : y > hold ? hold - y : 0) / innerHeight, show = clamp(1.18 - Math.abs(off) / (below ? 0.9 : off > 0 ? 0.42 : 0.36)).toFixed(3), slip = show > 0 && !below ? Math.round(-off * innerHeight * (wide ? 0.74 : 0.9)) : 0;
       if (show !== c.show) { c.show = show; c.text.style.opacity = show; c.text.style.visibility = show > 0 ? '' : 'hidden'; }
+      if (slip !== c.slip) { c.slip = slip; c.text.style.transform = slip ? `translateY(${slip}px)` : ''; }
     }
 
     // Lamelles : elles montent au chargement, s'élargissent sous le pointeur, puis se rejoignent en un seul mur de verre.
@@ -214,6 +243,9 @@ async function live() {
     nav.classList.toggle('lamelles', p < 0.03); nav.style.setProperty('--t', mix(from[0], to[0], way).toFixed(3)); nav.style.setProperty('--n', mix(from[1], to[1], way).toFixed(3));
     if (nav.dataset.now !== String(nearest)) { nav.dataset.now = nearest; months.forEach((a, i) => (nearest && i >= covers[nearest][0] && i < covers[nearest][0] + covers[nearest][1] ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'))); }
     showRuler(p < 7.5);
+    // Sortie de la nuit : les lamelles de jour se lèvent, les plus hautes d'abord, puis la page claire les suit.
+    const dawn = clamp((y - spans[last - 1].hold) / innerHeight).toFixed(3);
+    if (dawn !== shownDawn) { shownDawn = dawn; day.forEach((el, i) => { el.style.setProperty('--l', smooth(clamp(dawn * 2.6 - (1 - tall[i]) * 0.42)).toFixed(3)); }); }
 
     // La nuit, le réseau revient au milieu de l'étape : les saisies partent, les autres téléphones s'allument.
     const net = p > 5.6 && p < 6.6 ? clamp((now.local - 0.28) / 0.5) : 0, gone = p > 6.6 ? 3 : Math.floor(net * 3.99);
@@ -226,6 +258,7 @@ async function live() {
     // L'objet suit à peine le pointeur : juste assez pour que les reflets vivent.
     const aim = pointer.on && !paused ? [(pointer.y - 0.5) * 0.10, (pointer.x - 0.5) * 0.17] : [0, 0];
     for (const i of [0, 1]) lean[i] = mix(lean[i], aim[i], 1 - Math.exp(-dt * 4));
+    if (!held.on && held.angle) { held.angle = Math.abs(held.angle) < 0.002 ? 0 : held.angle * Math.exp(-dt * 4.2); pointer.moved = true; }
 
     const active = nearest >= 1 && nearest <= 7 ? nearest - 1 : -1;
     for (const i of [active, active + 1, ...(active > 3 ? [TEAM] : []), ...(nearest > 7 ? [HOME] : [])]) if (i >= 0 || now.time > 1) scene.loadScreen(Math.max(0, i));
@@ -241,7 +274,7 @@ async function live() {
     // Au chargement, le téléphone monte avec les lamelles.
     if (p < 0.5) st.pose[1] -= 6.2 * (1 - clamp((age - 0.45) / 1.9)) ** 4;
     scene.render({
-      ...st, dy: end ? 0.005 : st.dy, time: now.time, lean, front, slats, received,
+      ...st, dy: end ? (wide ? 0.005 : -0.018) - clamp((spans[last].rest - y) / vh) : st.dy, time: now.time, lean: [lean[0], lean[1] + held.angle], front, slats, received,
       send: gone ? 1 : 0, heads: [0, 1].map(i => ((now.time * 0.42 + i * 0.5) % 1.25)), assemble: end ? 1 - (1 - clamp(now.local * 2.4)) ** 3 : 0,
       text: end ? [0.1, 0.42, 1, 0.55] : wide ? [0.74, p > 5.4 && p < 6.6 ? 1.02 : 0.86, 2, 0.94 * amount] : [0.16, 0.5, 1, 0.94 * amount], halo: [0.5 + st.dx, 0.5 + st.dy, 0.5 * st.scale * Math.min(1.3, st.pose[6]), end ? 0.35 : 0.6 * Math.max(amount, 0.75)]
     });
@@ -291,6 +324,7 @@ addEventListener('resize', () => { watchInk(); clearTimeout(sized); sized = setT
 
 // ——— Applis : la petite scène attend que le visiteur s'en approche, la grande passe d'abord ———
 const apps = mountApps($('.applis'), {calm: () => calm(), paused: () => paused});
+mountMap($('.carte'), {calm: () => still.matches});
 let near = false;
 const showApps = () => apps.live().catch(error => console.warn('Vitrine 3D indisponible, image fixe affichée :', error));
 new IntersectionObserver((entries, watch) => {

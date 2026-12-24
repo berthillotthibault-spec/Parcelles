@@ -1,5 +1,5 @@
 // Rendu WebGL2 du studio : mur de verre, iPhone, blocs d'interface, marque. Aucune bibliothèque.
-// Deux usages : la grande scène de la page, et la vitrine des applis (`bare` : fond transparent, téléphone seul, lumière de jour).
+// Deux usages : la grande scène de la page, et la vitrine des applis (`bare` : mur de verre en pleine lumière, téléphone seul).
 import {mat, program, texture, vertexArray, sharpen} from './gl.js';
 import {MARK, LIGHT} from './annee.js';
 import {PHONE, buildPhone, buildTile, buildSlab, buildQuad} from './modeles.js';
@@ -32,11 +32,14 @@ const DAYLIGHT = [
   [[0, 7.6, 2], [3.6, 0, 0], [0, 0, 1.5], [2.2, 2.2, 2.2]], [[-6.4, -0.4, -2.4], [0.25, 0, -0.6], [0, 4.6, 0], [3.4, 3.5, 3.45]], [[2.4, -7, 5], [2.4, 0, 0], [0, 0.4, 1], [0.7, 0.72, 0.71]]
 ];
 
+// Hauteur vue à la distance de l'objet, papier des sections claires (--givre) et couleur d'une appli, en valeurs linéaires.
+const SIGHT = 2 * EYE[2] * Math.tan(FOV / 2), PAPER = rgb('#edf3ee').map(v => v ** 2.2), hue = color => rgb(color).map(v => v ** 2.2);
+
 export async function createScene(canvas, {maxRatio = 2, mediaBase = './ecrans/', bare = false, screens: list = SCREENS} = {}) {
-  const gl = canvas.getContext('webgl2', {antialias: false, alpha: bare, premultipliedAlpha: true, powerPreference: 'high-performance'});
+  const gl = canvas.getContext('webgl2', {antialias: false, alpha: false, powerPreference: 'high-performance'});
   if (!gl) throw new Error('WebGL2 absent');
   const programs = {solid: program(gl, S.SOLID_VS, S.SOLID_FS), screen: program(gl, S.SCREEN_VS, S.SCREEN_FS), final: program(gl, S.FULL_VS, S.FINAL_FS)};
-  if (!bare) Object.assign(programs, {wall: program(gl, S.FULL_VS, S.WALL_FS), thread: program(gl, S.THREAD_VS, S.THREAD_FS)});
+  Object.assign(programs, bare ? {day: program(gl, S.FULL_VS, S.DAY_FS)} : {wall: program(gl, S.FULL_VS, S.WALL_FS), thread: program(gl, S.THREAD_VS, S.THREAD_FS)});
   await new Promise(resolve => { requestAnimationFrame(resolve); });
   // Un nuanceur refusé par la carte graphique doit échouer ici, avant la première image : la page simple prend alors le relais.
   for (const p of Object.values(programs)) p.ready();
@@ -61,7 +64,8 @@ export async function createScene(canvas, {maxRatio = 2, mediaBase = './ecrans/'
   }
 
   // Écrans : image fixe d'abord ; la vidéo la remplace dès qu'elle joue.
-  const blank = texture(gl, {data: new Uint8Array([244, 245, 247, 255]), w: 1, h: 1}), screens = list.map(s => ({...s, tex: null, clip: null, wants: !!s.video && !navigator.connection?.saveData, frame: -1}));
+  // En vitrine, un écran qui n'est pas arrivé est en veille : sombre, il s'allume à la réception.
+  const blank = texture(gl, {data: new Uint8Array(bare ? [17, 22, 20, 255] : [244, 245, 247, 255]), w: 1, h: 1}), screens = list.map(s => ({...s, tex: null, clip: null, wants: !!s.video && !navigator.connection?.saveData, frame: -1}));
   function loadScreen(i) {
     const s = screens[i];
     if (!s || s.asked || performance.now() < (s.later || 0)) return s?.done || null;
@@ -117,10 +121,15 @@ export async function createScene(canvas, {maxRatio = 2, mediaBase = './ecrans/'
   }
   const lightsOf = panels => ({uPanel: panels.flatMap(q => q[0]), uPanelU: panels.flatMap(q => q[1]), uPanelV: panels.flatMap(q => q[2]), uPanelC: panels.flatMap(q => q[3])});
 
-  /** Vitrine : le téléphone seul, écran `screen`, tourné de `turn` radians. */
-  function show({turn, tilt, roll = 0, lift = 0, screen, scale = 1, time = 0}) {
-    const vp = mat.mul(mat.perspective(FOV, W / H, 1, 60), mat.look(EYE, [0, 0, 0]));
-    begin(0);
+  /**
+   * Vitrine : le mur de jour, puis le téléphone, écran `screen`, tourné de `turn` radians.
+   * `at` : centre du téléphone et hauteur, en part du dessin ; `sun` : couleurs du soleil, l'ancienne et la nouvelle, et leur relais.
+   */
+  function show({turn, tilt, roll = 0, lift = 0, screen, at, sun, time = 0}) {
+    const [cx, cy, tall] = at, aspect = W / H, scale = tall * SIGHT / PHONE.tall, vp = mat.mul(mat.perspective(FOV, aspect, 1, 60, cx - 0.5, 0.5 - cy), mat.look(EYE, [0, 0, 0]));
+    begin(1); gl.depthMask(false); gl.bindVertexArray(empty);
+    programs.day.use({uTime: time, uAspect: aspect, uFlutes: sun.flutes, uOld: hue(sun.old), uNew: hue(sun.next), uPaper: PAPER, uFront: sun.front, uWay: sun.way, uLift: 1, uSun: [cx - tall * 0.045 / aspect, 1 - cy + tall * 0.04, tall * sun.size, 1], uCast: [cx * aspect + tall * 0.03, 1 - cy - tall * 0.07, tall * 0.30, tall * 0.52]});
+    gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true);
     drawPhones([{m: mat.pose(0, lift, 0, tilt, turn, roll, scale), a: screen, b: screen, t: 0, out: 0, lit: 1}], {uVP: vp, uEye: EYE, uRes: [W, H], uTime: time, uDark: 0, uTint: DAY, ...lightsOf(DAYLIGHT), uA: 0, uB: 1, uFade: 1});
     finish(time, 0);
   }

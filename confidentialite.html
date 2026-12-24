@@ -3,39 +3,34 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="light">
   <meta name="description" content="Politique de confidentialité, cookies et mentions légales de Parcelles, application de gestion parcellaire agricole.">
   <link rel="canonical" href="https://berthillotthibault-spec.github.io/Parcelles/confidentialite.html">
   <link rel="icon" href="./parcelles.svg" type="image/svg+xml">
   <title>Confidentialité et mentions légales · Parcelles</title>
-  <style>
-    @font-face{font-family:"Instrument Sans";src:url(./instrument-sans-latin.woff2) format("woff2");font-display:swap}
-    @font-face{font-family:"Instrument Serif";src:url(./instrument-serif-latin.woff2) format("woff2");font-display:swap}
-    :root{--bg:#f7f5f0;--ink:#1d2a22;--muted:#4a5d51;--accent:#286a4a}
-    @media (prefers-color-scheme:dark){:root{--bg:#0f1411;--ink:#e9eee9;--muted:#b4c2b8;--accent:#8fd1a8}}
-    body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Instrument Sans",system-ui,sans-serif}
-    main{max-width:42rem;margin:0 auto;padding:2.5rem 1.25rem 4rem}
-    h1{font:400 2.6rem/1.1 "Instrument Serif",Georgia,serif;margin:.5rem 0 .25rem}
-    h2{font-size:1.15rem;margin:2rem 0 .4rem}
-    p,li{color:var(--muted)}
-    a{color:var(--accent)}
-    .back{font-weight:600;text-decoration:none}
-  </style>
+  <meta name="theme-color" content="#10261b">
+  <link rel="stylesheet" href="./site/annexes.css">
 </head>
 <body>
-<main>
-  <a class="back" href="./">← Retour à Parcelles</a>
-  <h1>Confidentialité et mentions légales</h1>
-  <p>En vigueur au 18 décembre 2026. Voir aussi les <a href="./cgu.html">conditions d’utilisation</a>.</p>
-
-  <h2>1. En bref</h2>
+<header class="tete">
+  <nav aria-label="Parcelles"><a class="marque" href="./site/accueil.html"><img src="./parcelles.svg" alt="" width="28" height="28">Parcelles</a><a href="./site/accueil.html">Le site</a><a class="bouton" href="./">Ouvrir l’appli</a></nav>
+  <div class="titre">
+    <h1>Confidentialité et mentions légales</h1>
+    <p>En vigueur au 18 décembre 2026. Voir aussi les <a href="./cgu.html">conditions d’utilisation</a>.</p>
+  </div>
+  <div class="lamelles" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+</header>
+<div class="corps">
+  <nav class="sommaire" aria-label="Sommaire"><ol><li><a href="#s1">1. En bref</a></li><li><a href="#s2">2. Données traitées</a></li><li><a href="#s3">3. Pourquoi, et sur quelle base</a></li><li><a href="#s4">4. Services extérieurs</a></li><li><a href="#s5">5. Durée de conservation</a></li><li><a href="#s6">6. Cookies et stockage du navigateur</a></li><li><a href="#s7">7. Vos droits</a></li><li><a href="#s8">8. Paiement et remboursement</a></li><li><a href="#s9">9. Accessibilité</a></li><li><a href="#s10">10. Mentions légales</a></li><li><a href="#s11">11. Contact</a></li></ol></nav>
+  <main>
+  <h2 id="s1">1. En bref</h2>
   <ul>
     <li>Sans compte, vos données restent sur votre appareil. Rien n’est envoyé à un serveur de Parcelles.</li>
     <li>Avec un compte, vos données sont synchronisées dans le cloud pour vos appareils et votre équipe, et pour rien d’autre.</li>
     <li>Ni publicité, ni mesure d’audience, ni revente de données.</li>
   </ul>
 
-  <h2>2. Données traitées</h2>
+  <h2 id="s2">2. Données traitées</h2>
   <ul>
     <li><strong>Sur l’appareil</strong> : parcelles, contours, travaux, stocks, matériel, clients, observations, photos, réglages et sauvegardes automatiques.</li>
     <li><strong>Compte (facultatif)</strong> : adresse e-mail et mot de passe, gérés par Google Firebase Authentication. Le mot de passe n’est jamais lisible, ni par Parcelles ni par l’équipe.</li>
@@ -49,13 +44,13 @@
   </ul>
   <p>Parcelles ne collecte que ce qui sert à une fonction que vous utilisez.</p>
 
-  <h2>3. Pourquoi, et sur quelle base</h2>
+  <h2 id="s3">3. Pourquoi, et sur quelle base</h2>
   <ul>
     <li>Fournir le service que vous demandez (compte, synchronisation, partage, forum) : exécution des conditions d’utilisation.</li>
     <li>Protéger le service (limite d’envoi sur le forum, confirmation de l’adresse e-mail) : intérêt légitime.</li>
   </ul>
 
-  <h2>4. Services extérieurs</h2>
+  <h2 id="s4">4. Services extérieurs</h2>
   <p>Certaines fonctions interrogent des services tiers. Ils reçoivent l’adresse IP de votre appareil et la requête, rien d’autre :</p>
   <ul>
     <li>météo : Open-Meteo (coordonnées de l’exploitation ou d’une parcelle) ;</li>
@@ -67,7 +62,7 @@
   </ul>
   <p>Google, GitHub et Cloudflare peuvent traiter des données hors de l’Union européenne, avec les garanties prévues par le RGPD.</p>
 
-  <h2>5. Durée de conservation</h2>
+  <h2 id="s5">5. Durée de conservation</h2>
   <ul>
     <li>Sur l’appareil : jusqu’à ce que vous les effaciez (« Tout effacer de cet appareil ») ou que vous effaciez les données du navigateur.</li>
     <li>Dans le cloud : tant que l’exploitation existe. Un membre retiré n’y a plus accès.</li>
@@ -76,10 +71,10 @@
     <li>Compte : jusqu’à sa suppression sur demande (voir § 7).</li>
   </ul>
 
-  <h2>6. Cookies et stockage du navigateur</h2>
+  <h2 id="s6">6. Cookies et stockage du navigateur</h2>
   <p>Parcelles ne dépose aucun cookie publicitaire ni de mesure d’audience. L’application utilise le stockage du navigateur (IndexedDB, stockage local, cache hors connexion) et, avec un compte, la session de connexion Firebase. Ces traceurs sont strictement nécessaires au service que vous demandez. Ils sont donc dispensés de consentement (article 82 de la loi Informatique et Libertés, lignes directrices de la CNIL), et aucun bandeau ne vous est imposé.</p>
 
-  <h2>7. Vos droits</h2>
+  <h2 id="s7">7. Vos droits</h2>
   <p>Vous pouvez accéder à vos données, les rectifier, les effacer, les exporter, vous opposer à un traitement ou le limiter.</p>
   <ul>
     <li>Export complet dans un format ouvert : Plus › Mes données › « Exporter toutes mes données ».</li>
@@ -88,21 +83,22 @@
     <li>Réclamation : <a href="https://www.cnil.fr/fr/plaintes" rel="noopener">Commission nationale de l’informatique et des libertés (CNIL)</a>.</li>
   </ul>
 
-  <h2>8. Paiement et remboursement</h2>
+  <h2 id="s8">8. Paiement et remboursement</h2>
   <p>Parcelles ne facture rien aujourd’hui : le paiement par carte n’est pas encore ouvert et les prix affichés dans « Mon forfait » sont provisoires. Pour l’essai de 3 mois offerts, la carte bancaire sera saisie sur la page sécurisée d’un prestataire de paiement spécialisé : Parcelles ne verra ni ne conservera jamais votre numéro de carte. Les conditions de paiement, de rétractation et de remboursement seront publiées avant toute facturation.</p>
 
-  <h2>9. Accessibilité</h2>
+  <h2 id="s9">9. Accessibilité</h2>
   <p>Parcelles vise le niveau AA des règles d’accessibilité (WCAG 2.2) : contrastes vérifiés, navigation au clavier, textes alternatifs, grandes cibles tactiles, réglages de confort (Plus › Personnaliser). Un défaut d’accessibilité se signale par le contact ci-dessous.</p>
 
-  <h2>10. Mentions légales</h2>
+  <h2 id="s10">10. Mentions légales</h2>
   <ul>
     <li>Éditeur : projet personnel non professionnel. L’identité de l’éditeur est détenue par l’hébergeur (article 6-III-2 de la loi pour la confiance dans l’économie numérique).</li>
     <li>Hébergeur du site : GitHub, Inc., 88 Colin P. Kelly Jr. Street, San Francisco, CA 94107, États-Unis (GitHub Pages).</li>
     <li>Données du cloud : Google Firebase, Google Ireland Limited, Gordon House, Barrow Street, Dublin 4, Irlande.</li>
   </ul>
 
-  <h2>11. Contact</h2>
+  <h2 id="s11">11. Contact</h2>
   <p>Ouvrez un ticket sur le <a href="https://github.com/berthillotthibault-spec/Parcelles/issues" rel="noopener">dépôt du projet</a>. Les tickets sont publics : n’y écrivez aucune donnée personnelle.</p>
-</main>
+  </main>
+</div>
 </body>
 </html>
