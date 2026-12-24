@@ -39,14 +39,15 @@ main>section:not([data-etape]) :focus-visible{outline-color:var(--feuille)}
 .marque img{border-radius:8px;box-shadow:0 0 0 1px rgb(16 38 27/.1)}
 .barre nav{display:flex;gap:clamp(1rem,1.9vw,1.75rem);margin-left:auto}
 .barre nav a{display:flex;align-items:center;min-height:2.75rem;font-size:.95rem;font-weight:500;text-decoration:none;text-underline-offset:.4em}
-.barre.sur-clair{color:var(--sapin);background:rgb(243 248 244/.88);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+/* Fonds pleins : aucun titre ne se devine derrière le menu, quel que soit le navigateur. */
+.barre.sur-clair{color:var(--sapin);background:#f3f8f4}
 .pause{display:grid;place-items:center;width:2.75rem;height:2.75rem;margin:0 -.6rem;padding:0;border:0;border-radius:99px;background:none;color:inherit;cursor:pointer}
 .pause .l,.pause[aria-pressed=true] .p{display:none}
 .pause[aria-pressed=true] .l{display:block}
 .pause[hidden]{display:none}
 /* Sans 3D, le menu passe sur les textes : il garde un fond. */
-html:not(.vivant) .barre:not(.sur-clair){background:rgb(16 38 27/.86);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
-.barre.sur-carte{background:rgb(9 22 15/.82);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+html:not(.vivant) .barre:not(.sur-clair){background:var(--sapin)}
+.barre.sur-carte{background:#09160f}
 .barre.sur-clair .bouton{background:var(--sapin);color:var(--craie)}
 /* Menu des petits écrans : deux traits qui se croisent, un panneau sous la barre. */
 .menu{display:none;position:relative;width:2.75rem;height:2.75rem;margin-right:-.7rem;padding:0;border:0;border-radius:99px;background:none;color:inherit;cursor:pointer}

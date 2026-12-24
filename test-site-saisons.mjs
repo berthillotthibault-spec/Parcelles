@@ -78,6 +78,11 @@ test('combien serez-vous : douze lamelles, douze personnes, un curseur nommé ; 
   assert.deepEqual([1, 2, 5, 6, 12].map(n => PLANS.find(p => n <= p.users).id), ['solo', 'team', 'team', 'pro', 'pro']);
 });
 
+test('menu : fonds pleins, aucun titre ne se devine derrière', () => {
+  const rules = [...read('site/saisons/saisons.css').matchAll(/^[^\n{]*\.barre(?:\.sur-clair|\.sur-carte|:not\(\.sur-clair\))\{([^}]*background:([^;}]+)[^}]*)\}/gm)];
+  assert.equal(rules.length, 3); for (const [, rule, color] of rules) { assert.match(color, /^(?:#[\da-f]{6}|var\(--sapin\))$/); assert.doesNotMatch(rule, /backdrop-filter/); }
+});
+
 test('dessin des données : un état par ligne, décoratif, et les mêmes services que le texte', () => {
   const states = [...html.matchAll(/<div data-etat="(\w+)"/g)].map(m => m[1]), css = read('site/saisons/saisons.css'), drawn = html.match(/<div class="services">([\s\S]*?)<\/div>/)[1], said = html.match(/<strong>(Météo, cartes[^<]+)<\/strong>/)[1].toLowerCase(), told = html.match(/<div data-etat="compte">[\s\S]*?<\/div>/)[0];
   assert.deepEqual(states, ['telephone', 'reseau', 'compte', 'jamais']); assert.match(html, /<div class="schema" aria-hidden="true">/);

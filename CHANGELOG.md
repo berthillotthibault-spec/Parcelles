@@ -6,7 +6,7 @@
 - Tarifs : « Et ensuite, combien serez-vous ? ». Une lamelle par personne, au doigt, à la souris ou au clavier ; le forfait et son prix suivent les limites de `pricing.js`.
 - « Vos données » devient une section de nuit : un dessin montre ce qui reste dans le téléphone, ce que l’appli demande au réseau, la copie d’un compte et ce qui ne sort jamais (`site/saisons/donnees.js`). Les trois étapes pour démarrer se posent sur la carte.
 - Fin de page : l’icône se pose sur l’iPhone, puis l’appli s’ouvre. Soleils adoucis, plus de disque coupé par le bord.
-- Textes : registre phytosanitaire au format officiel 2027 et ses exports, reprise des données existantes, qui fait Parcelles. Corrigé : la légende de l’ouverture recouvrait le texte sur la plupart des ordinateurs portables, menu mobile translucide, texte sous l’iPhone à 320 px. L’appli, son cache et son numéro de version ne changent pas.
+- Textes : registre phytosanitaire au format officiel 2027 et ses exports, reprise des données existantes, qui fait Parcelles. Corrigé : la légende de l’ouverture recouvrait le texte sur la plupart des ordinateurs portables, menu translucide où les titres se devinaient, texte sous l’iPhone à 320 px. L’appli, son cache et son numéro de version ne changent pas.
 
 ## Site vitrine · Lamelles de jour et carte à toucher — 2026-12-24
 
