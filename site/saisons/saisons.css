@@ -3,7 +3,7 @@
 @font-face{font-family:'Instrument Sans';font-style:normal;font-weight:400 700;font-display:swap;src:url(../../instrument-sans-latin.woff2) format('woff2')}
 :root{
   --sapin:#10261b;--sapin-2:#1b3b2b;--feuille:#286a4a;--givre:#edf3ee;--craie:#fbfdfb;--paille:#e9c46a;
-  --marge:clamp(1.25rem,4vw,3.5rem);--frise:3rem;--barre:4.25rem;
+  --marge:clamp(1.25rem,4vw,3.5rem);--frise:3rem;--mini:clamp(1.2rem,5.4vh,3.1rem);--barre:4.25rem;
   --glisse:cubic-bezier(.22,1,.36,1);
 }
 *,*::before,*::after{box-sizing:border-box}
@@ -21,7 +21,8 @@ a{color:inherit}
 img{max-width:100%;height:auto}
 :focus-visible{outline:3px solid var(--paille);outline-offset:3px;border-radius:6px}
 main>section:not([data-etape]) :focus-visible{outline-color:var(--feuille)}
-.carte :focus-visible,.aujourdhui :focus-visible{outline-color:var(--paille)!important}
+:is(.demarrer,.aujourdhui,.donnees) :focus-visible{outline-color:var(--paille)!important}
+.releve :focus-visible{outline-color:var(--feuille)!important}
 .evite{position:fixed;left:1rem;top:-6rem;z-index:20;padding:.7rem 1.1rem;background:var(--craie);color:var(--sapin);border-radius:.5rem}
 .evite:focus{top:1rem}
 
@@ -70,18 +71,18 @@ section[id]{scroll-margin-top:0}
 .mois .nom{display:grid;place-items:center;height:var(--frise);margin:0 -2px;background:var(--sapin);font-size:.875rem;font-weight:500}
 .mois .tache{display:none}
 .curseur{display:none}
-:is(.mois a,.barres i,.passage i,.places i):nth-child(1){--h:.29;--c1:#140a06;--c2:#8f4a26;--c3:#ffd9b0}
-:is(.mois a,.barres i,.passage i,.places i):nth-child(2){--h:.2;--c1:#100d0b;--c2:#5e4f44;--c3:#e6dace}
-:is(.mois a,.barres i,.passage i,.places i):nth-child(3){--h:.17;--c1:#090e14;--c2:#3d5061;--c3:#dbe6ef}
-:is(.mois a,.barres i,.passage i,.places i):nth-child(4){--h:.18;--c1:#0a1119;--c2:#64809c;--c3:#f7fbff}
-:is(.mois a,.barres i,.passage i,.places i):nth-child(5){--h:.25;--c1:#0a1211;--c2:#4a6d66;--c3:#dcece5}
-:is(.mois a,.barres i,.passage i,.places i):nth-child(6){--h:.34;--c1:#091410;--c2:#3b6a49;--c3:#d3e8c4}
-:is(.mois a,.barres i,.passage i,.places i):nth-child(7){--h:.46;--c1:#10120a;--c2:#86803a;--c3:#fbf2c0}
-:is(.mois a,.barres i,.passage i,.places i):nth-child(8){--h:.58;--c1:#08140d;--c2:#33704a;--c3:#cdebc2}
-:is(.mois a,.barres i,.passage i,.places i):nth-child(9){--h:.64;--c1:#0d150b;--c2:#6c8446;--c3:#eef0c0}
-:is(.mois a,.barres i,.passage i,.places i):nth-child(10){--h:.61;--c1:#171008;--c2:#a87a3a;--c3:#ffebc6}
-:is(.mois a,.barres i,.passage i,.places i):nth-child(11){--h:.51;--c1:#05070d;--c2:#283c66;--c3:#c3d0f2}
-:is(.mois a,.barres i,.passage i,.places i):nth-child(12){--h:.38;--c1:#140d08;--c2:#855c3c;--c3:#ffe0c2}
+:is(.mois a,.barres i,.passage i,.places i):nth-child(1){--h:.29;--j:.29;--c1:#140a06;--c2:#8f4a26;--c3:#ffd9b0}
+:is(.mois a,.barres i,.passage i,.places i):nth-child(2){--h:.2;--j:.2;--c1:#100d0b;--c2:#5e4f44;--c3:#e6dace}
+:is(.mois a,.barres i,.passage i,.places i):nth-child(3){--h:.17;--j:.17;--c1:#090e14;--c2:#3d5061;--c3:#dbe6ef}
+:is(.mois a,.barres i,.passage i,.places i):nth-child(4){--h:.18;--j:.18;--c1:#0a1119;--c2:#64809c;--c3:#f7fbff}
+:is(.mois a,.barres i,.passage i,.places i):nth-child(5){--h:.25;--j:.25;--c1:#0a1211;--c2:#4a6d66;--c3:#dcece5}
+:is(.mois a,.barres i,.passage i,.places i):nth-child(6){--h:.34;--j:.34;--c1:#091410;--c2:#3b6a49;--c3:#d3e8c4}
+:is(.mois a,.barres i,.passage i,.places i):nth-child(7){--h:.46;--j:.46;--c1:#10120a;--c2:#86803a;--c3:#fbf2c0}
+:is(.mois a,.barres i,.passage i,.places i):nth-child(8){--h:.58;--j:.58;--c1:#08140d;--c2:#33704a;--c3:#cdebc2}
+:is(.mois a,.barres i,.passage i,.places i):nth-child(9){--h:.64;--j:.64;--c1:#0d150b;--c2:#6c8446;--c3:#eef0c0}
+:is(.mois a,.barres i,.passage i,.places i):nth-child(10){--h:.61;--j:.61;--c1:#171008;--c2:#a87a3a;--c3:#ffebc6}
+:is(.mois a,.barres i,.passage i,.places i):nth-child(11){--h:.51;--j:.51;--c1:#05070d;--c2:#283c66;--c3:#c3d0f2}
+:is(.mois a,.barres i,.passage i,.places i):nth-child(12){--h:.38;--j:.38;--c1:#140d08;--c2:#855c3c;--c3:#ffe0c2}
 .legende{margin-top:1.6rem}
 
 .chapitre,.fin{position:relative;background:var(--ton);scroll-margin-top:0}
@@ -133,6 +134,13 @@ html:not(.js) .applis-liste p{margin-top:.4rem}
 .js .applis-liste::before{content:'';position:absolute;left:0;top:0;width:.5rem;height:calc(var(--pas)*.66);margin-top:calc(var(--pas)*.17);border-radius:3px;background:linear-gradient(90deg,rgb(0 0 0/.22),rgb(255 255 255/.5) 32%,transparent 62%,rgb(0 0 0/.2)),var(--appli);transform:translateY(calc(var(--rang,0)*var(--pas)));transition:transform .7s var(--glisse),background-color .4s}
 .applis-liste button{display:block;height:var(--pas);padding:0 1rem 0 0;border:0;background:none;color:#5b7165;font:600 calc(var(--pas)*.665)/var(--pas) 'Instrument Sans',system-ui,sans-serif;letter-spacing:-.035em;text-align:left;white-space:nowrap;cursor:pointer;transition:color .3s,transform .7s var(--glisse)}
 .applis-liste button[aria-selected=true]{color:var(--sapin);transform:translateX(1.25rem)}
+[data-m='1']{--c1:#35190c;--c2:#8f4a26;--c3:#ffd9b0}
+[data-m='4']{--c1:#1c2a38;--c2:#4d6a87;--c3:#f7fbff}
+[data-m='6']{--c1:#12281a;--c2:#3b6a49;--c3:#d3e8c4}
+[data-m='7']{--c1:#2b2a10;--c2:#77712f;--c3:#fbf2c0}
+[data-m='9']{--c1:#1f2c14;--c2:#5c733a;--c3:#eef0c0}
+[data-m='10']{--c1:#3a2811;--c2:#8f652b;--c3:#ffebc6}
+[data-m='11']{--c1:#111a30;--c2:#34508a;--c3:#c3d0f2}
 /* Le passage : douze lamelles de jour se lèvent sur la nuit et deviennent la page claire ; en bas, elles redescendent. */
 .passage{display:none}
 .vivant .passage{position:absolute!important;inset:auto 0 calc(100% - 1px);display:flex;align-items:flex-end;height:66svh;pointer-events:none}
@@ -163,10 +171,11 @@ html:not(.js) .applis-liste p{margin-top:.4rem}
 
 /* Démarrer : un parcellaire à toucher (carte.js), puis les trois étapes en trois colonnes de texte. */
 .demarrer,.tarifs,.donnees,.questions{padding:clamp(5rem,13vh,8.5rem) var(--marge);color:var(--sapin)}
-.demarrer{padding-top:0;background:var(--craie)}
+.demarrer{display:grid;grid-template-columns:minmax(0,1fr);padding-block:0;background:#0d2017;color:var(--givre)}
+.demarrer>*{grid-area:1/1}
 .carte{position:relative;display:grid;grid-template-rows:auto 1fr auto;min-height:max(100svh,40rem);margin:0 calc(var(--marge)*-1);padding:calc(var(--barre) + 2.6rem) var(--marge) clamp(1.6rem,4vh,3rem);overflow:clip;isolation:isolate;background:#0d2017;color:var(--givre)}
 .plan{position:absolute;inset:0;z-index:-2;width:100%;height:100%;-webkit-user-select:none;user-select:none}
-.carte::before{content:'';position:absolute;inset:0;z-index:-1;background:radial-gradient(90% 74% at 0 0,rgb(9 22 15/.93),rgb(9 22 15/.62) 46%,transparent 78%),linear-gradient(to top,rgb(9 22 15/.75),transparent 34%);pointer-events:none}
+.carte::before{content:'';position:absolute;inset:0;z-index:-1;--col:calc(var(--marge) + min(31rem,40vw));background:linear-gradient(90deg,rgb(9 22 15/.95),rgb(9 22 15/.88) var(--col),rgb(9 22 15/.4) calc(var(--col) + 6rem),transparent calc(var(--col) + 15rem));pointer-events:none}
 .demarrer-tete{max-width:31rem}
 .demarrer-tete h2{max-width:12ch}
 .parcelles path{fill:rgb(237 243 238/.045);stroke:rgb(237 243 238/.42);stroke-width:1.5;vector-effect:non-scaling-stroke;cursor:pointer;outline:none;transition:fill .35s,stroke .35s}
@@ -190,23 +199,43 @@ html:not(.js) .applis-liste p{margin-top:.4rem}
 .assolement{display:flex;gap:2px;height:.7rem;border-radius:.35rem;overflow:hidden;background:#dfe9e1}
 .assolement i{flex:0 1 0;min-width:0;background:var(--c);transition:flex-grow .5s var(--glisse)}
 .releve .bouton{justify-content:center}
-.etapes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(1.6rem,4vw,4rem);margin:clamp(3rem,8vh,5rem) 0 0;padding:0;list-style:none;counter-reset:etape}
-.etapes li{counter-increment:etape;padding-top:1.3rem;border-top:2px solid var(--sapin)}
-.etapes h3{font-size:1.5rem;font-weight:600;letter-spacing:-.025em;line-height:1.2}
-.etapes h3::before{content:counter(etape) '. ';color:#5d7a69}
-.etapes li>p{max-width:25rem;margin-top:.7rem}
-.exemple{max-width:36rem;margin-top:2.6rem;color:#3f5649}
+/* La colonne de gauche laisse passer le toucher vers la carte, sauf sur ses liens. */
+.suite{position:relative;z-index:1;align-self:end;width:min(31rem,40vw);padding:calc(var(--barre) + 16.5rem) 0 clamp(1.6rem,4vh,3rem);pointer-events:none}
+.suite a{pointer-events:auto}
+.etapes{display:grid;gap:clamp(.9rem,2.2vh,1.5rem);margin:0;padding:0;list-style:none;counter-reset:etape}
+.etapes li{counter-increment:etape;display:grid;grid-template-columns:2.6rem minmax(0,1fr);align-items:baseline}
+.etapes li::before{content:counter(etape);font-size:1.7rem;font-weight:600;letter-spacing:-.04em;line-height:1;color:var(--paille)}
+.etapes h3{font-size:1.25rem;font-weight:600;letter-spacing:-.02em;line-height:1.2}
+.etapes li>p{grid-column:2;margin-top:.3rem;font-size:.98rem;line-height:1.45;color:#cddad1}
+.exemple{margin-top:clamp(1rem,2.6vh,1.8rem);padding-left:2.6rem;font-size:.95rem;line-height:1.45;color:#b9cbbf}
+.exemple a{font-weight:600;color:var(--givre);text-underline-offset:.3em;text-decoration-thickness:1px}
 :is(.demarrer,.donnees,.questions,.tarifs) .bouton{background:var(--sapin);color:var(--craie)}
 
 /* Tarifs : ce qui vaut aujourd'hui d'abord, en grand ; les forfaits à venir ensuite. */
 .tarifs{background:var(--givre)}
-.aujourdhui{position:relative;display:grid;align-content:center;justify-items:start;min-height:min(30rem,62svh);padding:clamp(2rem,5vw,4.2rem);overflow:hidden;border-radius:2.2rem;background:var(--sapin);color:var(--givre)}
-.aujourdhui>*{position:relative;max-width:min(34rem,100%)}
+.aujourdhui{position:relative;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);column-gap:clamp(1.5rem,4vw,4rem);min-height:max(29rem,min(36rem,66svh));overflow:hidden;border-radius:2.2rem;background:var(--sapin);color:var(--givre)}
+.offre{align-self:center;padding:clamp(2rem,5vw,4.2rem) 0 clamp(2rem,5vw,4.2rem) clamp(2rem,5vw,4.2rem)}
 .aujourdhui h2{font-size:clamp(2.4rem,min(6vw,11vh),5.4rem)}
 .aujourdhui p{margin-top:1.2rem;font-size:1.125rem}
 .tarifs .aujourdhui .bouton{background:var(--craie);color:var(--sapin)}
-.barres{position:absolute;inset:0 0 0 auto;display:flex;align-items:flex-end;width:46%;max-width:none;-webkit-mask:linear-gradient(90deg,transparent,#000 38%);mask:linear-gradient(90deg,transparent,#000 38%)}
-.barres i{flex:1;height:calc(var(--h)*132%);margin:0 2px;border-radius:7px 7px 0 0}
+/* Le forfait qui correspond au nombre choisi garde ses couleurs ; les autres pâlissent, leur texte reste entier. */
+.places{transition:filter .4s,opacity .4s}
+.forfaits:has(.choisi) article:not(.choisi) .places{filter:saturate(.15);opacity:.45}
+.forfaits h4::after{content:attr(data-pour);display:inline-block;margin-left:.7rem;padding:.3rem .7rem;border-radius:99px;background:var(--paille);color:var(--sapin);font-size:.875rem;font-weight:600;letter-spacing:0;line-height:1.2;vertical-align:.35em}
+.forfaits h4:not([data-pour])::after{display:none}
+/* Le sélecteur : chaque lamelle est une personne. Avant le choix, l'année entière est allumée. */
+.combien{position:relative;display:grid;grid-template-rows:auto minmax(0,1fr);min-width:0;padding-top:clamp(1.8rem,4.4vw,3.4rem)}
+.combien-dit{display:grid;gap:.15rem;min-height:4.6rem;margin:0!important;padding-right:clamp(1.2rem,3vw,2.6rem);font-size:1rem!important}
+.combien-dit output{font-size:clamp(1.3rem,2vw,1.7rem);font-weight:600;letter-spacing:-.03em;line-height:1.15}
+.barres{display:flex;align-items:flex-end;padding-right:clamp(1rem,2.4vw,2.2rem);cursor:pointer;touch-action:pan-y;-webkit-user-select:none;user-select:none}
+.barres i{position:relative;flex:1;height:calc(var(--j)*145%);margin:0 2px;border-radius:7px 7px 0 0;transition:filter .35s,opacity .35s}
+/* Toute la hauteur de la colonne se touche, pas seulement le verre. */
+.barres i::after{content:'';position:absolute;inset:-20rem -2px 0}
+[data-personnes] .barres i:not(.la){filter:saturate(.25) brightness(.62);opacity:.5}
+.combien{overflow:hidden}
+.combien input{position:absolute;inset:auto 0 0;height:1px;margin:0;opacity:0;pointer-events:none}
+.combien:has(input:focus-visible) .barres{outline:3px solid var(--paille);outline-offset:-5px;border-radius:10px}
+html:not(.js) .combien-dit,html:not(.js) .combien input{display:none}
 /* Verre des lamelles en CSS : creux aux bords, filet clair à gauche, lumière en haut, comme dans la scène. */
 :is(.barres,.places) i{background:linear-gradient(90deg,rgb(0 0 0/.42),rgb(255 255 255/.34) 13%,transparent 32%,transparent 66%,rgb(0 0 0/.4)),linear-gradient(to top,var(--c1),var(--c2) 52%,color-mix(in srgb,var(--c3) 72%,var(--c2)));box-shadow:inset 0 1.5px rgb(255 255 255/.55)}
 .tarifs-tete{max-width:52rem;margin-top:clamp(3.4rem,9vh,5.6rem)}
@@ -240,18 +269,52 @@ html:not(.js) .rythme{display:none}
 .conditions a{display:inline-block;padding:.65rem 0;font-weight:600;text-underline-offset:.3em;text-decoration-thickness:1px}
 .liens a,.pied a{display:inline-block;padding:.6rem 0;font-weight:600;text-underline-offset:.3em;text-decoration-thickness:1px}
 
-/* Vos données : un registre en quatre lignes. À gauche où, au milieu quoi, à droite ce que cela veut dire. */
-.donnees{background:var(--craie)}
-.donnees h2{max-width:11ch}
-.donnees dl{margin:clamp(2.2rem,6vh,3.8rem) 0 0}
-.donnees dl>div{display:grid;grid-template-columns:minmax(0,.62fr) minmax(0,2fr);column-gap:clamp(1.5rem,4vw,4rem);padding:clamp(1.5rem,3.6vh,2.3rem) 0;border-top:1px solid rgb(16 38 27/.2)}
-.donnees dt{padding-top:.45rem;font-weight:600}
-.donnees dd{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,.75fr);column-gap:clamp(1.5rem,4vw,4rem)}
-.donnees dd strong{font-size:clamp(1.45rem,2.35vw,2.15rem);font-weight:600;letter-spacing:-.032em;line-height:1.16;text-wrap:balance}
-.donnees dd span{max-width:27rem;padding-top:.45rem}
-.jamais s{margin-right:.7em;text-decoration:none;background:linear-gradient(var(--sapin),var(--sapin)) 0 58%/calc(var(--l,1)*100%) 2px no-repeat;transition:background-size .7s .15s cubic-bezier(.6,0,.2,1)}
+/* Vos données : le dessin reste en place et montre ce que dit la ligne qui passe à sa hauteur. */
+.donnees{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);column-gap:clamp(2rem,6vw,6.5rem);padding-block:0 clamp(3rem,8vh,5rem);background:var(--sapin);color:var(--givre)}
+.coffre{position:sticky;top:0;display:grid;grid-template-rows:auto minmax(0,1fr);gap:clamp(1.4rem,4vh,2.8rem);height:100svh;max-height:62rem;padding:calc(var(--barre) + clamp(1rem,4vh,2.6rem)) 0 clamp(1.4rem,5vh,3.4rem)}
+.donnees h2{max-width:13ch}
+.donnees dl{padding:34svh 0 14svh}
+.donnees dl>div{display:grid;align-content:center;min-height:32svh;padding:clamp(1.4rem,3.4vh,2.2rem) 0;border-top:1px solid rgb(237 243 238/.2)}
+.donnees dl>div:last-child{border-bottom:1px solid rgb(237 243 238/.2)}
+.donnees dt{font-weight:600;color:var(--paille)}
+.donnees dd{display:grid;gap:.7rem;margin-top:.5rem}
+.donnees dd strong{font-size:clamp(1.5rem,2.3vw,2.1rem);font-weight:600;letter-spacing:-.032em;line-height:1.14;text-wrap:balance}
+.donnees dd span{max-width:32rem;color:#cddad1}
+.donnees .liens{grid-column:2;margin-top:0}
+.jamais s{margin-right:.5em;text-decoration:none;background:linear-gradient(var(--paille),var(--paille)) 0 58%/calc(var(--l,1)*100%) 2px no-repeat;transition:background-size .7s .15s cubic-bezier(.6,0,.2,1)}
 .jamais s:nth-child(2){transition-delay:.45s}
 .jamais s:nth-child(3){transition-delay:.75s}
+/* Le dessin est à l'échelle de sa boîte : 31 cadratins de haut, 37 de large. */
+.schema{position:relative;container-type:size;min-height:0;overflow:clip}
+.plateau{position:absolute;left:50%;top:50%;width:37em;height:31em;margin:-15.5em 0 0 -18.5em;font-size:min(calc(100cqh/31),calc(100cqw/37));line-height:1}
+.plateau>*{position:absolute}
+.tel{left:0;top:0;display:grid;grid-template-rows:repeat(7,minmax(0,1fr));gap:.55em;width:15.4em;height:31em;padding:4.45em 1.15em 2.6em;border:.11em solid rgb(237 243 238/.62);border-radius:3.1em;background:linear-gradient(160deg,rgb(237 243 238/.13),rgb(237 243 238/.03) 46%);transform:translateX(10.8em);transition:transform 1s var(--glisse)}
+.tel::before{content:'';position:absolute;left:50%;top:1.15em;width:4.6em;height:1.25em;margin-left:-2.3em;border-radius:1em;background:rgb(237 243 238/.62)}
+:is(.tel,.nuage) i{display:flex;align-items:center;min-height:0;padding:0 .75em;border-radius:.6em;font-style:normal;color:#fff;background:linear-gradient(to bottom,rgb(255 255 255/.34),rgb(255 255 255/.05) 14%,transparent 60%,rgb(0 0 0/.22)),linear-gradient(90deg,var(--c1),var(--c2) 62%,color-mix(in srgb,var(--c3) 55%,var(--c2)));transition:opacity .5s,filter .5s,transform .9s var(--glisse)}
+.tel i{font-size:max(1.12em,.8rem);font-weight:600;letter-spacing:-.01em}
+.services,.refus{left:19.4em;top:50%;display:grid;gap:1.9em;width:17em;transform:translateY(-50%)}
+.refus{justify-items:start}
+:is(.services,.refus) span{position:relative;font-size:max(1.3em,.82rem);font-weight:600;letter-spacing:-.02em;white-space:nowrap;opacity:0;transform:translateX(-.6em);transition:opacity .45s,transform .7s var(--glisse)}
+/* Un trait par service : il part du téléphone, un point le parcourt. */
+.services span::before{content:'';position:absolute;right:calc(100% + .5em);top:50%;width:2.4em;height:1px;background:linear-gradient(90deg,rgb(237 243 238/.75),rgb(237 243 238/.25));transform:scaleX(0);transform-origin:0 50%;transition:transform .7s .1s var(--glisse)}
+.services span::after{content:'';position:absolute;right:calc(100% + 2.75em);top:calc(50% - .2em);width:.4em;height:.4em;border-radius:50%;background:var(--paille);opacity:0}
+.nuage{left:20.4em;top:1.1em;display:grid;grid-template-rows:repeat(7,minmax(0,1fr));gap:.55em;width:15.4em;height:28.8em;padding:3.35em 1.15em 1.5em;border:.11em dashed rgb(237 243 238/.5);border-radius:2em;opacity:0;transition:opacity .5s}
+.nuage b{position:absolute;left:1.25em;top:1.15em;font-size:max(1.05em,.78rem);font-weight:600}
+.nuage i{transform:translateX(-20.4em);opacity:0}
+.refus span::before{content:'';position:absolute;left:0;top:54%;width:100%;height:2px;background:var(--paille);transform:scaleX(0);transform-origin:0 50%;transition:transform .6s .3s cubic-bezier(.6,0,.2,1)}
+/* La paroi du téléphone s'épaissit : rien ne passe. */
+.tel::after{content:'';position:absolute;right:-.42em;top:3.1em;bottom:3.1em;width:.62em;border-radius:1em;background:var(--paille);transform:scaleY(0);transition:transform .6s var(--glisse)}
+.donnees:is([data-etat=reseau],[data-etat=compte],[data-etat=jamais]) .tel{transform:none}
+.donnees[data-etat=reseau] .tel i:not(:first-child){filter:saturate(.3) brightness(.55)}
+.donnees[data-etat=reseau] .services span,.donnees[data-etat=jamais] .refus span{opacity:1;transform:none}
+.donnees[data-etat=reseau] .services span::before,.donnees[data-etat=jamais] .refus span::before{transform:none}
+.donnees[data-etat=reseau] .services span::after{animation:point 2.6s var(--d,0s) infinite cubic-bezier(.4,0,.3,1)}
+.services span:nth-child(2){--d:.25s}.services span:nth-child(3){--d:.5s}.services span:nth-child(4){--d:.75s}.services span:nth-child(5){--d:1s}
+@keyframes point{0%{opacity:0;transform:none}15%{opacity:1}70%{opacity:1}85%,100%{opacity:0;transform:translateX(2.4em)}}
+.donnees[data-etat=compte] .nuage{opacity:1}
+.donnees[data-etat=compte] .nuage i{opacity:1;transform:none;transition-delay:calc(var(--r,0)*70ms)}
+.nuage i:nth-of-type(2){--r:1}.nuage i:nth-of-type(3){--r:2}.nuage i:nth-of-type(4){--r:3}.nuage i:nth-of-type(5){--r:4}.nuage i:nth-of-type(6){--r:5}.nuage i:nth-of-type(7){--r:6}
+.donnees[data-etat=jamais] .tel::after{transform:none}
 /* Questions : le titre à gauche, une colonne de lecture à droite. */
 .questions{position:relative;display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.15fr);column-gap:clamp(2rem,6vw,7rem);background:var(--givre)}
 .questions h2{position:sticky;top:calc(var(--barre) + 2rem);align-self:start;max-width:11ch}
@@ -283,14 +346,13 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
 .vivant main{pointer-events:none}
 .vivant main :is(a,button,.texte),.vivant main>section:not([data-etape]){pointer-events:auto}
 .vivant .ouverture{height:170vh}
-.vivant .legende{animation:arrive .8s 1.3s var(--glisse) both;position:absolute;left:calc(100%/12 + 1.1rem);top:calc(100svh - var(--frise) - 21.5svh);margin:0;transform:translateY(-100%);transition:opacity .5s}
-/* La lamelle d'octobre s'élargit jusque sous la légende : elle lui laisse la place. */
-.vivant:has([data-mois="0"]:is(:hover,:focus-visible)) .legende{opacity:0;transition-duration:.2s}
+/* La légende annote les dernières lamelles, au-dessus d'août : loin du texte et des boutons à toutes les hauteurs. */
+.vivant .legende{animation:arrive .8s 1.3s var(--glisse) both;position:absolute;left:calc(100%*10/12 + .8rem);right:1rem;max-width:12.5rem;top:calc((1 - var(--aout,.6))*100svh - .9rem);margin:0;transform:translateY(-100%)}
 .vivant .chapitre,.vivant .fin{background:none}
 .vivant .chapitre{height:185vh}
 .vivant .colle{position:sticky;top:0;height:100svh;min-height:0;max-width:none;padding-block:var(--barre) var(--frise)}
 .vivant .capture{display:none}
-.vivant .chapitre .colle{align-items:end;padding-bottom:calc(var(--frise) + 5.5vh)}
+.vivant .chapitre .colle{align-items:end;padding-bottom:calc(var(--frise) + var(--mini) + 2.8vh)}
 .vivant .texte{max-width:min(36rem,44vw)}
 /* Cadrages : le texte change de coin d'un chapitre à l'autre (mise-en-scene.js place le téléphone en face). */
 @media (min-width:47.01rem) and (orientation:landscape){
@@ -323,8 +385,12 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
 .vivant .mois::after{content:'';position:absolute;z-index:-1;inset:auto 0 0;height:var(--frise);background:var(--sapin);opacity:0;transition:opacity .4s}
 .vivant .mois.lamelles::after{opacity:1}
 /* Chaque mois garde la même boîte du début à la fin ; seule la découpe change : rien ne saute dans la page. */
-.vivant .mois a{height:100vh;margin:0;border-radius:0;background:none;clip-path:inset(calc(100% - var(--frise)) -100vw 0)}
-.vivant .mois.lamelles a{clip-path:inset(calc(100% - var(--h)*100%) -100vw 0)}
+.vivant .mois a{height:100vh;margin:0;border-radius:0;background:none;clip-path:inset(calc(100% - var(--frise) - var(--mini)) -100vw 0)}
+.vivant .mois.lamelles a{clip-path:inset(calc(100% - var(--haut,.3)*100%) -100vw 0)}
+/* Après l'ouverture, les douze lamelles restent, en petit : la hauteur dit toujours la durée du jour, le mois lu s'allume. */
+.vivant .mois a::before{content:'';position:absolute;inset:auto 2px var(--frise);height:calc(var(--j)/.64*var(--mini));border-radius:3px 3px 0 0;background:linear-gradient(90deg,rgb(0 0 0/.3),rgb(255 255 255/.3) 13%,transparent 32%,transparent 70%,rgb(0 0 0/.3)),linear-gradient(to top,var(--c2),color-mix(in srgb,var(--c3) 62%,var(--c2)));transform:scaleY(0);transform-origin:50% 100%;opacity:.3;transition:transform .7s calc(var(--r,0)*30ms) var(--glisse),opacity .45s}
+.vivant .mois:not(.lamelles) a::before{transform:none}
+.vivant .mois:not(.lamelles) a[aria-current]::before{opacity:1;background:linear-gradient(90deg,rgb(0 0 0/.2),rgb(255 255 255/.5) 13%,transparent 32%,transparent 70%,rgb(0 0 0/.18)),linear-gradient(to top,color-mix(in srgb,var(--c3) 45%,var(--c2)),var(--c3))}
 .vivant .mois.lamelles .nom,.vivant .mois.lamelles .tache{translate:var(--x,0) 0}
 .mois a:focus-visible{outline:0}
 .mois a:focus-visible .nom{outline:3px solid var(--paille);outline-offset:-6px;border-radius:10px}
@@ -334,8 +400,6 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
 .vivant .mois .tache{display:block;align-self:center;max-width:calc(100% - 12px);margin-bottom:.8rem;padding:.4rem .65rem;border-radius:.4rem;background:var(--craie);color:var(--sapin);font-size:.875rem;font-weight:600;line-height:1.2;text-align:center;opacity:0;transform:translateY(8px);transition:opacity .2s,transform .35s var(--glisse)}
 .vivant .mois:not(.lamelles) .tache{display:none}
 .vivant .mois.lamelles a:is(:hover,:focus-visible) .tache{opacity:1;transform:none}
-.vivant .curseur{position:absolute;left:0;bottom:2.55rem;display:block;width:calc(100%/12*var(--n,1));height:3px;border-radius:2px;background:var(--craie);transform:translateX(calc(var(--t,0)/var(--n,1)*100%));opacity:0;transition:opacity .4s}
-.vivant .mois:not(.lamelles) .curseur{opacity:1}
 .lu{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
 @media (hover:hover){
@@ -350,9 +414,9 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
 }
 
 @media (max-width:60rem){
-  .js .barre nav{position:absolute;inset:100% 0 auto;display:grid;gap:0;padding:.4rem var(--marge) 1.6rem;border-radius:0 0 1.8rem 1.8rem;background:rgb(243 248 244/.97);color:var(--sapin);box-shadow:0 24px 40px -24px rgb(5 14 9/.6);visibility:hidden;opacity:0;transform:translateY(-10px);transition:opacity .22s,transform .35s var(--glisse),visibility 0s .3s}
+  .js .barre nav{position:absolute;inset:100% 0 auto;display:grid;gap:0;padding:.4rem var(--marge) 1.6rem;border-radius:0 0 1.8rem 1.8rem;background:#f3f8f4;color:var(--sapin);box-shadow:0 24px 40px -24px rgb(5 14 9/.6);visibility:hidden;opacity:0;transform:translateY(-10px);transition:opacity .22s,transform .35s var(--glisse),visibility 0s .3s}
   .js .barre.ouvert nav{visibility:visible;opacity:1;transform:none;transition-delay:0s}
-  .barre.ouvert{background:rgb(243 248 244/.97)!important;color:var(--sapin)}
+  .barre.ouvert{background:#f3f8f4!important;color:var(--sapin)}
   .barre.ouvert .bouton{background:var(--sapin);color:var(--craie)}
   .js .barre nav a{min-height:3.3rem;border-top:1px solid rgb(16 38 27/.12);font-size:1.2rem;font-weight:600;letter-spacing:-.015em}
   .js .barre nav a:first-child{border-top:0}
@@ -383,7 +447,6 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
   .applis-note{margin-top:1.2rem}
   .questions{grid-template-columns:minmax(0,1fr);row-gap:2.2rem}
   .questions h2{position:static;max-width:none}
-  .donnees dd{grid-template-columns:minmax(0,1fr);row-gap:.3rem}
 }
 @media (max-width:47rem),(orientation:portrait){
   :root{--frise:2.9rem;--barre:3.9rem;--part:.5}
@@ -397,10 +460,22 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
   .vivant .envoi{margin-top:.8rem}
   .vivant .envoi ul{display:none}
   .vivant .compte{display:inline;font-weight:400}
-  .etapes{grid-template-columns:minmax(0,1fr);gap:2.4rem}
-  .donnees h2{max-width:none}
-  .donnees dl>div{grid-template-columns:minmax(0,1fr);row-gap:.5rem}
-  .donnees dt{padding-top:0;color:#3f5649}
+  :root{--mini:clamp(.9rem,2.7vh,1.5rem)}
+  /* Les étapes suivent la carte, dans la même nuit. */
+  .demarrer>*{grid-area:auto}
+  .suite{width:auto;padding:2.2rem 0 3.4rem;pointer-events:auto}
+  .etapes{gap:1.6rem}
+  .etapes li>p{font-size:1.0313rem}
+  /* Le dessin s'arrête sous le menu, les lignes montent et passent derrière lui. */
+  .donnees{grid-template-columns:minmax(0,1fr);padding-block:clamp(4.6rem,11vh,6rem) 2.6rem}
+  .coffre{display:contents}
+  .donnees h2{max-width:none;margin-bottom:1.4rem}
+  .schema{position:sticky;top:var(--barre);z-index:1;height:min(41svh,24rem);margin:0 calc(var(--marge)*-1);background:linear-gradient(var(--sapin) calc(100% - 1rem),rgb(16 38 27/0))}
+  .plateau{top:0;margin-top:.4em;font-size:min(calc((100cqh - 1.9rem)/31.4),calc(92cqw/37))}
+  .donnees dl{padding:0}
+  .donnees dl>div{align-content:start;min-height:min(44svh,22rem);padding:1.6rem 0 2rem}
+  .donnees dl>div:first-child{border-top:0}
+  .donnees .liens{grid-column:auto;margin-top:1rem}
   .forfaits{grid-template-columns:minmax(0,1fr);row-gap:3.2rem}
   .forfaits article{padding:0!important;border:0!important}
   .places{height:7.5rem;margin-bottom:1.2rem}
@@ -410,16 +485,23 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
   .plan{inset:0 auto auto 50%;width:auto;max-width:none;height:112%;aspect-ratio:16/9;transform:translate(-69%,13%)}
   .releve{position:sticky;bottom:1rem;width:100%;gap:.8rem;padding:1.1rem 1.2rem 1.2rem;background:#fbfdfb}
   /* Le texte en haut, les lamelles dessous : elles ne passent pas derrière les mots. */
-  .barres{inset:auto 0 0;width:100%;height:11rem;-webkit-mask:none;mask:none}
-  .aujourdhui{align-content:start;min-height:0;padding-bottom:13rem;border-radius:1.8rem}
+  .aujourdhui{grid-template-columns:minmax(0,1fr);min-height:0;border-radius:1.8rem}
+  .offre{padding:2rem 1.5rem 0}
+  .combien{padding-top:2.2rem}
+  .combien-dit{min-height:5.2rem;padding:0 1.5rem}
+  .barres{height:11rem;padding:0 .8rem}
   .barre .bouton{margin-left:0;padding-inline:1rem}
   .barre .bouton .long{display:none}
   .barre .pause[hidden]+.bouton{margin-left:auto}
   .vivant .ouverture{height:150vh}
-  .vivant .chapitre{height:155vh}
+  .vivant .chapitre{height:142vh}
   .vivant .fin{height:calc(190vh + 24svh)}
   .vivant .pied::before{height:2.6rem}
-  .vivant .legende{left:var(--marge);max-width:7.6rem;top:calc((1 - var(--octobre,.24))*100svh - .8rem)}
+  /* Pied resserré : l'iPhone ouvert reste visible au-dessus de lui jusqu'au dernier défilement. */
+  .pied{gap:.7rem;padding-block:1.1rem calc(1rem + env(safe-area-inset-bottom));font-size:1rem;line-height:1.42}
+  .pied nav{display:grid;grid-template-columns:auto auto;justify-content:start;gap:0 1.8rem}
+  .pied nav a:nth-child(4){order:1;grid-column:1/-1}
+  .vivant .legende{left:var(--marge);right:auto;max-width:7.6rem;top:calc((1 - var(--octobre,.24))*100svh - .8rem)}
   .vivant .mois.lamelles .tache{display:none}
 }
 @media (max-height:34rem) and (orientation:landscape){
@@ -431,15 +513,26 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
   .vivant .ouverture-texte>p:first-of-type{max-width:56vw}
   /* Écran bas : le voile de la frise s'arrête sous la dernière ligne du texte, et la pause reste lisible devant l'iPhone. */
   .vivant .mois::before{height:calc(var(--frise)*1.15)}
-  .vivant .chapitre .colle{padding-bottom:calc(var(--frise) + 1rem)}
+  :root{--mini:.7rem}
+  .vivant .chapitre .colle{padding-bottom:calc(var(--frise) + 1.1rem)}
+  /* Le dessin, tout petit, garde ses lamelles sans leurs noms. */
+  :is(.tel i,.nuage b){font-size:0}
+  .donnees .liens a{padding:.3rem 0}
   .vivant .barre:not(.sur-clair):not(.ouvert) .pause{margin:0;margin-left:auto;background:rgb(16 38 27/.62)}
 }
 @media (max-height:24rem) and (min-width:47.01rem) and (orientation:landscape){
+  .vivant .chapitre h2{font-size:1.8rem}
   /* Téléphone couché, barres du navigateur affichées : ouverture resserrée pour garder les lamelles sous le texte. */
   .vivant .ouverture h1{font-size:3.6vw}
   .vivant .ouverture-texte>p:first-of-type{margin-top:.5rem;font-size:.92rem;line-height:1.35}
   .vivant .ouverture .actions{margin-top:.8rem}
   .vivant .ouverture .actions .bouton{min-height:2.75rem}
+}
+@media (max-width:80rem) and (min-width:47.01rem) and (orientation:landscape){
+  .vivant .legende{left:calc(100%*10/12 + 2rem);right:.5rem;font-size:.8125rem;line-height:1.35}
+}
+@media (max-height:37rem) and (min-width:47.01rem),(max-width:72rem) and (max-height:46rem) and (min-width:47.01rem){
+  .vivant .legende{display:none}
 }
 @media (orientation:portrait) and (max-height:46rem){
   /* Hauteur réelle d'un téléphone, barres du navigateur affichées : texte resserré, l'iPhone garde sa place dessous. */
@@ -450,6 +543,9 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
   .vivant .gratuit{margin-top:.6rem}
 }
 @media (max-width:22rem){
+  .vivant .ouverture .actions{gap:.4rem .85rem}
+  .vivant .ouverture .actions .bouton{padding-inline:1.1rem;font-size:.98rem}
+  .vivant .ouverture .actions .lien{font-size:.95rem}
   .barre .bouton{padding-inline:.9rem}
   .marque{font-size:1rem;gap:.4rem}
 }
@@ -462,9 +558,10 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
   /* Une initiale par mois : les abréviations se touchaient. Le nom complet reste annoncé. */
   .mois .nom{display:block;font-size:0;line-height:var(--frise);text-align:center}
   .mois .nom::first-letter{font-size:.875rem;text-transform:uppercase}
-  /* Le mois lu à l'écran s'écrit en entier : juin et juillet ne se confondent plus. */
-  .vivant .mois:not(.lamelles) a[aria-current] .nom{font-size:.8125rem;text-transform:capitalize}
-  .vivant .mois:not(.lamelles) a[aria-current] .nom::first-letter{font-size:inherit}
+  /* Les mois lus à l'écran s'écrivent en un seul repère, centré sous leurs lamelles et gardé dans l'écran. */
+  .vivant .mois:not(.lamelles) a[aria-current] .nom{visibility:hidden}
+  .vivant .curseur{position:absolute;bottom:0;left:clamp(2.25rem,calc((var(--t,0) + var(--n,1)/2)/12*100%),calc(100% - 1.4rem));display:block;font-size:.8125rem;font-weight:700;line-height:var(--frise);white-space:nowrap;transform:translateX(-50%);opacity:0;transition:opacity .3s,left .5s var(--glisse)}
+  .vivant .mois:not(.lamelles) .curseur{opacity:1}
 }
 /* Encoche sur le côté, téléphone couché. */
 @supports (padding:max(0px)){
@@ -476,12 +573,15 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
 }
 /* Contraste forcé par le système : filets visibles, aucune couleur porteuse de sens. */
 @media (forced-colors:active){
+  :is(.barres,.places) i{border:1px solid CanvasText}
+  .barres .la,.choisi .places i{forced-color-adjust:none;background:Highlight!important}
+  .schema{display:none}
   .bouton,.pastille,.rythme button,.applis-liste button[aria-selected=true],.menu{border:1px solid}
   .menu i,.reponses summary::before,.reponses summary::after{background:CanvasText}
 }
 /* Imprimée, la page devient un document : textes et captures, sans menu ni scène. */
 @media print{
-  .scene,.mois,.barre,.evite,.pause,.legende,.barres,.vitrine canvas{display:none!important}
+  .scene,.mois,.barre,.evite,.pause,.legende,.barres,.combien,.schema,.vitrine canvas{display:none!important}
   html,body{background:#fff;color:#10261b}
   .vivant :is(.ouverture,.chapitre,.fin),.ouverture{height:auto!important;min-height:0!important;padding:1.5rem 0}
   .vivant .colle,.chapitre .colle,.fin .colle{position:static;display:block;height:auto;min-height:0;padding:0}
@@ -497,5 +597,5 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
 }
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
-  *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}
+  *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-iteration-count:1!important}
 }

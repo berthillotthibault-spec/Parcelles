@@ -22,15 +22,15 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Parcelles","url":"https://berthillotthibault-spec.github.io/Parcelles/","image":"https://berthillotthibault-spec.github.io/Parcelles/site/partage.jpg","applicationCategory":"BusinessApplication","operatingSystem":"iOS, Android, Windows, macOS (navigateur web)","inLanguage":"fr","description":"Gestion agricole au champ et sans réseau : parcelles, travaux, troupeau, factures, registre phytosanitaire, plan azote.","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}</script>
   <link rel="preload" href="../instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./saisons/saisons.css?v=4">
+  <link rel="stylesheet" href="./saisons/saisons.css?v=5">
   <!-- Une seule version pour tous les modules : un ancien fichier gardé en cache ne se mélange jamais aux nouveaux. -->
-  <script type="importmap">{"imports":{"./saisons/annee.js":"./saisons/annee.js?v=4","./saisons/carte.js":"./saisons/carte.js?v=4","./saisons/gl.js":"./saisons/gl.js?v=4","./saisons/mise-en-scene.js":"./saisons/mise-en-scene.js?v=4","./saisons/modeles.js":"./saisons/modeles.js?v=4","./saisons/nuanceurs.js":"./saisons/nuanceurs.js?v=4","./saisons/scene.js":"./saisons/scene.js?v=4","./saisons/vitrine.js":"./saisons/vitrine.js?v=4","../pricing.js":"../pricing.js?v=4","../apps.js":"../apps.js?v=4","../ui.js":"../ui.js?v=4","../safe-html.js":"../safe-html.js?v=4"}}</script>
+  <script type="importmap">{"imports":{"./saisons/annee.js":"./saisons/annee.js?v=5","./saisons/carte.js":"./saisons/carte.js?v=5","./saisons/donnees.js":"./saisons/donnees.js?v=5","./saisons/gl.js":"./saisons/gl.js?v=5","./saisons/mise-en-scene.js":"./saisons/mise-en-scene.js?v=5","./saisons/modeles.js":"./saisons/modeles.js?v=5","./saisons/nuanceurs.js":"./saisons/nuanceurs.js?v=5","./saisons/scene.js":"./saisons/scene.js?v=5","./saisons/vitrine.js":"./saisons/vitrine.js?v=5","../pricing.js":"../pricing.js?v=5","../apps.js":"../apps.js?v=5","../ui.js":"../ui.js?v=5","../safe-html.js":"../safe-html.js?v=5"}}</script>
   <!-- La scène 3D ne s'active qu'avec WebGL2, sans demande de réduction des animations ni contraste forcé ; sinon la page
        reste immobile, avec les captures. « js » est posé tout de suite : rien ne change de hauteur après l'affichage. -->
   <script>document.documentElement.classList.add('js'); if (window.WebGL2RenderingContext && !matchMedia('(prefers-reduced-motion: reduce)').matches && !matchMedia('(forced-colors: active)').matches) document.documentElement.classList.add('vivant');</script>
-  <link rel="modulepreload" href="./saisons/scene.js?v=4">
-  <link rel="modulepreload" href="./saisons/nuanceurs.js?v=4">
-  <script type="module" src="./saisons/page.js?v=4" onerror="document.documentElement.classList.remove('vivant', 'js')"></script>
+  <link rel="modulepreload" href="./saisons/scene.js?v=5">
+  <link rel="modulepreload" href="./saisons/nuanceurs.js?v=5">
+  <script type="module" src="./saisons/page.js?v=5" onerror="document.documentElement.classList.remove('vivant', 'js')"></script>
 </head>
 <body>
 <a class="evite" href="#contenu">Aller au contenu</a>
@@ -67,7 +67,7 @@
       <a href="#juillet" data-mois="9" aria-label="Juillet : moisson"><span class="tache">Moisson</span><span class="nom">juil.</span></a>
       <a href="#aout" data-mois="10" aria-label="Août : loin du réseau"><span class="tache">Loin du réseau</span><span class="nom">août</span></a>
       <a href="#septembre" data-mois="11" aria-label="Septembre : assolement"><span class="tache">Assolement</span><span class="nom">sept.</span></a>
-      <i class="curseur" aria-hidden="true"></i>
+      <span class="curseur" aria-hidden="true"></span>
     </nav>
   </section>
 
@@ -95,7 +95,7 @@
     <div class="colle">
       <div class="texte">
         <h2 data-lumiere>Avant le contrôle, vous&nbsp;savez ce&nbsp;qui&nbsp;manque</h2>
-        <p>Le registre phytosanitaire et le plan azote se remplissent à partir des travaux que vous notez. Parcelles signale les champs à compléter, puis exporte le registre.</p>
+        <p>Vos travaux remplissent le registre phytosanitaire, au format officiel 2027, et le plan azote. Parcelles signale les champs à compléter, puis exporte le registre.</p>
       </div>
       <figure class="capture iphone"><img src="./ecrans/registre.webp" alt="Registre phytosanitaire 2027 : quatre traitements prêts, un numéro AMM à compléter, exports CSV, XML, JSON et PDF" loading="lazy" width="804" height="1748"></figure>
     </div>
@@ -273,24 +273,33 @@
         <a class="bouton" href="../">Ajouter les miennes</a>
       </div>
     </div>
-    <ol class="etapes">
-      <li><h3>Choisissez votre départ</h3><p>La carte PAC, votre dossier telepac, un fichier Excel ou SHP. Vous venez de Mes Parcelles, Smag ou Geofolia&nbsp;? Exportez votre historique en Excel ou CSV, il est repris.</p></li>
-      <li><h3>Touchez vos parcelles</h3><p>Cherchez votre commune, puis touchez vos îlots&nbsp;: contours et surfaces sont repris. Rien n’est enregistré avant que vous ne validiez.</p></li>
-      <li><h3>Notez le premier travail</h3><p>Un type, une parcelle, Enregistrer. Le carnet est ouvert, et le registre se remplit avec lui.</p></li>
-    </ol>
-    <p class="exemple">Envie de regarder d’abord&nbsp;? L’appli propose aussi une ferme d’exemple, à part de vos données.</p>
+    <div class="suite">
+      <ol class="etapes">
+        <li><h3>Partez de ce que vous avez</h3><p>La carte PAC, votre dossier telepac, un fichier SHP, Excel ou CSV. L’historique de Mes Parcelles, Smag ou Geofolia se reprend depuis son export.</p></li>
+        <li><h3>Touchez vos parcelles</h3><p>Cherchez votre commune, puis touchez vos îlots&nbsp;: contours et surfaces sont repris. Rien n’est enregistré avant que vous ne validiez.</p></li>
+        <li><h3>Notez le premier travail</h3><p>Un type, une parcelle, Enregistrer. Le carnet est ouvert, et le registre se remplit avec lui.</p></li>
+      </ol>
+      <p class="exemple">Envie de regarder d’abord&nbsp;? <a href="../?ouvrir=decouverte">La Découverte</a> présente l’appli. Une ferme d’exemple vous attend aussi dans l’aide, à part de vos données.</p>
+    </div>
   </section>
 
   <section class="tarifs" id="tarifs" aria-labelledby="tarifs-titre">
     <div class="aujourdhui">
-      <span class="barres" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-      <h2 id="tarifs-titre">Gratuit aujourd’hui</h2>
-      <p>Le paiement n’est pas encore ouvert&nbsp;: rien n’est facturé et toutes les fonctions sont accessibles, sans carte bancaire.</p>
-      <p class="actions"><a class="bouton" href="../">Ouvrir l’appli</a></p>
+      <div class="offre">
+        <h2 id="tarifs-titre">Gratuit aujourd’hui</h2>
+        <p>Le paiement n’est pas encore ouvert&nbsp;: rien n’est facturé et toutes les fonctions sont accessibles, sans carte bancaire.</p>
+        <p class="actions"><a class="bouton" href="../">Ouvrir l’appli</a></p>
+      </div>
+      <!-- Une lamelle, une personne : toucher la quatrième, c'est être quatre. Au clavier, c'est un curseur ordinaire. -->
+      <div class="combien">
+        <p class="combien-dit"><label for="personnes">Et ensuite, combien serez-vous&nbsp;?</label><output for="personnes" data-combien>Une lamelle par personne</output></p>
+        <span class="barres" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        <input id="personnes" type="range" min="1" max="12" step="1" value="1" aria-valuetext="Pas encore choisi">
+      </div>
     </div>
     <div class="tarifs-tete">
       <h3>Trois forfaits ensuite</h3>
-      <p class="chapeau">Prix provisoires. À l’ouverture du paiement, chaque forfait commencera par trois mois d’essai. Une lamelle, une personne.</p>
+      <p class="chapeau">Prix provisoires, pour toute l’exploitation. À l’ouverture du paiement, chaque forfait commencera par trois mois d’essai.</p>
       <div class="rythme" role="group" aria-label="Rythme de paiement"><button type="button" aria-pressed="true" data-rythme="monthly">Au mois</button><button type="button" aria-pressed="false" data-rythme="annual">À l’année</button></div>
     </div>
     <div class="forfaits">
@@ -323,12 +332,21 @@
   </section>
 
   <section class="donnees" id="donnees" aria-labelledby="donnees-titre">
-    <h2 id="donnees-titre">Vos données restent à vous</h2>
+    <div class="coffre">
+      <h2 id="donnees-titre">Vos données restent à vous</h2>
+      <!-- Ce que dit chaque ligne, dessiné : ce qui reste dans le téléphone, ce qui en sort, ce qui n'en sort jamais (donnees.js). -->
+      <div class="schema" aria-hidden="true"><div class="plateau">
+        <div class="tel"><i data-m="1">Parcelles</i><i data-m="7">Travaux</i><i data-m="6">Stocks</i><i data-m="9">Troupeau</i><i data-m="4">Clients</i><i data-m="11">Factures</i><i data-m="10">Photos</i></div>
+        <div class="services"><span>Météo</span><span>Cartes</span><span>Satellite</span><span>Communes</span><span>Cours</span></div>
+        <div class="nuage"><b>En ligne</b><i data-m="1"></i><i data-m="7"></i><i data-m="6"></i><i data-m="9"></i><i data-m="4"></i><i data-m="11"></i><i data-m="10"></i></div>
+        <div class="refus"><span>Publicité</span><span>Mesure d’audience</span><span>Revente</span></div>
+      </div></div>
+    </div>
     <dl>
-      <div><dt>Dans votre téléphone</dt><dd><strong>Parcelles, travaux, stocks, troupeau, clients, factures, photos</strong><span>Sans compte, elles ne sont nulle part ailleurs. Gardez une sauvegarde&nbsp;: effacer les données du navigateur efface aussi celles de Parcelles.</span></dd></div>
-      <div><dt>Demandé au réseau</dt><dd><strong>Météo, cartes, images satellite, zones vulnérables, communes</strong><span>L’appli interroge des services extérieurs avec la position des parcelles ou de l’exploitation.</span></dd></div>
-      <div><dt>Avec un compte</dt><dd><strong>Une copie en ligne, pour vos appareils et votre équipe</strong><span>Enregistrée chez Google Firebase, partagée avec les personnes que vous invitez, selon leur rôle. Pour suivre les comptes, le gérant de Parcelles voit les noms, les e-mails, le forfait, la surface totale et le nombre de fiches, pas leur contenu.</span></dd></div>
-      <div class="jamais"><dt>Jamais</dt><dd><strong><s>Publicité</s> <s>Mesure d’audience</s> <s>Revente de données</s></strong><span>Le contenu de vos fiches ne s’ouvre au support que si vous lui donnez un accès, pour 24 heures au plus. Chaque lecture et chaque correction est inscrite dans un journal.</span></dd></div>
+      <div data-etat="telephone"><dt>Dans votre téléphone</dt><dd><strong>Tout ce que vous notez</strong><span>Parcelles, travaux, stocks, troupeau, clients, factures, photos. Sans compte, elles ne sont nulle part ailleurs. Gardez une sauvegarde&nbsp;: effacer les données du navigateur efface aussi celles de Parcelles.</span></dd></div>
+      <div data-etat="reseau"><dt>Demandé au réseau</dt><dd><strong>Météo, cartes, satellite, communes, cours et bulletins</strong><span>L’appli interroge des services extérieurs, parfois par un relais de Parcelles, avec, si besoin, la position des parcelles ou de l’exploitation. Ces demandes n’emportent aucune fiche.</span></dd></div>
+      <div data-etat="compte"><dt>Avec un compte</dt><dd><strong>Une copie en ligne, pour vos appareils et votre équipe</strong><span>Enregistrée chez Google Firebase, partagée avec les personnes que vous invitez, selon leur rôle. Pour suivre les comptes, le gérant de Parcelles voit les noms, les e-mails, le forfait, la dernière visite, la surface totale et le nombre de fiches, pas leur contenu.</span></dd></div>
+      <div data-etat="jamais" class="jamais"><dt>Jamais</dt><dd><strong><s>Publicité</s> <s>Mesure d’audience</s> <s>Revente de données</s></strong><span>Et personne n’ouvre vos fiches sans vous&nbsp;: le support n’y accède que si vous lui donnez un accès, pour 24 heures au plus. Chaque lecture et chaque correction est inscrite dans un journal.</span></dd></div>
     </dl>
     <p class="liens"><a href="../confidentialite.html">Confidentialité et RGPD</a><a href="../cgu.html">Conditions d’utilisation</a></p>
   </section>
@@ -342,6 +360,8 @@
       <details><summary>Qu’est-ce qui fonctionne sans réseau&nbsp;?</summary><p>La saisie, vos parcelles, le planning et les registres. La météo, la carte PAC, les images satellite et l’envoi vers vos autres appareils attendent le réseau. Pour avoir la carte au champ, téléchargez les fonds de vos parcelles avant de partir.</p></details>
       <details><summary>Puis-je reprendre mes données d’un autre logiciel&nbsp;?</summary><p>Oui. Pour l’historique des travaux, exportez-le de Mes Parcelles, Smag ou Geofolia en Excel ou CSV. Pour les parcelles, Parcelles lit le ZIP de telepac et les fichiers SHP, GeoJSON, Excel, CSV ou XML.</p></details>
       <details><summary>Qui peut voir mes données&nbsp;?</summary><p>Sans compte, elles restent sur votre appareil. Avec un compte, elles sont aussi enregistrées chez Google Firebase et partagées avec les personnes que vous invitez, selon leur rôle. Le gérant de Parcelles voit les informations du compte et vos messages au support, jamais vos parcelles ni vos travaux sans votre accord. Le détail est dans la page <a href="../confidentialite.html">Confidentialité</a>.</p></details>
+      <details><summary>Le registre phytosanitaire suit-il le format officiel&nbsp;?</summary><p>Il reprend les champs de la notice du ministère de l’agriculture pour 2027 (règlement (UE) 2023/564, arrêté du 24 décembre 2025), dit ce qui manque et s’exporte en CSV, XML, JSON ou PDF. Parcelles aide à le tenir et ne le certifie pas&nbsp;: vous restez responsable de ce qui est noté, et l’étiquette du produit fait foi.</p></details>
+      <details><summary>Qui fait Parcelles&nbsp;?</summary><p>C’est un projet personnel, au <a href="https://github.com/berthillotthibault-spec/Parcelles" rel="noopener">code public</a>&nbsp;: chacun peut vérifier ce que l’appli enregistre et ce qu’elle envoie. S’il s’arrêtait, vos données resteraient sur votre appareil&nbsp;; la copie en ligne d’un compte, elle, pourrait disparaître. Gardez une sauvegarde&nbsp;: l’export complet se fait sans serveur.</p></details>
       <details><summary>Et si j’arrête&nbsp;?</summary><p>Vous repartez avec tout&nbsp;: dans Plus, Mes données, «&nbsp;Exporter toutes mes données&nbsp;» crée un fichier complet dans un format ouvert. «&nbsp;Tout effacer de cet appareil&nbsp;» retire ensuite vos données du téléphone. Avec un compte, demandez aussi la suppression des données en ligne&nbsp;: la marche à suivre est dans la page <a href="../confidentialite.html">Confidentialité</a>.</p></details>
     </div>
   </section>

@@ -1,5 +1,13 @@
 # Changelog
 
+## Site vitrine · Les douze lamelles servent à quelque chose — 2026-12-24
+
+- Les lamelles restent dans tous les chapitres : petites, au-dessus des mois, à la hauteur de la durée du jour, celles du chapitre allumées. Sur téléphone, un seul repère (« févr. – avr. ») remplace les noms qui se touchaient ou sortaient de l’écran.
+- Tarifs : « Et ensuite, combien serez-vous ? ». Une lamelle par personne, au doigt, à la souris ou au clavier ; le forfait et son prix suivent les limites de `pricing.js`.
+- « Vos données » devient une section de nuit : un dessin montre ce qui reste dans le téléphone, ce que l’appli demande au réseau, la copie d’un compte et ce qui ne sort jamais (`site/saisons/donnees.js`). Les trois étapes pour démarrer se posent sur la carte.
+- Fin de page : l’icône se pose sur l’iPhone, puis l’appli s’ouvre. Soleils adoucis, plus de disque coupé par le bord.
+- Textes : registre phytosanitaire au format officiel 2027 et ses exports, reprise des données existantes, qui fait Parcelles. Corrigé : la légende de l’ouverture recouvrait le texte sur la plupart des ordinateurs portables, menu mobile translucide, texte sous l’iPhone à 320 px. L’appli, son cache et son numéro de version ne changent pas.
+
 ## Site vitrine · Lamelles de jour et carte à toucher — 2026-12-24
 
 - Le langage des douze lamelles tient toute la page : elles se lèvent entre la nuit et le jour, éclairent les applis derrière l’iPhone à la couleur de chacune, et comptent les utilisateurs des forfaits. Les vides entre les chapitres sont resserrés.

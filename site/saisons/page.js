@@ -5,19 +5,20 @@ import {DAY_HOURS} from './annee.js';
 import {direct, clamp, smooth, mix, TEAM, HOME} from './mise-en-scene.js';
 import {mountApps} from './vitrine.js';
 import {mountMap} from './carte.js';
+import {mountData} from './donnees.js';
 
 const doc = document.documentElement;
 const $ = (sel, root = document) => root.querySelector(sel), $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const easeOut = t => 1 - (1 - clamp(t)) ** 4;
 
 // ——— Menu : encre sombre sur les sections claires, avec ou sans 3D ; panneau sur petit écran ———
-const bar = $('.barre'), menu = $('.menu'), light = [...$$('main > section:not([data-etape]),.passage'), $('.carte')], under = new Set();
+const bar = $('.barre'), menu = $('.menu'), night = $$('.demarrer,.donnees'), light = $$('main > section:not([data-etape]),.passage'), under = new Set();
 let inkWatch = null;
 function watchInk() {
   inkWatch?.disconnect(); under.clear();
   // Une ligne au milieu du menu : la section qui la touche donne la couleur de l'encre.
   const y = Math.round(bar.offsetHeight / 2);
-  inkWatch = new IntersectionObserver(list => { for (const e of list) { if (e.isIntersecting) under.add(e.target); else under.delete(e.target); } const dark = under.has(light.at(-1)); bar.classList.toggle('sur-carte', dark); bar.classList.toggle('sur-clair', !dark && under.size > 0); }, {rootMargin: `-${y}px 0px -${Math.max(0, innerHeight - y - 1)}px 0px`});
+  inkWatch = new IntersectionObserver(list => { for (const e of list) { if (e.isIntersecting) under.add(e.target); else under.delete(e.target); } const dark = night.some(el => under.has(el)); bar.classList.toggle('sur-carte', dark); bar.classList.toggle('sur-clair', !dark && under.size > 0); }, {rootMargin: `-${y}px 0px -${Math.max(0, innerHeight - y - 1)}px 0px`});
   light.forEach(el => inkWatch.observe(el));
 }
 watchInk();
@@ -49,7 +50,28 @@ for (const button of $$('[data-rythme]')) button.addEventListener('click', () =>
     };
     step(t0);
   }
+  if (chosen) advise(chosen);
 });
+
+// ——— Combien serez-vous ? Une lamelle par personne : le forfait et son prix suivent (limites de pricing.js) ———
+const count = $('#personnes'), wall = $('.barres'), slabs = $$('i', wall);
+let chosen = 0;
+function advise(n) {
+  chosen = n; count.value = n;
+  const plan = PLANS.find(p => n <= p.users), cycle = $('[data-rythme][aria-pressed=true]').dataset.rythme, people = n === 1 ? '1 personne' : n === 12 ? '12 personnes et plus' : `${n} personnes`, said = `${people}\u00a0: ${plan.name}, ${formatPrice(planPrice(plan, cycle).perMonth)} par mois`;
+  $('.combien').dataset.personnes = n; $('[data-combien]').textContent = said; count.setAttribute('aria-valuetext', said);
+  slabs.forEach((el, i) => el.classList.toggle('la', i < n));
+  for (const p of PLANS) { const card = $(`[data-plan="${p.id}"]`), title = $('h4', card), on = p === plan; card.classList.toggle('choisi', on); if (on) title.dataset.pour = n === 1 ? 'Pour vous' : `Pour ${people}`; else delete title.dataset.pour; }
+}
+count.addEventListener('input', () => advise(Number(count.value)));
+// Au doigt ou à la souris : la lamelle sous le pointeur, en glissant aussi.
+const under12 = e => { const r = slabs[0].getBoundingClientRect(), end = slabs[11].getBoundingClientRect().right; const n = 1 + Math.floor(clamp((e.clientX - r.left) / (end - r.left), 0, 0.9999) * 12); if (n !== chosen) advise(n); };
+// Un doigt qui fait défiler la page ne répond pas à la question : il faut toucher, ou glisser de côté.
+let press = null;
+wall.addEventListener('pointerdown', e => { if (e.button) return; press = {id: e.pointerId, x: e.clientX, slide: e.pointerType === 'mouse'}; if (press.slide) { wall.setPointerCapture(e.pointerId); under12(e); } });
+wall.addEventListener('pointermove', e => { if (e.pointerId !== press?.id) return; press.slide ||= Math.abs(e.clientX - press.x) > 10; if (press.slide) under12(e); });
+wall.addEventListener('pointerup', e => { if (e.pointerId === press?.id) under12(e); press = null; });
+wall.addEventListener('pointercancel', () => { press = null; });
 
 // ——— Lamelles et ratures : elles prennent leur place à l'arrivée du visiteur, une fois ———
 const rise = new IntersectionObserver(list => { for (const e of list) if (e.isIntersecting) { e.target.style.removeProperty('--l'); rise.unobserve(e.target); } }, {rootMargin: '0px 0px -18% 0px'});
@@ -88,7 +110,7 @@ let paused = false;
 const canvas = $('.scene'), still = matchMedia('(prefers-reduced-motion: reduce)'), forced = matchMedia('(forced-colors: active)');
 let studio = null, scene = null;
 async function live() {
-  const life = new AbortController(), {signal} = life, nav = $('.mois'), months = $$('a', nav), pauseButton = $('.pause'), send = $('[data-envoi]'), sendItems = $$('li', send);
+  const life = new AbortController(), {signal} = life, nav = $('.mois'), months = $$('a', nav), mark = $('.curseur', nav), pauseButton = $('.pause'), send = $('[data-envoi]'), sendItems = $$('li', send);
   const steps = $$('[data-etape]').sort((a, b) => a.dataset.etape - b.dataset.etape), cues = $$('.colle').map(box => ({step: Number(box.closest('[data-etape]').dataset.etape), text: $('.texte', box), show: ''}));
   if (!titles.length) titles.push(...$$('[data-lumiere]').map(splitTitle));
   // Un chapitre raconte un ou plusieurs mois (avril : de février à avril) : la frise les marque tous. [premier, nombre]
@@ -124,6 +146,7 @@ async function live() {
     // Les lamelles placées sous le texte de l'ouverture s'arrêtent avant lui (écrans bas, téléphone en paysage).
     const boxes = $$('.ouverture .mot, .ouverture-texte > p:first-of-type, .ouverture .actions a, .gratuit').map(el => el.getBoundingClientRect());
     // La légende se pose juste au-dessus de la lamelle d'octobre.
+    doc.style.setProperty('--aout', (strip + 0.13 + tall[10] * (0.86 - 0.13 - strip)).toFixed(3));
     doc.style.setProperty('--octobre', (strip + 0.11 + tall[0] * (roomy - 0.11 - strip)).toFixed(3));
     keep = {right: Math.max(...boxes.map(r => r.right)) / vw, top: 1 - (Math.max(...boxes.map(r => r.bottom)) + page + 14) / vh};
     // Texte très agrandi ou écran minuscule : dès qu'un texte ne tient plus dans sa place, la page simple prend le relais.
@@ -132,7 +155,7 @@ async function live() {
     // En portrait, le téléphone occupe la place laissée entre la fin du texte et la frise ; sans place, il s'efface.
     fits = steps.map((el, i) => {
       const from = i ? $('.texte', el).getBoundingClientRect().bottom - $('.colle', el).getBoundingClientRect().top + 14 : (1 - roomy) * vh, to = vh * (1 - strip) - 12, free = to - from;
-      return {scale: clamp(free / (vh * 0.8), 0.36, 0.82), dy: 0.5 - (from + free / 2) / vh, away: free < (i ? 190 : 130) ? 1 : 0};
+      return {scale: clamp(free / (vh * 0.8), 0.36, 0.82), from: from / vh, dy: 0.5 - (from + free / 2) / vh, away: free < (i ? 190 : 130) ? 1 : 0};
     });
     for (const t of titles) for (const w of t.words) { const r = w.el.getBoundingClientRect(); w.x = (r.left + r.width / 2) / vw; }
     scene.dirty = true;
@@ -238,10 +261,9 @@ async function live() {
     }
     slats.edges[12] = 1; slats.merge = merge; slats.base = base;
     // La frise ne change jamais de taille (aucun saut de mise en page) : on découpe et on déplace seulement ses étiquettes.
-    if (p < 0.03) months.forEach((a, i) => { a.style.setProperty('--h', slats.tops[i].toFixed(4)); a.style.setProperty('--x', `${(((slats.edges[i] + slats.edges[i + 1]) / 2 - (i + 0.5) / 12) * vw).toFixed(1)}px`); });
-    const from = covers[Math.floor(p)], to = covers[Math.ceil(p)], way = smooth(p - Math.floor(p));
-    nav.classList.toggle('lamelles', p < 0.03); nav.style.setProperty('--t', mix(from[0], to[0], way).toFixed(3)); nav.style.setProperty('--n', mix(from[1], to[1], way).toFixed(3));
-    if (nav.dataset.now !== String(nearest)) { nav.dataset.now = nearest; months.forEach((a, i) => (nearest && i >= covers[nearest][0] && i < covers[nearest][0] + covers[nearest][1] ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'))); }
+    if (p < 0.03) months.forEach((a, i) => { a.style.setProperty('--haut', slats.tops[i].toFixed(4)); a.style.setProperty('--x', `${(((slats.edges[i] + slats.edges[i + 1]) / 2 - (i + 0.5) / 12) * vw).toFixed(1)}px`); });
+    nav.classList.toggle('lamelles', p < 0.03);
+    if (nav.dataset.now !== String(nearest)) { nav.dataset.now = nearest; months.forEach((a, i) => (nearest && i >= covers[nearest][0] && i < covers[nearest][0] + covers[nearest][1] ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'))); if (nearest) { const [at, many] = covers[nearest], name = i => $('.nom', months[i]).textContent; nav.style.setProperty('--t', at); nav.style.setProperty('--n', many); mark.textContent = many > 1 ? `${name(at)} – ${name(at + many - 1)}` : name(at); } }
     showRuler(p < 7.5);
     // Sortie de la nuit : les lamelles de jour se lèvent, les plus hautes d'abord, puis la page claire les suit.
     const dawn = clamp((y - spans[last - 1].hold) / innerHeight).toFixed(3);
@@ -274,8 +296,8 @@ async function live() {
     // Au chargement, le téléphone monte avec les lamelles.
     if (p < 0.5) st.pose[1] -= 6.2 * (1 - clamp((age - 0.45) / 1.9)) ** 4;
     scene.render({
-      ...st, dy: end ? (wide ? 0.005 : -0.018) - clamp((spans[last].rest - y) / vh) : st.dy, time: now.time, lean: [lean[0], lean[1] + held.angle], front, slats, received,
-      send: gone ? 1 : 0, heads: [0, 1].map(i => ((now.time * 0.42 + i * 0.5) % 1.25)), assemble: end ? 1 - (1 - clamp(now.local * 2.4)) ** 3 : 0,
+      ...st, dy: end ? (wide ? 0.005 : 0.322 - Math.max(0.34, fits[last].from + 0.01)) - clamp((spans[last].rest - y) / vh) : st.dy, time: now.time, lean: [lean[0], lean[1] + held.angle], front, slats, received,
+      send: gone ? 1 : 0, heads: [0, 1].map(i => ((now.time * 0.42 + i * 0.5) % 1.25)), assemble: end ? 1 - (1 - clamp(now.local * 2.6)) ** 3 : 0, launch: end ? smooth(clamp((now.local - 0.46) / 0.22)) : 0,
       text: end ? [0.1, 0.42, 1, 0.55] : wide ? [0.74, p > 5.4 && p < 6.6 ? 1.02 : 0.86, 2, 0.94 * amount] : [0.16, 0.5, 1, 0.94 * amount], halo: [0.5 + st.dx, 0.5 + st.dy, 0.5 * st.scale * Math.min(1.3, st.pose[6]), end ? 0.35 : 0.6 * Math.max(amount, 0.75)]
     });
 
@@ -325,6 +347,7 @@ addEventListener('resize', () => { watchInk(); clearTimeout(sized); sized = setT
 // ——— Applis : la petite scène attend que le visiteur s'en approche, la grande passe d'abord ———
 const apps = mountApps($('.applis'), {calm: () => calm(), paused: () => paused});
 mountMap($('.carte'), {calm: () => still.matches});
+mountData($('.donnees'));
 let near = false;
 const showApps = () => apps.live().catch(error => console.warn('Vitrine 3D indisponible, image fixe affichée :', error));
 new IntersectionObserver((entries, watch) => {

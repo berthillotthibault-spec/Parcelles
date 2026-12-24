@@ -61,7 +61,31 @@ test('démarrer, questions : ce que la page promet existe dans l’appli', () =>
   assert.match(help, /Météo, carte PAC et images satellite attendent le réseau/); assert.match(help, /téléchargez les fonds de vos parcelles avant de partir/);
   assert.match(privacy, /« Exporter toutes mes données »/); assert.match(privacy, /« Tout effacer de cet appareil »/);
   assert.match(read('install-ui.js'), /Sur l’écran d’accueil/);
-  assert.equal([...html.matchAll(/<details[ >]/g)].length, 6); assert.equal([...html.match(/<ol class="etapes">[\s\S]*?<\/ol>/)[0].matchAll(/<h3>/g)].length, 3);
+  assert.equal([...html.matchAll(/<details[ >]/g)].length, 8); assert.equal([...html.match(/<ol class="etapes">[\s\S]*?<\/ol>/)[0].matchAll(/<h3>/g)].length, 3);
+});
+
+test('registre : le format officiel annoncé est celui que l’appli applique, avec ses quatre exports et sans rien certifier', () => {
+  const rules = read('phyto-register.js'), screen = read('phyto-register-ui.js');
+  assert.match(html, /au format officiel 2027/); assert.match(html, /règlement \(UE\) 2023\/564, arrêté du 24 décembre 2025/); assert.match(html, /ne le certifie pas/);
+  assert.match(rules, /LEGAL_SOURCE='[^']*arrêté du 24\/12\/2025, règlement \(UE\) 2023\/564/); assert.match(rules, /LEGAL_FORMAT_DATE='2027-/);
+  for (const kind of ['csv', 'xml', 'json', 'pdf']) assert.ok(screen.includes(`data-pr-export="${kind}"`), kind);
+});
+
+test('combien serez-vous : douze lamelles, douze personnes, un curseur nommé ; les limites restent celles de pricing.js', () => {
+  assert.match(html, /<label for="personnes">[^<]+<\/label>/); assert.match(html, /<input id="personnes" type="range" min="1" max="12" step="1"/);
+  assert.equal(html.match(/<span class="barres" aria-hidden="true">((?:<i><\/i>)+)<\/span>/)[1].length / '<i></i>'.length, 12);
+  assert.match(read('site/saisons/page.js'), /PLANS\.find\(p => n <= p\.users\)/);
+  assert.deepEqual([1, 2, 5, 6, 12].map(n => PLANS.find(p => n <= p.users).id), ['solo', 'team', 'team', 'pro', 'pro']);
+});
+
+test('dessin des données : un état par ligne, décoratif, et les mêmes services que le texte', () => {
+  const states = [...html.matchAll(/<div data-etat="(\w+)"/g)].map(m => m[1]), css = read('site/saisons/saisons.css'), drawn = html.match(/<div class="services">([\s\S]*?)<\/div>/)[1], said = html.match(/<strong>(Météo, cartes[^<]+)<\/strong>/)[1].toLowerCase(), told = html.match(/<div data-etat="compte">[\s\S]*?<\/div>/)[0];
+  assert.deepEqual(states, ['telephone', 'reseau', 'compte', 'jamais']); assert.match(html, /<div class="schema" aria-hidden="true">/);
+  for (const state of states.slice(1)) assert.ok(css.includes(`[data-etat=${state}]`), state);
+  // Ce que voit le gérant : dit ici comme dans la page Confidentialité, dernière visite comprise.
+  assert.match(read('confidentialite.html'), /la date de votre dernière visite/); assert.match(told, /la dernière visite/);
+  for (const [, name] of drawn.matchAll(/<span>([^<]+)<\/span>/g)) assert.ok(said.includes(name.toLowerCase()), name);
+  for (const [, name] of html.match(/<div class="tel">([\s\S]*?)<\/div>/)[1].matchAll(/<i[^>]*>([^<]+)<\/i>/g)) assert.match(html, new RegExp(`Tout ce que vous notez</strong><span>[^<]*${name}`, 'i'));
 });
 
 test('carte à toucher : parcellaire imaginaire, cultures et couleurs de l’appli, relevé juste au départ', () => {

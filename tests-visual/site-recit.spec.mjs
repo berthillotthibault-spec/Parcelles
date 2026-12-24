@@ -190,6 +190,64 @@ test.describe('site vitrine, douze mois', () => {
     expect(cut).toMatch(/^inset\([^)]*-\d/);
   });
 
+  test('ouverture : la légende ne touche ni le texte ni les boutons, sur les écrans d’ordinateur courants', async ({page}) => {
+    await openLive(page);
+    for (const [width, height] of [[1024, 600], [1280, 640], [1280, 720], [1366, 768], [1440, 700], [1536, 730], [1920, 950]]) {
+      await page.setViewportSize({width, height});
+      const hit = () => page.evaluate(() => {
+        const box = el => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect(); }, note = document.querySelector('.legende');
+        if (getComputedStyle(note).display === 'none') return [];
+        const l = box(note), wide = l.right <= innerWidth && l.top >= document.querySelector('.barre').offsetHeight - 2 ? [] : ['hors de l’écran ou sous le menu'];
+        return [...wide, ...[...document.querySelectorAll('.ouverture h1 .mot, .ouverture-texte > p, .ouverture .actions a')].filter(el => { const o = box(el); return l.left < o.right && l.right > o.left && l.top < o.bottom && l.bottom > o.top; }).map(el => el.className || el.tagName)];
+      });
+      await expect.poll(hit, {message: `${width} × ${height}`, timeout: 8000}).toEqual([]);
+    }
+  });
+
+  test('chapitres : les douze lamelles restent au-dessus des mois, celles du chapitre allumées ; sur téléphone, un repère entier', async ({page}) => {
+    await openLive(page);
+    const go = async id => { await page.evaluate(q => { document.documentElement.style.scrollBehavior = 'auto'; const el = document.querySelector(q); scrollTo(0, el.getBoundingClientRect().top + scrollY + 60); }, id); await expect(page.locator(`.mois a[href="${id}"]`).first()).toHaveAttribute('aria-current', 'true', {timeout: 15000}); await page.waitForTimeout(900); };
+    await go('#avril');
+    const read = () => page.evaluate(() => [...document.querySelectorAll('.mois a')].map(a => { const s = getComputedStyle(a, '::before'); return [parseFloat(s.height), Number(s.opacity) > 0.9]; }));
+    await expect.poll(async () => (await read()).filter(b => b[1]).length, {timeout: 8000}).toBe(3);
+    const bars = await read(); expect(Math.max(...bars.map(b => b[0]))).toBe(bars[8][0]); expect(Math.min(...bars.map(b => b[0]))).toBe(bars[2][0]);
+    await page.setViewportSize({width: 375, height: 667});
+    for (const [id, said] of [['#octobre', 'oct. – nov.'], ['#septembre', 'sept.']]) {
+      await go(id);
+      const mark = await page.locator('.curseur').evaluate(el => { const r = el.getBoundingClientRect(); return {text: el.textContent, left: r.left, right: r.right}; });
+      expect(mark.text).toBe(said); expect(mark.left).toBeGreaterThanOrEqual(0); expect(mark.right).toBeLessThanOrEqual(375);
+    }
+  });
+
+  test('tarifs : toucher la quatrième lamelle, c’est être quatre ; le clavier et le rythme de paiement suivent', async ({page}) => {
+    await openLive(page, `${PAGE}#tarifs`);
+    const said = page.locator('[data-combien]');
+    await page.locator('.barres i').nth(3).click();
+    await expect(said).toHaveText(/^4 personnes\s: Équipe, 29\s€ par mois$/); await expect(page.locator('[data-plan=team]')).toHaveClass(/choisi/); await expect(page.locator('.barres .la')).toHaveCount(4);
+    await page.locator('#personnes').focus(); await page.keyboard.press('ArrowRight'); await page.keyboard.press('ArrowRight');
+    await expect(said).toHaveText(/^6 personnes\s: ETA/); await expect(page.locator('#personnes')).toHaveAttribute('aria-valuetext', /ETA, 59\s€ par mois/);
+    await page.keyboard.press('Home'); await page.getByRole('button', {name: 'À l’année'}).click();
+    await expect(said).toHaveText(/^1 personne\s: Solo, 10\s€ par mois$/);
+  });
+
+  test('fin sur téléphone : l’iPhone ouvert reste visible au-dessus du pied de page', async ({page}) => {
+    await page.setViewportSize({width: 375, height: 667}); await openLive(page);
+    await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; scrollTo(0, document.documentElement.scrollHeight); });
+    const room = await page.evaluate(() => document.querySelector('.pied').getBoundingClientRect().top - document.querySelector('#fin .actions').getBoundingClientRect().bottom);
+    expect(room).toBeGreaterThan(130);
+  });
+
+  test('vos données : le dessin suit la ligne lue, au bureau comme au téléphone', async ({page}) => {
+    for (const size of [{width: 1440, height: 860}, {width: 390, height: 700}]) {
+      await page.setViewportSize(size); await openLive(page);
+      for (const state of ['telephone', 'reseau', 'compte', 'jamais']) {
+        await page.evaluate(q => { document.documentElement.style.scrollBehavior = 'auto'; const r = document.querySelector(`dl [data-etat=${q}]`).getBoundingClientRect(); scrollTo(0, r.top + scrollY + r.height / 2 - innerHeight * (innerWidth < 760 ? 0.64 : 0.56)); }, state);
+        await expect(page.locator('.donnees')).toHaveAttribute('data-etat', state);
+      }
+      expect(await noOverflow(page)).toBe(true);
+    }
+  });
+
   test('petits écrans : les lamelles restent sous le texte, l’en-tête tient sur une ligne', async ({page}) => {
     for (const [width, height] of [[844, 390], [874, 340], [390, 844], [402, 714], [320, 640]]) {
       await page.setViewportSize({width, height});
@@ -197,7 +255,7 @@ test.describe('site vitrine, douze mois', () => {
       await page.waitForTimeout(2600);
       const at = await page.evaluate(() => {
         const box = s => document.querySelector(s).getBoundingClientRect();
-        const text = [...document.querySelectorAll('.ouverture .mot, .ouverture-texte > p:first-of-type, .ouverture .actions a')].map(e => e.getBoundingClientRect());
+        const text = [...document.querySelectorAll('.ouverture .mot, .ouverture-texte > p:first-of-type, .ouverture .actions a, .gratuit')].filter(e => e.offsetWidth).map(e => e.getBoundingClientRect());
         const right = Math.max(...text.map(r => r.right)), bottom = Math.max(...text.map(r => r.bottom));
         // La boîte de chaque mois est fixe (aucun saut de mise en page) : seule la découpe laisse voir la lamelle.
         const seen = a => { const r = a.getBoundingClientRect(), cut = getComputedStyle(a).clipPath.match(/inset\((?:calc\()?([\d.]+)(%|px)(?: ([+-]) ([\d.]+)px)?/); return {left: r.left, top: r.top + (cut[2] === '%' ? r.height * cut[1] / 100 : +cut[1]) + (cut[4] ? (cut[3] === '-' ? -1 : 1) * cut[4] : 0)}; };

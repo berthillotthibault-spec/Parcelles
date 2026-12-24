@@ -24,12 +24,12 @@ export const HOME = SCREENS.length - 1, TEAM = HOME - 1;
 export const STEPS = [
   {id: 'ouverture', month: 0, pose: [0.1, -0.34, 0, -5, -27, 5, 0.98], dx: 0.215, coin: 'hg', out: 0, level: 1, soie: [1, 0, 0, 1], astre: [0.8, 0.3, 0.2, 0], tall: {pose: [0.42, 0, 0, -5, -24, 5, 1], grow: 1.5}},
   {id: 'octobre', month: 0, pose: [0, -0.06, 0, 5, 25, -3, 1.04], dx: 0.215, coin: 'bg', out: 0, level: 0.5, soie: [1, 0, 0, 1], astre: [0.93, 0.36, 0.2, 0.9], tall: {pose: [0, 0, 0, 5, 20, -3, 1.02]}},
-  {id: 'janvier', month: 3, pose: [0, 0, 0, 6, TURN + 30, -4, 1.06], dx: -0.2, coin: 'bd', out: 1, level: 0.46, soie: [0.72, 0.55, 3, 0.95], astre: [0.12, 0.2, 0.13, 1.1], tall: {pose: [0.05, 0, -0.1, 6, TURN - 30, 3, 0.98]}},
+  {id: 'janvier', month: 3, pose: [0, 0, 0, 6, TURN + 30, -4, 1.06], dx: -0.2, coin: 'bd', out: 1, level: 0.46, soie: [0.72, 0.55, 3, 0.95], astre: [0.43, 0.36, 0.13, 1], tall: {pose: [0.05, 0, -0.1, 6, TURN - 30, 3, 0.98]}},
   {id: 'avril', month: 6, pose: [0.1, -0.12, 0, -50, TURN + 10, 24, 1.32], dx: 0.16, coin: 'hg', out: 1, level: 0.48, soie: [1.2, -0.7, 6, 1], astre: [0.6, 0.66, 0.2, 0.55], tall: {pose: [0.05, 0.05, 0, -34, TURN + 12, 15, 1.02]}},
   {id: 'mai', month: 7, pose: [0, 0, 0, 7, TURN + 27, -3, 1.06], dx: -0.2, coin: 'bd', out: 1, level: 0.46, soie: [1.4, 0.95, 9, 1], astre: [0.45, 0.67, 0.2, 0.8], tall: {pose: [0, 0, 0, 7, TURN + 27, -4, 1]}},
   {id: 'juillet', month: 9, pose: [0, -0.56, 0, 2, TURN - 15, 2, 1.34], dx: 0.215, coin: 'bg', out: 0, level: 0.5, soie: [0.78, -0.3, 12, 1.1], astre: [0.36, 0.685, 0.205, 1], tall: {pose: [0, 0, 0, 3, TURN - 16, 2, 1.02], grow: 1.42}},
   {id: 'aout', month: 10, pose: [0, 0, 0.3, 2, TURN * 2 - 4, 0, 0.92], dx: 0.215, coin: 'bg', out: 0.6, level: 0.4, dark: 1, trio: 1, soie: [1, 1.5, 15, 0.9], astre: [0.44, 0.83, 0.055, 1.5]},
-  {id: 'septembre', month: 11, pose: [0, 0, 0, 6, TURN * 2 + 28, -4, 1.06], dx: -0.2, coin: 'bd', out: 1, level: 0.48, soie: [0.9, 0.35, 18, 1], astre: [0.1, 0.46, 0.24, 0.85], tall: {pose: [0.05, 0, 0, 6, TURN * 2 - 28, 4, 1]}},
+  {id: 'septembre', month: 11, pose: [0, 0, 0, 6, TURN * 2 + 28, -4, 1.06], dx: -0.2, coin: 'bd', out: 1, level: 0.48, soie: [0.9, 0.35, 18, 1], astre: [0.43, 0.63, 0.2, 0.85], tall: {pose: [0.05, 0, 0, 6, TURN * 2 - 28, 4, 1]}},
   {id: 'final', month: 0, pose: [0, -2.12, 0, -4, TURN * 2 - 13, 2, 1.22], dx: 0, coin: 'hg', out: 0, level: 1, mark: 1, soie: [1, 0, 21, 1], astre: [0.5, 0.1, 0.3, 0], tall: {pose: [0, -1.15, 0, -3, TURN * 2 - 12, 2, 0.92]}}
 ];
 const COINS = {bg: [1, 0, 0], bd: [0, 1, 0], hg: [0, 0, 1]};

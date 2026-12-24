@@ -9,7 +9,7 @@ export function mountMap(box, {calm}) {
   const group = box.querySelector('.parcelles'), bar = box.querySelector('.assolement'), many = box.querySelector('[data-parcelles]'), size = box.querySelector('[data-hectares]'), told = box.querySelector('[data-annonce]');
   const parcels = [...group.querySelectorAll('path')].map((el, i) => ({el, i, ha: Number(el.dataset.ha), crop: el.dataset.culture, at: el.dataset.au.split(' ').map(Number), color: el.style.getPropertyValue('--c').trim(), on: el.classList.contains('prise'), marks: []}));
   const strips = new Map(), names = node('g', {}); plan.append(names);
-  const head = box.querySelector('.demarrer-tete'), sum = box.querySelector('.releve');
+  const head = box.querySelector('.demarrer-tete'), sum = box.querySelector('.releve'), steps = box.parentElement.querySelector('.suite');
   let shown = 0, run = 0, ring = null, said = 0;
 
   const spot = e => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(plan.getScreenCTM().inverse()); return [p.x, p.y]; };
@@ -34,7 +34,7 @@ export function mountMap(box, {calm}) {
     q.word.setAttribute('x', x); for (const t of q.word.children) t.setAttribute('x', x);
     const r = q.word.getBoundingClientRect(), inside = [[x - half, -16], [x + half, -16], [x - half, 20], [x + half, 20]].every(([u, v]) => q.el.isPointInFill(new DOMPoint(u, q.at[1] + v)));
     // Sur téléphone, le relevé glisse par-dessus la carte (sticky) : il couvre les noms au passage, sans les effacer.
-    const hidden = [head, ...(getComputedStyle(sum).position === 'sticky' ? [] : [sum])].some(el => { const o = el.getBoundingClientRect(); return r.left < o.right + 12 && r.right > o.left - 12 && r.top < o.bottom + 12 && r.bottom > o.top - 12; });
+    const hidden = [head, steps, ...(getComputedStyle(sum).position === 'sticky' ? [] : [sum])].some(el => { const o = el.getBoundingClientRect(); return r.left < o.right + 12 && r.right > o.left - 12 && r.top < o.bottom + 12 && r.bottom > o.top - 12; });
     q.word.style.visibility = (x === q.at[0] || inside) && !hidden ? '' : 'hidden';
   }
   /** Relevé : nombre, hectares qui défilent, part de chaque culture. */

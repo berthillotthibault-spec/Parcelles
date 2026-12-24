@@ -28,8 +28,8 @@ export const FULL_VS = `out vec2 vQ; void main(){ vec2 p=vec2(float((gl_VertexID
 export const WALL_FS = `${COMMON}
 in vec2 vQ; out vec4 o;
 uniform float uEdges[13], uTops[12], uHot[12]; uniform vec3 uPal[36]; uniform float uMerge, uBase, uPx, uAspect, uFront; uniform vec3 uBack; uniform vec4 uText; uniform vec3 uCoin; uniform vec4 uHalo, uAstre, uSoie; uniform float uLevel;
-// L'astre du mois, vu à travers les cannelures : un disque franc et sa lueur.
-vec2 orb(float a,float y){ float d=length(vec2(a/1.65-uAstre.x*uAspect,y-uAstre.y))/max(uAstre.z,.001); return vec2(smoothstep(1.05,.95,d),exp(-d*d*.42)); }
+// L'astre du mois, vu à travers les cannelures : un disque aux bords fondus, plus chaud en bas, et sa lueur.
+vec2 orb(float a,float y){ float d=length(vec2(a/1.65-uAstre.x*uAspect,y-uAstre.y))/max(uAstre.z,.001); return vec2(smoothstep(1.16,.80,d)*mix(.80,1.,clamp((y-uAstre.y)/max(uAstre.z,.001)*.5+.5,0.,1.)),exp(-d*d*.36)); }
 float height(vec2 p,float t){
   p+=vec2(.42*sin(p.y*1.35+t*.23),.36*sin(p.x*1.1-t*.17)); p+=vec2(.23*sin(p.y*2.6-t*.19+1.7),.2*sin(p.x*2.3+t*.21+.6)); p+=.11*sin(p.yx*4.7+t*.13+vec2(0.,2.));
   return sin(p.x*1.5+p.y*1.05)*.62+sin(p.x*2.7-p.y*1.9+1.)*.27+sin(p.y*3.3+p.x*.6)*.13;
@@ -49,7 +49,7 @@ void main(){
   float fu=u*4., fn=fract(fu)*2.-1., fc=a0+w*(floor(fu)+.5)*.25, bar=n*(.55+.45*n*n), rib=fn*(.62+.38*fn*fn), k1=uAspect*1.65, amp=w*k1, m=smoothstep(.0,.9,uMerge);
   float at=mix((a0+w*.5)*k1+bar*amp*1.1,fc*k1+rib*amp*.62,m), spread=mix(bar*amp*.08,rib*amp*.045,m), high=uv.y*1.65+.4; vec3 c;
   c.r=silk(vec2(at-spread,high),uTime,A,B,C).r; c.g=silk(vec2(at,high),uTime,A,B,C).g; c.b=silk(vec2(at+spread,high),uTime,A,B,C).b;
-  if(uAstre.w>.001){ float s=spread*2.6; vec2 q0=orb(at-s,uv.y), q1=orb(at,uv.y), q2=orb(at+s,uv.y); c=c*uSoie.w+(C*1.25*vec3(q0.x,q1.x,q2.x)+B*.9*vec3(q0.y,q1.y,q2.y))*uAstre.w; }
+  if(uAstre.w>.001){ float s=spread*1.5; vec2 q0=orb(at-s,uv.y), q1=orb(at,uv.y), q2=orb(at+s,uv.y); c=c*uSoie.w+(C*1.25*vec3(q0.x,q1.x,q2.x)+B*.9*vec3(q0.y,q1.y,q2.y))*uAstre.w; }
   float edge=1.-abs(n), fine=1.-abs(fn); c*=mix(.52+.48*smoothstep(0.,.5,edge),.84+.16*smoothstep(0.,.42,fine),m);
   float glint=mix(.16*smoothstep(.10,.0,abs(n+.62))+.05*smoothstep(.05,.0,abs(n-.74)),.07*smoothstep(.22,.0,abs(fn+.62))+.03*smoothstep(.12,.0,abs(fn-.78)),m); c+=C*glint*(.35+.65*uv.y)*mix(1.,.35+dot(c,vec3(.8)),m);
   c*=1.+uHot[k]*.55;
@@ -135,8 +135,8 @@ void main(){
 
 // Écran (en points d'iPhone, 402 × 874) : image, volet à douze bandes entre deux écrans, ombres des blocs détachés, reflet du verre.
 export const SCREEN_VS = `${COMMON}
-layout(location=0) in vec2 aP; uniform mat4 uM; uniform vec4 uRect; uniform float uZ, uGrow; out vec2 vU; out vec3 vP; out vec3 vN; out vec2 vL;
-void main(){ vec2 mid=(uRect.xy+uRect.zw)*.5, c=mix(uRect.xy,uRect.zw,aP*.5+.5); vU=c/vec2(402.,874.); vL=c; vec2 s=mid+(c-mid)*uGrow; vec4 w=uM*vec4((s.x/402.-.5)*2.,(.5-s.y/874.)*${PHONE.h.toFixed(5)},uZ,1.); vP=w.xyz; vN=normalize(mat3(uM)*vec3(0.,0.,1.)); gl_Position=uVP*w; }`;
+layout(location=0) in vec2 aP; uniform mat4 uM; uniform vec4 uRect; uniform float uZ, uGrow, uFit; out vec2 vU; out vec3 vP; out vec3 vN; out vec2 vL;
+void main(){ vec2 mid=(uRect.xy+uRect.zw)*.5, c=mix(uRect.xy,uRect.zw,aP*.5+.5); vec2 l=aP*.5+.5; vU=mix(c/vec2(402.,874.),vec2(l.x,l.y*(uRect.w-uRect.y)/(uRect.z-uRect.x)*402./874.),uFit); vL=c; vec2 s=mid+(c-mid)*uGrow; vec4 w=uM*vec4((s.x/402.-.5)*2.,(.5-s.y/874.)*${PHONE.h.toFixed(5)},uZ,1.); vP=w.xyz; vN=normalize(mat3(uM)*vec3(0.,0.,1.)); gl_Position=uVP*w; }`;
 export const SCREEN_FS = `${COMMON}
 in vec2 vU; in vec3 vP; in vec3 vN; in vec2 vL; out vec4 o; uniform sampler2D uA, uB; uniform float uMix, uLit, uCard, uRound, uCurve, uFade; uniform vec4 uRect; uniform vec4 uCuts[8]; uniform float uLift[8]; uniform float uCorner[8];
 float box(vec2 p,vec4 r,float k,float n){ vec2 c=(r.xy+r.zw)*.5,h=(r.zw-r.xy)*.5-k, q=abs(p-c)-h, a=max(q,0.); return (a.x>0.&&a.y>0.?pow(pow(a.x,n)+pow(a.y,n),1./n):max(a.x,a.y))+min(max(q.x,q.y),0.)-k; }
