@@ -110,9 +110,9 @@ const SCENES = {
     await page.evaluate(() => document.querySelector('#map-parcel-sheet')?.scrollIntoView({block: 'end', behavior: 'smooth'}));
     await wait(2600);
   },
-  // Récit du site (scroll story), déroulé image par image : vol vers les parcelles (0,4 à 3 s), pause pendant que le site
-  // pose ses repères (3 à 4 s), puis toucher sur « Les Noues » et sa fiche (4 à 6,4 s). Renvoie la place des parcelles
-  // à la fin du vol, en fraction de l'écran : à recopier dans les data-u/data-v des repères de site/accueil.html.
+  // Récit de l'ancien accueil du site (remplacé le 24/12/2026, la page actuelle ne s'en sert plus) : vol vers les parcelles
+  // (0,4 à 3 s), pause pendant que le site posait ses repères (3 à 4 s), puis toucher sur « Les Noues » et sa fiche
+  // (4 à 6,4 s). Renvoie la place des parcelles à la fin du vol, en fraction de l'écran.
   'video-recit': async page => {
     await wait(400);
     await page.evaluate(() => {

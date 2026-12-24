@@ -1,5 +1,12 @@
 # Changelog
 
+## Site vitrine · « Douze mois de ferme dans la poche » — 2026-12-24
+
+- Nouvel accueil du site (`site/accueil.html`, même adresse) : douze lamelles de verre, une par mois, dont la hauteur suit la durée du jour, puis l’année d’octobre à septembre racontée au défilement par un téléphone en 3D et les vrais écrans de l’appli. Suivent les huit applis, les tarifs au mois ou à l’année, les données et la marque en volume.
+- Studio 3D dans `site/saisons/`, en WebGL2 sans dépendance ni appel extérieur. Sans WebGL2 ou avec les animations réduites, la même page reste immobile et chaque chapitre montre sa capture. Bouton de pause.
+- Textes corrigés : plus de « trois touchers », facturation annoncée dès le forfait Équipe, services extérieurs interrogés sans compte (météo, carte, zones vulnérables) annoncés, compte demandé pour écrire au support.
+- L’appli, son cache et son numéro de version ne changent pas. Tests : `test-site-saisons.mjs` (page), `test-site.mjs` (médias, liens, adresse, service worker), `tests-visual/site-recit.spec.mjs` (scène en marche et repli).
+
 ## 10.62.5 · Intégrité des données locales — 2026-12-23
 
 - La restauration du cloud enregistre ensemble les données et les pièces jointes.

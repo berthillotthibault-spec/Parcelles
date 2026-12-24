@@ -3,269 +3,215 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#0c0c0c">
-  <title>Parcelles · La ferme dans la poche, même sans réseau</title>
-  <meta name="description" content="Parcelles est l’application de gestion agricole qui marche au champ, même sans réseau : parcelles, carte, travaux, troupeau, matériel, facturation, gestion et réglementaire.">
+  <meta name="color-scheme" content="light">
+  <meta name="theme-color" content="#10261b">
+  <title>Parcelles : douze mois de ferme dans la poche</title>
+  <meta name="description" content="Parcelles suit la ferme toute l’année : semis, factures, registre, troupeau, moisson. Une appli agricole qui marche au champ, même sans réseau.">
   <link rel="canonical" href="https://berthillotthibault-spec.github.io/Parcelles/site/accueil.html">
   <link rel="icon" href="../parcelles.svg" type="image/svg+xml">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="fr_FR">
-  <meta property="og:title" content="Parcelles · La ferme dans la poche">
-  <meta property="og:description" content="Parcelles, carte, travaux, troupeau, matériel et facturation, au champ et sans réseau.">
+  <meta property="og:title" content="Parcelles : douze mois de ferme dans la poche">
+  <meta property="og:description" content="Semis, factures, registre, troupeau, moisson : une appli agricole qui marche au champ, même sans réseau.">
   <meta property="og:url" content="https://berthillotthibault-spec.github.io/Parcelles/site/accueil.html">
   <meta property="og:image" content="https://berthillotthibault-spec.github.io/Parcelles/og-image.png">
-  <link rel="preload" href="./fonts/kanit-900-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./site.css?v=10.59.5">
-  <script type="module" src="./site.js?v=10.59.4"></script>
+  <link rel="preload" href="../instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="./saisons/saisons.css?v=1">
+  <!-- La scène 3D ne s'active qu'avec WebGL2 et sans demande de réduction des animations ; sinon la page reste immobile,
+       avec les captures. « js » est posé tout de suite : les listes repliables ne changent pas de hauteur après l'affichage. -->
+  <script>document.documentElement.classList.add('js'); if (window.WebGL2RenderingContext && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('vivant');</script>
+  <link rel="modulepreload" href="./saisons/scene.js">
+  <link rel="modulepreload" href="./saisons/nuanceurs.js">
+  <script type="module" src="./saisons/page.js?v=1" onerror="document.documentElement.classList.remove('vivant', 'js')"></script>
 </head>
 <body>
-<a class="skip" href="#contenu">Aller au contenu</a>
-<nav class="topnav" aria-label="Sections du site">
-  <a class="brand" href="#haut"><img src="../parcelles.svg" alt="" width="26" height="26">Parcelles</a>
-  <div class="menu" id="menu-site"><a href="#appli">L’appli</a><a href="#tarifs">Tarifs</a><a href="#usages">Usages</a><a href="#contact">Contact</a></div>
-  <a class="cta" href="../">Ouvrir l’appli <span aria-hidden="true">›</span></a>
-  <button class="menu-btn" type="button" aria-expanded="false" aria-controls="menu-site">Menu</button>
-</nav>
-<div class="page">
+<a class="evite" href="#contenu">Aller au contenu</a>
+<canvas class="scene" aria-hidden="true"></canvas>
 
-  <!-- 1. Récit d'ouverture : épinglé pendant le défilement, la caméra plonge dans le téléphone puis dans la carte.
-       Sans script ou si l'on réduit les animations, seul le premier écran s'affiche, immobile. -->
-  <section class="recit" id="haut" data-recit aria-label="Présentation de Parcelles">
-    <div class="stage" id="contenu">
-      <div class="r-decor" aria-hidden="true"><svg class="topo" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice"></svg><i class="mist"></i></div>
-      <canvas class="r-ambient" aria-hidden="true"></canvas>
-      <div class="layer l0">
-        <div class="r-title">
-          <span class="chip">Gestion agricole</span>
-          <h1 class="r-line"><span class="hero-heading">Parcelles</span></h1>
-        </div>
+<header class="barre">
+  <a class="marque" href="#haut"><img src="../parcelles.svg" alt="" width="28" height="28">Parcelles</a>
+  <nav aria-label="Sections du site"><a href="#octobre">L’année</a><a href="#applis">Les applis</a><a href="#tarifs">Tarifs</a><a href="#donnees">Vos données</a></nav>
+  <button class="pause" type="button" aria-pressed="false" aria-label="Mettre les animations en pause" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path class="p" d="M7.5 5.5h3v13h-3zM13.5 5.5h3v13h-3z"/><path class="l" d="M8 5.2v13.6l11-6.8z"/></svg></button>
+  <a class="bouton petit" href="../">Ouvrir l’appli</a>
+</header>
+
+<main id="contenu">
+  <section class="ouverture" id="haut" data-etape="0">
+    <div class="ouverture-texte">
+      <h1 data-lumiere>Douze mois de ferme dans la poche</h1>
+      <p>Semis, traitements, pâtures, factures&nbsp;: Parcelles garde la trace de toute l’année, au champ et même sans réseau.</p>
+      <p class="actions"><a class="bouton" href="../">Ouvrir l’appli</a><a class="lien" href="#octobre">Parcourir l’année</a></p>
+    </div>
+    <p class="legende">Plus le jour est long, plus la lamelle est haute.</p>
+    <!-- Frise des mois : elle étiquette les lamelles de l'ouverture, puis sert de repère et de raccourci au fil des chapitres. -->
+    <nav class="mois" aria-label="Les mois de l’année agricole">
+      <a href="#octobre" data-mois="0" aria-label="Octobre : semis du blé"><span class="tache">Semis du blé</span><span class="nom">oct.</span></a>
+      <a href="#octobre" data-mois="1" aria-label="Novembre : dernières pâtures"><span class="tache">Dernières pâtures</span><span class="nom">nov.</span></a>
+      <a href="#janvier" data-mois="2" aria-label="Décembre : entretien du matériel"><span class="tache">Entretien du matériel</span><span class="nom">déc.</span></a>
+      <a href="#janvier" data-mois="3" aria-label="Janvier : factures et relances"><span class="tache">Factures et relances</span><span class="nom">janv.</span></a>
+      <a href="#avril" data-mois="4" aria-label="Février : plan azote"><span class="tache">Plan azote</span><span class="nom">févr.</span></a>
+      <a href="#avril" data-mois="5" aria-label="Mars : désherbage, registre"><span class="tache">Désherbage, registre</span><span class="nom">mars</span></a>
+      <a href="#avril" data-mois="6" aria-label="Avril : colza en fleur"><span class="tache">Colza en fleur</span><span class="nom">avr.</span></a>
+      <a href="#mai" data-mois="7" aria-label="Mai : troupeau au pré"><span class="tache">Troupeau au pré</span><span class="nom">mai</span></a>
+      <a href="#mai" data-mois="8" aria-label="Juin : fauche et bottes"><span class="tache">Fauche et bottes</span><span class="nom">juin</span></a>
+      <a href="#juillet" data-mois="9" aria-label="Juillet : moisson"><span class="tache">Moisson</span><span class="nom">juil.</span></a>
+      <a href="#aout" data-mois="10" aria-label="Août : loin du réseau"><span class="tache">Loin du réseau</span><span class="nom">août</span></a>
+      <a href="#septembre" data-mois="11" aria-label="Septembre : assolement"><span class="tache">Assolement</span><span class="nom">sept.</span></a>
+      <i class="curseur" aria-hidden="true"></i>
+    </nav>
+  </section>
+
+  <section class="chapitre" id="octobre" data-etape="1" style="--ton:#5f3019">
+    <div class="colle">
+      <div class="texte">
+        <h2 data-lumiere>Le blé est semé, le travail est noté</h2>
+        <p>Le type de travail, la parcelle, Enregistrer. Le semis des Noues est au carnet avant que vous ne quittiez le champ.</p>
       </div>
-      <span class="deco fly fly1" data-app-tile="troupeau" data-fx="-.9" data-fy=".2" data-depth="1.3"></span>
-      <div class="r-phone">
-        <figure class="phone">
-          <div class="r-screen">
-            <video class="phone-screen" src="./media/video-saisie.webm" poster="./media/video-saisie.jpg" muted loop playsinline preload="metadata"
-              aria-label="Vidéo : saisir un semis en quelques touchers, du bouton + jusqu’à Enregistrer"></video>
-            <div class="r-map">
-              <canvas aria-hidden="true"></canvas>
-            </div>
-            <span class="r-tap" aria-hidden="true"></span>
-          </div>
-        </figure>
-      </div>
-      <video class="r-source" src="./media/video-recit.webm" poster="./media/video-recit.jpg" muted playsinline preload="auto" tabindex="-1"
-        aria-label="Vidéo : vol au-dessus des parcelles de la ferme d’exemple, puis la fiche de la parcelle Les Noues"></video>
-      <span class="deco fly fly2" data-app-tile="materiel" data-fx=".9" data-fy=".35" data-depth="1.8"></span>
-      <div class="layer l1">
-        <div class="hud" aria-hidden="true">
-          <span class="chip">Au champ</span>
-          <pre>LAT     46.6034° N
-LON      1.8883° E
-RÉSEAU   0 BARRE</pre>
-        </div>
-        <p class="caption">La ferme dans la poche,<br>au champ et même<br>sans réseau.</p>
-        <a class="pill r-cta" href="../">Essayer Parcelles</a>
-        <p class="hint" aria-hidden="true"><span class="hint-dot"></span>Faites défiler</p>
-      </div>
-      <div class="layer l2">
-        <div class="vision">
-          <span class="chip">Notre idée</span>
-          <h2 data-words>Du carnet de poche<br>à la ferme entière,<br>même sans réseau</h2>
-          <p>Une seule appli pour les champs, le troupeau,<br>le matériel et les factures.</p>
-        </div>
-      </div>
-      <div class="layer l3">
-        <p class="acct" data-words>Chaque parcelle garde son histoire : semis, traitements, récoltes et pâturages, notés au champ en trois touchers, prêts pour le registre et pour vos marges, sans ressaisie le soir.</p>
-        <!-- Ferme d'exemple (tools/seed-demo.mjs) ; place des parcelles donnée par tools/make-site-media.mjs (video-recit). -->
-        <button class="spot flip" type="button" data-u=".321" data-v=".425"><span class="dot"></span><span class="tag">La Côte · colza<em>désherbage en retard</em></span></button>
-        <button class="spot flip" type="button" data-u=".321" data-v=".525"><span class="dot"></span><span class="tag">Les Noues · 11,3 ha<em>semis de blé aujourd’hui</em></span></button>
-        <button class="spot below" type="button" data-u=".5" data-v=".525"><span class="dot"></span><span class="tag">Grand Champ · 8,2 ha<em>récolte du maïs à 8 h 30</em></span></button>
-        <button class="spot" type="button" data-u=".679" data-v=".525"><span class="dot"></span><span class="tag">Le Pré Bas<em>24 vaches au pré</em></span></button>
-      </div>
-      <div class="layer l4">
-        <h2 class="cred"><span class="chip">Exemple · ferme de démonstration</span>Toute la ferme, au même endroit</h2>
-        <div class="season">
-          <h3>Surface suivie</h3>
-          <p class="mono note">5 parcelles · Montrevel</p>
-          <p class="big"><span data-season data-total="34.1">0</span><small class="mono">ha</small></p>
-          <span class="chip up">2 travaux aujourd’hui</span>
-          <svg viewBox="0 0 206 64" role="img" aria-label="Surface par parcelle en hectares"><g class="c-ble"><title>Les Noues · blé tendre : 11,3 ha</title><rect x="0" y="0" width="30" height="64"/><text x="15" y="-5">11,3</text></g><g class="c-mais"><title>Grand Champ · maïs grain : 8,2 ha</title><rect x="44" y="17.6" width="30" height="46.4"/><text x="59" y="12.6">8,2</text></g><g class="c-prairie"><title>Le Pré Bas · prairie permanente : 4,6 ha</title><rect x="88" y="38" width="30" height="26"/><text x="103" y="33">4,6</text></g><g class="c-colza"><title>La Côte · colza : 6,1 ha</title><rect x="132" y="29.5" width="30" height="34.5"/><text x="147" y="24.5">6,1</text></g><g class="c-prairie-t"><title>Le Grand Pré · prairie temporaire : 3,9 ha</title><rect x="176" y="41.9" width="30" height="22.1"/><text x="191" y="36.9">3,9</text></g></svg>
-          <p class="mono note">Blé · Maïs · Prairie · Colza · Prairie</p>
-        </div>
-        <ul class="feats">
-          <li><button type="button"><span>01</span>Saisie au champ, même sans réseau<i>→</i></button></li>
-          <li><button type="button"><span>02</span>Import PAC, telepac, SHP et Excel<i>→</i></button></li>
-          <li><button type="button"><span>03</span>Registres prêts pour un contrôle<i>→</i></button></li>
-          <li><button type="button"><span>04</span>Équipe, rôles et consignes<i>→</i></button></li>
-          <li><button type="button"><span>05</span>Export complet à tout moment<i>→</i></button></li>
-        </ul>
-      </div>
-      <div class="prog" aria-hidden="true"><i></i><b style="left:0%"></b><b style="left:16%"></b><b style="left:43%"></b><b style="left:72%"></b><b style="left:100%"></b></div>
+      <figure class="capture"><img src="./media/saisie.jpg" alt="Saisie d’un travail : choix entre pâturage, désherbage, semis, récolte, traitement et fertilisation" loading="lazy" width="600" height="1300"></figure>
     </div>
   </section>
 
-  <!-- 2. Bandeaux de captures, qui glissent avec la page -->
-  <section class="marquee lift" aria-label="Écrans de l’application">
-    <div class="marquee-row" data-marquee="1"></div>
-    <div class="marquee-row" data-marquee="-1"></div>
-  </section>
-
-  <!-- 3. L'appli -->
-  <section class="about" id="appli" aria-labelledby="appli-titre">
-    <span class="deco deco-tl" data-fade data-delay="0.1" data-x="-80" data-y="0" data-duration="0.9" data-app-tile="champs"></span>
-    <span class="deco deco-bl" data-fade data-delay="0.25" data-x="-80" data-y="0" data-duration="0.9" data-app-tile="troupeau"></span>
-    <span class="deco deco-tr" data-fade data-delay="0.15" data-x="80" data-y="0" data-duration="0.9" data-app-tile="materiel"></span>
-    <span class="deco deco-br" data-fade data-delay="0.3" data-x="80" data-y="0" data-duration="0.9" data-app-tile="facturation"></span>
-    <div class="about-inner">
-      <h2 class="hero-heading section-title" id="appli-titre" data-fade data-y="40">L’appli</h2>
-      <p class="reveal" data-reveal>Pensée au champ, pas au bureau : vous notez un travail en trois touchers, la carte montre vos parcelles et ce qui reste à faire, et tout est gardé dans le téléphone quand le réseau manque. Seul ou en équipe, vos données restent à vous.</p>
-      <a class="pill" href="../" data-fade data-delay="0.2" data-y="20">Essayer Parcelles</a>
+  <section class="chapitre" id="janvier" data-etape="2" style="--ton:#2f3f50">
+    <div class="colle">
+      <div class="texte">
+        <h2 data-lumiere>L’hiver, les papiers se mettent à jour</h2>
+        <p>Les travaux terminés pour un client attendent dans la liste à facturer&nbsp;: vous les ajoutez à la facture sans les ressaisir. Les relances se suivent au même endroit, la trésorerie et les marges dans Gestion.</p>
+      </div>
+      <figure class="capture"><img src="./media/facturation-accueil.jpg" alt="Accueil de l’appli Facturation : nouvelle facture, clients et prestations, demandes des clients" loading="lazy" width="600" height="1300"></figure>
     </div>
   </section>
 
-  <!-- 4. Les applis (section claire, liste numérotée) -->
-  <section class="services" id="applis" aria-labelledby="applis-titre">
-    <h2 class="section-title dark" id="applis-titre">Les applis</h2>
-    <ol class="service-list">
-      <li data-fade data-app="champs"><span class="num">01</span><div><h3>Champs</h3><p>Carte des parcelles, import PAC, telepac, SHP ou Excel, fiche de chaque parcelle avec son historique, travaux à faire et faits, repères sur le terrain.</p></div></li>
-      <li data-fade data-delay="0.1" data-app="troupeau"><span class="num">02</span><div><h3>Troupeau</h3><p>Lots et animaux, pâturage parcelle par parcelle, carnet sanitaire avec délais d’attente, vêlages et pesées.</p></div></li>
-      <li data-fade data-delay="0.2" data-app="facturation"><span class="num">03</span><div><h3>Facturation</h3><p>Devis, factures et relances, clients, prestations facturées à partir des travaux réalisés.</p></div></li>
-      <li data-fade data-delay="0.3" data-app="materiel"><span class="num">04</span><div><h3>Matériel</h3><p>Engins, entretien, carburant, coûts d’utilisation et missions.</p></div></li>
-      <li data-fade data-delay="0.4" data-app="gestion"><span class="num">05</span><div><h3>Gestion</h3><p>Trésorerie, marges par culture, stocks d’intrants et préparation de la comptabilité.</p></div></li>
-      <li data-fade data-delay="0.5" data-app="reglementaire"><span class="num">06</span><div><h3>Réglementaire</h3><p>Registre phytosanitaire, plan azote, PAC et registres prêts pour un contrôle.</p></div></li>
-      <li data-fade data-delay="0.6" data-app="marches"><span class="num">07</span><div><h3>Marchés</h3><p>Cours agricoles, actualités, échéances, forum entre agriculteurs et suggestions pour Parcelles.</p></div></li>
-      <li data-fade data-delay="0.7" data-app="tp"><span class="num">08</span><div><h3>Travaux publics</h3><p>Chantiers, engins, heures et quantités, fin de journée saisie sur place.</p></div></li>
-    </ol>
-    <dl class="stats" data-stats>
-      <div><dt data-count="8">8</dt><dd>applis dans une seule</dd></div>
-      <div><dt data-count="3">3</dt><dd>mois d’essai offerts</dd></div>
-      <div><dt data-count="5">5</dt><dd>utilisateurs avec Équipe</dd></div>
-      <div><dt data-count="100" data-suffix=" %">100 %</dt><dd>de vos données exportables</dd></div>
-    </dl>
-  </section>
-
-  <!-- 5. Usages : cartes empilées -->
-  <section class="projects" id="usages" aria-labelledby="usages-titre">
-    <h2 class="hero-heading section-title" id="usages-titre" data-fade data-y="40">Usages</h2>
-    <div class="stack" data-stack>
-      <div class="stack-slot">
-        <article class="card" style="--i:0">
-          <div class="card-top">
-            <span class="num light">01</span>
-            <div class="card-name"><p class="card-cat">Grandes cultures</p><h3>Au champ, la carte en main</h3></div>
-            <a class="ghost" href="../">Ouvrir la carte</a>
-          </div>
-          <div class="card-stage" style="--tint:#34c759">
-              <img class="screen" src="./media/fiche.jpg" alt="Fiche d’une parcelle : culture, surface, historique des travaux" loading="lazy" width="600" height="1300">
-              <video class="screen main" src="./media/video-carte.webm" poster="./media/video-carte.jpg" muted loop playsinline preload="none" data-autoplay
-                aria-label="Vidéo : la carte des parcelles, puis la fiche d’une parcelle touchée"></video>
-              <img class="screen" src="./media/reglementaire-phyto.jpg" alt="Registre phytosanitaire de l’appli Réglementaire" loading="lazy" width="600" height="1300">
-            </div>
-        </article>
+  <section class="chapitre" id="avril" data-etape="3" style="--ton:#45421c">
+    <div class="colle">
+      <div class="texte">
+        <h2 data-lumiere>Avant le contrôle, vous savez ce qui manque</h2>
+        <p>Le registre phytosanitaire et le plan azote se remplissent à partir des travaux que vous notez. Parcelles signale les champs à compléter, puis exporte le registre.</p>
       </div>
-      <div class="stack-slot">
-        <article class="card" style="--i:1">
-          <div class="card-top">
-            <span class="num light">02</span>
-            <div class="card-name"><p class="card-cat">Élevage</p><h3>Le troupeau et ses prés</h3></div>
-            <a class="ghost" href="../">Voir le Planning</a>
-          </div>
-          <div class="card-stage" style="--tint:#ff9f0a">
-              <img class="screen" src="./media/troupeau-pature.jpg" alt="Pâturage : les lots et les parcelles pâturées" loading="lazy" width="600" height="1300">
-              <video class="screen main" src="./media/video-planning.webm" poster="./media/video-planning.jpg" muted loop playsinline preload="none" data-autoplay
-                aria-label="Vidéo : le Planning, avec les travaux du jour et ceux en retard"></video>
-              <img class="screen" src="./media/troupeau-sante.jpg" alt="Carnet sanitaire du troupeau" loading="lazy" width="600" height="1300">
-            </div>
-        </article>
-      </div>
-      <div class="stack-slot">
-        <article class="card" style="--i:2">
-          <div class="card-top">
-            <span class="num light">03</span>
-            <div class="card-name"><p class="card-cat">ETA, CUMA et travaux publics</p><h3>Chantiers, heures et factures</h3></div>
-            <a class="ghost" href="../?ouvrir=forfaits">Voir l’offre ETA</a>
-          </div>
-          <div class="card-stage" style="--tint:#ffcc00">
-              <img class="screen" src="./media/tp-chantiers.jpg" alt="Liste des chantiers de travaux publics" loading="lazy" width="600" height="1300">
-              <img class="screen main" src="./media/materiel-accueil.jpg" alt="Accueil de l’appli Matériel : engins, carburant et coûts" loading="lazy" width="600" height="1300">
-              <img class="screen" src="./media/facturation-accueil.jpg" alt="Accueil de l’appli Facturation : à facturer, envoyées, en retard" loading="lazy" width="600" height="1300">
-            </div>
-        </article>
-      </div>
+      <figure class="capture"><img src="./media/reglementaire-azote.jpg" alt="Plan azote : alertes, plan prévisionnel par parcelle et PDF" loading="lazy" width="600" height="1300"></figure>
     </div>
   </section>
 
-  <!-- 6. Tarifs (section claire) -->
-  <section class="services pricing" id="tarifs" aria-labelledby="tarifs-titre">
-    <h2 class="section-title dark" id="tarifs-titre">Tarifs</h2>
-    <p class="pricing-lead" data-fade>3 mois offerts pour essayer. Prix provisoires : le paiement n’est pas encore ouvert, rien n’est prélevé aujourd’hui.</p>
-    <div class="plans">
-      <article class="plan" data-fade data-plan="solo">
+  <section class="chapitre" id="mai" data-etape="4" style="--ton:#1c4430">
+    <div class="colle">
+      <div class="texte">
+        <h2 data-lumiere>Vingt-quatre vaches, un seul carnet</h2>
+        <p>Qui pâture au Pré Bas, depuis combien de jours, quel vêlage arrive. Le carnet sanitaire tient les soins, les pesées et les délais d’attente.</p>
+      </div>
+      <figure class="capture"><img src="./media/troupeau-accueil.jpg" alt="Accueil de l’appli Troupeau : 24 vaches au Pré Bas, deux vêlages prévus" loading="lazy" width="600" height="1300"></figure>
+    </div>
+  </section>
+
+  <section class="chapitre" id="juillet" data-etape="5" style="--ton:#5b4120">
+    <div class="colle">
+      <div class="texte">
+        <h2 data-lumiere>À la moisson, tout le monde a la même carte</h2>
+        <p>Chacun voit ses consignes, ses chantiers et la prochaine parcelle. Ce qui est fini s’affiche sur les téléphones de l’équipe dès qu’ils ont du réseau.</p>
+      </div>
+      <figure class="capture"><img src="./media/carte.jpg" alt="Carte des parcelles, avec la fiche des Noues : blé tendre, 11,3 hectares" loading="lazy" width="600" height="1300"></figure>
+    </div>
+  </section>
+
+  <section class="chapitre" id="aout" data-etape="6" style="--ton:#16203a">
+    <div class="colle">
+      <div class="texte">
+        <h2 data-lumiere>Zéro barre, et la saisie continue</h2>
+        <p>Au bout du chemin, vous notez comme d’habitude&nbsp;: tout reste dans le téléphone. Au retour du réseau, le travail part vers les appareils reliés à votre compte.</p>
+        <div class="envoi" data-envoi>
+          <p class="reseau"><svg viewBox="0 0 22 16" width="22" height="16" aria-hidden="true"><rect x="0" y="11" width="4" height="5" rx="1"/><rect x="6" y="7.5" width="4" height="8.5" rx="1"/><rect x="12" y="4" width="4" height="12" rx="1"/><rect x="18" y="0" width="4" height="16" rx="1"/></svg><span data-reseau>Pas de réseau</span><span class="compte" data-compte>3 saisies gardées</span></p>
+          <ul>
+            <li>Déchaumage, Les Noues<span>Gardé dans le téléphone</span></li>
+            <li>Semis du colza, La Côte<span>Gardé dans le téléphone</span></li>
+            <li>Clôture réparée, Le Pré Bas<span>Gardé dans le téléphone</span></li>
+          </ul>
+        </div>
+      </div>
+      <figure class="capture"><img src="./media/accueil.jpg" alt="Accueil de l’appli : météo du matin et travaux à faire aujourd’hui" loading="lazy" width="600" height="1300"></figure>
+    </div>
+  </section>
+
+  <section class="chapitre" id="septembre" data-etape="7" style="--ton:#4a3221">
+    <div class="colle">
+      <div class="texte">
+        <h2 data-lumiere>Chaque parcelle garde son histoire</h2>
+        <p>Semis, traitements, récoltes et pâtures restent sur la fiche de la parcelle, avec sa surface et sa culture. De quoi préparer la rotation suivante.</p>
+      </div>
+      <figure class="capture"><img src="./media/fiche.jpg" alt="Fiche de la parcelle Grand Champ : maïs grain, 8,2 hectares, récolte prévue" loading="lazy" width="600" height="1300"></figure>
+    </div>
+  </section>
+
+  <section class="applis" id="applis" aria-labelledby="applis-titre">
+    <div class="applis-liste">
+      <h2 id="applis-titre">Huit applis pour une même ferme</h2>
+      <p class="chapeau">Elles partagent les mêmes parcelles et les mêmes travaux&nbsp;: ce que vous notez dans l’une sert dans les autres.</p>
+      <ul>
+        <li class="ouverte" data-appli="champs" data-ecran="fiche"><h3><button type="button">Champs</button></h3><div><p>Carte, import PAC, telepac, SHP ou Excel, fiche de chaque parcelle avec son historique, travaux à faire et faits.</p></div></li>
+        <li data-appli="troupeau" data-ecran="troupeau-pature"><h3><button type="button">Troupeau</button></h3><div><p>Lots et animaux, pâturage parcelle par parcelle, carnet sanitaire avec délais d’attente, vêlages et pesées.</p></div></li>
+        <li data-appli="facturation" data-ecran="facturation-suivi"><h3><button type="button">Facturation</button></h3><div><p>Devis, factures et relances, clients, prestations ajoutées à partir des travaux réalisés. Dès le forfait Équipe.</p></div></li>
+        <li data-appli="materiel" data-ecran="materiel-accueil"><h3><button type="button">Matériel</button></h3><div><p>Engins, entretien, carburant, coûts d’utilisation et missions.</p></div></li>
+        <li data-appli="gestion" data-ecran="gestion-marges"><h3><button type="button">Gestion</button></h3><div><p>Trésorerie, marges par culture, stocks d’intrants et préparation de la comptabilité.</p></div></li>
+        <li data-appli="reglementaire" data-ecran="reglementaire-phyto"><h3><button type="button">Réglementaire</button></h3><div><p>Registre phytosanitaire, plan azote, simulation PAC et liste de ce qui manque avant un contrôle.</p></div></li>
+        <li data-appli="marches"><h3><button type="button">Marchés</button></h3><div><p>Cours agricoles, actualités, échéances, forum entre agriculteurs et suggestions pour Parcelles.</p></div></li>
+        <li data-appli="tp" data-ecran="tp-chantiers"><h3><button type="button">Travaux publics</button></h3><div><p>Chantiers, engins, heures et quantités, fin de journée saisie sur place.</p></div></li>
+      </ul>
+    </div>
+    <div class="vitrine" aria-hidden="true"><div class="tel" data-tel><i></i><i></i><i></i><i></i><i></i><div class="face avant"></div><div class="face dos"></div></div></div>
+  </section>
+
+  <section class="tarifs" id="tarifs" aria-labelledby="tarifs-titre">
+    <div class="tarifs-tete">
+      <h2 id="tarifs-titre">Trois mois d’essai, trois forfaits</h2>
+      <p class="chapeau">Prix provisoires&nbsp;: le paiement n’est pas encore ouvert, rien n’est prélevé aujourd’hui.</p>
+      <div class="rythme" role="group" aria-label="Rythme de paiement"><button type="button" aria-pressed="true" data-rythme="monthly">Au mois</button><button type="button" aria-pressed="false" data-rythme="annual">À l’année</button></div>
+    </div>
+    <div class="forfaits">
+      <article data-plan="solo">
         <h3>Solo</h3>
-        <p class="price"><span data-price="solo">12 €</span> par mois</p>
-        <p class="plan-pitch">Pour l’exploitant qui travaille seul, sur tous ses appareils.</p>
+        <p class="prix"><span data-price="solo">12 €</span> <small>par mois</small></p>
+        <p class="note" data-note="solo">Payé chaque mois après l’essai</p>
+        <p>Pour l’exploitant qui travaille seul, sur tous ses appareils.</p>
         <ul><li>Parcelles, carte et travaux sans limite</li><li>Synchronisation sur vos appareils</li><li>Hors connexion, import PAC, SHP et Excel</li><li>Export et sauvegardes complètes</li></ul>
       </article>
-      <article class="plan popular" data-fade data-delay="0.1" data-plan="team">
-        <p class="badge">Le plus choisi</p>
+      <article data-plan="team">
         <h3>Équipe</h3>
-        <p class="price"><span data-price="team">29 €</span> par mois</p>
-        <p class="plan-pitch">Pour travailler à plusieurs sur une exploitation.</p>
+        <p class="prix"><span data-price="team">29 €</span> <small>par mois</small></p>
+        <p class="note" data-note="team">Payé chaque mois après l’essai</p>
+        <p>Pour travailler à plusieurs sur une exploitation.</p>
         <ul><li>Tout Solo</li><li>Jusqu’à 5 utilisateurs</li><li>Grades, consignes et journal d’activité</li><li>Devis, factures et relances</li></ul>
       </article>
-      <article class="plan" data-fade data-delay="0.2" data-plan="pro">
+      <article data-plan="pro">
         <h3>ETA</h3>
-        <p class="price"><span data-price="pro">59 €</span> par mois</p>
-        <p class="plan-pitch">Pour les ETA, les CUMA et les très grandes exploitations.</p>
+        <p class="prix"><span data-price="pro">59 €</span> <small>par mois</small></p>
+        <p class="note" data-note="pro">Payé chaque mois après l’essai</p>
+        <p>Pour les ETA, les CUMA et les très grandes exploitations.</p>
         <ul><li>Tout Équipe</li><li>Utilisateurs sans limite</li><li>Plusieurs exploitations et clients</li><li>Demandes de vos clients en temps réel</li><li>Travaux publics et facturation des prestations</li><li>Assistance prioritaire</li></ul>
       </article>
     </div>
-    <ul class="reassure" data-fade>
-      <li>En paiement annuel, 10 mois payés pour 12.</li>
-      <li>Résiliable sans frais avant la fin de l’essai, avec un rappel 7 jours avant.</li>
-      <li>Sans résiliation, engagement d’un an à partir du début de l’essai.</li>
-      <li>Vos données restent à vous : export complet à tout moment.</li>
-    </ul>
-    <p class="center" data-fade><a class="pill" href="../?ouvrir=forfaits">Voir les forfaits dans l’appli</a></p>
+    <p class="conditions">En paiement annuel, 10 mois payés pour 12. À l’ouverture du paiement, une carte bancaire sera demandée au début de l’essai, sans débit avant la fin des trois mois. Résiliable sans frais avant la fin de l’essai, avec un rappel 7 jours avant. Sans résiliation, l’engagement est d’un an à partir du début de l’essai. <a href="../?ouvrir=forfaits">Comparer les forfaits dans l’appli</a></p>
   </section>
 
-  <!-- 7. Aide et découverte -->
-  <section class="help" id="aide" aria-labelledby="aide-titre">
-    <h2 class="hero-heading section-title" id="aide-titre" data-fade data-y="40">Aide</h2>
-    <p class="help-lead" data-fade>Six dessins pour faire le tour de l’appli, puis des guides pas à pas. Les mêmes sont dans l’appli, sous la pastille d’initiales, rubrique Aide.</p>
-    <div class="arts" data-arts></div>
-    <div class="guides" data-guides></div>
-    <p class="center" data-fade><a class="ghost" href="../?ouvrir=decouverte">Revoir la Découverte</a> <a class="ghost" href="../?ouvrir=aide">Ouvrir le centre d’aide</a></p>
+  <section class="donnees" id="donnees" aria-labelledby="donnees-titre">
+    <h2 id="donnees-titre">Vos données restent à vous</h2>
+    <dl>
+      <div><dt>Sans compte, vos données restent dans le téléphone</dt><dd>Vos parcelles et vos travaux y sont enregistrés. Pour la météo, la carte ou les zones vulnérables, l’appli interroge des services extérieurs avec la position des parcelles. Le compte sert à synchroniser vos appareils, à travailler en équipe et à écrire au support.</dd></div>
+      <div><dt>Export à tout moment</dt><dd>Une sauvegarde complète, dans un format ouvert, quand vous voulez et sans rien demander à personne.</dd></div>
+      <div><dt>Aide à distance avec votre accord</dt><dd>L’équipe ne voit vos données que si vous ouvrez vous-même un accès, pour 24 heures au plus. Chaque action est notée.</dd></div>
+    </dl>
+    <p class="liens"><a href="../confidentialite.html">Confidentialité et RGPD</a><a href="../cgu.html">Conditions d’utilisation</a></p>
   </section>
 
-  <!-- 8. Confiance -->
-  <section class="trust" id="confiance" aria-labelledby="confiance-titre">
-    <h2 class="section-title dark" id="confiance-titre">Vos données</h2>
-    <ol class="service-list">
-      <li data-fade><span class="num">01</span><div><h3>Sans compte, rien ne sort</h3><p>Vos parcelles et vos travaux restent dans le téléphone. Le compte sert à synchroniser vos appareils, à travailler en équipe et à écrire au support.</p></div></li>
-      <li data-fade data-delay="0.1"><span class="num">02</span><div><h3>Hors connexion</h3><p>Au champ sans réseau, vous saisissez normalement. Tout part vers les autres appareils au retour du réseau.</p></div></li>
-      <li data-fade data-delay="0.2"><span class="num">03</span><div><h3>Export à tout moment</h3><p>Une sauvegarde complète dans un format ouvert, quand vous voulez, sans rien demander à personne.</p></div></li>
-      <li data-fade data-delay="0.3"><span class="num">04</span><div><h3>Aide à distance avec votre accord</h3><p>L’équipe ne voit vos données que si vous ouvrez vous-même un accès, pour 24 heures au plus, et chaque action est notée.</p></div></li>
-    </ol>
-    <p class="center legal" data-fade><a href="../confidentialite.html">Confidentialité et RGPD</a> · <a href="../cgu.html">Conditions d’utilisation</a></p>
-  </section>
-
-  <!-- 9. Contact -->
-  <section class="contact" id="contact" aria-labelledby="contact-titre">
-    <h2 class="hero-heading section-title" id="contact-titre" data-fade data-y="40">Contact</h2>
-    <p class="reveal" data-reveal>Une question, un problème, une idée ? Écrivez-nous depuis l’appli : le message arrive directement à l’équipe et la réponse s’affiche dans vos messages. Les idées se proposent et se soutiennent dans Suggestions.</p>
-    <div class="contact-actions">
-      <a class="pill" href="../?ouvrir=support" data-fade data-delay="0.1" data-y="20">Écrire au support</a>
-      <a class="ghost" href="../?ouvrir=suggestions" data-fade data-delay="0.2" data-y="20">Proposer une idée</a>
+  <section class="fin" id="fin" data-etape="8" style="--ton:#1b3b2b">
+    <div class="colle">
+      <div class="texte">
+        <h2 data-lumiere>L’année peut commencer</h2>
+        <p class="actions"><a class="bouton" href="../">Ouvrir Parcelles</a><a class="lien" href="../?ouvrir=decouverte">Voir la Découverte</a></p>
+      </div>
     </div>
   </section>
+</main>
 
-  <footer class="footer">
-    <p><img src="../parcelles.svg" alt="" width="28" height="28"> Parcelles</p>
-    <nav aria-label="Liens utiles"><a href="../">Ouvrir l’appli</a><a href="../confidentialite.html">Confidentialité</a><a href="../cgu.html">Conditions</a><a href="#haut">Haut de page</a></nav>
-  </footer>
-</div>
-<noscript><style>[data-fade]{opacity:1!important;transform:none!important}</style></noscript>
+<footer class="pied">
+  <p>Une question, un problème, une idée&nbsp;? Connectez-vous et écrivez-nous depuis l’appli&nbsp;: la réponse arrive dans vos messages.</p>
+  <nav aria-label="Liens utiles"><a href="../?ouvrir=support">Écrire au support</a><a href="../?ouvrir=suggestions">Proposer une idée</a><a href="../?ouvrir=aide">Centre d’aide</a><a href="../confidentialite.html">Confidentialité</a><a href="../cgu.html">Conditions</a></nav>
+</footer>
 </body>
 </html>
