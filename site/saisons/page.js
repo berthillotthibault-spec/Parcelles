@@ -1,20 +1,36 @@
-// Page « Douze mois » : défilement, lumière, lamelles, applis et tarifs. Le studio 3D est chargé à part ;
-// si elle échoue, la classe « vivant » est retirée et la page reste complète, immobile.
+// Page « Douze mois » : menu, défilement, lumière, lamelles, applis et tarifs. Le studio 3D est chargé à part ;
+// s'il échoue, la classe « vivant » est retirée et la page reste complète, immobile. Il repart si la cause disparaît.
 import {PLANS, planPrice, formatPrice, priceNote} from '../../pricing.js';
 import {DAY_HOURS} from './annee.js';
-import {direct, clamp, smooth, mix, TEAM} from './mise-en-scene.js';
+import {direct, clamp, smooth, mix, TEAM, HOME} from './mise-en-scene.js';
 import {mountApps} from './vitrine.js';
 
 const doc = document.documentElement;
 const $ = (sel, root = document) => root.querySelector(sel), $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const easeOut = t => 1 - (1 - clamp(t)) ** 4;
 
-// ——— Menu : encre sombre sur les sections claires, avec ou sans 3D ———
-const bar = $('.barre'), light = $$('.applis, .tarifs, .donnees');
-let asked = false;
-const ink = () => { asked = false; const y = bar.offsetHeight / 2; bar.classList.toggle('sur-clair', light.some(el => { const r = el.getBoundingClientRect(); return r.top <= y && r.bottom > y; })); };
-for (const type of ['scroll', 'resize', 'load']) addEventListener(type, () => { if (!asked) { asked = true; requestAnimationFrame(ink); } }, {passive: true});
-ink();
+// ——— Menu : encre sombre sur les sections claires, avec ou sans 3D ; panneau sur petit écran ———
+const bar = $('.barre'), menu = $('.menu'), light = $$('main > section:not([data-etape])'), under = new Set();
+let inkWatch = null;
+function watchInk() {
+  inkWatch?.disconnect(); under.clear();
+  // Une ligne au milieu du menu : la section qui la touche donne la couleur de l'encre.
+  const y = Math.round(bar.offsetHeight / 2);
+  inkWatch = new IntersectionObserver(list => { for (const e of list) { if (e.isIntersecting) under.add(e.target); else under.delete(e.target); } bar.classList.toggle('sur-clair', under.size > 0); }, {rootMargin: `-${y}px 0px -${Math.max(0, innerHeight - y - 1)}px 0px`});
+  light.forEach(el => inkWatch.observe(el));
+}
+watchInk();
+const openMenu = on => { bar.classList.toggle('ouvert', on); menu.setAttribute('aria-expanded', String(on)); menu.setAttribute('aria-label', on ? 'Fermer le menu' : 'Menu'); };
+menu.addEventListener('click', e => {
+  const on = !bar.classList.contains('ouvert');
+  openMenu(on);
+  // Au clavier (clic sans pointeur), le premier lien prend le focus : le panneau précède le bouton dans la page.
+  if (on && !e.detail) requestAnimationFrame(() => $('#sections a').focus({preventScroll: true}));
+});
+bar.addEventListener('focusout', e => { if (e.relatedTarget && !bar.contains(e.relatedTarget)) openMenu(false); });
+$('#sections').addEventListener('click', e => { if (e.target.closest('a')) openMenu(false); });
+document.addEventListener('pointerdown', e => { if (!bar.contains(e.target)) openMenu(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && bar.classList.contains('ouvert')) { openMenu(false); menu.focus(); } });
 
 // ——— Tarifs : le prix défile jusqu'à sa nouvelle valeur ———
 for (const button of $$('[data-rythme]')) button.addEventListener('click', () => {
@@ -34,6 +50,11 @@ for (const button of $$('[data-rythme]')) button.addEventListener('click', () =>
   }
 });
 
+// ——— Impression : réponses dépliées et images différées chargées ———
+let unfolded = [];
+addEventListener('beforeprint', () => { unfolded = $$('details:not([open])'); for (const d of unfolded) d.open = true; for (const i of $$('img[loading=lazy]')) i.loading = 'eager'; });
+addEventListener('afterprint', () => { for (const d of unfolded) d.open = false; unfolded = []; });
+
 // ——— Arrivée directe sur une section (accueil.html#tarifs) : la page a pu changer de hauteur depuis le saut du navigateur
 // (police, mise en page) ; on recale une fois, sauf si le visiteur a déjà bougé ou s'il revient en arrière ———
 const goal = location.hash.length > 1 && document.getElementById(location.hash.slice(1));
@@ -45,6 +66,7 @@ if (goal && performance.getEntriesByType('navigation')[0]?.type === 'navigate') 
 }
 
 // ——— Titres éclairés par le balayage de lumière : lettres séparées pour l'œil, phrase entière pour les lecteurs d'écran ———
+const titles = [];
 function splitTitle(h) {
   const text = h.textContent.trim().replace(/[ \n\t]+/g, ' '), read = Object.assign(document.createElement('span'), {className: 'lu', textContent: text}), seen = document.createElement('span');
   seen.setAttribute('aria-hidden', 'true');
@@ -58,19 +80,31 @@ const calm = () => paused || !doc.classList.contains('vivant');
 let paused = false;
 
 // ——— Studio ———
+const canvas = $('.scene'), still = matchMedia('(prefers-reduced-motion: reduce)'), forced = matchMedia('(forced-colors: active)');
+let studio = null, scene = null;
 async function live() {
-  const canvas = $('.scene'), nav = $('.mois'), months = $$('a', nav), pauseButton = $('.pause'), send = $('[data-envoi]'), sendItems = $$('li', send);
-  const steps = $$('[data-etape]').sort((a, b) => a.dataset.etape - b.dataset.etape), titles = $$('[data-lumiere]').map(splitTitle), cues = $$('.colle').map(box => ({box, text: $('.texte', box), show: ''}));
+  const life = new AbortController(), {signal} = life, nav = $('.mois'), months = $$('a', nav), pauseButton = $('.pause'), send = $('[data-envoi]'), sendItems = $$('li', send);
+  const steps = $$('[data-etape]').sort((a, b) => a.dataset.etape - b.dataset.etape), cues = $$('.colle').map(box => ({step: Number(box.closest('[data-etape]').dataset.etape), text: $('.texte', box), show: ''}));
+  if (!titles.length) titles.push(...$$('[data-lumiere]').map(splitTitle));
   // Un chapitre raconte un ou plusieurs mois (avril : de février à avril) : la frise les marque tous. [premier, nombre]
   const covers = steps.map(el => { const own = months.flatMap((a, i) => (a.hash === `#${el.id}` ? [i] : [])); return own.length ? [own[0], own.length] : null; });
   covers[0] = covers[1]; covers[steps.length - 1] = covers[steps.length - 2];
   const showRuler = on => { if (nav.dataset.on !== String(on)) { nav.dataset.on = on; nav.style.visibility = on ? '' : 'hidden'; } };
   const upright = matchMedia('(max-width: 47rem), (orientation: portrait)'), small = innerWidth < 760;
-  const {createScene} = await import('./scene.js'), scene = await createScene(canvas);
-  canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); stop(); });
+  // Arrêt : la page simple prend le relais, sans rien garder de la scène dans le document.
+  let dead = false;
+  function stop() {
+    if (dead) return;
+    dead = true; life.abort(); studio = null; scene?.playScreen(-1, false); apps.stop(); doc.classList.remove('vivant'); pauseButton.hidden = true;
+    nav.removeAttribute('style'); nav.classList.remove('lamelles'); months.forEach(a => { a.removeAttribute('style'); a.removeAttribute('aria-current'); }); cues.forEach(c => c.text.removeAttribute('style')); titles.forEach(q => q.words.forEach(w => { w.now = ''; w.el.removeAttribute('style'); }));
+  }
+  studio = {stop};
+  const {createScene} = await import('./scene.js');
+  scene ||= await createScene(canvas);
+  if (dead) return;
   pauseButton.hidden = false;
 
-  let vw = 0, vh = 0, spans = [], quality = 1, dead = false, roomy = 0.45, strip = 0.05, fits = [], keep = {right: 0, top: 1}, measured = false;
+  let vw = 0, vh = 0, spans = [], quality = 1, roomy = 0.45, strip = 0.05, fits = [], keep = {right: 0, top: 1}, measured = false;
   function layout() {
     vw = doc.clientWidth; vh = canvas.clientHeight || innerHeight;
     scene.resize(vw, vh, Math.min(devicePixelRatio || 1, Math.sqrt((small ? 1.9e6 : 4.2e6) / (vw * vh)), 2) * quality);
@@ -78,9 +112,11 @@ async function live() {
     spans = steps.map(el => { const top = el.getBoundingClientRect().top + page; return {top, hold: Math.max(top, top + el.offsetHeight - innerHeight)}; });
     spans[0].hold = 0; strip = $('.nom', nav).offsetHeight / vh;
     // En portrait, les lamelles montent jusque sous les boutons de l'ouverture.
-    roomy = clamp(1 - ($('.ouverture .actions').getBoundingClientRect().bottom + page + 26) / vh, 0.3, 0.72);
+    roomy = clamp(1 - ($('.ouverture-texte').getBoundingClientRect().bottom + page + 26) / vh, 0.3, 0.72);
     // Les lamelles placées sous le texte de l'ouverture s'arrêtent avant lui (écrans bas, téléphone en paysage).
-    const boxes = $$('.ouverture .mot, .ouverture-texte > p:first-of-type, .ouverture .actions a').map(el => el.getBoundingClientRect());
+    const boxes = $$('.ouverture .mot, .ouverture-texte > p:first-of-type, .ouverture .actions a, .gratuit').map(el => el.getBoundingClientRect());
+    // La légende se pose juste au-dessus de la lamelle d'octobre.
+    doc.style.setProperty('--octobre', (strip + 0.11 + tall[0] * (roomy - 0.11 - strip)).toFixed(3));
     keep = {right: Math.max(...boxes.map(r => r.right)) / vw, top: 1 - (Math.max(...boxes.map(r => r.bottom)) + page + 14) / vh};
     // Texte très agrandi ou écran minuscule : dès qu'un texte ne tient plus dans sa place, la page simple prend le relais.
     const cramped = el => $('.texte', el).offsetHeight > vh * (1 - strip) - parseFloat(getComputedStyle($('.colle', el)).paddingTop);
@@ -88,7 +124,7 @@ async function live() {
     // En portrait, le téléphone occupe la place laissée entre la fin du texte et la frise ; sans place, il s'efface.
     fits = steps.map((el, i) => {
       const from = i ? $('.texte', el).getBoundingClientRect().bottom - $('.colle', el).getBoundingClientRect().top + 14 : (1 - roomy) * vh, to = vh * (1 - strip) - 12, free = to - from;
-      return {scale: clamp(free / (vh * 0.8), 0.36, 0.82), dy: 0.5 - (from + free / 2) / vh, away: free < 190 ? 1 : 0};
+      return {scale: clamp(free / (vh * 0.8), 0.36, 0.82), dy: 0.5 - (from + free / 2) / vh, away: free < (i ? 190 : 130) ? 1 : 0};
     });
     for (const t of titles) for (const w of t.words) { const r = w.el.getBoundingClientRect(); w.x = (r.left + r.width / 2) / vw; }
     scene.dirty = true;
@@ -113,16 +149,24 @@ async function live() {
   const lo = Math.min(...DAY_HOURS), hi = Math.max(...DAY_HOURS), tall = DAY_HOURS.map(h => ((h - lo) / (hi - lo)) ** 1.3);
   const slats = {w: new Float32Array(12).fill(1), hot: new Float32Array(12), edges: new Float32Array(13), tops: new Float32Array(12), merge: 0, base: 0};
   let hovered = -1;
-  months.forEach((a, i) => { const off = () => { if (hovered === i) hovered = -1; }; a.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') hovered = i; }); a.addEventListener('pointerleave', off); a.addEventListener('focus', () => { hovered = i; }); a.addEventListener('blur', off); });
+  months.forEach((a, i) => { const set = v => { hovered = v; ask(); }, off = () => { if (hovered === i) set(-1); }; a.addEventListener('pointerenter', e => { if (e.pointerType === 'mouse') set(i); }, {signal}); a.addEventListener('pointerleave', off, {signal}); a.addEventListener('focus', () => set(i), {signal}); a.addEventListener('blur', off, {signal}); });
 
   const pointer = {x: 0.5, y: 0.5, on: false, moved: false};
-  addEventListener('pointermove', e => { if (e.pointerType === 'mouse') Object.assign(pointer, {x: e.clientX / vw, y: e.clientY / vh, on: true, moved: true}); }, {passive: true});
+  addEventListener('pointermove', e => { if (e.pointerType === 'mouse') Object.assign(pointer, {x: e.clientX / vw, y: e.clientY / vh, on: true, moved: true}); ask(); }, {passive: true, signal});
   const now = {p: 0, local: 0, scroll: scrollY, time: 0}, lean = [0, 0], received = [0, 0];
-  let before = performance.now(), slow = 0, frames = 0, tried = 0, shownSend = -1;
+  let before = performance.now(), slow = 0, frames = 0, tried = 0, shownSend = -1, asked = 0, awake = performance.now(), odd = false;
+  // Une seule image demandée à la fois ; rien n'est redemandé hors de l'écran ni en pause : défiler, bouger la souris ou
+  // recevoir une capture réveille la scène.
+  function ask() { if (!dead) asked ||= requestAnimationFrame(frame); }
+  scene.wake = ask;
 
   function frame(t) {
+    asked = 0;
     if (dead) return;
-    requestAnimationFrame(frame);
+    // Page immobile depuis un moment : une image sur deux suffit à la respiration de la lumière.
+    if (scrollY !== now.scroll || pointer.moved || hovered >= 0) awake = t;
+    const idle = t - awake > 1600 && now.time > 5;
+    if (idle && (odd = !odd)) { ask(); return; }
     const y = scrollY, seen = onScreen(y), raw = t - before, dt = Math.min(0.05, raw / 1000);
     before = t;
     if (document.hidden) { scene.playScreen(-1, false); return; }
@@ -135,6 +179,7 @@ async function live() {
     now.p = jump < 0.0004 ? target.p : mix(now.p, target.p, k); now.local = mix(now.local, target.local, Math.abs(target.p - now.p) > 0.5 ? 0.02 : 1 - Math.exp(-dt * 5));
     const settled = slats.hot.every((v, i) => Math.abs(v - (i === hovered ? 1 : 0)) < 0.01);
     if (paused && jump < 0.0004 && Math.abs(target.local - now.local) < 0.001 && moved < 0.5 && !scene.dirty && !pointer.moved && settled) return;
+    ask();
     scene.dirty = false; pointer.moved = false;
     if (!paused) now.time += dt;
 
@@ -147,23 +192,24 @@ async function live() {
     }
     // Les textes s'effacent pendant les trajets : ils ne passent ni sous le menu ni devant le téléphone.
     for (const c of cues) {
-      const off = c.box.getBoundingClientRect().top / innerHeight, show = clamp(1.2 - Math.abs(off) / (off > 0 ? 0.3 : 0.2)).toFixed(3);
+      const {top, hold} = spans[c.step], off = (y < top && c.step ? top - y : y > hold ? hold - y : 0) / innerHeight, show = clamp(1.2 - Math.abs(off) / (off > 0 ? 0.3 : 0.2)).toFixed(3);
       if (show !== c.show) { c.show = show; c.text.style.opacity = show; c.text.style.visibility = show > 0 ? '' : 'hidden'; }
     }
 
     // Lamelles : elles montent au chargement, s'élargissent sous le pointeur, puis se rejoignent en un seul mur de verre.
-    const merge = smooth(clamp((p - 0.02) / 0.5)), follow = 1 - Math.exp(-dt * 9), base = strip;
+    const end = p > 7.6, merge = end ? 0 : smooth(clamp((p - 0.02) / 0.5)), follow = 1 - Math.exp(-dt * 9), base = end ? 0 : strip, grown = end ? now.local * 4.2 : age;
     let total = 0, x = 0;
     for (let i = 0; i < 12; i++) { slats.w[i] += ((wide && hovered === i && merge < 0.2 ? 2.1 : 1) - slats.w[i]) * follow; slats.hot[i] += ((hovered === i && merge < 0.5 ? 1 : 0) - slats.hot[i]) * follow; total += slats.w[i]; }
-    const room = wide ? [0.13, 0.86] : [0.11, roomy];
+    // À la fin, l'année se rouvre : les douze lamelles remontent derrière le téléphone, plus basses que le titre.
+    const room = end ? (wide ? [0.12, 0.6] : [0.1, 0.5]) : wide ? [0.13, 0.86] : [0.11, roomy];
     for (let i = 0; i < 12; i++) {
       slats.edges[i] = x; x += slats.w[i] / total;
-      const limit = slats.edges[i] < keep.right ? Math.max(base + 0.04, keep.top) : 1;
-      slats.tops[i] = Math.min(limit, base + (room[0] + tall[i] * (room[1] - room[0] - base)) * (1 - (1 - clamp((age - i * 0.07) / 1.5)) ** 4));
+      const limit = !end && slats.edges[i] < keep.right ? Math.max(base + 0.04, keep.top) : 1;
+      slats.tops[i] = Math.min(limit, base + (room[0] + tall[i] * (room[1] - room[0] - base)) * (1 - (1 - clamp((grown - i * 0.07) / 1.5)) ** 4));
     }
     slats.edges[12] = 1; slats.merge = merge; slats.base = base;
-    if (merge < 1) { nav.style.gridTemplateColumns = [...slats.w].map(w => `${mix(w, 1, merge).toFixed(3)}fr`).join(' '); if (p < 0.03) months.forEach((a, i) => a.style.setProperty('--h', slats.tops[i].toFixed(4))); }
-    else if (nav.style.gridTemplateColumns) nav.style.gridTemplateColumns = '';
+    // La frise ne change jamais de taille (aucun saut de mise en page) : on découpe et on déplace seulement ses étiquettes.
+    if (p < 0.03) months.forEach((a, i) => { a.style.setProperty('--h', slats.tops[i].toFixed(4)); a.style.setProperty('--x', `${(((slats.edges[i] + slats.edges[i + 1]) / 2 - (i + 0.5) / 12) * vw).toFixed(1)}px`); });
     const from = covers[Math.floor(p)], to = covers[Math.ceil(p)], way = smooth(p - Math.floor(p));
     nav.classList.toggle('lamelles', p < 0.03); nav.style.setProperty('--t', mix(from[0], to[0], way).toFixed(3)); nav.style.setProperty('--n', mix(from[1], to[1], way).toFixed(3));
     if (nav.dataset.now !== String(nearest)) { nav.dataset.now = nearest; months.forEach((a, i) => (nearest && i >= covers[nearest][0] && i < covers[nearest][0] + covers[nearest][1] ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'))); }
@@ -182,20 +228,26 @@ async function live() {
     for (const i of [0, 1]) lean[i] = mix(lean[i], aim[i], 1 - Math.exp(-dt * 4));
 
     const active = nearest >= 1 && nearest <= 7 ? nearest - 1 : -1;
-    for (const i of [active, active + 1, ...(active > 3 ? [TEAM] : [])]) if (i >= 0 || now.time > 1) scene.loadScreen(Math.max(0, i));
+    for (const i of [active, active + 1, ...(active > 3 ? [TEAM] : []), ...(nearest > 7 ? [HOME] : [])]) if (i >= 0 || now.time > 1) scene.loadScreen(Math.max(0, i));
     scene.playScreen(Math.abs(p - nearest) < 0.4 ? active : -1, !paused);
-    const amount = p < 1 ? smooth(clamp((p - 0.35) * 2)) : 1, end = p > 7.6;
-    if (!wide) { const i = Math.min(last - 1, Math.floor(p)), u = fits[i], v = fits[Math.min(last - 1, i + 1)], q = smooth(clamp(p - i)); st.scale = mix(u.scale, v.scale, q); st.dy = mix(u.dy, v.dy, q); st.pose[1] -= 6 * mix(u.away, v.away, q); }
+    const amount = p < 1 ? smooth(clamp((p - 0.35) * 2)) : 1;
+    if (!wide) { const i = Math.min(last - 1, Math.floor(p)), u = fits[i], v = fits[Math.min(last - 1, i + 1)], q = smooth(clamp(p - i)); if (!end) { st.scale = mix(u.scale, v.scale, q) * st.grow; st.dy = mix(u.dy, v.dy, q) - 0.375 * (st.grow - 1) * mix(u.scale, v.scale, q); } else st.scale = 1; st.pose[1] -= 6 * mix(u.away, v.away, q); }
+    // Écran peu allongé (tablette couchée) : les gros plans reculent pour laisser sa colonne au texte.
+    else {
+      st.scale = 1 - (1 - clamp(vw / vh / 1.62, 0.7, 1)) * Math.max(clamp((st.pose[6] - 1) / 0.3), st.trio);
+      // Téléphone couché : le texte prend toute la hauteur, l'astre se glisse derrière l'iPhone.
+      if (vh < 500) { st.astre[0] = mix(0.5 + st.dx, st.astre[0], 0.15); st.astre[2] *= 0.9; }
+    }
     // Au chargement, le téléphone monte avec les lamelles.
     if (p < 0.5) st.pose[1] -= 6.2 * (1 - clamp((age - 0.45) / 1.9)) ** 4;
     scene.render({
-      ...st, dx: end ? 0 : st.dx, dy: end ? (wide ? -0.1 : 0.005) : st.dy, time: now.time, lean, front, slats, received,
-      send: gone ? 1 : 0, heads: [0, 1].map(i => ((now.time * 0.42 + i * 0.5) % 1.25)), markScale: wide ? 0.64 : 0.44, assemble: end ? 1 - (1 - clamp(now.local * 2.4)) ** 3 : 0,
-      text: end ? [0.12, 0.5, 1, 0.9] : wide ? [0.72, p > 5.4 && p < 6.6 ? 1.02 : 0.86, 2, 0.94 * amount] : [0.16, 0.5, 1, 0.94 * amount], halo: [0.5 + st.dx, 0.5 + st.dy, 0.52 * st.scale, end ? 0.3 : 0.72 * Math.max(amount, 0.75)]
+      ...st, dy: end ? 0.005 : st.dy, time: now.time, lean, front, slats, received,
+      send: gone ? 1 : 0, heads: [0, 1].map(i => ((now.time * 0.42 + i * 0.5) % 1.25)), assemble: end ? 1 - (1 - clamp(now.local * 2.4)) ** 3 : 0,
+      text: end ? [0.1, 0.42, 1, 0.55] : wide ? [0.74, p > 5.4 && p < 6.6 ? 1.02 : 0.86, 2, 0.94 * amount] : [0.16, 0.5, 1, 0.94 * amount], halo: [0.5 + st.dx, 0.5 + st.dy, 0.5 * st.scale * Math.min(1.3, st.pose[6]), end ? 0.35 : 0.6 * Math.max(amount, 0.75)]
     });
 
     // Finesse d'affichage ajustée à la machine : on baisse d'un cran si les images tardent, et on revient si cela n'a rien changé.
-    if (!paused && raw < 400 && now.time > 1.5 && tried < 4) {
+    if (!paused && !idle && raw < 400 && now.time > 1.5 && tried < 4) {
       frames++; slow += raw;
       if (frames >= 50) {
         const mean = slow / frames; frames = 0; slow = 0;
@@ -204,32 +256,46 @@ async function live() {
       }
     }
   }
-  function stop() {
-    dead = true; scene.playScreen(-1, false); apps.stop(); doc.classList.remove('vivant'); pauseButton.hidden = true;
-    nav.removeAttribute('style'); months.forEach(a => { a.removeAttribute('style'); a.removeAttribute('aria-current'); }); cues.forEach(c => c.text.removeAttribute('style')); titles.forEach(q => q.words.forEach(w => w.el.removeAttribute('style')));
-  }
-
-  pauseButton.addEventListener('click', () => { paused = !paused; pauseButton.setAttribute('aria-pressed', String(paused)); scene.dirty = true; });
-  matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', e => { if (e.matches) stop(); });
+  pauseButton.addEventListener('click', () => { paused = !paused; pauseButton.setAttribute('aria-pressed', String(paused)); scene.dirty = true; ask(); }, {signal});
+  pauseButton.setAttribute('aria-pressed', String(paused));
   let timer = 0;
-  addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => { overlap(); layout(); }, 120); });
-  document.addEventListener('visibilitychange', () => { before = performance.now(); frames = slow = 0; });
+  const again = () => { clearTimeout(timer); timer = setTimeout(() => { if (dead) return; overlap(); layout(); ask(); }, 120); };
+  addEventListener('resize', again, {signal});
+  // Texte agrandi dans les réglages du navigateur : la fenêtre ne change pas, le bloc de texte si.
+  const grown = new ResizeObserver(again); grown.observe($('.ouverture-texte')); signal.addEventListener('abort', () => grown.disconnect());
+  addEventListener('scroll', ask, {passive: true, signal});
+  document.addEventListener('visibilitychange', () => { before = performance.now(); frames = slow = 0; ask(); }, {signal});
   overlap(); layout();
   await document.fonts?.ready; measured = true; overlap(); layout();
   if (dead) return;
   Object.assign(now, locate(scrollY));
   scene.stats = () => ({p: now.p, local: now.local, quality, size: scene.size});
   window.parcellesScene = scene;
-  requestAnimationFrame(t => { before = t; frame(t); });
+  before = performance.now(); ask();
 }
+
+// Le studio démarre si l'appareil et les réglages du visiteur le permettent, et repart quand l'obstacle disparaît.
+const able = () => Boolean(window.WebGL2RenderingContext) && !still.matches && !forced.matches;
+function start() {
+  if (studio || !able()) return;
+  doc.classList.add('vivant');
+  live().then(() => { if (studio && near) showApps(); }).catch(error => { console.warn('Scène 3D indisponible, page simple affichée :', error); scene = null; if (studio) studio.stop(); else doc.classList.remove('vivant'); });
+}
+for (const query of [still, forced]) query.addEventListener('change', () => { if (able()) start(); else studio?.stop(); });
+// La carte graphique peut reprendre la scène (mise en veille, mémoire) : on la rend, puis on la redessine à neuf.
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); scene = null; studio?.stop(); });
+canvas.addEventListener('webglcontextrestored', () => start());
+// Fenêtre trop petite ou texte agrandi : la page simple a pris le relais ; on réessaie quand la place change.
+let sized = 0;
+addEventListener('resize', () => { watchInk(); clearTimeout(sized); sized = setTimeout(() => { if (doc.classList.contains('js') && !studio) start(); }, 500); });
 
 // ——— Applis : la petite scène attend que le visiteur s'en approche, la grande passe d'abord ———
 const apps = mountApps($('.applis'), {calm: () => calm(), paused: () => paused});
-if (doc.classList.contains('vivant')) {
-  new IntersectionObserver((entries, watch) => {
-    if (!entries.some(e => e.isIntersecting)) return;
-    watch.disconnect();
-    if (doc.classList.contains('vivant')) apps.live().catch(error => console.warn('Vitrine 3D indisponible, image fixe affichée :', error));
-  }, {rootMargin: '900px'}).observe(apps.show);
-  live().catch(error => { console.warn('Scène 3D indisponible, page simple affichée :', error); doc.classList.remove('vivant'); });
-}
+let near = false;
+const showApps = () => apps.live().catch(error => console.warn('Vitrine 3D indisponible, image fixe affichée :', error));
+new IntersectionObserver((entries, watch) => {
+  if (!entries.some(e => e.isIntersecting)) return;
+  watch.disconnect(); near = true;
+  if (studio) showApps();
+}, {rootMargin: '900px'}).observe(apps.show);
+if (doc.classList.contains('vivant')) start();

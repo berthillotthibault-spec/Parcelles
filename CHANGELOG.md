@@ -1,5 +1,13 @@
 # Changelog
 
+## Site vitrine · Audit complet — 2026-12-24
+
+- Chaque chapitre a son cadrage et sa lumière : le texte et l’iPhone changent de côté, un soleil suit l’année derrière le verre (bas l’hiver, haut l’été, lune en août). À la fin, les douze lamelles se rouvrent et l’icône se pose sur l’iPhone.
+- Nouvelles sections « Vos parcelles sont déjà sur la carte » (trois étapes), « Gratuit aujourd’hui » et « Questions ». Menu complet sur téléphone et tablette étroite.
+- Plus rapide : écrans en WebP (1,1 Mo au lieu de 2,7), seuls l’écran affiché et son voisin sont chargés, la scène s’endort quand rien ne bouge. La mise en page ne saute plus au défilement.
+- Plus solide : la scène revient après une perte du contexte graphique, un changement de réglage d’animation ou une rotation ; modules versionnés par une table d’importation ; contraste forcé et impression pris en charge ; iPhone couché et tablette recadrés.
+- Titre, description, image de partage et données structurées refaits. Captures et image de partage : `node tools/make-site-media.mjs`. L’appli, son cache et son numéro de version ne changent pas.
+
 ## Site vitrine · iPhone 18 Pro et écrans refaits — 2026-12-24
 
 - Le téléphone est modelé aux cotes de l’iPhone 18 Pro : châssis en aluminium, bouton de l’appareil photo, plateau à trois objectifs, écran de 402 × 874 points.

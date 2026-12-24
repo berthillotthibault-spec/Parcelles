@@ -60,7 +60,7 @@ for(const entry of fs.readdirSync(root,{withFileTypes:true})){
   assert.ok(SERVED_EXT.has(ext),`${entry.name} : extension ${ext||'(aucune)'} interdite à la racine publiée (données réelles ou fichier non servi ?)`);
 }
 // 10.59 : site vitrine (site/) : extensions de site, vidéos WebM comprises, et rien d'autre (ni données ni sources des médias).
-const SITE_EXT=new Set(['.html','.js','.css','.jpg','.webm','.woff2','.txt']);
+const SITE_EXT=new Set(['.html','.js','.css','.jpg','.webp','.webm','.woff2','.txt']);
 const siteFiles=fs.readdirSync(path.join(root,'site'),{recursive:true,withFileTypes:true}).filter(e=>e.isFile()).map(e=>path.relative(path.join(root,'site'),path.join(e.parentPath??e.path,e.name)));
 for(const f of siteFiles)assert.ok(SITE_EXT.has(path.extname(f).toLowerCase()),`site/${f} : extension interdite dans le site vitrine`);
 // Une image ou une police à la racine doit être citée par un fichier servi : une capture d'écran oubliée

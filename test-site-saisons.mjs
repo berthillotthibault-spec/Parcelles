@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {PLANS, formatPrice} from './pricing.js';
+import {PLANS, formatPrice, PAYMENT_READY} from './pricing.js';
 import {APPS} from './apps.js';
 import {LINK_TARGETS} from './site-links.js';
 import {LIGHT, DAY_HOURS, MARK, dayLength} from './site/saisons/annee.js';
@@ -24,8 +24,8 @@ test('liens, médias et ancres : tous présents', () => {
     assert.ok(fs.existsSync(path.resolve(site, url.replace(/\?.*$/, ''))), `lien cassé : ${url}`);
   }
   for (const [, what] of html.matchAll(/\?ouvrir=(\w+)/g)) assert.ok(LINK_TARGETS[what], `?ouvrir=${what} inconnu de l’appli`);
-  for (const s of SCREENS) for (const ext of s.video ? ['jpg', 'webm'] : ['jpg']) assert.ok(fs.existsSync(path.join(site, 'ecrans', `${s.media}.${ext}`)), `écran absent : ${s.media}.${ext}`);
-  for (const [, file] of html.matchAll(/data-ecran="([\w-]+)"/g)) assert.ok(fs.existsSync(path.join(site, 'ecrans', `${file}.jpg`)), `écran absent : ${file}`);
+  for (const s of SCREENS) for (const ext of s.video ? ['webp', 'webm'] : ['webp']) assert.ok(fs.existsSync(path.join(site, 'ecrans', `${s.media}.${ext}`)), `écran absent : ${s.media}.${ext}`);
+  for (const [, file] of html.matchAll(/data-ecran="([\w-]+)"/g)) assert.ok(fs.existsSync(path.join(site, 'ecrans', `${file}.webp`)), `écran absent : ${file}`);
   for (const [, url] of css.matchAll(/url\(([^)]+)\)/g)) assert.ok(fs.existsSync(path.resolve(site, 'saisons', url)), `police absente : ${url}`);
 });
 
@@ -34,17 +34,33 @@ test('aucune ressource tierce, aucune adresse personnelle, fichiers versionnés'
   assert.deepEqual(loads, []);
   assert.ok(!/https?:\/\//.test(all.replace(/^\s*\/\/.*$/gm, '')), 'aucun appel réseau vers l’extérieur dans les scripts');
   assert.ok(!/@gmail\.com/i.test(html + all));
-  assert.match(html, /saisons\.css\?v=\d+"/); assert.match(html, /page\.js\?v=\d+"/);
+  // Une version unique, pour la feuille, la page et tous les modules qu'elle importe (table d'importation).
+  const version = html.match(/page\.js\?v=(\d+)"/)[1], table = JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports;
+  assert.ok(html.includes(`saisons.css?v=${version}"`)); for (const [, v] of html.matchAll(/\?v=(\d+)/g)) assert.equal(v, version);
+  const seen = new Set(), follow = file => { if (seen.has(file)) return; seen.add(file); for (const [, to] of read(file).matchAll(/(?:from|import\()\s*'(\.[^']+)'/g)) follow(path.posix.normalize(path.posix.join(path.posix.dirname(file), to))); };
+  follow('site/saisons/page.js'); seen.delete('site/saisons/page.js');
+  assert.deepEqual(Object.keys(table).map(k => path.posix.normalize(path.posix.join('site', k))).sort(), [...seen].sort(), 'table d’importation = modules réellement chargés');
+  for (const [key, to] of Object.entries(table)) assert.equal(to, `${key}?v=${version}`);
 });
 
 test('tarifs = pricing.js, prix annoncés comme provisoires', () => {
   for (const plan of PLANS) {
     assert.equal(html.match(new RegExp(`data-price="${plan.id}">([^<]+)<`))?.[1].replace(/\s/g, ' '), formatPrice(plan.monthly).replace(/\s/g, ' '));
     const card = html.match(new RegExp(`<article data-plan="${plan.id}">[\\s\\S]*?</article>`))[0];
-    assert.ok(card.includes(`<h3>${plan.name}</h3>`) && card.includes(plan.pitch));
+    assert.ok(card.includes(`<h4>${plan.name}</h4>`) && card.includes(plan.pitch));
     assert.deepEqual([...card.matchAll(/<li>([^<]+)<\/li>/g)].map(m => m[1]), [...plan.highlights]);
   }
-  assert.match(html, /Prix provisoires/); assert.match(html, /rien n’est prélevé aujourd’hui/);
+  assert.match(html, /Prix provisoires/); assert.equal(/Gratuit aujourd’hui[\s\S]*rien n’est facturé et toutes les fonctions sont accessibles/.test(html), !PAYMENT_READY, 'gratuité annoncée tant que le paiement n’est pas ouvert');
+  assert.match(read('pricing-ui.js'), /rien n’est facturé et toutes les fonctions restent accessibles/);
+});
+
+test('démarrer, questions : ce que la page promet existe dans l’appli', () => {
+  const app = read('app.js'), help = read('help-center.js'), privacy = read('confidentialite.html');
+  for (const label of ['Retrouver mes parcelles sur la carte PAC', 'Depuis telepac', 'Mes Parcelles, Smag, Geofolia', 'Excel, SHP, GeoJSON, CSV ou XML', 'Explorer une ferme d’exemple']) assert.ok(app.includes(label), label);
+  assert.match(help, /Météo, carte PAC et images satellite attendent le réseau/); assert.match(help, /téléchargez les fonds de vos parcelles avant de partir/);
+  assert.match(privacy, /« Exporter toutes mes données »/); assert.match(privacy, /« Tout effacer de cet appareil »/);
+  assert.match(read('install-ui.js'), /Sur l’écran d’accueil/);
+  assert.equal([...html.matchAll(/<details[ >]/g)].length, 6); assert.equal([...html.matchAll(/<div class="fenetre/g)].length, 3);
 });
 
 test('huit applis : toutes celles du lanceur, hors Réglages, chacune avec son écran et son texte', () => {
@@ -65,7 +81,7 @@ test('ferme d’exemple : les parcelles et surfaces citées sont celles de tools
 });
 
 test('promesses mesurées : rien que l’appli ne contredise', async () => {
-  const {COMPARISON, PRICES_PROVISIONAL, PAYMENT_READY, TRIAL_MONTHS} = await import('./pricing.js');
+  const {COMPARISON, PRICES_PROVISIONAL, TRIAL_MONTHS} = await import('./pricing.js');
   assert.ok(!/trois touchers|3 touchers/i.test(html), 'la saisie demande plus de trois appuis (quick-work-ui.js)');
   assert.equal(COMPARISON.find(([f]) => f === 'Devis, factures et relances')[1], false); assert.match(html, /Dès le forfait Équipe/);
   assert.match(html, /simulation PAC/);
@@ -99,14 +115,18 @@ test('marque en volume = parcelles.svg', () => {
 });
 
 test('mise en scène : une étape par bloc de la page, valeurs finies et continues', () => {
-  const ids = [...html.matchAll(/id="(\w+)" data-etape="(\d)"/g)].map(m => m[1]);
+  const ids = [...html.matchAll(/id="(\w+)" (?:data-coin="\w+" )?data-etape="(\d)"/g)].map(m => m[1]);
   assert.equal(ids.length, STEPS.length); assert.deepEqual(ids.slice(1, -1), STEPS.slice(1, -1).map(s => s.id));
   let last = null;
   for (let p = 0; p <= 8.0001; p += 0.01) for (const wide of [true, false]) {
     const st = direct(Math.min(8, p), {wide});
-    for (const v of [...st.pose, st.out, st.month, st.level, st.screen[2]]) assert.ok(Number.isFinite(v));
+    for (const v of [...st.pose, ...st.coin, ...st.soie, ...st.astre, st.dx, st.grow, st.out, st.month, st.level, st.screen[2]]) assert.ok(Number.isFinite(v));
     if (wide) { if (last) st.pose.forEach((v, k) => assert.ok(Math.abs(v - last.pose[k]) < 0.5, `saut de pose à p = ${p.toFixed(2)}`)); last = st; }
   }
+  // Le texte et le téléphone se font face : même coin dans la page et dans la scène.
+  for (const step of STEPS.slice(1, -1)) assert.equal(html.match(new RegExp(`id="${step.id}" (?:data-coin="(\\w+)" )?data-etape`))[1] || 'bg', step.coin, step.id);
+  // Le soleil suit l'année : plus haut en juillet qu'en janvier.
+  const high = id => STEPS.find(s => s.id === id).astre[1]; assert.ok(high('janvier') < high('avril') && high('avril') < high('juillet') && high('septembre') < high('juillet'));
   // Blocs détachés : dans la capture, et refermés quand l'écran change.
   for (const s of SCREENS) for (const [x0, y0, x1, y1] of s.cuts) assert.ok(x0 >= 0 && y0 >= 0 && x1 <= PHONE.points[0] && y1 <= PHONE.points[1] && x1 > x0 && y1 > y0);
   for (let p = 1; p < 6; p += 0.01) { const st = direct(p); if (st.screen[2] > 0 && st.screen[2] < 1) assert.equal(st.out, 0, `blocs ouverts pendant un changement d’écran (p = ${p.toFixed(2)})`); }
@@ -122,7 +142,8 @@ test('volumes : nombres finis, normales unitaires', () => {
 
 test('repli : la page est complète sans 3D ni animation', () => {
   assert.match(html, /WebGL2RenderingContext && !matchMedia\('\(prefers-reduced-motion: reduce\)'\)/);
-  assert.match(page, /classList\.remove\('vivant'\)/); assert.match(page, /addEventListener\('webglcontextlost', /);
+  assert.match(page, /classList\.remove\('vivant'\)/); assert.match(page, /addEventListener\('webglcontextlost', /); assert.match(page, /addEventListener\('webglcontextrestored', /);
+  assert.match(css, /@media print\{/); assert.match(css, /forced-colors:active/); assert.match(html, /forced-colors: active/);
   // Script introuvable : ni scène, ni listes repliées que rien ne rouvrirait.
   assert.match(html, /onerror="document\.documentElement\.classList\.remove\('vivant', 'js'\)"/);
   assert.match(css, /prefers-reduced-motion:reduce/);

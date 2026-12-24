@@ -40,6 +40,77 @@ test.describe('site vitrine, douze mois', () => {
     expect(errors).toEqual([]);
   });
 
+  test('défilement complet : la mise en page ne saute pas', async ({page}) => {
+    await page.addInitScript(() => { window.saut = 0; new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.saut += e.value; }).observe({type: 'layout-shift', buffered: true}); });
+    await openLive(page);
+    const height = await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; return document.documentElement.scrollHeight; }), view = page.viewportSize().height;
+    for (let y = 0; y < height; y += view * 0.6) { await page.evaluate(to => scrollTo(0, to), y); await page.waitForTimeout(60); }
+    await page.waitForTimeout(800);
+    expect(await page.evaluate(() => window.saut)).toBeLessThan(0.1);
+  });
+
+  test('contexte graphique perdu puis rendu : la page simple, puis la scène de nouveau', async ({page}) => {
+    await openLive(page);
+    await page.evaluate(() => { const gl = document.querySelector('.scene canvas, canvas.scene').getContext('webgl2'); window.perte = gl.getExtension('WEBGL_lose_context'); window.perte.loseContext(); });
+    await expect(page.locator('html')).not.toHaveClass(/vivant/);
+    await page.evaluate(() => window.perte.restoreContext());
+    await expect(page.locator('html')).toHaveClass(/vivant/, {timeout: 40000});
+    await page.waitForFunction(() => window.parcellesScene?.stats, null, {timeout: 40000});
+  });
+
+  test('menu mobile : s’ouvre, se ferme à Échap et au choix d’un lien', async ({page}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await openLive(page);
+    const button = page.locator('.menu');
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await button.click();
+    await expect(button).toHaveAttribute('aria-expanded', 'true');
+    await expect(page.locator('.barre nav a').first()).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect(button).toBeFocused();
+    // Au clavier, le premier lien prend le focus.
+    await page.keyboard.press('Enter');
+    await expect(page.locator('.barre nav a').first()).toBeFocused();
+    await page.locator('.barre nav a[href="#tarifs"]').click();
+    await expect(button).toHaveAttribute('aria-expanded', 'false');
+    await expect.poll(() => page.evaluate(() => Math.abs(document.querySelector('#tarifs').getBoundingClientRect().top)), {timeout: 15000}).toBeLessThan(90);
+  });
+
+  test('texte agrandi à 200 %, sans script : rien de caché, rien qui déborde', async ({page, browser}) => {
+    await page.setViewportSize({width: 390, height: 844});
+    await openLive(page);
+    await page.waitForTimeout(600);
+    await page.evaluate(() => { document.documentElement.style.fontSize = '200%'; });
+    await expect(page.locator('html')).not.toHaveClass(/vivant/);
+    expect(await noOverflow(page)).toBe(true);
+    const plain = await browser.newPage({javaScriptEnabled: false, viewport: {width: 390, height: 844}});
+    await plain.goto(new URL(PAGE, page.url().replace(/site\/.*/, '')).href);
+    await expect(plain.locator('.barre nav a').first()).toBeVisible();
+    await plain.close();
+  });
+
+  test('capture en échec : redemandée de loin en loin, jamais à chaque image', async ({page}) => {
+    let asked = 0;
+    await page.route('**/troupeau.webp', route => { asked++; return route.abort(); });
+    await openLive(page);
+    await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; document.querySelector('#mai').scrollIntoView(); });
+    await expect.poll(() => asked, {timeout: 40000}).toBeGreaterThan(0);
+    await page.waitForTimeout(3000);
+    expect(asked).toBeLessThan(4);
+  });
+
+  test('contraste forcé, impression : la page simple, lisible', async ({page}) => {
+    await page.emulateMedia({reducedMotion: 'no-preference', forcedColors: 'active'});
+    await page.goto(PAGE);
+    await expect(page.locator('html')).not.toHaveClass(/vivant/);
+    await expect(page.locator('.scene')).toBeHidden();
+    await expect(page.locator('#mai .texte')).toBeVisible();
+    await page.emulateMedia({reducedMotion: 'no-preference', forcedColors: 'none', media: 'print'});
+    await expect(page.locator('.scene')).toBeHidden();
+    await expect(page.locator('#mai .texte')).toBeVisible();
+  });
+
   test('arrivée directe sur #tarifs : la section est en haut de l’écran', async ({page}) => {
     await openLive(page, `${PAGE}#tarifs`);
     await expect.poll(() => page.evaluate(() => Math.abs(document.querySelector('#tarifs').getBoundingClientRect().top)), {timeout: 15000}).toBeLessThan(3);
@@ -55,7 +126,7 @@ test.describe('site vitrine, douze mois', () => {
   });
 
   test('petits écrans : les lamelles restent sous le texte, l’en-tête tient sur une ligne', async ({page}) => {
-    for (const [width, height] of [[844, 390], [390, 844], [320, 640]]) {
+    for (const [width, height] of [[844, 390], [874, 340], [390, 844], [402, 714], [320, 640]]) {
       await page.setViewportSize({width, height});
       await openLive(page);
       await page.waitForTimeout(2600);
@@ -63,7 +134,9 @@ test.describe('site vitrine, douze mois', () => {
         const box = s => document.querySelector(s).getBoundingClientRect();
         const text = [...document.querySelectorAll('.ouverture .mot, .ouverture-texte > p:first-of-type, .ouverture .actions a')].map(e => e.getBoundingClientRect());
         const right = Math.max(...text.map(r => r.right)), bottom = Math.max(...text.map(r => r.bottom));
-        return {bottom, tops: [...document.querySelectorAll('.mois a')].map(a => a.getBoundingClientRect()).filter(r => r.left < right).map(r => r.top), button: box('.barre .bouton').height, edge: box('.barre .bouton').right};
+        // La boîte de chaque mois est fixe (aucun saut de mise en page) : seule la découpe laisse voir la lamelle.
+        const seen = a => { const r = a.getBoundingClientRect(), cut = getComputedStyle(a).clipPath.match(/inset\((?:calc\()?([\d.]+)(%|px)(?: ([+-]) ([\d.]+)px)?/); return {left: r.left, top: r.top + (cut[2] === '%' ? r.height * cut[1] / 100 : +cut[1]) + (cut[4] ? (cut[3] === '-' ? -1 : 1) * cut[4] : 0)}; };
+        return {bottom, tops: [...document.querySelectorAll('.mois a')].map(seen).filter(r => r.left < right).map(r => r.top), button: box('.barre .bouton').height, edge: box('.barre .bouton').right};
       });
       expect(Math.min(...at.tops), `lamelles sous le texte à ${width} × ${height}`).toBeGreaterThanOrEqual(at.bottom);
       expect(at.button, `bouton sur une ligne à ${width}`).toBeLessThan(47);

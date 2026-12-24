@@ -5,24 +5,32 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#10261b">
-  <title>Parcelles : douze mois de ferme dans la poche</title>
-  <meta name="description" content="Parcelles suit la ferme toute l’année : semis, factures, registre, troupeau, moisson. Une appli agricole qui marche au champ, même sans réseau.">
+  <title>Parcelles&nbsp;: l’appli de gestion agricole qui marche au champ, même sans réseau</title>
+  <meta name="description" content="Appli de gestion agricole gratuite aujourd’hui&nbsp;: parcelles, travaux, troupeau, factures, registre phytosanitaire et plan azote. Sur le téléphone, sans compte, même sans réseau.">
   <link rel="canonical" href="https://berthillotthibault-spec.github.io/Parcelles/site/accueil.html">
   <link rel="icon" href="../parcelles.svg" type="image/svg+xml">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="fr_FR">
   <meta property="og:title" content="Parcelles : douze mois de ferme dans la poche">
-  <meta property="og:description" content="Semis, factures, registre, troupeau, moisson : une appli agricole qui marche au champ, même sans réseau.">
+  <meta property="og:description" content="Parcelles, travaux, troupeau, factures et registre phytosanitaire dans le téléphone, même sans réseau. Gratuite aujourd’hui.">
   <meta property="og:url" content="https://berthillotthibault-spec.github.io/Parcelles/site/accueil.html">
-  <meta property="og:image" content="https://berthillotthibault-spec.github.io/Parcelles/og-image.png">
+  <meta property="og:image" content="https://berthillotthibault-spec.github.io/Parcelles/site/partage.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Parcelles, douze mois de ferme dans la poche : douze lamelles de verre aux couleurs des mois, et l’appli sur un téléphone.">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Parcelles","url":"https://berthillotthibault-spec.github.io/Parcelles/","image":"https://berthillotthibault-spec.github.io/Parcelles/site/partage.jpg","applicationCategory":"BusinessApplication","operatingSystem":"iOS, Android, Windows, macOS (navigateur web)","inLanguage":"fr","description":"Gestion agricole au champ et sans réseau : parcelles, travaux, troupeau, factures, registre phytosanitaire, plan azote.","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}</script>
   <link rel="preload" href="../instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./saisons/saisons.css?v=2">
-  <!-- La scène 3D ne s'active qu'avec WebGL2 et sans demande de réduction des animations ; sinon la page reste immobile,
-       avec les captures. « js » est posé tout de suite : les listes repliables ne changent pas de hauteur après l'affichage. -->
-  <script>document.documentElement.classList.add('js'); if (window.WebGL2RenderingContext && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.documentElement.classList.add('vivant');</script>
-  <link rel="modulepreload" href="./saisons/scene.js">
-  <link rel="modulepreload" href="./saisons/nuanceurs.js">
-  <script type="module" src="./saisons/page.js?v=2" onerror="document.documentElement.classList.remove('vivant', 'js')"></script>
+  <link rel="stylesheet" href="./saisons/saisons.css?v=3">
+  <!-- Une seule version pour tous les modules : un ancien fichier gardé en cache ne se mélange jamais aux nouveaux. -->
+  <script type="importmap">{"imports":{"./saisons/annee.js":"./saisons/annee.js?v=3","./saisons/gl.js":"./saisons/gl.js?v=3","./saisons/mise-en-scene.js":"./saisons/mise-en-scene.js?v=3","./saisons/modeles.js":"./saisons/modeles.js?v=3","./saisons/nuanceurs.js":"./saisons/nuanceurs.js?v=3","./saisons/scene.js":"./saisons/scene.js?v=3","./saisons/vitrine.js":"./saisons/vitrine.js?v=3","../pricing.js":"../pricing.js?v=3","../apps.js":"../apps.js?v=3","../ui.js":"../ui.js?v=3","../safe-html.js":"../safe-html.js?v=3"}}</script>
+  <!-- La scène 3D ne s'active qu'avec WebGL2, sans demande de réduction des animations ni contraste forcé ; sinon la page
+       reste immobile, avec les captures. « js » est posé tout de suite : rien ne change de hauteur après l'affichage. -->
+  <script>document.documentElement.classList.add('js'); if (window.WebGL2RenderingContext && !matchMedia('(prefers-reduced-motion: reduce)').matches && !matchMedia('(forced-colors: active)').matches) document.documentElement.classList.add('vivant');</script>
+  <link rel="modulepreload" href="./saisons/scene.js?v=3">
+  <link rel="modulepreload" href="./saisons/nuanceurs.js?v=3">
+  <script type="module" src="./saisons/page.js?v=3" onerror="document.documentElement.classList.remove('vivant', 'js')"></script>
 </head>
 <body>
 <a class="evite" href="#contenu">Aller au contenu</a>
@@ -30,17 +38,19 @@
 
 <header class="barre">
   <a class="marque" href="#haut"><img src="../parcelles.svg" alt="" width="28" height="28">Parcelles</a>
-  <nav aria-label="Sections du site"><a href="#octobre">L’année</a><a href="#applis">Les applis</a><a href="#tarifs">Tarifs</a><a href="#donnees">Vos données</a></nav>
+  <nav id="sections" aria-label="Sections du site"><a href="#octobre">L’année</a><a href="#applis">Les applis</a><a href="#demarrer">Démarrer</a><a href="#tarifs">Tarifs</a><a href="#donnees">Vos données</a><a href="#questions">Questions</a></nav>
   <button class="pause" type="button" aria-pressed="false" aria-label="Mettre les animations en pause" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path class="p" d="M7.5 5.5h3v13h-3zM13.5 5.5h3v13h-3z"/><path class="l" d="M8 5.2v13.6l11-6.8z"/></svg></button>
-  <a class="bouton petit" href="../">Ouvrir l’appli</a>
+  <a class="bouton petit" href="../">Ouvrir<span class="long">&nbsp;l’appli</span></a>
+  <button class="menu" type="button" aria-expanded="false" aria-controls="sections" aria-label="Menu"><i></i><i></i></button>
 </header>
 
 <main id="contenu">
   <section class="ouverture" id="haut" data-etape="0">
     <div class="ouverture-texte">
-      <h1 data-lumiere>Douze mois de ferme dans la poche</h1>
-      <p>Semis, traitements, pâtures, factures&nbsp;: Parcelles garde la trace de toute l’année, au champ et même sans réseau.</p>
+      <h1 data-lumiere>Douze mois de&nbsp;ferme dans la poche</h1>
+      <p>L’appli de gestion agricole qui suit vos parcelles, vos travaux, votre troupeau, vos factures et votre registre phytosanitaire. Au champ, même sans réseau.</p>
       <p class="actions"><a class="bouton" href="../">Ouvrir l’appli</a><a class="lien" href="#octobre">Parcourir l’année</a></p>
+      <p class="gratuit">Gratuite aujourd’hui, sans compte ni carte bancaire.</p>
     </div>
     <p class="legende">Plus le jour est long, plus la lamelle est haute.</p>
     <!-- Frise des mois : elle étiquette les lamelles de l'ouverture, puis sert de repère et de raccourci au fil des chapitres. -->
@@ -65,39 +75,39 @@
     <div class="colle">
       <div class="texte">
         <h2 data-lumiere>Le blé est semé, le travail est noté</h2>
-        <p>Le type de travail, la parcelle, Enregistrer. Le semis des Noues est au carnet avant que vous ne quittiez le champ.</p>
+        <p>Vous choisissez le travail et la parcelle, puis vous enregistrez. Le semis des Noues est au carnet avant que vous ne quittiez le champ.</p>
       </div>
-      <figure class="capture iphone"><img src="./ecrans/video-saisie.jpg" alt="Accueil de l’appli le 14 octobre : météo du matin et semis des Noues à faire" loading="lazy" width="804" height="1748"></figure>
+      <figure class="capture iphone"><img src="./ecrans/video-saisie.webp" alt="Accueil de l’appli le 14 octobre : météo du matin et semis des Noues à faire" loading="lazy" width="804" height="1748"></figure>
     </div>
   </section>
 
-  <section class="chapitre" id="janvier" data-etape="2" style="--ton:#2f3f50">
+  <section class="chapitre" id="janvier" data-coin="bd" data-etape="2" style="--ton:#2f3f50">
     <div class="colle">
       <div class="texte">
         <h2 data-lumiere>L’hiver, les papiers se mettent à jour</h2>
         <p>Les travaux terminés pour un client attendent dans la liste à facturer&nbsp;: vous les ajoutez à la facture sans les ressaisir. Les relances se suivent au même endroit, la trésorerie et les marges dans Gestion.</p>
       </div>
-      <figure class="capture iphone"><img src="./ecrans/facturation.jpg" alt="Suivi des factures : montants facturé, encaissé et en retard, deux factures à relancer" loading="lazy" width="804" height="1748"></figure>
+      <figure class="capture iphone"><img src="./ecrans/facturation.webp" alt="Suivi des factures : montants facturé, encaissé et en retard, deux factures à relancer" loading="lazy" width="804" height="1748"></figure>
     </div>
   </section>
 
-  <section class="chapitre" id="avril" data-etape="3" style="--ton:#45421c">
+  <section class="chapitre" id="avril" data-coin="hg" data-etape="3" style="--ton:#45421c">
     <div class="colle">
       <div class="texte">
         <h2 data-lumiere>Avant le contrôle, vous&nbsp;savez ce&nbsp;qui&nbsp;manque</h2>
         <p>Le registre phytosanitaire et le plan azote se remplissent à partir des travaux que vous notez. Parcelles signale les champs à compléter, puis exporte le registre.</p>
       </div>
-      <figure class="capture iphone"><img src="./ecrans/registre.jpg" alt="Registre phytosanitaire 2027 : quatre traitements prêts, un numéro AMM à compléter, exports CSV, XML, JSON et PDF" loading="lazy" width="804" height="1748"></figure>
+      <figure class="capture iphone"><img src="./ecrans/registre.webp" alt="Registre phytosanitaire 2027 : quatre traitements prêts, un numéro AMM à compléter, exports CSV, XML, JSON et PDF" loading="lazy" width="804" height="1748"></figure>
     </div>
   </section>
 
-  <section class="chapitre" id="mai" data-etape="4" style="--ton:#1c4430">
+  <section class="chapitre" id="mai" data-coin="bd" data-etape="4" style="--ton:#1c4430">
     <div class="colle">
       <div class="texte">
         <h2 data-lumiere>Vingt-quatre vaches, un&nbsp;seul&nbsp;carnet</h2>
         <p>Qui pâture au Pré Bas, depuis combien de jours, quel vêlage arrive. Le carnet sanitaire tient les soins, les pesées et les délais d’attente.</p>
       </div>
-      <figure class="capture iphone"><img src="./ecrans/troupeau.jpg" alt="Appli Troupeau : 24 vaches laitières au Pré Bas, 18 génisses au Grand Pré, deux vêlages attendus" loading="lazy" width="804" height="1748"></figure>
+      <figure class="capture iphone"><img src="./ecrans/troupeau.webp" alt="Appli Troupeau : 24 vaches laitières au Pré Bas, 18 génisses au Grand Pré, deux vêlages attendus" loading="lazy" width="804" height="1748"></figure>
     </div>
   </section>
 
@@ -107,14 +117,14 @@
         <h2 data-lumiere>À la moisson, tout le monde a la même carte</h2>
         <p>Chacun voit ses consignes, ses chantiers et la prochaine parcelle. Ce qui est fini s’affiche sur les téléphones de l’équipe dès qu’ils ont du réseau.</p>
       </div>
-      <figure class="capture iphone"><img src="./ecrans/carte.jpg" alt="Carte de la ferme sur photo aérienne, quinze parcelles colorées selon leur culture" loading="lazy" width="804" height="1748"></figure>
+      <figure class="capture iphone"><img src="./ecrans/carte.webp" alt="Carte de la ferme sur photo aérienne, quinze parcelles colorées selon leur culture" loading="lazy" width="804" height="1748"></figure>
     </div>
   </section>
 
   <section class="chapitre" id="aout" data-etape="6" style="--ton:#16203a">
     <div class="colle">
       <div class="texte">
-        <h2 data-lumiere>Zéro barre, et la saisie continue</h2>
+        <h2 data-lumiere>Sans réseau, la saisie continue</h2>
         <p>Au bout du chemin, vous notez comme d’habitude&nbsp;: tout reste dans le téléphone. Au retour du réseau, le travail part vers les appareils reliés à votre compte.</p>
         <div class="envoi" data-envoi>
           <p class="reseau"><svg viewBox="0 0 22 16" width="22" height="16" aria-hidden="true"><rect x="0" y="11" width="4" height="5" rx="1"/><rect x="6" y="7.5" width="4" height="8.5" rx="1"/><rect x="12" y="4" width="4" height="12" rx="1"/><rect x="18" y="0" width="4" height="16" rx="1"/></svg><span data-reseau>Pas de réseau</span><span class="compte" data-compte>3 saisies gardées</span></p>
@@ -125,17 +135,17 @@
           </ul>
         </div>
       </div>
-      <figure class="capture iphone"><img src="./ecrans/planning.jpg" alt="Planning du 24 août sans réseau : déchaumage, semis du colza et clôture réparée, tous terminés" loading="lazy" width="804" height="1748"></figure>
+      <figure class="capture iphone"><img src="./ecrans/planning.webp" alt="Planning du 24 août sans réseau : déchaumage, semis du colza et clôture réparée, tous terminés" loading="lazy" width="804" height="1748"></figure>
     </div>
   </section>
 
-  <section class="chapitre" id="septembre" data-etape="7" style="--ton:#4a3221">
+  <section class="chapitre" id="septembre" data-coin="bd" data-etape="7" style="--ton:#4a3221">
     <div class="colle">
       <div class="texte">
         <h2 data-lumiere>Chaque parcelle garde son histoire</h2>
         <p>Semis, traitements, récoltes et pâtures restent sur la fiche de la parcelle, avec sa surface et sa culture. De quoi préparer la rotation suivante.</p>
       </div>
-      <figure class="capture iphone"><img src="./ecrans/fiche.jpg" alt="Fiche des Noues, 6,8 hectares : historique du déchaumage, du pressage et de la récolte" loading="lazy" width="804" height="1748"></figure>
+      <figure class="capture iphone"><img src="./ecrans/fiche.webp" alt="Fiche des Noues, 6,8 hectares : historique du déchaumage, du pressage et de la récolte" loading="lazy" width="804" height="1748"></figure>
     </div>
   </section>
 
@@ -144,76 +154,120 @@
   <section class="applis" id="applis" aria-labelledby="applis-titre">
     <div class="applis-tete">
       <h2 id="applis-titre">Huit applis pour une même ferme</h2>
-      <p class="chapeau">Elles partagent les mêmes parcelles et les mêmes travaux&nbsp;: ce que vous notez dans l’une sert dans les autres.</p>
+      <p class="chapeau">Tout tient dans une seule installation. Elles partagent les mêmes parcelles et les mêmes travaux&nbsp;: ce que vous notez dans l’une sert dans les autres.</p>
     </div>
     <ul class="applis-liste">
       <li data-appli="champs" data-ecran="parcelles"><h3>Champs</h3><p>Carte, import PAC, telepac, SHP ou Excel, fiche de chaque parcelle avec son historique, travaux à faire et faits.</p></li>
       <li data-appli="troupeau" data-ecran="troupeau-sante"><h3>Troupeau</h3><p>Lots et animaux, pâturage parcelle par parcelle, carnet sanitaire avec délais d’attente, vêlages et pesées.</p></li>
-      <li data-appli="facturation" data-ecran="facturation"><h3>Facturation</h3><p>Devis, factures et relances, clients, prestations ajoutées à partir des travaux réalisés. Dès le forfait Équipe.</p></li>
+      <li data-appli="facturation" data-ecran="facturation"><h3>Facturation</h3><p>Devis, factures et relances, clients, prestations ajoutées à partir des travaux réalisés. Dès le forfait Équipe, une fois les forfaits ouverts.</p></li>
       <li data-appli="materiel" data-ecran="materiel"><h3>Matériel</h3><p>Engins, entretien, carburant, coûts d’utilisation et missions.</p></li>
       <li data-appli="gestion" data-ecran="gestion"><h3>Gestion</h3><p>Trésorerie, marges par culture, stocks d’intrants et préparation de la comptabilité.</p></li>
       <li data-appli="reglementaire" data-ecran="azote"><h3>Réglementaire</h3><p>Registre phytosanitaire, plan azote, simulation PAC et liste de ce qui manque avant un contrôle.</p></li>
       <li data-appli="marches" data-ecran="marches"><h3>Marchés</h3><p>Cours agricoles, actualités, échéances, forum entre agriculteurs et suggestions pour Parcelles.</p></li>
       <li data-appli="tp" data-ecran="travaux-publics"><h3>Travaux publics</h3><p>Chantiers, engins, heures et quantités, fin de journée saisie sur place.</p></li>
     </ul>
-    <p class="applis-note">Écrans d’une ferme d’exemple&nbsp;: noms, montants et cours sont fictifs.</p>
+    <p class="applis-note">Ferme d’exemple&nbsp;: parcelles, noms, montants et cours sont fictifs.</p>
+  </section>
+
+  <section class="demarrer" id="demarrer" aria-labelledby="demarrer-titre">
+    <div class="demarrer-tete">
+      <h2 id="demarrer-titre">Vos parcelles sont déjà sur la carte</h2>
+      <p class="chapeau">Trois étapes pour commencer, sans logiciel à installer ni compte à créer.</p>
+    </div>
+    <ol class="etapes">
+      <li>
+        <div class="fenetre"><div class="iphone"><img src="./ecrans/depart-choix.webp" alt="Écran « Ajoutez vos parcelles » : carte PAC, telepac, fichier, autre logiciel" loading="lazy" width="804" height="1748"></div></div>
+        <h3>Choisissez votre départ</h3>
+        <p>La carte PAC, votre dossier telepac, un fichier Excel ou SHP, ou ce que vous aviez déjà dans Mes Parcelles, Smag ou Geofolia.</p>
+      </li>
+      <li>
+        <div class="fenetre bas"><div class="iphone"><img src="./ecrans/depart-pac.webp" alt="Carte PAC : huit parcelles touchées, 47,4 hectares, bouton Ajouter ces parcelles" loading="lazy" width="804" height="1748"></div></div>
+        <h3>Touchez vos parcelles</h3>
+        <p>Cherchez votre commune, puis touchez vos îlots&nbsp;: contours et surfaces sont repris. Rien n’est enregistré avant que vous ne validiez.</p>
+      </li>
+      <li>
+        <div class="fenetre"><div class="iphone"><img src="./ecrans/depart-travail.webp" alt="Saisie d’un travail : pâturage, récolte, semis, déchaumage, traitement, fertilisation" loading="lazy" width="804" height="1748"></div></div>
+        <h3>Notez le premier travail</h3>
+        <p>Un type, une parcelle, Enregistrer. Le carnet est ouvert, et le registre se remplit avec lui.</p>
+      </li>
+    </ol>
+    <p class="exemple"><a class="bouton" href="../">Ouvrir l’appli</a><span>Envie de regarder d’abord&nbsp;? Le même écran propose une ferme d’exemple, à part de vos données.</span></p>
   </section>
 
   <section class="tarifs" id="tarifs" aria-labelledby="tarifs-titre">
+    <div class="aujourdhui">
+      <span class="barres" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      <h2 id="tarifs-titre">Gratuit aujourd’hui</h2>
+      <p>Le paiement n’est pas encore ouvert&nbsp;: rien n’est facturé et toutes les fonctions sont accessibles, sans carte bancaire.</p>
+      <p class="actions"><a class="bouton" href="../">Ouvrir l’appli</a></p>
+    </div>
     <div class="tarifs-tete">
-      <h2 id="tarifs-titre">Trois mois d’essai, trois forfaits</h2>
-      <p class="chapeau">Prix provisoires&nbsp;: le paiement n’est pas encore ouvert, rien n’est prélevé aujourd’hui.</p>
+      <h3>Trois forfaits ensuite</h3>
+      <p class="chapeau">Prix provisoires. À l’ouverture du paiement, chaque forfait commencera par trois mois d’essai.</p>
       <div class="rythme" role="group" aria-label="Rythme de paiement"><button type="button" aria-pressed="true" data-rythme="monthly">Au mois</button><button type="button" aria-pressed="false" data-rythme="annual">À l’année</button></div>
     </div>
     <div class="forfaits">
       <article data-plan="solo">
-        <h3>Solo</h3>
+        <h4>Solo</h4>
         <p class="pour">Pour l’exploitant qui travaille seul, sur tous ses appareils.</p>
         <p class="prix"><span data-price="solo">12 €</span> <small>par mois</small></p>
         <p class="note" data-note="solo">Payé chaque mois après l’essai</p>
         <ul><li>Parcelles, carte et travaux sans limite</li><li>Synchronisation sur vos appareils</li><li>Hors connexion, import PAC, SHP et Excel</li><li>Export et sauvegardes complètes</li></ul>
       </article>
       <article data-plan="team">
-        <h3>Équipe</h3>
+        <h4>Équipe</h4>
         <p class="pour">Pour travailler à plusieurs sur une exploitation.</p>
         <p class="prix"><span data-price="team">29 €</span> <small>par mois</small></p>
         <p class="note" data-note="team">Payé chaque mois après l’essai</p>
         <ul><li>Tout Solo</li><li>Jusqu’à 5 utilisateurs</li><li>Grades, consignes et journal d’activité</li><li>Devis, factures et relances</li></ul>
       </article>
       <article data-plan="pro">
-        <h3>ETA</h3>
+        <h4>ETA</h4>
         <p class="pour">Pour les ETA, les CUMA et les très grandes exploitations.</p>
         <p class="prix"><span data-price="pro">59 €</span> <small>par mois</small></p>
         <p class="note" data-note="pro">Payé chaque mois après l’essai</p>
         <ul><li>Tout Équipe</li><li>Utilisateurs sans limite</li><li>Plusieurs exploitations et clients</li><li>Demandes de vos clients en temps réel</li><li>Travaux publics et facturation des prestations</li><li>Assistance prioritaire</li></ul>
       </article>
     </div>
-    <p class="conditions">En paiement annuel, 10 mois payés pour 12. À l’ouverture du paiement, une carte bancaire sera demandée au début de l’essai, sans débit avant la fin des trois mois. Résiliable sans frais avant la fin de l’essai, avec un rappel 7 jours avant. Sans résiliation, l’engagement est d’un an à partir du début de l’essai. <a href="../?ouvrir=forfaits">Comparer les forfaits dans l’appli</a></p>
+    <p class="conditions">En paiement annuel, 10 mois payés pour 12. Une carte bancaire sera demandée au début de l’essai, sans débit avant la fin des trois mois. Résiliable sans frais jusque-là, avec un rappel 7 jours avant. Sans résiliation, l’engagement est d’un an à partir du début de l’essai. <a href="../?ouvrir=forfaits">Comparer les forfaits dans l’appli</a></p>
   </section>
 
   <section class="donnees" id="donnees" aria-labelledby="donnees-titre">
     <h2 id="donnees-titre">Vos données restent à vous</h2>
     <dl>
-      <div><dt><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.4 5.4h3.2M9.6 13.2l1.7 1.7 3.2-3.4"/></svg>Sans compte, vos données restent dans le téléphone</dt><dd>Vos parcelles et vos travaux y sont enregistrés. Pour la météo, la carte ou les zones vulnérables, l’appli interroge des services extérieurs avec la position des parcelles. Le compte sert à synchroniser vos appareils, à travailler en équipe et à écrire au support.</dd></div>
-      <div><dt><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v11m0 0 4-4m-4 4-4-4M4.5 15.5v2.8a2.2 2.2 0 0 0 2.2 2.2h10.6a2.2 2.2 0 0 0 2.2-2.2v-2.8"/></svg>Export à tout moment</dt><dd>Une sauvegarde complète, dans un format ouvert, quand vous voulez et sans rien demander à personne.</dd></div>
-      <div><dt><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15.5" r="4.3"/><path d="m11.1 12.4 8.4-8.4M16 7.5l2.8 2.8M13.4 10.1l1.9 1.9"/></svg>Aide à distance avec votre accord</dt><dd>L’équipe ne voit vos données que si vous ouvrez vous-même un accès, pour 24 heures au plus. Chaque action est notée.</dd></div>
+      <div><dt><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.4 5.4h3.2M9.6 13.2l1.7 1.7 3.2-3.4"/></svg><span>Sans compte, vos données restent dans le téléphone</span></dt><dd>Vos parcelles et vos travaux y sont enregistrés. Gardez une sauvegarde&nbsp;: effacer les données du navigateur efface aussi celles de Parcelles. Pour la météo, la carte ou les zones vulnérables, l’appli interroge des services extérieurs avec la position des parcelles.</dd></div>
+      <div><dt><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v11m0 0 4-4m-4 4-4-4M4.5 15.5v2.8a2.2 2.2 0 0 0 2.2 2.2h10.6a2.2 2.2 0 0 0 2.2-2.2v-2.8"/></svg><span>Export à tout moment</span></dt><dd>Une sauvegarde complète, dans un format ouvert, quand vous voulez et sans rien demander à personne.</dd></div>
+      <div><dt><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="15.5" r="4.3"/><path d="m11.1 12.4 8.4-8.4M16 7.5l2.8 2.8M13.4 10.1l1.9 1.9"/></svg><span>Aide à distance avec votre accord</span></dt><dd>L’équipe ne voit vos données que si vous ouvrez vous-même un accès, pour 24 heures au plus. Chaque action est inscrite dans un journal.</dd></div>
     </dl>
     <p class="liens"><a href="../confidentialite.html">Confidentialité et RGPD</a><a href="../cgu.html">Conditions d’utilisation</a></p>
+  </section>
+
+  <section class="questions" id="questions" aria-labelledby="questions-titre">
+    <h2 id="questions-titre">Questions fréquentes</h2>
+    <div class="reponses">
+      <details open><summary>Faut-il créer un compte&nbsp;?</summary><p>Non. Sans compte, tout se note sur votre téléphone ou votre ordinateur. Le compte, facultatif, sert à retrouver vos données sur plusieurs appareils, à travailler en équipe et à écrire au support.</p></details>
+      <details><summary>Comment l’installer sur mon téléphone&nbsp;?</summary><p>Parcelles s’ouvre dans le navigateur, sans passer par un magasin d’applications. Sur iPhone, touchez Partager puis «&nbsp;Sur l’écran d’accueil&nbsp;». Sur Android, ouvrez le menu du navigateur puis «&nbsp;Installer l’application&nbsp;» ou «&nbsp;Ajouter à l’écran d’accueil&nbsp;». Elle s’ouvre ensuite en plein écran, même sans réseau.</p></details>
+      <details><summary>Qu’est-ce qui fonctionne sans réseau&nbsp;?</summary><p>La saisie, vos parcelles, le planning et les registres. La météo, la carte PAC, les images satellite et l’envoi vers vos autres appareils attendent le réseau. Pour avoir la carte au champ, téléchargez les fonds de vos parcelles avant de partir.</p></details>
+      <details><summary>Puis-je reprendre mes données d’un autre logiciel&nbsp;?</summary><p>Oui. Pour l’historique des travaux, exportez-le de Mes Parcelles, Smag ou Geofolia en Excel ou CSV. Pour les parcelles, Parcelles lit le ZIP de telepac et les fichiers SHP, GeoJSON, Excel, CSV ou XML.</p></details>
+      <details><summary>Qui peut voir mes données&nbsp;?</summary><p>Sans compte, elles restent sur votre appareil. Avec un compte, elles sont aussi enregistrées chez Google Firebase et partagées avec les personnes que vous invitez, selon leur rôle. Le gérant de Parcelles voit les informations du compte et vos messages au support, jamais vos parcelles ni vos travaux sans votre accord. Le détail est dans la page <a href="../confidentialite.html">Confidentialité</a>.</p></details>
+      <details><summary>Et si j’arrête&nbsp;?</summary><p>Vous repartez avec tout&nbsp;: dans Plus, Mes données, «&nbsp;Exporter toutes mes données&nbsp;» crée un fichier complet dans un format ouvert. «&nbsp;Tout effacer de cet appareil&nbsp;» retire ensuite vos données du téléphone. Avec un compte, demandez aussi la suppression des données en ligne&nbsp;: la marche à suivre est dans la page <a href="../confidentialite.html">Confidentialité</a>.</p></details>
+    </div>
   </section>
 
   <section class="fin" id="fin" data-etape="8" style="--ton:#1b3b2b">
     <div class="colle">
       <div class="texte">
         <h2 data-lumiere>L’année peut commencer</h2>
-        <p class="actions"><a class="bouton" href="../">Ouvrir Parcelles</a><a class="lien" href="../?ouvrir=decouverte">Voir la Découverte</a></p>
+        <p class="actions"><a class="bouton" href="../">Ouvrir l’appli</a><a class="lien" href="../?ouvrir=decouverte">Voir la Découverte</a></p>
       </div>
+      <div class="capture iphone" aria-hidden="true"><img src="./ecrans/video-saisie.webp" alt="" loading="lazy" width="804" height="1748"></div>
     </div>
   </section>
 </main>
 
 <footer class="pied">
-  <p>Une question, un problème, une idée&nbsp;? Connectez-vous et écrivez-nous depuis l’appli&nbsp;: la réponse arrive dans vos messages.</p>
-  <nav aria-label="Liens utiles"><a href="../?ouvrir=support">Écrire au support</a><a href="../?ouvrir=suggestions">Proposer une idée</a><a href="../?ouvrir=aide">Centre d’aide</a><a href="../confidentialite.html">Confidentialité</a><a href="../cgu.html">Conditions</a></nav>
+  <p>Une question&nbsp;? Connectez-vous et écrivez-nous depuis l’appli&nbsp;: la réponse arrive dans vos messages. Sans compte, ouvrez un <a href="https://github.com/berthillotthibault-spec/Parcelles/issues" rel="noopener">ticket public</a>, sans donnée personnelle.</p>
+  <nav aria-label="Liens utiles"><a href="../?ouvrir=support">Écrire au support</a><a href="../?ouvrir=suggestions">Proposer une idée</a><a href="../?ouvrir=aide">Centre d’aide</a><a href="../confidentialite.html">Confidentialité et mentions légales</a><a href="../cgu.html">Conditions</a></nav>
 </footer>
 </body>
 </html>

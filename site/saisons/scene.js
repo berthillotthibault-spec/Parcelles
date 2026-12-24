@@ -7,6 +7,8 @@ import {SCREENS, mix} from './mise-en-scene.js';
 import * as S from './nuanceurs.js';
 
 const FOV = 28 * Math.PI / 180, EYE = [0, 0, 12], FACE = PHONE.deep / 2 + 0.0004, FULL = [0, 0, ...PHONE.points], CUTS = 8;
+// Place de l'icône sur l'écran d'accueil de la fin (points d'iPhone), et sa taille (4 unités de dessin).
+const ICON = {x: 201, y: 318, size: 0.2};
 const rgb = value => [1, 3, 5].map(i => parseInt(value.slice(i, i + 2), 16) / 255);
 const linear = v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 const LIGHTS = LIGHT.map(month => month.map(rgb)), PALETTE = new Float32Array(LIGHTS.flat(2));
@@ -17,7 +19,7 @@ export const tintAt = m => { const i = Math.min(11, Math.floor(m)), j = Math.min
 
 /** Boîtes à lumière du studio : centre, demi-largeur, demi-hauteur, couleur. La dernière balaie l'objet quand une étape arrive. */
 function studio(st, tint) {
-  const [mid, high] = [1, 2].map(k => tint.slice(k * 3, k * 3 + 3)), warm = high.map(v => mix(1, v, 0.4)), rim = mid.map((v, k) => mix(mix(v, high[k], 0.6), 0.75, 0.5)), power = mix(1, 0.34, st.dark), times = (c, k) => c.map(v => v * k);
+  const [mid, high] = [1, 2].map(k => tint.slice(k * 3, k * 3 + 3)), warm = high.map(v => mix(1, v, 0.4)), rim = mid.map((v, c) => mix(mix(v, high[c], 0.6), 0.75, 0.5)), power = mix(1, 0.34, st.dark), times = (c, k) => c.map(v => v * k);
   return [
     [[-5.6, 4.4, 6.5], [2.1, 0, 1.5], [0, 2.3, -0.9], times(warm, 3.1 * power)], [[6.2, 0.4, -1.6], [0.18, 0, 0.42], [0, 4.6, 0], times(warm, 8 * mix(1, 0.6, st.dark))],
     [[0.5, 7.4, 1.5], [3.6, 0, 0], [0, 0, 1.3], times(warm, 2.2 * power)], [[-6, -0.5, -3], [0.2, 0, -0.5], [0, 4.4, 0], times(rim, 6)],
@@ -59,13 +61,16 @@ export async function createScene(canvas, {maxRatio = 2, mediaBase = './ecrans/'
   }
 
   // Écrans : image fixe d'abord ; la vidéo la remplace dès qu'elle joue.
-  const blank = texture(gl, {data: new Uint8Array([244, 245, 247, 255]), w: 1, h: 1}), screens = list.map(s => ({...s, tex: null, clip: null, wants: !!s.video, frame: -1}));
+  const blank = texture(gl, {data: new Uint8Array([244, 245, 247, 255]), w: 1, h: 1}), screens = list.map(s => ({...s, tex: null, clip: null, wants: !!s.video && !navigator.connection?.saveData, frame: -1}));
   function loadScreen(i) {
     const s = screens[i];
-    if (!s || s.asked) return s?.done || null;
+    if (!s || s.asked || performance.now() < (s.later || 0)) return s?.done || null;
     s.asked = true;
-    const img = new Image(); img.decoding = 'async'; img.src = `${mediaBase}${s.media}.jpg`;
-    s.done = img.decode().then(() => { s.tex = texture(gl, {source: img, mips: true}); api.dirty = true; }).catch(() => {});
+    const img = new Image(); img.decoding = 'async'; img.src = `${mediaBase}${s.media}.webp`;
+    s.done = img.decode().then(() => { s.tex = texture(gl, {source: img, mips: true}); api.dirty = true; api.wake(); }).catch(() => {
+      // Réseau coupé : on réessaie, de plus en plus tard, jamais à chaque image.
+      s.tries = (s.tries || 0) + 1; s.later = performance.now() + 2000 * 2 ** Math.min(s.tries, 5); s.asked = false; s.done = null;
+    });
     return s.done;
   }
   function playScreen(active, moving) {
@@ -92,10 +97,10 @@ export async function createScene(canvas, {maxRatio = 2, mediaBase = './ecrans/'
     const glass = programs.screen.use(common);
     for (const q of phones) {
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, picture(q.a)); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, picture(q.b));
-      const cuts = q.out > 0.001 ? screens[q.t < 0.5 ? q.a : q.b].cuts : [], lifts = cuts.map(c => q.out * c[5]), rects = new Float32Array(CUTS * 4), heights = new Float32Array(CUTS), corners = new Float32Array(CUTS);
+      const cuts = q.out > 0.001 ? q.cuts || screens[q.t < 0.5 ? q.a : q.b].cuts : [], lifts = cuts.map(c => q.out * c[5]), rects = new Float32Array(CUTS * 4), heights = new Float32Array(CUTS), corners = new Float32Array(CUTS);
       cuts.forEach((c, i) => { rects.set(c.slice(0, 4), i * 4); heights[i] = lifts[i]; corners[i] = c[4]; });
       glass.set({uM: q.m, uMix: q.t, uLit: q.lit, uCard: 0, uRect: FULL, uRound: PHONE.corner, uCurve: PHONE.curve, uGrow: 1, uZ: FACE, uCuts: rects, uLift: heights, uCorner: corners}); gl.drawArrays(gl.TRIANGLES, 0, 6);
-      [...cuts.keys()].sort((a, b) => lifts[a] - lifts[b]).forEach(i => { glass.set({uCard: 1, uRect: cuts[i].slice(0, 4), uRound: cuts[i][4], uCurve: 2.4, uGrow: 1 + lifts[i] * 0.05, uZ: FACE + 0.003 + lifts[i] * 0.34}); gl.drawArrays(gl.TRIANGLES, 0, 6); });
+      if (!q.bare) [...cuts.keys()].sort((a, b) => lifts[a] - lifts[b]).forEach(i => { glass.set({uCard: 1, uRect: cuts[i].slice(0, 4), uRound: cuts[i][4], uCurve: 2.4, uGrow: 1 + lifts[i] * 0.05, uZ: FACE + 0.003 + lifts[i] * 0.34}); gl.drawArrays(gl.TRIANGLES, 0, 6); });
     }
     gl.activeTexture(gl.TEXTURE0); gl.disable(gl.BLEND);
   }
@@ -125,21 +130,23 @@ export async function createScene(canvas, {maxRatio = 2, mediaBase = './ecrans/'
     const aspect = W / H, vp = mat.mul(mat.perspective(FOV, aspect, 1, 60, st.dx, st.dy), mat.look(EYE, [0, 0, 0])), tint = tintAt(st.month);
     const common = {uVP: vp, uEye: EYE, uRes: [W, H], uTime: st.time, uDark: st.dark * 0.5, uTint: tint, ...lightsOf(studio(st, tint)), uA: 0, uB: 1, uFade: 1};
     begin(1); gl.depthMask(false); gl.bindVertexArray(empty);
-    programs.wall.use({...common, uEdges: st.slats.edges, uTops: st.slats.tops, uHot: st.slats.hot, uMerge: st.slats.merge, uBase: st.slats.base, uPal: PALETTE, uPx: ratio, uAspect: aspect, uFront: mix(-0.3, 1.3, st.front), uBack: BACK, uText: st.text, uHalo: st.halo, uLevel: st.level});
+    programs.wall.use({...common, uEdges: st.slats.edges, uTops: st.slats.tops, uHot: st.slats.hot, uMerge: st.slats.merge, uBase: st.slats.base, uPal: PALETTE, uPx: ratio, uAspect: aspect, uFront: mix(-0.3, 1.3, st.front), uBack: BACK, uText: st.text, uCoin: st.coin, uHalo: st.halo, uLevel: st.level, uAstre: st.astre, uSoie: st.soie});
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true);
 
-    if (st.mark > 0.01) {
-      // L'icône de l'appli se compose : le socle arrive de face, les trois parcelles s'y posent l'une après l'autre.
-      const k = 1 - st.assemble, base = mat.pose(0, -k * 3.4 + Math.sin(st.time * 0.6) * 0.04, -k * 1.5, 0.08 + st.lean[0] + k * 0.5, -0.36 + st.lean[1] + k * 0.8, 0.02, st.markScale), pr = programs.solid.use(common);
+    const float = Math.sin(st.time * 0.55) * 0.045, [x, y, z, rx, ry, rz, k] = st.pose, size = k * st.scale, wide = st.spread;
+    const first = mat.pose(x, y + float, z, rx + st.lean[0], ry + st.lean[1], rz, size), phones = [{m: first, a: st.screen[0], b: st.screen[1], t: st.screen[2], out: st.out, lit: 1}];
+    if (st.mark > 0.5) {
+      // Fin : l'icône de l'appli se compose devant l'écran d'accueil, puis s'y pose. Son ombre se resserre à mesure.
+      const near = 1 - st.assemble, h = 0.10 + near * 1.5 + Math.sin(st.time * 0.8) * 0.012, half = ICON.size * 100.5 * 2, box = [ICON.x - half, ICON.y - half, ICON.x + half, ICON.y + half, half * 0.45, Math.min(1, 0.2 + near * 0.8)];
+      Object.assign(phones[0], {out: 1, cuts: [box], bare: true});
+      const base = mat.mul(first, mat.pose((ICON.x - 201) / 201, (437 - ICON.y) / 201, FACE + h, near * 0.6 + st.lean[0] * 0.6, near * -1.1 + st.lean[1] * 0.6, near * 0.25, ICON.size * (1 + near * 0.5))), pr = programs.solid.use(common);
       const piece = (m, mesh, color, glow) => { pr.set({uM: m, uColor: color, uGlow: glow}); gl.bindVertexArray(mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, mesh.count); };
-      piece(mat.mul(base, mat.pose(0, 0, -0.42)), slab, [0.97, 0.965, 0.945], 0.34);
-      marks.forEach((m, i) => { const late = Math.min(1, Math.max(0, st.assemble * 1.9 - 0.3 - i * 0.28)), q = (1 - late) ** 3; piece(mat.mul(base, mat.pose(0, 0, -0.17 + q * 2.6, q * 0.5, q * (i - 1) * 0.7, q * 0.4)), m.mesh, rgb(m.color), 0.42); });
+      piece(base, slab, [0.98, 0.98, 0.965], 0.62);
+      marks.forEach((m, i) => { const late = Math.min(1, Math.max(0, st.assemble * 1.9 - 0.3 - i * 0.28)), q = (1 - late) ** 3; piece(mat.mul(base, mat.pose(0, 0, 0.25 + q * 2.6, q * 0.5, q * (i - 1) * 0.7, q * 0.4)), m.mesh, rgb(m.color), 0.42); });
     }
 
     // Téléphones : le premier porte les blocs soulevés, les deux autres montrent l'équipe, la nuit.
-    const float = Math.sin(st.time * 0.55) * 0.045, [x, y, z, rx, ry, rz, k] = st.pose, size = k * st.scale, wide = st.spread;
-    const phones = [{m: mat.pose(x, y + float, z, rx + st.lean[0], ry + st.lean[1], rz, size), a: st.screen[0], b: st.screen[1], t: st.screen[2], out: st.out, lit: 1}];
-    if (st.trio > 0.01) for (const s of [-1, 1]) phones.push({m: mat.pose(x + s * mix(0.4, wide, st.trio) * st.scale, y - 0.1 + Math.sin(st.time * 0.55 + s) * 0.04, z - mix(2.4, 1.7, st.trio), rx, s * -0.44 + st.lean[1], 0, size * 0.86), a: st.team, b: st.team, t: 0, out: 0, lit: mix(0.1, 1, st.received[s < 0 ? 0 : 1])});
+    if (st.trio > 0.01) for (const s of [-1, 1]) phones.push({m: mat.pose(x + s * mix(0.4, wide, st.trio) * st.scale, y - 0.1 + s * 0.1 + Math.sin(st.time * 0.55 + s) * 0.04, z - mix(2.4, 1.7, st.trio), rx, s * -0.44 + st.lean[1], s * -0.05, size * 0.86), a: st.team, b: st.team, t: 0, out: 0, lit: mix(0.3, 1, st.received[s < 0 ? 0 : 1])});
     const shown = phones.filter((q, i) => i || Math.abs(y) < 5.8);
     if (shown.length) drawPhones(shown, common);
     if (shown.length && st.trio > 0.6 && st.send > 0) {
@@ -152,7 +159,7 @@ export async function createScene(canvas, {maxRatio = 2, mediaBase = './ecrans/'
   }
 
   const api = {
-    gl, render, show, resize, loadScreen, playScreen, dirty: true,
+    gl, render, show, resize, loadScreen, playScreen, dirty: true, wake() {},
     get size() { return {W, H, ratio}; }
   };
   return api;

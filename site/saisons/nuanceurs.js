@@ -27,12 +27,16 @@ export const FULL_VS = `out vec2 vQ; void main(){ vec2 p=vec2(float((gl_VertexID
 // Mur : douze lames de verre devant une soie de lumière. À l'ouverture, chacune a la couleur de son mois.
 export const WALL_FS = `${COMMON}
 in vec2 vQ; out vec4 o;
-uniform float uEdges[13], uTops[12], uHot[12]; uniform vec3 uPal[36]; uniform float uMerge, uBase, uPx, uAspect, uFront; uniform vec3 uBack; uniform vec4 uText; uniform vec4 uHalo; uniform float uLevel;
+uniform float uEdges[13], uTops[12], uHot[12]; uniform vec3 uPal[36]; uniform float uMerge, uBase, uPx, uAspect, uFront; uniform vec3 uBack; uniform vec4 uText; uniform vec3 uCoin; uniform vec4 uHalo, uAstre, uSoie; uniform float uLevel;
+// L'astre du mois, vu à travers les cannelures : un disque franc et sa lueur.
+vec2 orb(float a,float y){ float d=length(vec2(a/1.65-uAstre.x*uAspect,y-uAstre.y))/max(uAstre.z,.001); return vec2(smoothstep(1.05,.95,d),exp(-d*d*.42)); }
 float height(vec2 p,float t){
   p+=vec2(.42*sin(p.y*1.35+t*.23),.36*sin(p.x*1.1-t*.17)); p+=vec2(.23*sin(p.y*2.6-t*.19+1.7),.2*sin(p.x*2.3+t*.21+.6)); p+=.11*sin(p.yx*4.7+t*.13+vec2(0.,2.));
   return sin(p.x*1.5+p.y*1.05)*.62+sin(p.x*2.7-p.y*1.9+1.)*.27+sin(p.y*3.3+p.x*.6)*.13;
 }
 vec3 silk(vec2 p,float t,vec3 a,vec3 b,vec3 c){
+  // Le drapé change d'échelle, d'orientation et de place à chaque étape.
+  vec2 mid=vec2(uAspect*.825,1.2); float cs=cos(uSoie.y), sn=sin(uSoie.y); p=(p-mid)*uSoie.x; p=vec2(cs*p.x-sn*p.y,sn*p.x+cs*p.y)+mid+uSoie.z;
   float e=.014, h=height(p,t); vec2 g=vec2(height(p+vec2(e,0.),t)-h,height(p+vec2(0.,e),t)-h)/e; vec3 n=normalize(vec3(-g*.50,1.));
   float key=smoothstep(.12,.98,dot(n,normalize(vec3(-.55,.62,.56)))), rim=pow(max(dot(reflect(vec3(0.,0.,-1.),n),normalize(vec3(.62,.28,.73))),0.),18.), strip=smoothstep(.05,.0,abs(n.y*.82+n.x*.34-.30)-.02);
   return mix(a,b,key*.95)+c*(rim*.42+strip*.16*key)+b*.10*(h*.5+.5);
@@ -45,6 +49,7 @@ void main(){
   float fu=u*4., fn=fract(fu)*2.-1., fc=a0+w*(floor(fu)+.5)*.25, bar=n*(.55+.45*n*n), rib=fn*(.62+.38*fn*fn), k1=uAspect*1.65, amp=w*k1, m=smoothstep(.0,.9,uMerge);
   float at=mix((a0+w*.5)*k1+bar*amp*1.1,fc*k1+rib*amp*.62,m), spread=mix(bar*amp*.08,rib*amp*.045,m), high=uv.y*1.65+.4; vec3 c;
   c.r=silk(vec2(at-spread,high),uTime,A,B,C).r; c.g=silk(vec2(at,high),uTime,A,B,C).g; c.b=silk(vec2(at+spread,high),uTime,A,B,C).b;
+  if(uAstre.w>.001){ float s=spread*2.6; vec2 q0=orb(at-s,uv.y), q1=orb(at,uv.y), q2=orb(at+s,uv.y); c=c*uSoie.w+(C*1.25*vec3(q0.x,q1.x,q2.x)+B*.9*vec3(q0.y,q1.y,q2.y))*uAstre.w; }
   float edge=1.-abs(n), fine=1.-abs(fn); c*=mix(.52+.48*smoothstep(0.,.5,edge),.74+.26*smoothstep(0.,.55,fine),m);
   float glint=mix(.16*smoothstep(.10,.0,abs(n+.62))+.05*smoothstep(.05,.0,abs(n-.74)),.07*smoothstep(.22,.0,abs(fn+.62))+.03*smoothstep(.12,.0,abs(fn-.78)),m); c+=C*glint*(.35+.65*uv.y)*mix(1.,.35+dot(c,vec3(.8)),m);
   c*=1.+uHot[k]*.55;
@@ -59,8 +64,10 @@ void main(){
     c*=mix(1.,.42+.58*smoothstep(0.,.75,(uv.y-base)/max(top-base,.01)),open); c+=C*open*.5*smoothstep(1.6*uPx,0.,abs(t-1.2*uPx)); c=mix(uBack,c,mix(clamp(d+.5,0.,1.),1.,smoothstep(.97,1.,uMerge)));
   }
   // Zone de texte tenue sombre, ombre douce derrière l'objet.
-  float dim=uText.w*(uText.z>1.5?smoothstep(1.,.30,length(uv/uText.xy)):smoothstep(uText.y,uText.x,1.-uv.y)); c*=mix(vec3(1.),vec3(.045,.05,.055),dim);
+  float dim=uText.w*(uText.z>1.5?dot(uCoin,vec3(smoothstep(1.,.30,length(uv/uText.xy)),smoothstep(1.,.30,length(vec2(1.-uv.x,uv.y)/uText.xy)),smoothstep(1.,.30,length(vec2(uv.x,1.-uv.y)/uText.xy)))):smoothstep(uText.y,uText.x,1.-uv.y)); c*=mix(vec3(1.),vec3(.045,.05,.055),dim);
   if(uHalo.w>0.){ vec2 q=(uv-uHalo.xy)*vec2(uAspect,1.)/uHalo.z; c*=1.-uHalo.w*exp(-dot(q*vec2(1.7,.82),q*vec2(1.7,.82))*1.5); }
+  // Bandeau du menu tenu sombre, même quand l'astre passe derrière lui.
+  c*=mix(1.,mix(.26,1.,smoothstep(1.,.86,uv.y)),uMerge);
   vec2 v=uv-.5; c*=1.-uMerge*.55*smoothstep(.25,.95,length(v*vec2(1.15,1.)));
   o=vec4(tone(c),1.);
 }`;

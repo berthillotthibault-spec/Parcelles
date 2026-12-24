@@ -8,6 +8,7 @@ import {fileURLToPath} from 'node:url';
 import {PHONE, VIDEOS} from './tools/make-site-media.mjs';
 import {LINK_TARGETS, readLink, openFromLink} from './site-links.js';
 import {SCREENS} from './site/saisons/mise-en-scene.js';
+import {PAYMENT_READY} from './pricing.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
@@ -16,23 +17,32 @@ const site = path.join(root, 'site');
 
 test('écrans : chaque fichier de site/ecrans est utilisé, au format de l’iPhone, produit par l’outil', () => {
   const files = fs.readdirSync(path.join(site, 'ecrans')), cited = new Set([
-    ...[...html.matchAll(/ecrans\/([\w-]+\.(?:jpg|webm))/g)].map(m => m[1]),
-    ...[...html.matchAll(/data-ecran="([\w-]+)"/g)].map(m => `${m[1]}.jpg`),
-    ...SCREENS.flatMap(s => (s.video ? [`${s.media}.jpg`, `${s.media}.webm`] : [`${s.media}.jpg`]))
+    ...[...html.matchAll(/ecrans\/([\w-]+\.(?:webp|webm))/g)].map(m => m[1]),
+    ...[...html.matchAll(/data-ecran="([\w-]+)"/g)].map(m => `${m[1]}.webp`),
+    ...SCREENS.flatMap(s => (s.video ? [`${s.media}.webp`, `${s.media}.webm`] : [`${s.media}.webp`]))
   ]);
-  const produced = new Set([...PHONE.map(s => `${s}.jpg`), ...VIDEOS.flatMap(v => [`${v}.webm`, `${v}.jpg`])]);
+  const produced = new Set([...PHONE.map(s => `${s}.webp`), ...VIDEOS.flatMap(v => [`${v}.webm`, `${v}.webp`])]);
   for (const file of cited) assert.ok(files.includes(file), `écran cité mais absent : ${file}`);
   for (const file of files) {
     assert.ok(cited.has(file), `écran non utilisé (à retirer de site/ecrans) : ${file}`);
     assert.ok(produced.has(file), `site/ecrans/${file} n'est pas produit par tools/make-site-media.mjs`);
     const data = fs.readFileSync(path.join(site, 'ecrans', file));
-    assert.ok(data.length < (file.endsWith('.webm') ? 9e5 : 2.7e5), `${file} trop lourd : ${data.length} octets`);
-    // Taille lue dans l'en-tête JPEG (segment SOF) : 402 × 874 points à l'échelle 2.
-    if (file.endsWith('.jpg')) { let at = 2; while (!(data[at + 1] >= 0xc0 && data[at + 1] <= 0xc2)) at += 2 + data.readUInt16BE(at + 2); assert.deepEqual([data.readUInt16BE(at + 7), data.readUInt16BE(at + 5)], [804, 1748], `${file} : taille`); }
+    assert.ok(data.length < (file.endsWith('.webm') ? 9e5 : 1.3e5), `${file} trop lourd : ${data.length} octets`);
+    // Taille lue dans l'en-tête WebP étendu : 402 × 874 points à l'échelle 2.
+    if (file.endsWith('.webp')) { assert.equal(data.toString('latin1', 0, 4) + data.toString('latin1', 8, 16), 'RIFFWEBPVP8X'); assert.deepEqual([data.readUIntLE(24, 3) + 1, data.readUIntLE(27, 3) + 1], [804, 1748], `${file} : taille`); }
   }
   // site/media, site.js, site.css et fonts/ sont ceux de l'accueil d'avant le 24/12/2026 : plus rien ne les cite.
   const scripts = fs.readdirSync(path.join(site, 'saisons')).map(f => read(`site/saisons/${f}`)).join('\n');
   assert.ok(!/\.\/media\/|site\.(?:js|css)|\.\/fonts\//.test(html + scripts));
+});
+
+test('image de partage : à jour, au bon format, décrite', () => {
+  const data = fs.readFileSync(path.join(site, 'partage.jpg'));
+  let at = 2; while (!(data[at + 1] >= 0xc0 && data[at + 1] <= 0xc2)) at += 2 + data.readUInt16BE(at + 2);
+  assert.deepEqual([data.readUInt16BE(at + 7), data.readUInt16BE(at + 5)], [1200, 630]); assert.ok(data.length < 3e5);
+  assert.match(html, /property="og:image" content="[^"]+\/site\/partage\.jpg"/); assert.match(html, /property="og:image:alt" content="[^"]{30,}"/); assert.match(html, /name="twitter:card" content="summary_large_image"/);
+  const facts = JSON.parse(html.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)[1]);
+  assert.equal(facts['@type'], 'SoftwareApplication'); assert.equal(facts.offers.price, PAYMENT_READY ? undefined : '0', 'gratuit tant que le paiement n’est pas ouvert');
 });
 
 test('liens ?ouvrir= : chacun est reconnu par l’appli, l’adresse est nettoyée', () => {
