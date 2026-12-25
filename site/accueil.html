@@ -22,15 +22,15 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Parcelles","url":"https://berthillotthibault-spec.github.io/Parcelles/","image":"https://berthillotthibault-spec.github.io/Parcelles/site/partage.jpg","applicationCategory":"BusinessApplication","operatingSystem":"iOS, Android, Windows, macOS (navigateur web)","inLanguage":"fr","description":"Gestion agricole au champ et sans réseau : parcelles, travaux, troupeau, factures, registre phytosanitaire, plan azote.","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}</script>
   <link rel="preload" href="../instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./saisons/saisons.css?v=7">
+  <link rel="stylesheet" href="./saisons/saisons.css?v=8">
   <!-- Une seule version pour tous les modules : un ancien fichier gardé en cache ne se mélange jamais aux nouveaux. -->
-  <script type="importmap">{"imports":{"./saisons/annee.js":"./saisons/annee.js?v=7","./saisons/carte.js":"./saisons/carte.js?v=7","./saisons/donnees.js":"./saisons/donnees.js?v=7","./saisons/gl.js":"./saisons/gl.js?v=7","./saisons/mise-en-scene.js":"./saisons/mise-en-scene.js?v=7","./saisons/modeles.js":"./saisons/modeles.js?v=7","./saisons/nuanceurs.js":"./saisons/nuanceurs.js?v=7","./saisons/pas.js":"./saisons/pas.js?v=7","./saisons/scene.js":"./saisons/scene.js?v=7","./saisons/vitrine.js":"./saisons/vitrine.js?v=7","../pricing.js":"../pricing.js?v=7","../apps.js":"../apps.js?v=7","../ui.js":"../ui.js?v=7","../safe-html.js":"../safe-html.js?v=7"}}</script>
+  <script type="importmap">{"imports":{"./saisons/annee.js":"./saisons/annee.js?v=8","./saisons/cadence.js":"./saisons/cadence.js?v=8","./saisons/carte.js":"./saisons/carte.js?v=8","./saisons/donnees.js":"./saisons/donnees.js?v=8","./saisons/gl.js":"./saisons/gl.js?v=8","./saisons/mise-en-scene.js":"./saisons/mise-en-scene.js?v=8","./saisons/modeles.js":"./saisons/modeles.js?v=8","./saisons/nuanceurs.js":"./saisons/nuanceurs.js?v=8","./saisons/pas.js":"./saisons/pas.js?v=8","./saisons/scene.js":"./saisons/scene.js?v=8","./saisons/vitrine.js":"./saisons/vitrine.js?v=8","../pricing.js":"../pricing.js?v=8","../apps.js":"../apps.js?v=8","../ui.js":"../ui.js?v=8","../safe-html.js":"../safe-html.js?v=8"}}</script>
   <!-- La scène 3D ne s'active qu'avec WebGL2, sans demande de réduction des animations ni contraste forcé ; sinon la page
        reste immobile, avec les captures. « js » est posé tout de suite : rien ne change de hauteur après l'affichage. -->
   <script>document.documentElement.classList.add('js'); if (window.WebGL2RenderingContext && !matchMedia('(prefers-reduced-motion: reduce)').matches && !matchMedia('(forced-colors: active)').matches) document.documentElement.classList.add('vivant');</script>
-  <link rel="modulepreload" href="./saisons/scene.js?v=7">
-  <link rel="modulepreload" href="./saisons/nuanceurs.js?v=7">
-  <script type="module" src="./saisons/page.js?v=7" onerror="document.documentElement.classList.remove('vivant', 'js')"></script>
+  <link rel="modulepreload" href="./saisons/scene.js?v=8">
+  <link rel="modulepreload" href="./saisons/nuanceurs.js?v=8">
+  <script type="module" src="./saisons/page.js?v=8" onerror="document.documentElement.classList.remove('vivant', 'js')"></script>
 </head>
 <body>
 <a class="evite" href="#contenu">Aller au contenu</a>

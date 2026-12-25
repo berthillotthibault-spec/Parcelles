@@ -41,28 +41,61 @@ export const mix = (a, b, t) => a + (b - a) * t;
 /**
  * Finesse du dessin, en pixels par point CSS : `out`, la toile, toujours au pixel près de l'écran ; `inner`, le studio lui-même.
  * Écran ordinaire : plus fin que lui, puis réduit (anticrénelage) ; écran très dense : autant de pixels que lui.
- * `quality` (0 à 1) baisse si la machine peine, sans jamais descendre sous huit dixièmes de pixel par point.
+ * Une machine qui peine dessine moins fin pendant les trajets seulement (cadence.js) : rien n'est réalloué, l'arrivée est nette.
  */
-export function finesse({width, height, dpr = 1, quality = 1}) {
+export function finesse({width, height, dpr = 1}) {
   const area = Math.max(1, width * height), small = Math.min(width, height) < 600, out = Math.min(Math.max(1, dpr), 3, Math.max(1, Math.sqrt(9e6 / area))), over = out < 1.5 ? 1.4 : out < 2 ? 1.2 : 1;
-  const best = Math.min(out * over, Math.sqrt((small ? 3e6 : 5.6e6) / area));
-  return {out, inner: Math.max(Math.min(best, 0.8), best * quality)};
+  return {out, inner: Math.min(out * over, Math.sqrt((small ? 3e6 : 5.6e6) / area))};
 }
 
-/** État du studio pour l'avancement p ; `local` (0 à 1) est le temps passé à l'étape, pour un mouvement lent ; `open` (0 à 1), l'ouverture des blocs. */
-export function direct(p, {wide = true, local = 0.5, open = smooth(clamp(0.35 + local * 1.5))} = {}) {
-  const i = Math.min(STEPS.length - 1, Math.floor(p)), j = Math.min(STEPS.length - 1, i + 1), f = clamp(p - i), t = smooth(f), a = STEPS[i], b = STEPS[j], val = key => mix(a[key] || 0, b[key] || 0, t);
-  const place = s => (!wide && s.tall?.pose) || s.pose, blend = (u, v) => u.map((q, k) => mix(q, v[k], t)), pose = blend(place(a), place(b));
-  // Dérive lente pendant la lecture, liée au défilement.
-  if (i > 0 || f > 0) { pose[4] += (local - 0.5) * 13; pose[3] += (local - 0.5) * 3; }
+/**
+ * Trajet en cours : les deux étapes qu'il relie et la part parcourue, [i, j, f]. D'ordinaire deux voisines ; un lien qui saute des
+ * chapitres (`trip`) va droit de l'un à l'autre, sans feuilleter ceux qu'il passe.
+ */
+export function leg(p, trip = null) {
+  if (trip) { const i = Math.min(...trip), j = Math.max(...trip); if (j > i && p >= i && p <= j) return [i, j, (p - i) / (j - i)]; }
+  const i = Math.min(STEPS.length - 2, Math.max(0, Math.floor(p)));
+  return [i, i + 1, clamp(p - i)];
+}
+
+/**
+ * Texte d'une étape pendant un trajet. `f` : part parcourue ; `leaving` : l'étape de départ (sinon celle d'arrivée) ; `k` : rang du bloc,
+ * titre puis paragraphes. Il part tôt, vers le haut ; il n'arrive qu'une fois l'iPhone passé, d'en bas. Rend [présence, glissement].
+ */
+export function cue(f, leaving, k = 0) {
+  const s = leaving ? 1 - clamp((f - 0.02) / (0.3 - Math.min(k, 3) * 0.04)) : clamp((f - 0.6 - Math.min(k, 3) * 0.045) / 0.26);
+  return [smooth(s), (leaving ? -1 : 1) * (1 - s) ** 2];
+}
+
+// Écran montré par une étape.
+const screenOf = i => (i > TEAM ? HOME : Math.max(0, i - 1));
+
+/**
+ * État du studio pour l'avancement p ; `local` (0 à 1) est le temps passé à l'étape, pour un mouvement lent ; `open` (0 à 1), l'ouverture
+ * des blocs ; `trip` : étapes reliées par un trajet direct. La lumière du mois n'est pas mélangée : les deux mois sont rendus (`month`,
+ * `soie`, `astre` vont par deux) et le second gagne le mur cannelure après cannelure, derrière un front (`tide`) qui suit l'iPhone.
+ */
+export function direct(p, {wide = true, local = 0.5, open = smooth(clamp(0.35 + local * 1.5)), trip = null} = {}) {
+  const [i, j, f] = leg(p, trip), a = STEPS[i], b = STEPS[j], t = mix(f, smooth(f), 0.6), val = key => mix(a[key] || 0, b[key] || 0, t);
+  const place = s => (!wide && s.tall?.pose) || s.pose, blend = (u, v) => u.map((q, k) => mix(q, v[k], t)), from = place(a), to = [...place(b)];
+  // Jamais plus d'un tour sur lui-même, même d'un bout à l'autre de l'année.
+  while (to[4] - from[4] > 400) to[4] -= TURN;
+  const pose = blend(from, to), arc = Math.sin(Math.PI * f), cross = wide ? b.dx - a.dx : 0;
+  // En traversant l'écran, l'iPhone prend du recul, se penche et regarde où il va.
+  pose[2] -= arc * (0.7 + 2.6 * Math.abs(cross)); pose[4] += arc * cross * 46; pose[5] -= arc * cross * 17;
+  // Dérive lente pendant la lecture ; à l'ouverture il n'y en a pas, elle s'installe en route.
+  const adrift = (i ? 1 : smooth(clamp(f / 0.4))) * (local - 0.5);
+  pose[4] += adrift * 13; pose[3] += adrift * 3;
   // Les blocs se referment avant de tourner et ne se rouvrent qu'une fois l'écran suivant en place.
   const out = open * (f < 0.5 ? a.out * smooth(clamp(1 - f * 3.4)) : b.out * smooth(clamp((f - 0.72) / 0.28)));
-  const screen = clamp(p - 1, 0, TEAM - 1), base = Math.floor(screen), swap = smooth(clamp((screen - base - 0.42) / 0.16));
   // En portrait, le texte est en haut et le téléphone en bas : l'astre se rapproche de lui.
-  const sun = blend(a.astre, b.astre), sky = wide ? sun : [0.5 + (sun[0] - 0.5) * 0.7, 0.1 + sun[1] * 0.42, sun[2] * 0.62, sun[3]];
+  const sky = ({astre: s}) => (wide ? s : [0.5 + (s[0] - 0.5) * 0.7, 0.1 + s[1] * 0.42, s[2] * 0.62, s[3]]);
+  // Arrivé, il ne reste qu'un mois.
+  const now = f < 1 ? a : b;
   return {
-    pose: pose.map((v, k) => (k > 2 && k < 6 ? v * RAD : v)), out, screen: p > TEAM + 0.5 ? [HOME, HOME, 0] : [base, Math.min(TEAM - 1, base + 1), swap], month: val('month'), level: val('level'), dark: val('dark'), trio: val('trio'), mark: val('mark'), team: TEAM, spread: wide ? 2.12 : 1.2,
-    coin: blend(COINS[a.coin], COINS[b.coin]), soie: blend(a.soie, b.soie), astre: sky, grow: wide ? 1 : mix(a.tall?.grow || 1, b.tall?.grow || 1, t),
-    scale: wide ? 1 : 0.66, dx: wide ? val('dx') : 0, dy: wide ? 0.005 : -0.17, front: f > 0.45 ? smooth((f - 0.45) / 0.55) : 1
+    leg: [i, j, f], at: f < 0.5 ? i + f : j - 1 + f, turn: t,
+    pose: pose.map((v, k) => (k > 2 && k < 6 ? v * RAD : v)), out, screen: [screenOf(i), screenOf(j), smooth(clamp((f - 0.42) / 0.16))], month: [now.month, b.month], level: val('level'), dark: val('dark'), trio: val('trio'), mark: val('mark'), team: TEAM, spread: wide ? 2.12 : 1.2,
+    coin: blend(COINS[a.coin], COINS[b.coin]), soie: [now.soie, b.soie], astre: [sky(now), sky(b)], tide: [mix(-0.16, 1.16, smooth(clamp((f - 0.1) / 0.78))), cross < 0 ? -1 : 1], grow: wide ? 1 : mix(a.tall?.grow || 1, b.tall?.grow || 1, t),
+    scale: wide ? 1 : 0.66, dx: wide ? val('dx') : 0, dy: wide ? 0.005 : -0.17, front: f > 0.5 ? smooth((f - 0.5) / 0.5) : 1
   };
 }

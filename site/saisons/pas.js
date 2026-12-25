@@ -2,7 +2,7 @@
 // Le défilement reste celui du navigateur (barre, liens, retour en arrière) : ce module le conduit d'un arrêt à l'autre.
 // Entre les applis et les questions, la page se parcourt librement.
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
-const STEP = 1350, MORE = 380, LONGEST = 2600;
+const STEP = 1350, MORE = 170, LONGEST = 2100;
 
 /** Trajet de 0 à 1 : départ à la vitesse `push` (1 = vitesse moyenne), arrivée posée. Un départ à rebours freine d'abord. */
 export const course = (t, push = 0) => t * push + t ** 3 * (10 - 6 * push) + t ** 4 * (8 * push - 15) + t ** 5 * (6 - 3 * push);
@@ -44,37 +44,61 @@ export function wheelReader() {
 /**
  * Branche les gestes sur la page. `read()` rend {stops, free} à jour ; `cut()` : pas d'animation, on change d'étape d'un coup ;
  * `start(j)` : départ vers l'arrêt j ; `claim()` : le doigt fait défiler, il ne tourne plus l'iPhone ; `find(hash)` : arrêt d'un lien, ou -1.
+ * La page appelle `advance(t)` au début de chaque image, avec l'heure de l'image : défilement, textes et scène montrent le même instant.
  */
 export function mountSteps({read, cut, start, claim, find, signal}) {
   const wheel = wheelReader();
-  let run = null, spent = 0, finger = null, idle = 0, pressed = false, rest = {j: -1, y: scrollY};
+  let run = null, spent = 0, finger = null, idle = 0, pressed = false, clock = 0, rest = {j: -1, y: scrollY}, then = -1;
   const jump = y => scrollTo({top: y, behavior: 'instant'});
   const leave = way => { const {stops, free} = read(); return nextStop(stops, free, scrollY, way); };
-  const done = (j, y) => { run = null; rest = {j, y}; };
+  // Un doigt resté posé pendant le trajet repart de là où la page s'est arrêtée.
+  const done = (j, y) => { run = null; rest = {j, y}; if (finger && !finger.spent) { finger.top = y; finger.y = finger.last; } };
+  const running = () => run.far * pace(run.part, run.push) / run.time;
 
-  /** Va à l'arrêt j ; `speed` (pixels par milliseconde) : vitesse déjà prise. */
-  function go(j, speed = 0) {
-    const {stops} = read(), from = scrollY, to = stops[j], far = to - from, screens = Math.abs(far) / innerHeight;
+  /** Va à l'arrêt j ; `taken` (pixels par milliseconde) : vitesse déjà prise ; `home` : arrêt quitté, -1 si l'on part d'entre deux. */
+  function go(j, taken = 0, home = -2) {
+    const {stops} = read(), from = scrollY, to = stops[j], far = to - from, screens = Math.abs(far) / innerHeight, off = Math.abs(from - rest.y);
+    // Le doigt a pu écarter un peu la page : elle part quand même de son étape. Un saut de chapitres, lui, part d'une page bien posée.
+    if (home === -2) home = rest.j >= 0 && (off < 3 || (Math.abs(j - rest.j) === 1 && off < innerHeight * 0.3)) ? rest.j : -1;
+    if (Math.abs(far) < 1.5 || cut()) { jump(to); done(j, to); return start(j); }
+    const time = Math.min(LONGEST, screens < 1 ? STEP * clamp(Math.sqrt(screens), 0.45) : STEP + MORE * (screens - 1)), launch = taken ? clamp(taken * time / far, -1.2, 2.2) : 0.8;
+    run = {j, home: home === j ? -1 : home, from, far, to, time, push: launch, way: Math.sign(far), begin: 0, part: 0, at: from};
     start(j);
-    if (Math.abs(far) < 1.5 || cut()) { jump(to); return done(j, to); }
-    const time = Math.min(LONGEST, screens < 1 ? STEP * clamp(Math.sqrt(screens), 0.45) : STEP + MORE * (screens - 1)), launch = speed ? clamp(speed * time / far, -1.2, 2.2) : 0.6;
-    run = {j, from, far, to, time, push: launch, way: Math.sign(far), begin: performance.now(), at: from};
-    requestAnimationFrame(advance);
   }
-  function advance() {
-    if (!run || signal.aborted) return;
+  /** Les deux arrêts que relie le trajet en cours, ou null. Parti d'entre deux arrêts, il finit d'abord le passage commencé : il compte à partir du prochain. */
+  function trip() {
+    if (!run) return null;
+    const {stops, free} = read(), from = run.home >= 0 ? run.home : run.from > stops[free] - 2 ? free : run.way > 0 ? stops.findIndex(s => s >= run.from) : stops.findLastIndex(s => s <= run.from);
+    return from === run.j || from < 0 ? null : [from, run.j];
+  }
+  /** Trajet qui saute des chapitres : l'image va droit d'un bout à l'autre, elle n'a pas d'étape où s'arrêter en route. */
+  const long = () => { const ends = trip(); return Boolean(ends) && Math.abs(ends[0] - ends[1]) > 1; };
+  /** Image à l'heure `t` : la page avance. Rend vrai tant que le trajet dure. */
+  function advance(t) {
+    const gap = clamp(t - clock, 1, 17);
+    clock = t;
+    if (!run || signal.aborted) return false;
     // Le visiteur a repris la main par un autre chemin (barre de défilement, recherche dans la page) : on lui laisse la page.
-    if (Math.abs(scrollY - run.at) > 4) { run = null; return later(); }
-    const t = clamp((performance.now() - run.begin) / run.time), y = t < 1 ? run.from + run.far * course(t, run.push) : run.to;
-    jump(y); run.at = scrollY;
-    if (t < 1) requestAnimationFrame(advance); else done(run.j, run.to);
+    if (Math.abs(scrollY - run.at) > 4) { run = null; then = -1; later(); return false; }
+    // La première image bouge déjà : le geste répond tout de suite.
+    run.begin ||= t - gap;
+    run.part = clamp((t - run.begin) / run.time);
+    jump(run.part < 1 ? run.from + run.far * course(run.part, run.push) : run.to); run.at = scrollY;
+    if (run.part >= 1) { done(run.j, run.to); if (then >= 0) { const next = then; then = -1; go(next); } }
+    return Boolean(run);
   }
-  /** Geste pendant un trajet : dans l'autre sens, on revient ; dans le même, passé quatre dixièmes, on enchaîne sur l'étape d'après. */
+  /** Geste pendant un trajet : dans l'autre sens, on revient d'où l'on vient ; dans le même, passé quatre dixièmes, on enchaîne sur l'étape d'après. */
   function push(way) {
-    const t = clamp((performance.now() - run.begin) / run.time), speed = run.far * pace(t, run.push) / run.time, {stops, free} = read();
-    if (way !== run.way) { const j = nextStop(stops, free, scrollY, way); if (j >= 0) go(j, speed); return; }
-    const j = t > 0.4 ? nextStop(stops, free, stops[run.j], way) : -1;
-    if (j >= 0) go(j, speed);
+    const {stops, free} = read(), {home, j: goal} = run, ends = trip();
+    then = -1;
+    if (way !== run.way) {
+      const back = home >= 0 ? home : ends && (scrollY - stops[ends[0]]) * run.way > 0 ? ends[0] : -1, j = back >= 0 ? back : nextStop(stops, free, scrollY, way);
+      if (j >= 0) go(j, running(), back >= 0 ? goal : -1);
+      return;
+    }
+    // Un trajet qui saute des chapitres va au bout avant d'écouter la suite.
+    const j = run.part > 0.4 && !long() ? nextStop(stops, free, stops[goal], way) : -1;
+    if (j >= 0) go(j, running(), -1);
   }
 
   // ——— Molette et pavé tactile ———
@@ -145,7 +169,9 @@ export function mountSteps({read, cut, start, claim, find, signal}) {
     e.preventDefault();
     if (location.hash !== a.hash) history.pushState(null, '', a.hash);
     if (!box.hasAttribute('tabindex')) box.tabIndex = -1;
-    box.focus({preventScroll: true}); go(j);
+    box.focus({preventScroll: true});
+    // Pendant un trajet qui saute des chapitres, le lien attend l'arrivée : changer de but au milieu ferait sauter l'image.
+    if (run && long() && scrollY < read().stops[read().free]) then = j === run.j ? -1 : j; else go(j);
   }, {signal});
 
   // ——— Tout autre défilement (barre, élan, recherche) : une fois arrêté, la page se pose sur l'étape ———
@@ -162,8 +188,18 @@ export function mountSteps({read, cut, start, claim, find, signal}) {
   signal.addEventListener('abort', () => { clearTimeout(idle); run = null; });
 
   return {
-    go, settle, moving: () => Boolean(run),
-    /** Mise en page changée (rotation, fenêtre) : l'étape à l'écran le reste. */
-    hold() { const {stops} = read(), to = stops[rest.j]; if (!run && !finger && to !== undefined && Math.abs(scrollY - rest.y) < 3 && Math.abs(to - scrollY) > 1) { jump(to); rest.y = to; } }
+    go, settle, advance, trip, moving: () => Boolean(run),
+    /** La page suit le doigt. */
+    held: () => Boolean(finger?.ours && !finger.spent),
+    /** Arrêt visé, ou -1. */
+    goal: () => (run ? run.j : -1),
+    /** Arrêt quitté, ou -1 si le trajet est parti d'entre deux. */
+    home: () => (run ? run.home : -1),
+    /** Mise en page changée (rotation, fenêtre) : l'étape à l'écran le reste, et un trajet garde son but. */
+    hold() {
+      const {stops} = read(), to = stops[run ? run.j : rest.j];
+      if (run) { const {j, home} = run, by = Math.abs(to - run.to); if (by > innerHeight * 0.5) { jump(to); done(j, to); start(j); } else if (by > 1) go(j, running(), home); return; }
+      if (!run && !finger && to !== undefined && Math.abs(scrollY - rest.y) < 3 && Math.abs(to - scrollY) > 1) { jump(to); rest.y = to; }
+    }
   };
 }
