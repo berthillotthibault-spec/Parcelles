@@ -20,7 +20,8 @@ test.beforeEach(async ({page, context, baseURL}, info) => {
   test.skip(info.project.name !== 'bureau-clair', 'test fonctionnel : un projet suffit');
   const origin = new URL(baseURL).origin;
   await context.route(/^https?:\/\//, route => (new URL(route.request().url()).origin === origin ? route.continue() : route.abort()));
-  await page.goto('index.html', {waitUntil: 'load'});
+  // Données semées depuis une page sans script : l'appli, déjà ouverte, écrirait en même temps et le stockage refuserait l'une des deux (10.62.5).
+  await page.goto('cgu.html', {waitUntil: 'load'});
   await page.evaluate(seedDemoFarm);
   await page.evaluate(semerParcellePiegee, NOM);
 });
@@ -30,7 +31,7 @@ test('un nom de parcelle <img onerror> reste du texte', async ({page}) => {
   const erreurs = [];
   page.on('dialog', d => { dialogues.push(d.message()); d.dismiss().catch(() => {}); });
   page.on('pageerror', e => erreurs.push(e.message));
-  await page.reload({waitUntil: 'load'});
+  await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
   const piege = () => page.locator('img[src="x"]');
   const aller = async vue => {
