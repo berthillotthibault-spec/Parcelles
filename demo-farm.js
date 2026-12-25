@@ -4,6 +4,8 @@
 import {APP_VERSION, campaignFor} from './utils.js';
 import {DEMO_WORKSPACE_ID, emptyState} from './state.js';
 import {PAC_SCHEDULE, itemOccurrences, monthDiff} from './treasury.js';
+import {documentTotals} from './invoices-core.js';
+import {normalizeTreatment} from './herd-health.js';
 
 export {DEMO_WORKSPACE_ID};
 export const DEMO_FARM_NAME = 'Ferme des Saules (exemple)';
@@ -58,11 +60,13 @@ const PARCELS = [
   ['La Croix', 3.9, ['Orge d’hiver', 'Maïs grain', 'Tournesol'], 4, 2]
 ];
 
-// Rendement de référence (t/ha) et prix (€/t) par culture ; prairies sans prix de vente (autoconsommées).
+// Rendement de référence (t/ha) et prix (€/t) par culture. L'herbe et le maïs ensilage nourrissent le troupeau : pas de
+// prix de vente, mais une valeur à la tonne (FODDER_VALUE), comptée comme produit de la parcelle.
 const CROPS = {
   'Blé tendre': [7.2, 210], 'Orge d’hiver': [6.6, 185], 'Triticale': [6.0, 175], 'Colza': [3.4, 460], 'Maïs grain': [10.2, 190],
   'Maïs ensilage': [15.5, null], 'Soja': [3.1, 420], 'Tournesol': [2.8, 430], 'Prairie permanente': [6.0, null], 'Prairie temporaire': [8.5, null]
 };
+const FODDER_VALUE = {'Maïs ensilage': 100, 'Prairie permanente': 90, 'Prairie temporaire': 100};
 const isGrass = culture => /^Prairie/.test(culture);
 
 // Parcellaire en bandes de bocage : parcelles voisines séparées d'une haie (~20 m), contours un peu irréguliers.
@@ -94,7 +98,7 @@ function polygon({x, y, w, h}, rnd) {
 // Calendrier d'une campagne, d'août à juillet : [mois-jour, parcelle, travail, coût €, opérateur].
 // Les récoltes portent le nom de celles des campagnes passées (sinon l'appli les croit oubliées). Assez serré pour qu'à toute date il y ait du travail fait, du travail le jour même et du travail à venir.
 const CALENDAR = [
-  ['08-04', 5, 'Déchaumage', 340, 'Julien'], ['08-09', 14, 'Fauche', 240, 'Paul'], ['08-14', 12, 'Déchaumage', 250, 'Julien'], ['08-20', 1, 'Déchaumage', 520, 'Paul'],
+  ['08-02', 2, 'Désherbage des chaumes', 420, 'Paul'], ['08-04', 5, 'Déchaumage', 340, 'Julien'], ['08-09', 14, 'Fauche', 240, 'Paul'], ['08-14', 12, 'Déchaumage', 250, 'Julien'], ['08-20', 1, 'Déchaumage', 520, 'Paul'],
   ['08-29', 4, 'Semis colza', 610, 'Paul'], ['09-03', 7, 'Fauche', 260, 'Julien'], ['09-10', 6, 'Ensilage maïs', 2100, 'Julien'], ['09-16', 5, 'Labour', 690, 'Paul'],
   ['09-22', 4, 'Désherbage', 560, 'Paul'], ['09-26', 15, 'Récolte tournesol', 350, 'Julien'], ['09-30', 8, 'Récolte soja', 890, 'Julien'],
   ['10-05', 11, 'Déchaumage', 390, 'Paul'], ['10-09', 5, 'Semis orge', 720, 'Julien'], ['10-13', 1, 'Semis blé', 980, 'Paul'], ['10-16', 2, 'Récolte maïs grain', 1850, 'Julien'],
@@ -137,6 +141,39 @@ const CASH = [
   ['Semences d’automne', 4200, '-', 'annuelle', 9], ['Taxe foncière', 2400, '-', 'annuelle', 10], ['Fermages', 2600, '-', 'annuelle', 11], ['Séchage du maïs', 4900, '-', 'annuelle', 12],
   ['Entretien du matériel', 3200, '-', 'annuelle', 1], ['Engrais', 11800, '-', 'annuelle', 2], ['Semences de printemps', 6400, '-', 'annuelle', 3], ['Protection des cultures', 6300, '-', 'annuelle', 4]
 ];
+// Ce qui est épandu ou pulvérisé, pour le registre et le plan azote. Produits inventés : aucun numéro AMM ne commence par 999.
+const SPRAYS = [[/Colza/, 'Colzanet', '9990045', 1.5, 'Graminées'], [/Maïs|Soja|Tournesol/, 'Maïsnet', '9990031', 1.2, 'Chénopodes'], [/Chaumes/, 'Désherbex', '9990023', 1.8, 'Chardons'], [/./, 'Désherbex', '9990023', 1.8, 'Vulpin']];
+function inputsOf(type, culture, done) {
+  if (type === 'Fertilisation') return {product: 'Ammonitrate 33,5', dose: 170, doseUnit: 'kg/ha'};
+  if (type === 'Épandage fumier') return {product: 'Fumier de bovins', dose: 25, doseUnit: 't/ha'};
+  if (!/^Désherbage/.test(type)) return {};
+  const [, product, amm, dose, target] = SPRAYS.find(([crop]) => crop.test(type === 'Désherbage' ? culture : 'Chaumes'));
+  return {product, amm, dose, doseUnit: 'L/ha', target, applicationMode: 'Pulvérisation', isPhytosanitary: true, phytoRevisions: [], ...(done ? {startTime: '07:20', endTime: '08:50'} : {})};
+}
+const MACHINE_FOR = [[/Récolte|Ensilage|Analyse|Clôture|Taille/, null], [/Désherbage/, 'demo_m4'], [/^Semis/, 'demo_m5']];
+// Engins : [id, nom, modèle, compteur (h), entretien dû au compteur, coût horaire, largeur (m), emplacement, note]. Aucun entretien n'est dépassé.
+const MACHINES = [
+  ['demo_m1', 'Tracteur 150 ch', 'T150', 4820, 4865, 38, 3, 'Hangar', 'Vidange à prévoir à 4 865 h.'], ['demo_m2', 'Pelle mécanique 14 t', 'P14', 2310, 2500, 62, null, 'Cour', 'Utilisée pour les chantiers de terrassement.'],
+  ['demo_m3', 'Tracteur 100 ch', 'T100', 7340, 7600, 29, null, 'Hangar', ''], ['demo_m4', 'Pulvérisateur 24 m', 'V24', 610, 700, 18, 24, 'Local phyto', ''], ['demo_m5', 'Semoir combiné 3 m', 'S300', 890, 1000, 22, 3, 'Hangar', '']
+];
+
+// Factures : [client, jours depuis l'émission, lignes [libellé, quantité, unité, prix HT, TVA], paiements [jours, part du total]].
+// Échéance à 30 jours, réglées avant : rien en retard, deux restent à encaisser.
+const INVOICES = [
+  ['demo_c2', -96, [['Transport des balles', 2, 'forfait', 240, 10], ['Fauche et andainage', 6.4, 'ha', 58, 10]], [[-71, 1]]],
+  ['demo_c1', -68, [['Curage de fossés', 11, 'h', 75, 20], ['Évacuation des terres', 36, 't', 8.5, 20]], [[-41, 1]]],
+  ['demo_c3', -47, [['Entretien des chemins', 9.5, 'h', 68, 20]], [[-20, 1]]],
+  ['demo_c2', -19, [['Épandage de fumier', 12.5, 'ha', 42, 20], ['Chargement', 4, 'h', 62, 20]], [[-6, 0.4]]],
+  ['demo_c3', -5, [['Broyage des accotements', 4.2, 'km', 115, 20]], []]
+];
+// Contrats de vente de la campagne : [culture, tonnes, type, prix €/t]. Sans date : l'argent est déjà dans l'échéancier (CASH).
+const CONTRACTS = [['Blé tendre', 90, 'ferme', 212], ['Maïs grain', 160, 'moyen', 188], ['Orge d’hiver', 30, 'ferme', 186], ['Colza', 20, 'ferme', 465]];
+// Soins du troupeau, délais d'attente écoulés : [jours, nature, médicament, nombre, voie, attente viande (j), dose, unité, ordonnance].
+const CARE = [[-46, 'treatment', 'Vermifuge', 18, 'Pour-on (cutanée)', 28, 50, 'mL', 'ORD-014'], [-88, 'treatment', 'Anti-inflammatoire', 1, 'Injectable sous-cutanée', 15, 20, 'mL', 'ORD-009'], [-150, 'prophylaxis'], [-210, 'visit']];
+// Vaches et taureau, à côté des 18 génisses du lot : [nom, sexe, âge en jours, dernier vêlage, prochain vêlage attendu (jours)].
+const HERD = [['Marguerite', 'F', 2130, -356, 12], ['Bella', 'F', 1980, -349, 26], ['Violette', 'F', 1790, -221, 148], ['Tulipe', 'F', 1420, -208, 163], ['Réglisse', 'F', 1385, -196, 171], ['Hercule', 'M', 1240]];
+const HEIFERS = ['Prune', 'Noisette', 'Framboise', 'Rosée', 'Jonquille', 'Olive', 'Perle', 'Comète', 'Mirabelle', 'Biche', 'Myrtille', 'Étoile', 'Praline', 'Colombe', 'Cannelle', 'Iris', 'Vanille', 'Brume'];
+
 const PAC_AIDS_HA = {decoupled: 128, ecoScheme: 62}; // €/ha
 const AUGUST_BALANCE = 6200; // solde au 1er août, avant les ventes de la moisson
 
@@ -163,23 +200,22 @@ export function buildDemoFarm(ref = Date.now(), {preferences = {}} = {}) {
     const id = `demo_p${pad(i + 1)}`, economicsByCampaign = {};
     cultures.forEach((culture, k) => {
       const [yieldRef, price] = CROPS[culture], factor = k === 2 ? 1 : 0.9 + ((i * 7 + k * 3) % 5) * 0.05;
-      economicsByCampaign[campaigns[k]] = {yield: Number((yieldRef * factor).toFixed(1)), yieldUnit: 't/ha', ...(price ? {salePrice: price} : {}), ...(k === 2 && !isGrass(culture) ? {inputCostHa: culture === 'Colza' ? 420 : 380} : {})};
+      economicsByCampaign[campaigns[k]] = {yield: Number((yieldRef * factor).toFixed(1)), yieldUnit: 't/ha', ...(price ? {salePrice: price} : {productHa: Math.round(yieldRef * factor * FODDER_VALUE[culture])}), ...(k === 2 && !isGrass(culture) ? {inputCostHa: culture === 'Colza' ? 420 : 380} : {})};
     });
     return {
       ...meta(id), nom, surfaceHa, culture: cultures[2], commune: i % 4 === 3 ? 'Malafretaz' : 'Montrevel-en-Bresse', ilot: String(Math.floor(i / 3) + 1),
-      ownershipType: i % 5 === 4 ? 'lease' : 'own', clientId: null, exploitant: '', favorite: i === 0 || i === 2, archived: false, status: 'À jour',
+      ownershipType: i % 5 === 4 ? 'lease' : 'own', clientId: null, exploitant: '', bio: false, favorite: i === 0 || i === 2, archived: false, status: 'À jour',
       notes: i === 2 ? 'Pré des génisses, abreuvoir au nord.' : '', agronomic: {}, economics: economicsByCampaign[current], economicsByCampaign, fieldOverrides: {},
       geometry: polygon(cells[i], rnd)
     };
   });
-  const pid = n => `demo_p${pad(n)}`, surface = n => PARCELS[n - 1][1];
+  const pid = n => `demo_p${pad(n)}`, surface = n => PARCELS[n - 1][1], cultureOn = (n, campaign) => PARCELS[n - 1][2][campaigns.indexOf(campaign)] || PARCELS[n - 1][2][2];
 
   const rotations = parcelles.flatMap((p, i) => PARCELS[i][2].map((culture, k) => ({...meta(`demo_r${pad(i + 1)}_${k}`), parcelId: p.id, campaignId: campaigns[k], culture})));
 
-  const materiels = [
-    {...meta('demo_m1'), nom: 'Tracteur 150 ch', brand: 'Exemple', model: 'T150', registration: '', currentMeter: 4820, hourlyCost: 38, workingWidthM: 3, maintenanceDue: D(9), controleDate: '', insurance: '', insuranceDue: '', amortization: '', actualFuel: '', note: 'Vidange prévue sous 10 jours.', location: 'Hangar'},
-    {...meta('demo_m2'), nom: 'Pelle mécanique 14 t', brand: 'Exemple', model: 'P14', registration: '', currentMeter: 2310, hourlyCost: 62, workingWidthM: null, maintenanceDue: '', controleDate: '', insurance: '', insuranceDue: '', amortization: '', actualFuel: '', note: 'Utilisée pour les chantiers de terrassement.', location: 'Cour'}
-  ];
+  const materiels = MACHINES.map(([id, nom, model, currentMeter, maintenanceDue, hourlyCost, workingWidthM, location, note]) => ({
+    ...meta(id), nom, brand: 'Exemple', model, registration: '', currentMeter, hourlyCost, workingWidthM, maintenanceDue, controleDate: '', insurance: '', insuranceDue: '', amortization: '', actualFuel: '', note, location
+  }));
 
   const DONE = 'Terminé';
   const workRows = workDays(day0, Number(current.slice(0, 4)));
@@ -194,9 +230,9 @@ export function buildDemoFarm(ref = Date.now(), {preferences = {}} = {}) {
   const interventions = [...workRows, ...history].map(([n, type, date, status, cost, startTime, operator], i) => {
     return {
       ...meta(`demo_w${pad(i + 1)}`, -60), parcelId: pid(n), type, date, plannedDate: date, status,
-      campaignId: campaignOfIso(date), operator, startTime, surfaceWorked: surface(n), cost, equipmentId: /Récolte|Ensilage|Analyse|Clôture/.test(type) ? null : 'demo_m1',
+      campaignId: campaignOfIso(date), operator, startTime, surfaceWorked: surface(n), cost, equipmentId: (MACHINE_FOR.find(([kind]) => kind.test(type)) || [0, 'demo_m1'])[1],
       machineCost: cost ? Math.round(cost * 0.35) : 0, inputCost: cost && /Semis|Désherbage|Fertilisation/.test(type) ? Math.round(cost * 0.5) : 0, operatorCost: 0, otherCost: 0,
-      fuelCost: 0, doseUnit: '', productUnitPrice: null, note: ''
+      fuelCost: 0, doseUnit: '', productUnitPrice: null, note: '', ...inputsOf(type, cultureOn(n, campaignOfIso(date)), status === DONE)
     };
   });
 
@@ -207,11 +243,44 @@ export function buildDemoFarm(ref = Date.now(), {preferences = {}} = {}) {
   ];
 
   const grazingSessions = [
-    {...meta('demo_g1'), nom: 'Lot des génisses', parcelId: pid(3), animalType: 'Génisses', animalsCount: 18, startDate: D(-11), endDate: null, note: 'Lot de génisses charolaises au pré.'},
+    {...meta('demo_g1'), nom: 'Lot des génisses', parcelId: pid(3), animalType: 'Génisses', animalsCount: 18, startDate: D(-11), endDate: null, note: 'Génisses charolaises'},
     {...meta('demo_g2'), nom: 'Lot des génisses', parcelId: pid(10), animalType: 'Génisses', animalsCount: 18, startDate: D(-40), endDate: D(-11), note: ''}
   ];
 
-  const clients = [{...meta('demo_c1'), name: 'Mairie (exemple)', contact: '', phone: '', email: '', address: 'Place du village', hourlyRate: 75, hectareRate: null, tonneRate: null, note: 'Client fictif.'}];
+  const clients = [{...meta('demo_c1'), name: 'Mairie (exemple)', contact: '', phone: '', email: '', address: 'Place du village', hourlyRate: 75, hectareRate: null, tonneRate: null, note: 'Client fictif.'},
+    {...meta('demo_c2'), name: 'Gaec des Tilleuls (exemple)', contact: '', phone: '', email: '', address: 'Le Bourg (adresse fictive)', hourlyRate: 62, hectareRate: 58, tonneRate: null, note: 'Client fictif.'},
+    {...meta('demo_c3'), name: 'Commune du Bief (exemple)', contact: '', phone: '', email: '', address: 'Mairie (adresse fictive)', hourlyRate: 68, hectareRate: 42, tonneRate: null, note: 'Client fictif.'}];
+  // Numéros sans trou dans chaque année civile, comme l'appli les attribue.
+  const issued = {}, invoices = INVOICES.map(([clientId, n, lines, paid], i) => {
+    const year = D(n).slice(0, 4), id = `demo_inv${i + 1}`;
+    issued[year] = (issued[year] || 0) + 1;
+    const doc = {
+      ...meta(id, n), farmKind: 'invoice', docType: 'facture', number: `F${year}-${String(issued[year]).padStart(4, '0')}`, status: 'emise', clientId, clientName: clients.find(c => c.id === clientId).name,
+      issueDate: D(n), dueDate: D(n + 30), paymentTerms: '30 jours', vatExemption: '', discount: null, shipping: null,
+      lines: lines.map(([label, quantity, unit, unitPrice, vatRate]) => ({kind: 'item', label, quantity, unit, unitPrice, vatRate, date: D(n), source: null}))
+    };
+    doc.totals = documentTotals(doc);
+    doc.payments = paid.map(([day, share], k) => ({id: `${id}_pay${k + 1}`, date: D(day), amount: share === 1 ? doc.totals.ttc : Math.round(doc.totals.ttc * share), method: 'virement', reference: '', at: at(day)}));
+    return doc;
+  });
+  const contracts = CONTRACTS.map(([culture, tonnes, type, price], i) => ({
+    ...meta(`demo_ct${i + 1}`, -40), farmKind: 'salesContract', name: `Contrat Coopérative (exemple) · ${culture} ${current}`, culture, buyer: 'Coopérative (exemple)', campaign: current, type, tonnes, price, premium: null, deliveryDate: null, paymentDate: null, reference: '', note: ''
+  }));
+
+  // Troupeau : les 18 génisses du lot, cinq vaches et un taureau. Numéros nationaux inventés.
+  const animal = (id, name, sex, age, sessionId) => ({...meta(id, -Math.min(age, 900)), nationalId: `FR01000${String(id.replace(/\D/g, '')).padStart(5, '0')}`, name, sex, breed: 'Charolaise', birthDate: D(-age), entryDate: D(-age), origin: 'birth', sessionId});
+  const animals = [...HERD.map(([name, sex, age], i) => animal(`demo_a${101 + i}`, name, sex, age, '')), ...HEIFERS.map((name, i) => animal(`demo_a${201 + i}`, name, 'F', 560 + i * 7, 'demo_g1'))];
+  const animalEvents = [
+    ...HERD.flatMap(([, sex, , calved, due], i) => (sex === 'M' ? [] : [
+      {...meta(`demo_ev${101 + i}`, calved), animalId: `demo_a${101 + i}`, kind: 'calving', date: D(calved), calfId: null, bdniDeadline: D(calved + 7), bdniTaskId: null, bdniNotifiedAt: at(calved + 2), note: 'Veau vendu au sevrage.'},
+      {...meta(`demo_ev${201 + i}`, due - 283), animalId: `demo_a${101 + i}`, kind: 'mating', date: D(due - 283), sire: 'Hercule', expectedCalvingDate: D(due), note: ''}])),
+    ...HEIFERS.slice(0, 6).flatMap((_, i) => [[-98, 372 + i * 6], [-8, 443 + i * 7]].map(([n, weightKg], k) => ({...meta(`demo_ev${10 + i * 2 + k}`, n), animalId: `demo_a${201 + i}`, kind: 'weighing', date: D(n), weightKg, note: ''})))
+  ];
+  const vetTreatments = CARE.map(([n, kind, medicine = '', animalCount = null, route = '', meat = null, dose = null, doseUnit = '', prescriptionNumber = ''], i) => ({
+    ...meta(`demo_vt${i + 1}`, n),
+    ...normalizeTreatment({kind, date: D(n), medicine, animalCount, route, withdrawalMeatDays: meat, dose, doseUnit, prescriptionNumber, veterinarian: 'Cabinet des Prés (exemple)', species: 'Bovins', animal: animalCount === 1 ? 'Violette' : '', lotLabel: animalCount === 1 ? '' : 'Lot des génisses'})
+  }));
+
   const chantiers = [{
     ...meta('demo_tp1', -20), kind: 'tp', type: 'Terrassement d’une plateforme', address: 'Chemin des Saules', plannedDate: D(-4), status: 'En cours', clientId: 'demo_c1',
     equipmentId: 'demo_m2', operator: 'Julien', parcelId: null, parcelIds: [], note: 'Plateforme de stockage, 600 m² environ.',
@@ -227,13 +296,13 @@ export function buildDemoFarm(ref = Date.now(), {preferences = {}} = {}) {
   ];
   const observations = [{...meta('demo_o1', -3), parcelId: pid(4), type: 'Ravageur', title: 'Limaces en bordure', note: 'Dégâts sur une dizaine de mètres côté haie.', status: 'À surveiller', date: D(-3)}];
 
-  const farm = {...base.exploitation, id: 'farm_demo', nom: DEMO_FARM_NAME, commune: 'Montrevel-en-Bresse', latitude: 46.33, longitude: 5.13, createdAt: at(-400), updatedAt: at(-400)};
+  const farm = {...base.exploitation, id: 'farm_demo', nom: DEMO_FARM_NAME, commune: 'Montrevel-en-Bresse', latitude: 46.33, longitude: 5.13, invoicing: {vatRate: 20, siret: '00000000000000', address: 'Chemin des Saules, 01340 Montrevel-en-Bresse (adresse fictive)'}, createdAt: at(-400), updatedAt: at(-400)};
   const carried = Object.fromEntries(DEMO_CARRIED_PREFERENCES.filter(key => preferences[key] !== undefined).map(key => [key, preferences[key]]));
   return {
     ...base,
     version: APP_VERSION,
     exploitation: farm,
-    parcelles, interventions, tasks, rotations, grazingSessions, materiels, clients, chantiers, stockItems, observations,
+    parcelles, interventions, tasks, rotations, grazingSessions, materiels, clients, chantiers, stockItems, observations, animals, animalEvents, vetTreatments, integrationImports: [...invoices, ...contracts],
     preferences: {
       ...base.preferences, ...carried, workspaceId: DEMO_WORKSPACE_ID, cloudRole: null, onboardingComplete: true, activeModules: 'all',
       syncEnabled: false, autoSync: false, autoBackup: false, platformBackendEnabled: false, remoteAiEnabled: false, notificationsEnabled: false,

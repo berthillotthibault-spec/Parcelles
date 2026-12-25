@@ -263,7 +263,7 @@ export async function createScene(canvas, {mediaBase = './ecrans/', bare = false
 
     if (seen.length) drawScreens(seen, common);
     if (seen.length && st.trio > 0.6 && st.send > 0) {
-      const top = PHONE.tall / 2 * size, thread = programs.thread.use({...common, uColor: [0.78, 0.87, 1], uFade: Math.min(1, st.send * 3) * (st.trio - 0.6) * 2.5, uPx: px, uRise: 1.5 * st.scale});
+      const top = PHONE.tall / 2 * size, thread = programs.thread.use({...common, uColor: [0.78, 0.87, 1], uFade: Math.min(1, st.send * 3) * (st.trio - 0.6) * 2.5, uPx: px, uRise: (aspect < 1 ? 0.62 : 1.5) * st.scale}); // En portrait, le texte est juste au-dessus : l'arc reste sous lui.
       gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE, gl.ZERO, gl.ONE); gl.bindVertexArray(empty);
       for (const s of [-1, 1]) { thread.set({uFrom: [x + s * 0.5 * st.scale, y + top + 0.05 + float, z], uTo: [x + s * wide * st.scale, y - 0.1 + top * 0.86 + 0.05, z - 1.7], uHead: st.heads[s < 0 ? 0 : 1]}); gl.drawArrays(gl.POINTS, 0, 400); }
       gl.depthMask(true); gl.disable(gl.BLEND);

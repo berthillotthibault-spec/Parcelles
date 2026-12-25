@@ -259,6 +259,19 @@ test.describe('site vitrine, douze mois', () => {
     expect((await link.innerText()).trim()).toMatch(/^Voir un(?:e ferme d’)? ?exemple$/);
   });
 
+  test('« Essayer… » : le lien du chapitre est à l’écran, sous le doigt et au clavier, et celui des autres ne prend pas le toucher', async ({page}) => {
+    await openLive(page);
+    await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; document.querySelector('#avril').scrollIntoView(); });
+    await expect.poll(() => step(page), {timeout: 40000}).toBe(3);
+    const place = id => page.locator(`${id} .essai`).evaluate(a => { const r = a.getBoundingClientRect(), top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return {hit: a.contains(top), tall: r.height >= 32, above: r.bottom <= document.querySelector('.mois a .nom').getBoundingClientRect().top, inside: r.x >= 0 && r.right <= innerWidth, seen: getComputedStyle(a).opacity === '1'}; });
+    await expect.poll(() => place('#avril'), {timeout: 20000}).toEqual({hit: true, tall: true, above: true, inside: true, seen: true});
+    expect((await place('#mai')).hit).toBe(false);
+    // Au clavier : le lien d'un autre chapitre y mène.
+    await page.locator('#janvier .essai').focus();
+    await expect.poll(() => step(page), {timeout: 40000}).toBe(2);
+    await expect.poll(async () => (await place('#janvier')).seen, {timeout: 20000}).toBe(true);
+  });
+
   test('vitrine des applis : l’iPhone en volume se retourne sur l’écran choisi', async ({page}) => {
     await openLive(page, `${PAGE}#applis`);
     await expect(page.locator('.vitrine')).toHaveClass(/volume/, {timeout: 40000});
@@ -437,6 +450,7 @@ test.describe('site vitrine, douze mois', () => {
       await expect(page.locator('.vitrine .iphone img')).toBeVisible();
       await expect.poll(() => page.evaluate(() => document.querySelector('.vitrine .iphone img').naturalWidth)).toBe(804);
       await expect(page.getByRole('tabpanel')).toContainText(await tab.textContent());
+      await expect(page.getByRole('tabpanel').getByRole('link', {name: `Essayer ${await tab.textContent()}`})).toBeVisible();
     }
     await page.keyboard.press('Home');
     await expect(tabs.first()).toBeFocused();
