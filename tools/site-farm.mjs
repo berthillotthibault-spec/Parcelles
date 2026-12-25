@@ -227,7 +227,8 @@ export function buildSiteFarm(ref = '2027-01-12', {preferences = {}} = {}) {
     ...state.materiels[0], ...meta(id, -300), nom, brand: 'Exemple', model, currentMeter, maintenanceDue, hourlyCost, workingWidthM, location, note: ''
   }));
 
-  // Trésorerie : solde de départ et échéancier.
+  // Trésorerie : solde de départ et échéancier (les aides PAC y sont déjà : celles de la démonstration sont retirées).
+  delete state.preferences.pacAidsHa;
   const month = n => { const t = Number(ref.slice(0, 4)) * 12 + Number(ref.slice(5, 7)) - 1 + n; return `${Math.floor(t / 12)}-${pad(t % 12 + 1)}`; };
   state.preferences.treasury = {openingBalance: 14600, updatedAt: at(-2), items: CASH.map(([label, amount, sign, periodicity, n], i) => ({id: `ech${i + 1}`, label, amount, sign, periodicity, startMonth: month(n)}))};
 

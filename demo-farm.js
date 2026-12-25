@@ -3,6 +3,7 @@
 // Aucune vraie donnée : noms, contours et chiffres sont inventés (bocage de la Bresse, dans l'Ain).
 import {APP_VERSION, campaignFor} from './utils.js';
 import {DEMO_WORKSPACE_ID, emptyState} from './state.js';
+import {PAC_SCHEDULE, itemOccurrences, monthDiff} from './treasury.js';
 
 export {DEMO_WORKSPACE_ID};
 export const DEMO_FARM_NAME = 'Ferme des Saules (exemple)';
@@ -127,6 +128,28 @@ function workDays(day0, startYear) {
   });
 }
 
+// Trésorerie d'une année : [libellé, montant €, sens, rythme, premier mois de la campagne (trimestrielles : août à octobre)].
+const CASH = [
+  ['Vente de blé et d’orge', 26400, '+', 'annuelle', 8], ['Vente de colza', 11900, '+', 'annuelle', 9], ['Vente de maïs', 38500, '+', 'annuelle', 11],
+  ['Vente de soja et tournesol', 12600, '+', 'annuelle', 12], ['Complément de prix des céréales', 8200, '+', 'annuelle', 3], ['Vente de génisses', 9800, '+', 'annuelle', 5],
+  ['Prélèvements privés', 2800, '-', 'mensuelle', 8], ['Annuités du matériel', 1450, '-', 'mensuelle', 8], ['Électricité et téléphone', 190, '-', 'mensuelle', 8],
+  ['MSA', 1500, '-', 'trimestrielle', 8], ['Gasoil', 2300, '-', 'trimestrielle', 9], ['Assurances', 980, '-', 'trimestrielle', 10],
+  ['Semences d’automne', 4200, '-', 'annuelle', 9], ['Taxe foncière', 2400, '-', 'annuelle', 10], ['Fermages', 2600, '-', 'annuelle', 11], ['Séchage du maïs', 4900, '-', 'annuelle', 12],
+  ['Entretien du matériel', 3200, '-', 'annuelle', 1], ['Engrais', 11800, '-', 'annuelle', 2], ['Semences de printemps', 6400, '-', 'annuelle', 3], ['Protection des cultures', 6300, '-', 'annuelle', 4]
+];
+const PAC_AIDS_HA = {decoupled: 128, ecoScheme: 62}; // €/ha
+const AUGUST_BALANCE = 6200; // solde au 1er août, avant les ventes de la moisson
+
+// Solde du mois = celui du 1er août plus tout ce qui est tombé depuis : la même année se lit quel que soit le mois de la visite.
+function cashPlan(today, startYear, updatedAt) {
+  const items = CASH.map(([label, amount, sign, periodicity, m], i) => ({id: `demo_ech${pad(i + 1)}`, label, amount, sign, periodicity, startMonth: `${m < 8 ? startYear + 1 : startYear}-${pad(m)}`}));
+  const august = `${startYear}-08`, elapsed = monthDiff(august, today.slice(0, 7));
+  const pac = (PAC_AIDS_HA.decoupled + PAC_AIDS_HA.ecoScheme) * PARCELS.reduce((sum, row) => sum + row[1], 0);
+  const received = PAC_SCHEDULE.filter(([m]) => monthDiff(august, `${startYear}-${pad(m)}`) < elapsed).reduce((sum, [, share]) => sum + pac * share, 0);
+  const flows = items.reduce((sum, item) => sum + (item.sign === '+' ? 1 : -1) * item.amount * itemOccurrences(item, august, elapsed).length, 0);
+  return {openingBalance: Math.round(AUGUST_BALANCE + received + flows), updatedAt, items};
+}
+
 // Construit l'état complet de la démonstration. ref : date de référence (Date, ms ou AAAA-MM-JJ).
 export function buildDemoFarm(ref = Date.now(), {preferences = {}} = {}) {
   const day0 = referenceDay(ref), today = isoOf(day0), D = n => isoOf(day0 + n * DAY), at = n => day0 + n * DAY;
@@ -214,6 +237,7 @@ export function buildDemoFarm(ref = Date.now(), {preferences = {}} = {}) {
     preferences: {
       ...base.preferences, ...carried, workspaceId: DEMO_WORKSPACE_ID, cloudRole: null, onboardingComplete: true, activeModules: 'all',
       syncEnabled: false, autoSync: false, autoBackup: false, platformBackendEnabled: false, remoteAiEnabled: false, notificationsEnabled: false,
+      pacAidsHa: {...PAC_AIDS_HA, updatedAt: at(-2)}, treasury: cashPlan(today, Number(current.slice(0, 4)), at(-2)),
       // La carte « Bien démarrer » concerne la vraie ferme : masquée pendant la visite.
       gettingStartedHidden: true
     },

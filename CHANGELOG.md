@@ -1,5 +1,12 @@
 # Changelog
 
+## 10.62.9 · La ferme d’exemple a une vraie trésorerie — 2026-12-25
+
+- L’accueil de la ferme d’exemple n’annonce plus une trésorerie négative : elle n’avait que des dépenses, sans solde ni recette.
+- Elle a maintenant une année complète : ventes de blé, colza, maïs, soja et génisses, aides PAC, et les charges aux bons mois. Le point bas tombe en juillet, avant la moisson, et reste positif quel que soit le jour de la visite.
+- Le solde de départ suit le mois : la même année se lit en décembre comme en mai.
+- Les aides PAC de l’exemple comptent aussi dans ses marges par culture.
+
 ## 10.62.8 · Une ferme d’exemple au rythme des saisons — 2026-12-25
 
 - La ferme d’exemple s’ouvre sur une journée normale : deux travaux à 8 h 30 et 14 h, une tâche, aucun retard. Avant, elle affichait quatre lignes « Retard » en rouge.

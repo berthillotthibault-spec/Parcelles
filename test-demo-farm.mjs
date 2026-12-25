@@ -8,6 +8,7 @@ import {APP_VERSION, ENTITY_TYPES, campaignFor, validateIntervention, validatePa
 import {parcelMargin} from './pilotage.js';
 import {SyncService, DEMO_SYNC_MESSAGE} from './sync.js';
 import {computeNotifications} from './notifications.js';
+import {treasuryForecast} from './treasury.js';
 
 const REF = '2026-10-14';
 const DAY = 86400000;
@@ -108,6 +109,23 @@ test('visite rouverte un autre jour : la ferme repart à la date du jour, les vr
   await store.exitDemo(); await store.enterDemo(buildDemoFarm('2026-10-20'));
   assert.equal(store.state.metadata.demoReferenceDate, '2026-10-20'); assert.equal(store.state.metadata.demoReturnWorkspace, 'local');
   assert.deepEqual(storage.data.get('state'), before);
+});
+
+test('trésorerie : jamais négative, chaque jour de l’année, avec un point bas avant la moisson', () => {
+  for (let i = 0; i < 366; i += 1) {
+    const day = new Date(Date.UTC(2026, 11, 25 + i, 12)).toISOString().slice(0, 10), f = treasuryForecast(buildDemoFarm(day), {start: day.slice(0, 7), today: day});
+    assert.ok(!f.openingMissing && f.opening > 0, `${day} : solde de départ`);
+    assert.ok(f.low.balance > 5000, `${day} : point bas ${f.low.balance}`);
+    assert.match(f.low.key, /-(07|08)$/, `${day} : point bas en ${f.low.key}`);
+    assert.ok(f.totals.income > f.totals.expense, `${day} : l’année finit dans le rouge`);
+    assert.deepEqual([Object.values(f.missing).filter(Boolean), f.duplicates], [[], []], `${day} : source manquante ou double compte`);
+  }
+});
+
+test('trésorerie : d’un mois à l’autre, le solde de départ suit le prévisionnel', () => {
+  // Hors travaux prévus (comptés à part), le solde ouvert en janvier est celui que décembre prévoyait.
+  const plain = day => { const s = buildDemoFarm(day); s.interventions = []; return treasuryForecast(s, {start: day.slice(0, 7), today: day}); };
+  for (const [a, b] of [['2026-08-03', '2026-09-03'], ['2026-10-14', '2026-11-14'], ['2026-12-25', '2027-01-25'], ['2027-06-10', '2027-07-10']]) assert.ok(Math.abs(plain(a).months[0].balance - plain(b).opening) <= 1, `${a} puis ${b}`);
 });
 
 test('contours fictifs plausibles : anneaux fermés, surfaces cohérentes, sans chevauchement', () => {
