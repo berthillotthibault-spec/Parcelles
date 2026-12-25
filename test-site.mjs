@@ -47,11 +47,13 @@ test('image de partage : à jour, au bon format, décrite', () => {
 
 test('liens ?ouvrir= : chacun est reconnu par l’appli, l’adresse est nettoyée', () => {
   const used = [...html.matchAll(/\?ouvrir=(\w+)/g)].map(m => m[1]);
-  assert.deepEqual([...new Set(used)].sort(), ['aide', 'decouverte', 'forfaits', 'suggestions', 'support'], 'écrans de l’appli proposés par le site');
+  assert.deepEqual([...new Set(used)].sort(), ['aide', 'decouverte', 'exemple', 'forfaits', 'suggestions', 'support'], 'écrans de l’appli proposés par le site');
   for (const what of used) assert.ok(LINK_TARGETS[what], `?ouvrir=${what} inconnu de site-links.js`);
   assert.deepEqual(readLink('https://x.test/Parcelles/?ouvrir=support&a=1#today'), {what: 'support', target: ['help', 'support'], clean: '/Parcelles/?a=1#today'});
   assert.equal(readLink('https://x.test/Parcelles/?ouvrir=inconnu').target, null);
   assert.equal(readLink('https://x.test/Parcelles/#map'), null);
+  assert.deepEqual(readLink('https://x.test/Parcelles/?ouvrir=exemple'), {what: 'exemple', target: ['action', 'open-demo'], clean: '/Parcelles/'});
+  assert.match(read('today-actions.js'), /'open-demo'\(\)/, 'l’action existe dans l’appli');
   assert.match(read('app.js'), /import\('\.\/site-links\.js'\)/, 'chargé à la demande par app.js');
 });
 

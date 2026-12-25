@@ -22,15 +22,40 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Parcelles","url":"https://berthillotthibault-spec.github.io/Parcelles/","image":"https://berthillotthibault-spec.github.io/Parcelles/site/partage.jpg","applicationCategory":"BusinessApplication","operatingSystem":"iOS, Android, Windows, macOS (navigateur web)","inLanguage":"fr","description":"Gestion agricole au champ et sans réseau : parcelles, travaux, troupeau, factures, registre phytosanitaire, plan azote.","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}</script>
   <link rel="preload" href="../instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./saisons/saisons.css?v=9">
+  <link rel="stylesheet" href="./saisons/saisons.css?v=10">
   <!-- Une seule version pour tous les modules : un ancien fichier gardé en cache ne se mélange jamais aux nouveaux. -->
-  <script type="importmap">{"imports":{"./saisons/annee.js":"./saisons/annee.js?v=9","./saisons/cadence.js":"./saisons/cadence.js?v=9","./saisons/carte.js":"./saisons/carte.js?v=9","./saisons/donnees.js":"./saisons/donnees.js?v=9","./saisons/gl.js":"./saisons/gl.js?v=9","./saisons/mise-en-scene.js":"./saisons/mise-en-scene.js?v=9","./saisons/modeles.js":"./saisons/modeles.js?v=9","./saisons/nuanceurs.js":"./saisons/nuanceurs.js?v=9","./saisons/pas.js":"./saisons/pas.js?v=9","./saisons/scene.js":"./saisons/scene.js?v=9","./saisons/vitrine.js":"./saisons/vitrine.js?v=9","../pricing.js":"../pricing.js?v=9","../apps.js":"../apps.js?v=9","../ui.js":"../ui.js?v=9","../safe-html.js":"../safe-html.js?v=9"}}</script>
+  <script type="importmap">{"imports":{"./saisons/annee.js":"./saisons/annee.js?v=10","./saisons/cadence.js":"./saisons/cadence.js?v=10","./saisons/carte.js":"./saisons/carte.js?v=10","./saisons/donnees.js":"./saisons/donnees.js?v=10","./saisons/gl.js":"./saisons/gl.js?v=10","./saisons/mise-en-scene.js":"./saisons/mise-en-scene.js?v=10","./saisons/modeles.js":"./saisons/modeles.js?v=10","./saisons/nuanceurs.js":"./saisons/nuanceurs.js?v=10","./saisons/pas.js":"./saisons/pas.js?v=10","./saisons/scene.js":"./saisons/scene.js?v=10","./saisons/vitrine.js":"./saisons/vitrine.js?v=10","../pricing.js":"../pricing.js?v=10","../apps.js":"../apps.js?v=10","../ui.js":"../ui.js?v=10","../safe-html.js":"../safe-html.js?v=10"}}</script>
   <!-- La scène 3D ne s'active qu'avec WebGL2, sans demande de réduction des animations ni contraste forcé ; sinon la page
        reste immobile, avec les captures. « js » est posé tout de suite : rien ne change de hauteur après l'affichage. -->
-  <script>document.documentElement.classList.add('js'); if (window.WebGL2RenderingContext && !matchMedia('(prefers-reduced-motion: reduce)').matches && !matchMedia('(forced-colors: active)').matches) document.documentElement.classList.add('vivant');</script>
-  <link rel="modulepreload" href="./saisons/scene.js?v=9">
-  <link rel="modulepreload" href="./saisons/nuanceurs.js?v=9">
-  <script type="module" src="./saisons/page.js?v=9" onerror="document.documentElement.classList.remove('vivant', 'js')"></script>
+  <script>
+    {
+      const doc = document.documentElement, at = location.hash.slice(1);
+      doc.classList.add('js'); if (at) doc.classList.add('arrive');
+      if (window.WebGL2RenderingContext && !matchMedia('(prefers-reduced-motion: reduce)').matches && !matchMedia('(forced-colors: active)').matches) {
+        doc.classList.add('vivant');
+        // L'écran que l'iPhone montrera en premier est demandé tout de suite : il n'attend pas que la scène soit construite.
+        const first = {octobre: 'video-saisie', janvier: 'facturation', avril: 'registre', mai: 'troupeau', juillet: 'video-carte', aout: 'planning', septembre: 'fiche'}[at] || (!at || at === 'haut' ? 'video-saisie' : '');
+        if (first) document.head.append(Object.assign(document.createElement('link'), {rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', href: `./ecrans/${first}.webp`}));
+      }
+    }
+  </script>
+  <!-- Tous les modules sont demandés ensemble : sinon chacun attend que le précédent soit lu pour nommer les siens. -->
+  <link rel="modulepreload" href="./saisons/scene.js?v=10">
+  <link rel="modulepreload" href="./saisons/nuanceurs.js?v=10">
+  <link rel="modulepreload" href="./saisons/gl.js?v=10">
+  <link rel="modulepreload" href="./saisons/modeles.js?v=10">
+  <link rel="modulepreload" href="./saisons/mise-en-scene.js?v=10">
+  <link rel="modulepreload" href="./saisons/annee.js?v=10">
+  <link rel="modulepreload" href="./saisons/cadence.js?v=10">
+  <link rel="modulepreload" href="./saisons/pas.js?v=10">
+  <link rel="modulepreload" href="./saisons/vitrine.js?v=10">
+  <link rel="modulepreload" href="./saisons/carte.js?v=10">
+  <link rel="modulepreload" href="./saisons/donnees.js?v=10">
+  <link rel="modulepreload" href="../pricing.js?v=10">
+  <link rel="modulepreload" href="../apps.js?v=10">
+  <link rel="modulepreload" href="../ui.js?v=10">
+  <link rel="modulepreload" href="../safe-html.js?v=10">
+  <script type="module" src="./saisons/page.js?v=10" onerror="document.documentElement.classList.remove('vivant', 'js')"></script>
 </head>
 <body>
 <a class="evite" href="#contenu">Aller au contenu</a>
@@ -49,7 +74,7 @@
     <div class="ouverture-texte">
       <h1 data-lumiere>Douze mois de&nbsp;ferme dans la poche</h1>
       <p>L’appli de gestion agricole qui suit vos parcelles, vos travaux, votre troupeau, vos factures et votre registre phytosanitaire. Au champ, même sans réseau.</p>
-      <p class="actions"><a class="bouton" href="../">Ouvrir l’appli</a><a class="lien" href="#octobre">Parcourir l’année</a></p>
+      <p class="actions"><a class="bouton" href="../">Ouvrir l’appli</a><a class="lien" href="../?ouvrir=exemple"><span class="long">Voir une ferme d’exemple</span><span class="court">Voir un exemple</span></a></p>
       <p class="gratuit">Gratuite aujourd’hui, sans compte ni carte bancaire.</p>
     </div>
     <p class="legende">Plus le jour est long, plus la lamelle est haute. Écrans d’une ferme d’exemple.</p>
@@ -279,7 +304,7 @@
         <li><h3>Touchez vos parcelles</h3><p>Cherchez votre commune, puis touchez vos îlots&nbsp;: contours et surfaces sont repris. Rien n’est enregistré avant que vous ne validiez.</p></li>
         <li><h3>Notez le premier travail</h3><p>Un type, une parcelle, Enregistrer. Le carnet est ouvert, et le registre se remplit avec lui.</p></li>
       </ol>
-      <p class="exemple">Envie de regarder d’abord&nbsp;? <a href="../?ouvrir=decouverte">La Découverte</a> présente l’appli. Une ferme d’exemple vous attend aussi dans l’aide, à part de vos données.</p>
+      <p class="exemple">Envie de regarder d’abord&nbsp;? Ouvrez <a href="../?ouvrir=exemple">une ferme d’exemple</a>, déjà remplie et à part de vos données, ou <a href="../?ouvrir=decouverte">la Découverte</a>, qui présente l’appli.</p>
     </div>
   </section>
 
@@ -370,7 +395,7 @@
     <div class="colle">
       <div class="texte">
         <h2 data-lumiere>L’année peut commencer</h2>
-        <p class="actions"><a class="bouton" href="../">Ouvrir l’appli</a><a class="lien" href="../?ouvrir=decouverte">Voir la Découverte</a></p>
+        <p class="actions"><a class="bouton" href="../">Ouvrir l’appli</a><a class="lien" href="../?ouvrir=exemple"><span class="long">Voir une ferme d’exemple</span><span class="court">Voir un exemple</span></a></p>
       </div>
       <div class="capture iphone" aria-hidden="true"><img src="./ecrans/video-saisie.webp" alt="" loading="lazy" width="804" height="1748"></div>
     </div>
@@ -381,5 +406,7 @@
   <p>Une question&nbsp;? Connectez-vous et écrivez-nous depuis l’appli&nbsp;: la réponse arrive dans vos messages. Sans compte, ouvrez un <a href="https://github.com/berthillotthibault-spec/Parcelles/issues" rel="noopener">ticket public</a>, sans donnée personnelle.</p>
   <nav aria-label="Liens utiles"><a href="../?ouvrir=support">Écrire au support</a><a href="../?ouvrir=suggestions">Proposer une idée</a><a href="../?ouvrir=aide">Centre d’aide</a><a href="../confidentialite.html">Confidentialité et mentions légales</a><a href="../cgu.html">Conditions</a></nav>
 </footer>
+<!-- Lien direct (accueil.html#janvier) : la page est au bon chapitre dès sa première image, sans défiler toute seule depuis le haut. -->
+<script>{ const goal = location.hash.length > 1 && document.getElementById(location.hash.slice(1)); if (goal && performance.getEntriesByType('navigation')[0]?.type === 'navigate') goal.scrollIntoView({behavior: 'instant'}); }</script>
 </body>
 </html>

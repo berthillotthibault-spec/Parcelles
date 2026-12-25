@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.62.7",
+      "date": "2026-12-25",
+      "title": "La ferme d’exemple en un lien",
+      "items": [
+        "Le site de Parcelles ouvre directement une ferme d’exemple déjà remplie.",
+        "Elle reste dans un espace à part : vos données ne sont ni lues ni modifiées.",
+        "« Revenir à ma ferme », en haut de l’écran, vous ramène chez vous."
+      ]
+    },
+    {
       "version": "10.62.6",
       "date": "2026-12-25",
       "title": "Plusieurs onglets sans blocage",

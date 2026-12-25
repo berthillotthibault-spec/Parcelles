@@ -1,5 +1,18 @@
 # Changelog
 
+## 10.62.7 · La ferme d’exemple s’ouvre depuis le site — 2026-12-25
+
+- Nouveau lien `?ouvrir=exemple` : il ouvre la ferme d’exemple, dans son espace à part. Les données de l’exploitation ne sont ni lues ni écrites, et « Revenir à ma ferme » ramène au point de départ.
+
+## Site vitrine · Une arrivée soignée, et une ferme d’exemple à essayer — 2026-12-25
+
+- Un lien vers un mois (`accueil.html#janvier`) y mène dès la première image. Avant, l’accueil s’affichait, la page défilait toute seule, le texte attendait sur un fond vide, puis la scène surgissait d’un coup.
+- En attendant la 3D, chaque chapitre montre un fond aux couleurs de son mois ; la scène apparaît dessous, en fondu, et l’iPhone finit de monter.
+- L’iPhone n’arrive plus avec un écran blanc : sa première capture est demandée avec la page, et la scène l’attend (2,5 s au plus). En 4G lente, simulée, elle arrive à 1,3 s au lieu de 4,4 s ; les modules, demandés ensemble, à 1,1 s au lieu de 1,6 s.
+- Le grand titre de l’accueil ne s’éteint plus pour se rallumer pendant qu’on le lit.
+- « Voir une ferme d’exemple » à l’ouverture, dans Démarrer et à la fin : l’appli s’essaie déjà remplie, sans rien saisir.
+- Sur téléphone, les lamelles des forfaits passent à côté du nom : la section des tarifs raccourcit de 15 %.
+
 ## 10.62.6 · Plusieurs onglets ouverts en même temps — 2026-12-25
 
 - Deux onglets de Parcelles ouverts au même moment (navigateur qui rouvre ses onglets, appli installée et onglet lancés ensemble) : l’un des deux affichait « Mode récupération, Parcelles n’a pas pu démarrer ». Depuis 10.62.5, un stockage modifié pendant l’ouverture arrêtait tout. L’appli relit maintenant les données depuis le début et repart de la version de l’autre onglet, sans jamais l’écraser (`Store.init`, six essais au plus, puis le même refus qu’avant).

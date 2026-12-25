@@ -46,6 +46,21 @@ test('aucune ressource tierce, aucune adresse personnelle, fichiers versionnés'
   for (const [key, to] of Object.entries(table)) assert.equal(to, `${key}?v=${version}`);
 });
 
+test('arrivée par un lien : le bon chapitre dès la première image, son écran demandé avec la page, tous les modules ensemble', () => {
+  const head = html.slice(0, html.indexOf('</head>')), steps = [...html.matchAll(/<section class="chapitre" id="(\w+)"[^>]*data-etape="(\d)"/g)].map(m => [m[1], Number(m[2])]);
+  // Écrans préchargés : les mêmes que ceux de la scène, étape par étape, et la même demande que `fetch` (sinon tout part deux fois).
+  const first = Object.fromEntries([...head.match(/const first = \{([^}]+)\}/)[1].matchAll(/(\w+): '([\w-]+)'/g)].map(m => [m[1], m[2]]));
+  assert.equal(steps.length, 7); assert.deepEqual(first, Object.fromEntries(steps.map(([id, n]) => [id, SCREENS[n - 1].media])));
+  assert.match(head, /at === 'haut' \? 'video-saisie'/); assert.equal(SCREENS[0].media, 'video-saisie');
+  assert.match(head, /rel: 'preload', as: 'fetch', crossOrigin: 'anonymous', href: `\.\/ecrans\/\$\{first\}\.webp`/); assert.match(read('site/saisons/scene.js'), /mediaBase = '\.\/ecrans\/'/);
+  const table = Object.values(JSON.parse(html.match(/<script type="importmap">([\s\S]*?)<\/script>/)[1]).imports);
+  assert.deepEqual([...head.matchAll(/<link rel="modulepreload" href="([^"]+)">/g)].map(m => m[1]).sort(), table.sort());
+  // La page se place avant sa première image ; aucun défilement doux tant qu'elle n'est pas chargée.
+  assert.match(html, /<\/footer>[\s\S]*goal\.scrollIntoView\(\{behavior: 'instant'\}\)[\s\S]*<\/body>/); assert.match(css, /html\.arrive\{scroll-behavior:auto\}/); assert.match(page, /classList\.remove\('arrive'\)/);
+  // Le fond du mois attend la scène, puis se lève ; il revient si elle s'arrête.
+  assert.match(css, /\.vivant\.pret \.chapitre::before\{opacity:0;visibility:hidden\}/); assert.match(page, /classList\.add\('pret'\)/); assert.match(page, /classList\.remove\('vivant', 'pret'\)/);
+});
+
 test('tarifs = pricing.js, prix annoncés comme provisoires', () => {
   for (const plan of PLANS) {
     assert.equal(html.match(new RegExp(`data-price="${plan.id}">([^<]+)<`))?.[1].replace(/\s/g, ' '), formatPrice(plan.monthly).replace(/\s/g, ' '));

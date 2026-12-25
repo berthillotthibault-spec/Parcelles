@@ -1,10 +1,12 @@
 // 10.59 : liens du site vitrine (site/) vers l'appli : ?ouvrir=<écran> ouvre l'écran voulu au lancement, puis le
 // paramètre est retiré de l'adresse. Chargé à la demande par app.js, seulement si l'adresse le contient.
 // Valeur : 'help' (centre d'aide, guide facultatif), 'discovery' (Découverte), sinon une action du délégué de clics (data-action).
+// 'exemple' (10.62.7) ouvre la ferme d'exemple, dans son espace à part : les données réelles ne sont ni lues ni écrites.
 export const LINK_TARGETS = Object.freeze({
   aide: ['help', ''],
   support: ['help', 'support'],
   decouverte: ['discovery'],
+  exemple: ['action', 'open-demo'],
   suggestions: ['action', 'open-suggestions'],
   forfaits: ['action', 'open-pricing']
 });

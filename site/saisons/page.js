@@ -95,6 +95,9 @@ if (goal && performance.getEntriesByType('navigation')[0]?.type === 'navigate') 
   const loaded = document.readyState === 'complete' ? null : new Promise(done => addEventListener('load', done, {once: true}));
   Promise.all([loaded, document.fonts?.ready]).then(() => requestAnimationFrame(() => { if (!touched) goal.scrollIntoView({behavior: 'instant'}); }));
 }
+// Jusque-là, aucun défilement doux : la page est déjà au bon endroit (accueil.html), le navigateur n'a pas à y aller en roulant.
+const landed = () => requestAnimationFrame(() => requestAnimationFrame(() => doc.classList.remove('arrive')));
+if (document.readyState === 'complete') landed(); else addEventListener('load', landed, {once: true});
 
 // ——— Titres éclairés par le balayage de lumière : lettres séparées pour l'œil, phrase entière pour les lecteurs d'écran ———
 const titles = [];
@@ -130,7 +133,7 @@ async function live() {
   let dead = false;
   function stop() {
     if (dead) return;
-    dead = true; life.abort(); studio = null; scene?.playScreen(-1, false); apps.stop(); doc.classList.remove('vivant'); pauseButton.hidden = true;
+    dead = true; life.abort(); studio = null; scene?.playScreen(-1, false); apps.stop(); doc.classList.remove('vivant', 'pret'); pauseButton.hidden = true;
     nav.removeAttribute('style'); nav.classList.remove('lamelles'); months.forEach(a => { a.removeAttribute('style'); a.removeAttribute('aria-current'); }); steering = () => false;
     for (const el of [farewell, ...cues.flatMap(c => [c.text, ...c.parts])]) { el.removeAttribute('style'); el.classList.remove('absent'); } titles.forEach(q => q.words.forEach(w => { w.now = ''; w.el.removeAttribute('style'); }));
   }
@@ -220,7 +223,7 @@ async function live() {
   const day = $$('.passage:not(.bas) i');
   // Inertie de l'iPhone (de côté, de haut en bas, en rotation), vent du trajet, et état de l'image d'avant pour le flou de mouvement.
   const drag = [sway(), sway(), sway(6, 0.46)], gust = [0, 0], gale = [0, 0];
-  let past = null;
+  let past = null, landing = false, shownOnce = false;
   const beat = pulse(), drive = governor({floor: 0.55, start: 0.85}), poise = governor({floor: 0.8, late: 1.9}), written = months.map(() => []);
   let before = performance.now(), called = 0, shownSend = -1, shownDawn = '', asked = 0, awake = performance.now(), rest = 0, pair = null, fine = 1, rolling = false, ended = '', route = '', posed = null, slip = null, blind = false, uneven = true;
   // Une seule image demandée à la fois ; rien n'est redemandé hors de l'écran ni en pause : défiler, bouger la souris ou
@@ -258,7 +261,8 @@ async function live() {
       if (at !== c.at) { c.at = at; c.text.style.translate = at ? `0 ${at}px` : ''; }
     }
     for (const title of titles) if (title.step === i || title.step === j) {
-      const lit = title.step === 0 ? (i === 0 && f === 0 ? front : 1) : title.step === j && f < 1 ? front : 1;
+      // Le titre de l'ouverture est lu avant que la scène démarre : elle ne l'éteint pas pour le rallumer.
+      const lit = j && title.step === j && f < 1 ? front : 1;
       for (const w of title.words) { const v = (0.14 + 0.86 * smooth(clamp((lit * 1.35 - w.x) / 0.28))).toFixed(2); if (v !== w.now) { w.now = v; w.el.style.opacity = v; } }
     }
     // La fin monte avec la page, sous les lamelles de jour : elle s'éclaire en approchant de sa place.
@@ -363,6 +367,8 @@ async function live() {
     }
     // Au chargement, le téléphone monte avec les lamelles.
     if (from === 0) st.pose[1] -= 6.2 * (1 - clamp((age - 0.45) / 1.9)) ** 4 * (1 - st.turn);
+    // Arrivé par un lien sur un chapitre, il finit de monter pendant que le fond du mois se lève.
+    else if (landing && age < 1.5) st.pose[1] -= 0.85 * (1 - clamp(age / 1.5)) ** 4;
     // Trajet détourné en route (autre lien, barre de défilement) : l'iPhone rejoint le nouveau chemin depuis là où il est, sans sauter.
     const way = String(pair), whole = [...st.pose, st.dx];
     if (way !== route) { route = way; slip = paused || !posed ? null : posed.map((v, n) => (n === 4 ? Math.atan2(Math.sin(v - whole[n]), Math.cos(v - whole[n])) : v - whole[n])); }
@@ -387,6 +393,7 @@ async function live() {
     };
     scene.render(shot);
     past = shot; past.before = null;
+    if (!shownOnce) { shownOnce = true; doc.classList.add('pret'); }
 
     // Finesse ajustée à la machine (cadence.js) : en trajet d'abord, à l'arrêt seulement si elle peine vraiment. Une image espacée exprès ne compte pas.
     if (!paused && !uneven && now.time > 1.5) { if (going) drive.feed(raw, beat.beat); else if (!idle) poise.feed(raw, beat.beat); }
@@ -402,11 +409,17 @@ async function live() {
   addEventListener('scroll', ask, {passive: true, signal});
   document.addEventListener('visibilitychange', () => { before = performance.now(); drive.drop(); poise.drop(); ask(); }, {signal});
   overlap(); layout();
+  // L'écran que l'iPhone montrera d'abord : reçu et décodé pendant que la carte graphique se prépare.
+  const firstStep = () => Math.round(locate(scrollY)), firstScreen = () => (onScreen(scrollY) && firstStep() < last ? scene.loadScreen(Math.max(0, firstStep() - 1)) : null);
+  firstScreen();
   await document.fonts?.ready; measured = true; overlap(); layout();
   if (dead) return;
   now.p = locate(scrollY);
   steering = () => rolling;
   scene.rehearse();
+  // Sur un chapitre, la scène attend cet écran, deux secondes et demie au plus : le fond du mois et le texte sont déjà là.
+  landing = onScreen(scrollY) && firstStep() > 0 && firstStep() < last;
+  if (landing) { await Promise.race([firstScreen(), new Promise(done => setTimeout(done, 2500))]); if (dead) return; now.p = locate(scrollY); }
   scene.stats = () => ({p: now.p, local: now.local, stay: now.stay, finale: now.finale, fine, beat: beat.beat, drive: drive.value, stops: [...stops], size: scene.size});
   window.parcellesScene = scene;
   before = performance.now(); ask();
