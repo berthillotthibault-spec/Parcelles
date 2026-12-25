@@ -40,6 +40,78 @@ test.describe('site vitrine, douze mois', () => {
     expect(errors).toEqual([]);
   });
 
+  // Où l'on est : numéro de l'arrêt à l'écran (0 ouverture, 1 à 7 chapitres, 8 applis…), ou -1 entre deux.
+  const stop = page => page.evaluate(() => window.parcellesScene.stats().stops.findIndex(y => Math.abs(y - scrollY) < 2));
+  const onStop = (page, wanted, why) => expect.poll(() => stop(page), {timeout: 20000, message: why}).toBe(wanted);
+  // Le dessin est coupé : en rendu logiciel, une image prend une seconde et les gestes arriveraient en paquets.
+  async function openSteps(page, hash = '') { await openLive(page, PAGE + hash); await page.evaluate(() => { window.parcellesScene.render = () => {}; }); }
+
+  test('un geste, une étape : molette et clavier mènent seuls au chapitre suivant, sans rien faire défiler de plus', async ({page, isMobile}) => {
+    test.skip(isMobile, 'pas de molette');
+    await openSteps(page, '#janvier');
+    await onStop(page, 2);
+    await page.mouse.move(500, 300);
+    await page.mouse.wheel(0, 100);
+    await onStop(page, 3, 'un cran : de décembre-janvier à février-avril');
+    await expect.poll(() => step(page), {timeout: 20000}).toBe(3);
+    // Cinq crans rapprochés : un seul geste, une seule étape.
+    for (let i = 0; i < 5; i++) await page.mouse.wheel(0, 100);
+    await onStop(page, 4); await page.waitForTimeout(900); expect(await stop(page)).toBe(4);
+    await page.mouse.wheel(0, -100); await onStop(page, 3, 'retour');
+    await page.keyboard.press('ArrowDown'); await onStop(page, 4, 'flèche'); await page.keyboard.press('PageUp'); await onStop(page, 3, 'page précédente');
+    // Frise : même trajet ; l'adresse et le point de lecture suivent.
+    await page.locator('.mois a[href="#aout"] .nom').click(); await onStop(page, 6, 'lien de la frise');
+    expect(await page.evaluate(() => [location.hash, document.activeElement.id])).toEqual(['#aout', 'aout']);
+  });
+
+  test('un geste, une étape : au doigt aussi ; un geste à peine esquissé ou de côté ne change pas de chapitre', async ({page, isMobile}) => {
+    test.skip(!isMobile, 'écran tactile');
+    await openSteps(page, '#janvier');
+    await onStop(page, 2);
+    const cdp = await page.context().newCDPSession(page), touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', {type, touchPoints: type === 'touchEnd' ? [] : [{x, y}]});
+    const swipe = async (dx, dy, pause = 16) => { await touch('touchStart', 200, 400); for (let i = 1; i <= 8; i++) { await touch('touchMove', 200 + dx * i / 8, 400 + dy * i / 8); await page.waitForTimeout(pause); } await touch('touchEnd'); };
+    await swipe(0, -90); await onStop(page, 3, 'vers le haut : chapitre suivant');
+    await swipe(4, -300); await onStop(page, 4, 'grand geste : une seule étape'); await page.waitForTimeout(600); expect(await stop(page)).toBe(4);
+    await swipe(0, 120); await onStop(page, 3, 'vers le bas : chapitre précédent');
+    await swipe(0, -12, 60); await page.waitForTimeout(900); expect(await stop(page)).toBe(3);
+    await swipe(120, 4); await page.waitForTimeout(600); expect(await stop(page)).toBe(3);
+  });
+
+  test('entre les applis et les questions, la page se lit librement ; laissée entre deux chapitres, elle se pose', async ({page, isMobile}) => {
+    await openSteps(page, '#septembre');
+    await onStop(page, 7);
+    await page.keyboard.press('PageDown'); await onStop(page, 8, 'arrivée sur les applis');
+    if (!isMobile) { await page.mouse.move(500, 300); await page.waitForTimeout(400); await page.mouse.wheel(0, 260); await page.waitForTimeout(900); expect(await stop(page), 'défilement ordinaire').toBe(-1); }
+    await page.evaluate(() => scrollTo({top: innerHeight * 2.4, behavior: 'instant'}));
+    await expect.poll(async () => await stop(page) > 0, {timeout: 20000}).toBe(true);
+    // Fenêtre redimensionnée, téléphone tourné : le chapitre à l'écran le reste.
+    const at = await stop(page), size = page.viewportSize();
+    await page.setViewportSize({width: size.width, height: size.height - 60}); await onStop(page, at, 'fenêtre changée');
+  });
+
+  test('arrivée directe sur la fin : la page se pose, le menu reste sombre sur la nuit', async ({page}) => {
+    await openSteps(page, '#fin');
+    await onStop(page, 10);
+    await expect(page.locator('.barre')).not.toHaveClass(/sur-clair/);
+    await expect(page.locator('#fin .bouton')).toBeInViewport();
+  });
+
+  test('en pause : on change de chapitre d’un coup, sans mouvement', async ({page}) => {
+    await openSteps(page, '#mai');
+    await onStop(page, 4);
+    await page.locator('.pause').evaluate(b => b.click());
+    await page.evaluate(() => { window.vues = new Set(); addEventListener('scroll', () => window.vues.add(Math.round(scrollY))); });
+    await page.keyboard.press('PageDown'); await onStop(page, 5);
+    expect(await page.evaluate(() => window.vues.size)).toBeLessThanOrEqual(1);
+  });
+
+  test('netteté : la scène a la définition de l’écran, à chaque densité', async ({page}) => {
+    await openSteps(page);
+    const [canvas, wanted, inner] = await page.evaluate(() => { const c = document.querySelector('canvas.scene, .scene canvas'), {size} = window.parcellesScene.stats(); return [c.width, Math.round(c.clientWidth * Math.min(3, devicePixelRatio)), size.inner[0]]; });
+    expect(Math.abs(canvas - wanted)).toBeLessThanOrEqual(2);
+    expect(inner).toBeGreaterThanOrEqual(canvas * 0.95);
+  });
+
   test('défilement complet : la mise en page ne saute pas', async ({page}) => {
     await page.addInitScript(() => { window.saut = 0; new PerformanceObserver(l => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.saut += e.value; }).observe({type: 'layout-shift', buffered: true}); });
     await openLive(page);

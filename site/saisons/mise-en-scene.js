@@ -38,14 +38,25 @@ export const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 export const smooth = t => t * t * (3 - 2 * t);
 export const mix = (a, b, t) => a + (b - a) * t;
 
-/** État du studio pour l'avancement p ; `local` (0 à 1) est la position dans le palier, pour un mouvement lent continu. */
-export function direct(p, {wide = true, local = 0.5} = {}) {
+/**
+ * Finesse du dessin, en pixels par point CSS : `out`, la toile, toujours au pixel près de l'écran ; `inner`, le studio lui-même.
+ * Écran ordinaire : plus fin que lui, puis réduit (anticrénelage) ; écran très dense : autant de pixels que lui.
+ * `quality` (0 à 1) baisse si la machine peine, sans jamais descendre sous huit dixièmes de pixel par point.
+ */
+export function finesse({width, height, dpr = 1, quality = 1}) {
+  const area = Math.max(1, width * height), small = Math.min(width, height) < 600, out = Math.min(Math.max(1, dpr), 3, Math.max(1, Math.sqrt(9e6 / area))), over = out < 1.5 ? 1.4 : out < 2 ? 1.2 : 1;
+  const best = Math.min(out * over, Math.sqrt((small ? 3e6 : 5.6e6) / area));
+  return {out, inner: Math.max(Math.min(best, 0.8), best * quality)};
+}
+
+/** État du studio pour l'avancement p ; `local` (0 à 1) est le temps passé à l'étape, pour un mouvement lent ; `open` (0 à 1), l'ouverture des blocs. */
+export function direct(p, {wide = true, local = 0.5, open = smooth(clamp(0.35 + local * 1.5))} = {}) {
   const i = Math.min(STEPS.length - 1, Math.floor(p)), j = Math.min(STEPS.length - 1, i + 1), f = clamp(p - i), t = smooth(f), a = STEPS[i], b = STEPS[j], val = key => mix(a[key] || 0, b[key] || 0, t);
   const place = s => (!wide && s.tall?.pose) || s.pose, blend = (u, v) => u.map((q, k) => mix(q, v[k], t)), pose = blend(place(a), place(b));
   // Dérive lente pendant la lecture, liée au défilement.
   if (i > 0 || f > 0) { pose[4] += (local - 0.5) * 13; pose[3] += (local - 0.5) * 3; }
   // Les blocs se referment avant de tourner et ne se rouvrent qu'une fois l'écran suivant en place.
-  const out = f === 0 ? a.out * smooth(clamp(0.35 + local * 1.5)) : f < 0.5 ? a.out * smooth(clamp(1 - f * 3.4)) : b.out * 0.35 * smooth(clamp((f - 0.72) / 0.28));
+  const out = open * (f < 0.5 ? a.out * smooth(clamp(1 - f * 3.4)) : b.out * smooth(clamp((f - 0.72) / 0.28)));
   const screen = clamp(p - 1, 0, TEAM - 1), base = Math.floor(screen), swap = smooth(clamp((screen - base - 0.42) / 0.16));
   // En portrait, le texte est en haut et le téléphone en bas : l'astre se rapproche de lui.
   const sun = blend(a.astre, b.astre), sky = wide ? sun : [0.5 + (sun[0] - 0.5) * 0.7, 0.1 + sun[1] * 0.42, sun[2] * 0.62, sun[3]];

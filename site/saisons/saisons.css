@@ -148,7 +148,7 @@ html:not(.js) .applis-liste p{margin-top:.4rem}
 .passage i{position:relative;flex:1;height:calc(var(--h)*100svh);border-radius:7px 7px 0 0;transform:scaleY(var(--l,0));transform-origin:50% 100%;background:linear-gradient(90deg,rgb(16 38 27/.14),rgb(255 255 255/.75) 9%,transparent 30%,transparent 72%,rgb(16 38 27/.16)),linear-gradient(to top,var(--givre) 6%,color-mix(in srgb,var(--c3) 62%,var(--givre)) 58%,color-mix(in srgb,var(--c2) 42%,var(--c3)))}
 .passage i::after{content:'';position:absolute;inset:auto 0 0;height:34%;background:linear-gradient(to top,var(--givre) 12%,transparent)}
 .passage.bas i::after{inset:0 0 auto;background:linear-gradient(to bottom,var(--givre) 12%,transparent)}
-.vivant .passage.bas{inset:calc(100% - 1px) 0 auto;align-items:flex-start;height:44svh}
+.vivant .passage.bas{inset:calc(100% - 1px) 0 auto;align-items:flex-start;height:33svh}
 .passage.bas i{height:calc((.8 - var(--h))*52svh);border-radius:0 0 7px 7px;transform:none;background:linear-gradient(90deg,rgb(16 38 27/.14),rgb(255 255 255/.75) 9%,transparent 30%,transparent 72%,rgb(16 38 27/.16)),linear-gradient(to bottom,var(--givre) 6%,color-mix(in srgb,var(--c3) 62%,var(--givre)) 58%,color-mix(in srgb,var(--c2) 42%,var(--c3)))}
 .vitrine{grid-area:vitrine;display:grid;place-items:center;align-self:center;height:min(90svh,62rem);isolation:isolate}
 .vitrine::before{content:'';position:absolute;z-index:-1;inset:10% -14%;border-radius:50%;background:radial-gradient(closest-side,color-mix(in srgb,var(--appli) 46%,transparent) 62%,transparent 64%)}
@@ -341,16 +341,20 @@ html:not(.js) .rythme{display:none}
 /* ——— Avec la scène 3D ——— */
 html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
 .vivant .scene{position:fixed;inset:0;z-index:0;display:block;width:100%;height:100vh;height:100lvh}
-.vivant .scene{cursor:grab;touch-action:pan-y pinch-zoom}
+/* Arrondi d'un pixel : sans lui, Chromium rogne le mauvais bord de la scène (bande noire) quand un bloc plein, menu ou section,
+   la recouvre en partie. */
+.vivant .scene{cursor:grab;touch-action:pan-y pinch-zoom;border-radius:1px}
 .vivant .mois a{touch-action:pan-y pinch-zoom;-webkit-user-drag:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .vivant .scene.tenu{cursor:grabbing}
 .vivant main{pointer-events:none}
 .vivant main :is(a,button,.texte),.vivant main>section:not([data-etape]){pointer-events:auto}
-.vivant .ouverture{height:170vh}
+/* Un écran par étape : un geste suffit pour passer à la suivante (pas.js). */
+.vivant .ouverture{height:100vh}
 /* La légende annote les dernières lamelles, au-dessus d'août : loin du texte et des boutons à toutes les hauteurs. */
 .vivant .legende{animation:arrive .8s 1.3s var(--glisse) both;position:absolute;left:calc(100%*10/12 + .8rem);right:1rem;max-width:12.5rem;top:calc((1 - var(--aout,.6))*100svh - .9rem);margin:0;transform:translateY(-100%)}
 .vivant .chapitre,.vivant .fin{background:none}
-.vivant .chapitre{height:185vh}
+.vivant .chapitre{height:100vh}
+[data-etape]:focus{outline:0}
 .vivant .colle{position:sticky;top:0;height:100svh;min-height:0;max-width:none;padding-block:var(--barre) var(--frise)}
 .vivant .capture{display:none}
 .vivant .chapitre .colle{align-items:end;padding-bottom:calc(var(--frise) + var(--mini) + 2.8vh)}
@@ -367,7 +371,7 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
   .vivant #aout .envoi li{gap:.2rem .8rem}
 }
 /* Le titre et l'iPhone arrivent sous les lamelles de jour, montent avec la page, puis se posent : rien ne les recouvre. */
-.vivant .fin{height:calc(210vh + 24svh);padding-top:24svh}
+.vivant .fin{height:calc(100vh + 34svh + var(--pied,0px));padding-top:34svh}
 .vivant .pied{margin-top:calc(var(--pied,0px)*-1)}
 .vivant .fin .colle{place-items:start center;padding-top:calc(var(--barre) + 5vh)}
 .vivant .fin .texte{max-width:46rem}
@@ -494,9 +498,6 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
   .barre .bouton{margin-left:0;padding-inline:1rem}
   .barre .bouton .long{display:none}
   .barre .pause[hidden]+.bouton{margin-left:auto}
-  .vivant .ouverture{height:150vh}
-  .vivant .chapitre{height:142vh}
-  .vivant .fin{height:calc(190vh + 24svh)}
   .vivant .pied::before{height:2.6rem}
   /* Pied resserré : l'iPhone ouvert reste visible au-dessus de lui jusqu'au dernier défilement. */
   .pied{gap:.7rem;padding-block:1.1rem calc(1rem + env(safe-area-inset-bottom));font-size:1rem;line-height:1.42}

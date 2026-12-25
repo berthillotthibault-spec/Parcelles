@@ -35,11 +35,11 @@ const DAYLIGHT = [
 // Hauteur vue à la distance de l'objet, papier des sections claires (--givre) et couleur d'une appli, en valeurs linéaires.
 const SIGHT = 2 * EYE[2] * Math.tan(FOV / 2), PAPER = rgb('#edf3ee').map(v => v ** 2.2), hue = color => rgb(color).map(v => v ** 2.2);
 
-export async function createScene(canvas, {maxRatio = 2, mediaBase = './ecrans/', bare = false, screens: list = SCREENS} = {}) {
+export async function createScene(canvas, {mediaBase = './ecrans/', bare = false, screens: list = SCREENS} = {}) {
   const gl = canvas.getContext('webgl2', {antialias: false, alpha: false, powerPreference: 'high-performance'});
   if (!gl) throw new Error('WebGL2 absent');
   const programs = {solid: program(gl, S.SOLID_VS, S.SOLID_FS), screen: program(gl, S.SCREEN_VS, S.SCREEN_FS), final: program(gl, S.FULL_VS, S.FINAL_FS)};
-  Object.assign(programs, bare ? {day: program(gl, S.FULL_VS, S.DAY_FS)} : {wall: program(gl, S.FULL_VS, S.WALL_FS), thread: program(gl, S.THREAD_VS, S.THREAD_FS)});
+  Object.assign(programs, bare ? {day: program(gl, S.FULL_VS, S.DAY_FS)} : {silk: program(gl, S.FULL_VS, S.SILK_FS), wall: program(gl, S.FULL_VS, S.WALL_FS), thread: program(gl, S.THREAD_VS, S.THREAD_FS)});
   await new Promise(resolve => { requestAnimationFrame(resolve); });
   // Un nuanceur refusé par la carte graphique doit échouer ici, avant la première image : la page simple prend alors le relais.
   for (const p of Object.values(programs)) p.ready();
@@ -48,12 +48,19 @@ export async function createScene(canvas, {maxRatio = 2, mediaBase = './ecrans/'
   const place = ([x, y]) => [(x - 256) / 128, (256 - y) / 128], slab = bare ? null : solid(buildSlab(4, 0.42)), marks = bare ? [] : MARK.map(m => ({...m, mesh: solid(buildTile(m.poly.map(place), {gap: 0, radius: 0.07, deep: 0.3, bevel: 0.07}))}));
 
   const msaa = gl.createFramebuffer(), colorRb = gl.createRenderbuffer(), depthRb = gl.createRenderbuffer(), resolve = gl.createFramebuffer(), samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
-  let sceneTex = null, W = 0, H = 0, ratio = 1;
-  function resize(cssW, cssH, dpr) {
-    ratio = Math.min(dpr, maxRatio);
-    const w = Math.max(2, Math.round(cssW * ratio)), h = Math.max(2, Math.round(cssH * ratio));
+  const most = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)), silk = bare ? null : {tex: null, target: gl.createFramebuffer(), w: 0, h: 0};
+  let sceneTex = null, W = 0, H = 0, ratio = 1, halo = 4;
+  /** Toile à la définition de l'écran (`out` pixels par point), studio à la sienne (`inner`) : l'image finale passe de l'une à l'autre. */
+  function resize(cssW, cssH, {out, inner}) {
+    const outW = Math.max(2, Math.round(cssW * out)), outH = Math.max(2, Math.round(cssH * out));
+    if (canvas.width !== outW) canvas.width = outW;
+    if (canvas.height !== outH) canvas.height = outH;
+    ratio = Math.min(inner, most / cssW, most / cssH);
+    const same = Math.abs(ratio - out) < 0.001, w = same ? outW : Math.max(2, Math.round(cssW * ratio)), h = same ? outH : Math.max(2, Math.round(cssH * ratio));
     if (w === W && h === H) return;
-    W = canvas.width = w; H = canvas.height = h;
+    W = w; H = h;
+    // Le halo garde sa largeur à l'écran, quelle que soit la finesse du studio.
+    halo = 4 + Math.log2(ratio / Math.min(out, 2));
     gl.bindRenderbuffer(gl.RENDERBUFFER, colorRb); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA8, W, H);
     gl.bindRenderbuffer(gl.RENDERBUFFER, depthRb); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.DEPTH_COMPONENT24, W, H);
     gl.bindFramebuffer(gl.FRAMEBUFFER, msaa); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, colorRb); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthRb);
@@ -61,6 +68,13 @@ export async function createScene(canvas, {maxRatio = 2, mediaBase = './ecrans/'
     sceneTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, sceneTex); gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(W, H))) + 1, gl.RGBA8, W, H);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     gl.bindFramebuffer(gl.FRAMEBUFFER, resolve); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneTex, 0);
+    if (!silk) return;
+    silk.h = 720; silk.w = Math.min(most, Math.round(720 * 1.24 * W / H));
+    if (silk.tex) gl.deleteTexture(silk.tex);
+    // Dix bits par couleur : les dégradés sombres ne se découpent pas en bandes.
+    silk.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, silk.tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGB10_A2, silk.w, silk.h);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, silk.target); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, silk.tex, 0);
   }
 
   // Écrans : image fixe d'abord ; la vidéo la remplace dès qu'elle joue.
@@ -121,8 +135,8 @@ export async function createScene(canvas, {maxRatio = 2, mediaBase = './ecrans/'
   function finish(time, bloom) {
     gl.bindVertexArray(null);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, msaa); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, resolve); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.disable(gl.DEPTH_TEST); gl.bindTexture(gl.TEXTURE_2D, sceneTex); if (bloom) gl.generateMipmap(gl.TEXTURE_2D);
-    programs.final.use({uScene: 0, uRes: [W, H], uTime: time, uBloom: bloom, uBare: bare ? 1 : 0}); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.DEPTH_TEST); gl.bindTexture(gl.TEXTURE_2D, sceneTex); if (bloom) gl.generateMipmap(gl.TEXTURE_2D);
+    programs.final.use({uScene: 0, uRes: [W, H], uOut: [canvas.width, canvas.height], uTime: time, uBloom: [bloom, halo], uCrisp: W < canvas.width ? 0.6 : 0.4, uBare: bare ? 1 : 0}); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
   }
   const lightsOf = panels => ({uPanel: panels.flatMap(q => q[0]), uPanelU: panels.flatMap(q => q[1]), uPanelV: panels.flatMap(q => q[2]), uPanelC: panels.flatMap(q => q[3])});
 
@@ -143,8 +157,10 @@ export async function createScene(canvas, {maxRatio = 2, mediaBase = './ecrans/'
   function render(st) {
     const aspect = W / H, vp = mat.mul(mat.perspective(FOV, aspect, 1, 60, st.dx, st.dy), mat.look(EYE, [0, 0, 0])), tint = tintAt(st.month);
     const common = {uVP: vp, uEye: EYE, uRes: [W, H], uTime: st.time, uDark: st.dark * 0.5, uTint: tint, ...lightsOf(studio(st, tint)), uA: 0, uB: 1, uFade: 1};
-    begin(1); gl.depthMask(false); gl.bindVertexArray(empty);
-    programs.wall.use({...common, uEdges: st.slats.edges, uTops: st.slats.tops, uHot: st.slats.hot, uMerge: st.slats.merge, uBase: st.slats.base, uPal: PALETTE, uPx: ratio, uAspect: aspect, uFront: mix(-0.3, 1.3, st.front), uBack: BACK, uText: st.text, uCoin: st.coin, uHalo: st.halo, uLevel: st.level, uAstre: st.astre, uSoie: st.soie});
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(empty); gl.bindFramebuffer(gl.FRAMEBUFFER, silk.target); gl.viewport(0, 0, silk.w, silk.h);
+    programs.silk.use({uTime: st.time, uAspect: aspect, uSoie: st.soie}); gl.drawArrays(gl.TRIANGLES, 0, 3);
+    begin(1); gl.depthMask(false); gl.bindTexture(gl.TEXTURE_2D, silk.tex);
+    programs.wall.use({uSilk: 0, ...common, uEdges: st.slats.edges, uTops: st.slats.tops, uHot: st.slats.hot, uMerge: st.slats.merge, uBase: st.slats.base, uPal: PALETTE, uPx: ratio, uAspect: aspect, uFront: mix(-0.3, 1.3, st.front), uBack: BACK, uText: st.text, uCoin: st.coin, uHalo: st.halo, uLevel: st.level, uAstre: st.astre, uSoie: st.soie});
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true);
 
     const float = Math.sin(st.time * 0.55) * 0.045, [x, y, z, rx, ry, rz, k] = st.pose, size = k * st.scale, wide = st.spread;
@@ -175,7 +191,7 @@ export async function createScene(canvas, {maxRatio = 2, mediaBase = './ecrans/'
 
   const api = {
     gl, render, show, resize, loadScreen, playScreen, dirty: true, wake() {},
-    get size() { return {W, H, ratio}; }
+    get size() { return {W: canvas.width, H: canvas.height, inner: [W, H], ratio}; }
   };
   return api;
 }
