@@ -11,8 +11,11 @@ const badge = (app, size) => { const el = make('span', {className: 'pastille', i
 const ease = k => (k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2), settle = k => 1 - (1 - k) ** 3;
 const arrow = d => `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`;
 
-/** Transforme la liste servie en onglets. `calm()` : animations coupées ; `paused()` : mises en pause par le visiteur. */
-export function mountApps(section, {calm, paused}) {
+/**
+ * Transforme la liste servie en onglets. `calm()` : animations coupées ; `paused()` : mises en pause par le visiteur ; `busy()` : la page
+ * est en trajet entre deux étapes, le mur défile avec elle sans être redessiné.
+ */
+export function mountApps(section, {calm, paused, busy = () => false}) {
   const list = section.querySelector('.applis-liste'), frame = make('div', {className: 'iphone'}), show = make('div', {className: 'vitrine'}, frame), sheets = make('div', {className: 'appli-fiches'}), tabs = [];
   show.setAttribute('aria-hidden', 'true'); list.setAttribute('role', 'tablist'); list.setAttribute('aria-labelledby', 'applis-titre');
   for (const li of list.querySelectorAll('li')) {
@@ -111,6 +114,7 @@ export function mountApps(section, {calm, paused}) {
       last = t;
       if (still && !dirty && !hand && !spin.start && sun.front >= 1) return;
       next();
+      if (busy() && drawn && !hand && !spin.start) { last = 0; return; }
       if (!still) time += dt;
       // Rien ne tourne : une image sur deux suffit au flottement.
       if (!hand && !spin.start && sun.front >= 1 && !dirty && Math.abs(aim[0] - lean[0]) + Math.abs(aim[1] - lean[1]) < 0.004 && (rest = !rest)) return;

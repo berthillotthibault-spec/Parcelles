@@ -2,7 +2,8 @@
 // s'il échoue, la classe « vivant » est retirée et la page reste complète, immobile. Il repart si la cause disparaît.
 import {PLANS, planPrice, formatPrice, priceNote} from '../../pricing.js';
 import {DAY_HOURS} from './annee.js';
-import {direct, clamp, smooth, mix, finesse, TEAM, HOME} from './mise-en-scene.js';
+import {direct, leg, cue, clamp, smooth, mix, finesse, TEAM, HOME} from './mise-en-scene.js';
+import {pulse, governor} from './cadence.js';
 import {mountSteps} from './pas.js';
 import {mountApps} from './vitrine.js';
 import {mountMap} from './carte.js';
@@ -106,6 +107,8 @@ function splitTitle(h) {
   return {h, step: Number(box.dataset.etape), words: $$('.mot', seen).map(el => ({el, x: 0, now: ''}))};
 }
 
+// Un trajet est en cours : la vitrine des applis laisse la carte graphique à la grande scène.
+let steering = () => false;
 const calm = () => paused || !doc.classList.contains('vivant');
 let paused = false;
 
@@ -114,7 +117,9 @@ const canvas = $('.scene'), still = matchMedia('(prefers-reduced-motion: reduce)
 let studio = null, scene = null;
 async function live() {
   const life = new AbortController(), {signal} = life, nav = $('.mois'), months = $$('a', nav), mark = $('.curseur', nav), pauseButton = $('.pause'), send = $('[data-envoi]'), sendItems = $$('li', send);
-  const steps = $$('[data-etape]').sort((a, b) => a.dataset.etape - b.dataset.etape), cues = $$('.colle').map(box => ({step: Number(box.closest('[data-etape]').dataset.etape), text: $('.texte', box), show: ''}));
+  const steps = $$('[data-etape]').sort((a, b) => a.dataset.etape - b.dataset.etape), farewell = $('.fin .texte');
+  // Textes des étapes : chacun tient sa place à l'écran pendant que la page défile, et ses blocs se suivent.
+  const cues = [...$$('.ouverture-texte,.legende').map(text => ({step: 0, text})), ...$$('.chapitre .texte').map(text => ({step: Number(text.closest('[data-etape]').dataset.etape), text}))].map(c => ({...c, parts: c.text.className === 'legende' ? [c.text] : [...c.text.children], at: 0, gate: 1, on: true, shown: []}));
   if (!titles.length) titles.push(...$$('[data-lumiere]').map(splitTitle));
   // Un chapitre raconte un ou plusieurs mois (avril : de février à avril) : la frise les marque tous. [premier, nombre]
   const covers = steps.map(el => { const own = months.flatMap((a, i) => (a.hash === `#${el.id}` ? [i] : [])); return own.length ? [own[0], own.length] : null; });
@@ -126,7 +131,8 @@ async function live() {
   function stop() {
     if (dead) return;
     dead = true; life.abort(); studio = null; scene?.playScreen(-1, false); apps.stop(); doc.classList.remove('vivant'); pauseButton.hidden = true;
-    nav.removeAttribute('style'); nav.classList.remove('lamelles'); months.forEach(a => { a.removeAttribute('style'); a.removeAttribute('aria-current'); }); cues.forEach(c => c.text.removeAttribute('style')); titles.forEach(q => q.words.forEach(w => { w.now = ''; w.el.removeAttribute('style'); }));
+    nav.removeAttribute('style'); nav.classList.remove('lamelles'); months.forEach(a => { a.removeAttribute('style'); a.removeAttribute('aria-current'); }); steering = () => false;
+    for (const el of [farewell, ...cues.flatMap(c => [c.text, ...c.parts])]) { el.removeAttribute('style'); el.classList.remove('absent'); } titles.forEach(q => q.words.forEach(w => { w.now = ''; w.el.removeAttribute('style'); }));
   }
   studio = {stop};
   const {createScene} = await import('./scene.js');
@@ -134,16 +140,17 @@ async function live() {
   if (dead) return;
   pauseButton.hidden = false;
 
-  let vw = 0, vh = 0, spans = [], stops = [], quality = 1, roomy = 0.45, strip = 0.05, fits = [], keep = {right: 0, top: 1}, measured = false;
+  let vw = 0, vh = 0, spans = [], stops = [], roomy = 0.45, strip = 0.05, fits = [], keep = {right: 0, top: 1}, measured = false;
   function layout() {
     vw = doc.clientWidth; vh = canvas.clientHeight || innerHeight;
-    scene.resize(vw, vh, finesse({width: vw, height: vh, dpr: devicePixelRatio, quality}));
+    scene.resize(vw, vh, finesse({width: vw, height: vh, dpr: devicePixelRatio}));
     const page = scrollY;
-    for (const c of cues) { c.slip = 0; c.text.style.transform = ''; }
-    spans = steps.map(el => { const top = el.getBoundingClientRect().top + page; return {top, hold: Math.max(top, top + el.offsetHeight - innerHeight)}; });
+    for (const c of cues) { c.at = 0; c.text.style.translate = ''; }
+    spans = steps.map(el => { const top = el.getBoundingClientRect().top + page; return {top, hold: Math.max(top, top + el.offsetHeight - innerHeight), stick: top + el.offsetHeight - ($('.colle', el)?.offsetHeight || innerHeight)}; });
     // La fin attend sous les lamelles de jour : son contenu se pose un peu plus bas que le haut de la section.
     spans[last].rest = spans[last].top + parseFloat(getComputedStyle(steps[last]).paddingTop);
-    spans[0].hold = 0; strip = $('.nom', nav).offsetHeight / vh;
+    // `hold` : la page garde l'étape à l'écran ; `stick` : le texte reste collé, un peu plus longtemps quand la barre du navigateur mobile est repliée.
+    spans[0].hold = spans[0].stick = 0; strip = $('.nom', nav).offsetHeight / vh;
     // Arrêts de la page : l'ouverture, les sept chapitres, les applis ; puis la fin de page, qui commence là où finissent les questions.
     const bottom = doc.scrollHeight - innerHeight, {top: ending, rest: close} = spans[last];
     stops = [...spans.slice(0, last).map(s => s.top), apps.section.getBoundingClientRect().top + page, ending - innerHeight, close, ...(bottom > close + 8 ? [bottom] : [])];
@@ -211,7 +218,8 @@ async function live() {
   // Ce qui se joue à une étape suit le temps passé devant elle : `stay` secondes à l'étape, `finale` secondes devant la fin.
   const now = {p: 0, local: 0, open: 1, stay: 0, finale: 0, sent: 0, scroll: scrollY, time: 0}, lean = [0, 0], received = [0, 0];
   const day = $$('.passage:not(.bas) i');
-  let before = performance.now(), pace = [], tried = 0, shownSend = -1, shownDawn = '', asked = 0, awake = performance.now(), rest = 0;
+  const beat = pulse(), drive = governor({floor: 0.55, start: 0.85}), poise = governor({floor: 0.8, late: 1.9}), written = months.map(() => []);
+  let before = performance.now(), called = 0, shownSend = -1, shownDawn = '', asked = 0, awake = performance.now(), rest = 0, pair = null, fine = 1, rolling = false, ended = '', route = '', posed = null, slip = null, blind = false, uneven = true;
   // Une seule image demandée à la fois ; rien n'est redemandé hors de l'écran ni en pause : défiler, bouger la souris ou
   // recevoir une capture réveille la scène.
   function ask() { if (!dead) asked ||= requestAnimationFrame(frame); }
@@ -224,31 +232,69 @@ async function live() {
     claim: () => { held.id = -1; held.on = false; canvas.classList.remove('tenu'); }
   });
 
+  /** Textes des étapes. `leg` : trajet en cours ; `dawn` : part de la nuit déjà recouverte par la page claire. */
+  function speak([i, j, f], y, dawn, dt, front) {
+    const aim = steer.goal(), home = steer.home();
+    for (const c of cues) {
+      const leaving = c.step === i, near = leaving || c.step === j, {top, stick} = spans[c.step];
+      // Un trajet qui passe devant un chapitre sans s'y arrêter n'en montre pas le texte.
+      const wanted = aim < 0 || aim === c.step || home === c.step || (aim >= last && f === 0) ? 1 : 0;
+      c.gate = paused || !near ? wanted : c.gate + clamp(wanted - c.gate, -dt * 8, dt * 8);
+      let on = false, extra = 0;
+      if (near) c.parts.forEach((el, k) => {
+        const [show, drift] = c.step === last - 1 && dawn > 0 ? cue(dawn * 1.3, true, k) : cue(f, leaving, k), slide = show > 0 && show < 1 ? drift * vh * (drift < 0 ? 0.026 : 0.055) : 0, seen = (show * c.gate).toFixed(3), moved = slide && el !== c.text ? `0 ${slide.toFixed(2)}px` : '', was = c.shown[k] ||= {seen: '1', moved: ''};
+        if (Number(seen)) on = true;
+        if (el === c.text) extra = slide;
+        if (was.seen !== seen) { was.seen = seen; el.style.opacity = seen === '1.000' ? '' : seen; }
+        if (was.moved !== moved) { was.moved = moved; el.style.translate = moved; }
+      });
+      // Invisible mais pas caché : un lecteur d'écran lit tous les chapitres, et la page le suit.
+      if (on !== c.on) { c.on = on; c.text.classList.toggle('absent', !on); if (!on) c.parts.forEach((el, k) => { el.style.opacity = '0'; c.shown[k] = {seen: '0.000', moved: el.style.translate}; }); }
+      // Compensation exacte du défilement, au même instant que lui et sans arrondi : le texte ne tremble pas.
+      const at = !on ? 0 : extra + (y < top && c.step ? y - top : y > stick ? y - stick : 0);
+      if (at !== c.at) { c.at = at; c.text.style.translate = at ? `0 ${at}px` : ''; }
+    }
+    for (const title of titles) if (title.step === i || title.step === j) {
+      const lit = title.step === 0 ? (i === 0 && f === 0 ? front : 1) : title.step === j && f < 1 ? front : 1;
+      for (const w of title.words) { const v = (0.14 + 0.86 * smooth(clamp((lit * 1.35 - w.x) / 0.28))).toFixed(2); if (v !== w.now) { w.now = v; w.el.style.opacity = v; } }
+    }
+    // La fin monte avec la page, sous les lamelles de jour : elle s'éclaire en approchant de sa place.
+    const said = clamp(1.18 - Math.abs(spans[last].rest - y) / innerHeight / 0.9).toFixed(3);
+    if (said !== ended) { ended = said; farewell.style.opacity = said; farewell.classList.toggle('absent', !Number(said)); }
+  }
+
   function frame(t) {
     asked = 0;
     if (dead) return;
+    // Le trajet avance d'abord, à l'heure de l'image : la page, les textes et la scène montrent le même instant.
+    const going = steer.advance(t), gap = t - called;
+    called = t;
+    if (going) awake = t;
+    if (going !== rolling) { rolling = going; uneven = true; if (going) poise.rest(); else drive.rest(); }
     // Page immobile depuis un moment : une image sur trois suffit à la respiration de la lumière.
     if (scrollY !== now.scroll || pointer.moved || hovered >= 0 || (now.stay > 0 && now.stay < STAY) || (now.finale > 0 && now.finale < 4)) awake = t;
     const idle = t - awake > 2200 && now.time > 5;
     // Au passage vers la page claire, la vitrine dessine aussi : la nuit, presque couverte, lui laisse la carte graphique.
-    if ((idle || shownDawn > 0.28) && (rest = (rest + 1) % 3)) { ask(); return; }
+    if (!going && !scene.dirty && (idle || Number(shownDawn) > 0.28) && (rest = (rest + 1) % 3)) { uneven = true; if (idle) beat.tick(gap); ask(); return; }
     const y = scrollY, seen = onScreen(y), raw = t - before, dt = Math.min(0.05, raw / 1000);
     before = t;
     if (document.hidden) { scene.playScreen(-1, false); return; }
     // Sous les sections opaques, la frise est cachée : elle ne doit pas non plus recevoir le clavier.
-    if (!seen) { now.finale = 0; showRuler(false); scene.playScreen(-1, false); return; }
+    if (!seen) { now.finale = 0; posed = null; blind = uneven = true; showRuler(false); scene.playScreen(-1, false); if (going) ask(); return; }
     const target = locate(y), jump = Math.abs(target - now.p), moved = Math.abs(y - now.scroll);
     now.scroll = y;
-    // Un saut caché derrière les sections opaques se fait sans trajet.
-    const k = paused || (jump > 1.6 && (target === last || now.p === last)) ? 1 : 1 - Math.exp(-dt * (steer.moving() ? 12 : 6.5));
-    now.p = jump < 0.0004 ? target : mix(now.p, target, k);
+    // Derrière les sections opaques, et de l'année à la fin de la page, la scène change d'un coup : elle reparaît en place. Conduite ou tenue par le doigt, la scène suit la page de près.
+    const k = paused || blind || target === last || now.p === last ? 1 : 1 - Math.exp(-dt * (going || steer.held() ? 34 : 8));
+    now.p = jump < 0.0004 ? target : mix(now.p, target, k); blind = false;
+    // Un lien qui saute des chapitres relie directement le départ et l'arrivée, jusqu'à ce que la scène y soit posée.
+    const trip = steer.trip();
+    if (trip) { const ends = trip.map(j => Math.min(j, last - 1)); pair = ends[0] === ends[1] ? null : ends; }
+    else if (pair && (now.p === target || !pair.includes(target))) pair = null;
     // Arrivé : le temps court. En route, tout se range pour l'étape d'après. En pause, l'étape est montrée finie.
     const here = Math.round(target), there = Math.abs(target - here) < 0.004 && Math.abs(now.p - here) < 0.03;
     now.stay = !there ? 0 : paused ? STAY : now.stay + dt;
     const told = 1 - (1 - clamp(now.stay / STAY)) ** 2;
     now.local = paused ? told : mix(now.local, told, 1 - Math.exp(-dt * (there ? 5 : 3)));
-    // Les blocs ne changent d'ouverture qu'une fois refermés (direct) : ils finissent toujours de s'ouvrir devant le visiteur.
-    now.open = paused ? 1 : there ? mix(now.open, 1, 1 - Math.exp(-dt * 3.4)) : Math.abs(now.p % 1 - 0.5) < 0.2 ? 0.35 : now.open;
     now.finale = target !== last ? 0 : paused ? 60 : now.finale || y > spans[last].rest - innerHeight * 0.45 ? now.finale + dt : 0;
     const settled = slats.hot.every((v, i) => Math.abs(v - (i === hovered ? 1 : 0)) < 0.01);
     if (paused && jump < 0.0004 && moved < 0.5 && !scene.dirty && !pointer.moved && settled) return;
@@ -256,19 +302,13 @@ async function live() {
     scene.dirty = false; pointer.moved = false;
     if (!paused) now.time += dt;
 
-    const wide = !upright.matches, p = now.p, st = direct(p, {wide, local: now.local, open: now.open}), nearest = Math.round(p), age = paused && now.time < 4 ? 9 : now.time;
+    const [from, to, part] = leg(now.p, pair);
+    // Les blocs ne changent d'ouverture qu'une fois refermés (direct) : ils finissent toujours de s'ouvrir devant le visiteur.
+    now.open = paused ? 1 : there ? mix(now.open, 1, 1 - Math.exp(-dt * 3.4)) : Math.abs(part - 0.5) < 0.2 ? 0.35 : now.open;
+    const wide = !upright.matches, st = direct(now.p, {wide, local: now.local, open: now.open, trip: pair}), p = st.at, nearest = Math.round(p), age = paused && now.time < 4 ? 9 : now.time;
     // Première lumière au chargement, puis à l'arrivée de chaque étape.
-    const front = p < 0.02 ? smooth(clamp((age - 0.35) / 2)) : p < 0.45 ? 1 : st.front;
-    for (const title of titles) {
-      const f = title.step === 0 ? (p < 0.02 ? front : 1) : p >= title.step ? 1 : p > title.step - 1 ? front : 0;
-      for (const w of title.words) { const v = (0.14 + 0.86 * smooth(clamp((f * 1.35 - w.x) / 0.28))).toFixed(2); if (v !== w.now) { w.now = v; w.el.style.opacity = v; } }
-    }
-    // Entre deux chapitres, le texte freine au lieu de filer avec la page, et s'efface juste avant que le suivant n'arrive.
-    for (const c of cues) {
-      const {top, hold, rest: below} = spans[c.step], off = (y < (below || top) && c.step ? (below || top) - y : y > hold ? hold - y : 0) / innerHeight, show = clamp(1.18 - Math.abs(off) / (below ? 0.9 : off > 0 ? 0.42 : 0.36)).toFixed(3), slip = show > 0 && !below ? Math.round(-off * innerHeight * (wide ? 0.74 : 0.9)) : 0;
-      if (show !== c.show) { c.show = show; c.text.style.opacity = show; c.text.style.visibility = show > 0 ? '' : 'hidden'; }
-      if (slip !== c.slip) { c.slip = slip; c.text.style.transform = slip ? `translateY(${slip}px)` : ''; }
-    }
+    const sweep = p < 0.02 ? smooth(clamp((age - 0.35) / 2)) : 1, front = p < 0.02 ? sweep : st.front, dawn = clamp((y - spans[last - 1].hold) / innerHeight);
+    speak(st.leg, y, dawn, dt, front);
 
     // Lamelles : elles montent au chargement, s'élargissent sous le pointeur, puis se rejoignent en un seul mur de verre.
     const end = p > 7.6, merge = end ? 0 : smooth(clamp((p - 0.02) / 0.5)), follow = 1 - Math.exp(-dt * 9), base = end ? 0 : strip, grown = end ? now.finale : age;
@@ -283,13 +323,12 @@ async function live() {
     }
     slats.edges[12] = 1; slats.merge = merge; slats.base = base;
     // La frise ne change jamais de taille (aucun saut de mise en page) : on découpe et on déplace seulement ses étiquettes.
-    if (p < 0.03) months.forEach((a, i) => { a.style.setProperty('--haut', slats.tops[i].toFixed(4)); a.style.setProperty('--x', `${(((slats.edges[i] + slats.edges[i + 1]) / 2 - (i + 0.5) / 12) * vw).toFixed(1)}px`); });
+    if (p < 0.03) months.forEach((a, i) => { const own = [slats.tops[i].toFixed(4), `${(((slats.edges[i] + slats.edges[i + 1]) / 2 - (i + 0.5) / 12) * vw).toFixed(1)}px`]; ['--haut', '--x'].forEach((name, n) => { if (written[i][n] !== own[n]) a.style.setProperty(name, written[i][n] = own[n]); }); });
     nav.classList.toggle('lamelles', p < 0.03);
-    if (nav.dataset.now !== String(nearest)) { nav.dataset.now = nearest; months.forEach((a, i) => (nearest && i >= covers[nearest][0] && i < covers[nearest][0] + covers[nearest][1] ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'))); if (nearest) { const [at, many] = covers[nearest], name = i => $('.nom', months[i]).textContent; nav.style.setProperty('--t', at); nav.style.setProperty('--n', many); mark.textContent = many > 1 ? `${name(at)} – ${name(at + many - 1)}` : name(at); } }
+    if (nav.dataset.now !== String(nearest)) { nav.dataset.now = nearest; months.forEach((a, i) => (nearest && i >= covers[nearest][0] && i < covers[nearest][0] + covers[nearest][1] ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'))); if (nearest) { const [at, many] = covers[nearest], name = i => $('.nom', months[i]).textContent; nav.style.setProperty('--t', at); nav.style.setProperty('--n', many); if (now.time > 1 && !paused) mark.animate([{opacity: 0}, {opacity: 1}], {duration: 420, easing: 'ease-out'}); mark.textContent = many > 1 ? `${name(at)} – ${name(at + many - 1)}` : name(at); } }
     showRuler(p < 7.5);
     // Sortie de la nuit : les lamelles de jour se lèvent, les plus hautes d'abord, puis la page claire les suit.
-    const dawn = clamp((y - spans[last - 1].hold) / innerHeight).toFixed(3);
-    if (dawn !== shownDawn) { shownDawn = dawn; day.forEach((el, i) => { el.style.setProperty('--l', smooth(clamp(dawn * 2.6 - (1 - tall[i]) * 0.42)).toFixed(3)); }); }
+    if (dawn.toFixed(3) !== shownDawn) { shownDawn = dawn.toFixed(3); day.forEach((el, i) => { el.style.setProperty('--l', smooth(clamp(dawn * 2.6 - (1 - tall[i]) * 0.42)).toFixed(3)); }); }
 
     // La nuit, le réseau revient au milieu de l'étape : les saisies partent, les autres téléphones s'allument.
     // Ce qui est envoyé le reste, même si l'on repart avant la fin.
@@ -308,30 +347,37 @@ async function live() {
 
     const active = nearest >= 1 && nearest <= 7 ? nearest - 1 : -1;
     for (const i of [active, active + 1, ...(active > 3 ? [TEAM] : []), ...(nearest > 7 ? [HOME] : [])]) if (i >= 0 || now.time > 1) scene.loadScreen(Math.max(0, i));
-    scene.playScreen(Math.abs(p - nearest) < 0.4 ? active : -1, !paused);
-    const amount = p < 1 ? smooth(clamp((p - 0.35) * 2)) : 1;
-    if (!wide) { const i = Math.min(last - 1, Math.floor(p)), u = fits[i], v = fits[Math.min(last - 1, i + 1)], q = smooth(clamp(p - i)); if (!end) { st.scale = mix(u.scale, v.scale, q) * st.grow; st.dy = mix(u.dy, v.dy, q) - 0.375 * (st.grow - 1) * mix(u.scale, v.scale, q); } else st.scale = 1; st.pose[1] -= 6 * mix(u.away, v.away, q); }
+    // Page posée : la suite se prépare. En trajet, rien n'est décodé ni envoyé à la carte graphique.
+    if (now.stay > 0.9 && !going) { scene.stock(Math.max(0, active + 1)); scene.readyClip(active + 1); }
+    scene.playScreen(there && !going && dawn < 0.02 ? active : -1, !paused);
+    const amount = from === 0 ? smooth(clamp((part - 0.35) * 2)) : 1;
+    if (!wide) { const u = fits[Math.min(last - 1, from)], v = fits[Math.min(last - 1, to)], q = st.turn; if (!end) { st.scale = mix(u.scale, v.scale, q) * st.grow; st.dy = mix(u.dy, v.dy, q) - 0.375 * (st.grow - 1) * mix(u.scale, v.scale, q); } else st.scale = 1; st.pose[1] -= 6 * mix(u.away, v.away, q); }
     // Écran peu allongé (tablette couchée) : les gros plans reculent pour laisser sa colonne au texte.
     else {
       st.scale = 1 - (1 - clamp(vw / vh / 1.62, 0.7, 1)) * Math.max(clamp((st.pose[6] - 1) / 0.3), st.trio);
       // Téléphone couché : le texte prend toute la hauteur, l'astre se glisse derrière l'iPhone.
-      if (vh < 500) { st.astre[0] = mix(0.5 + st.dx, st.astre[0], 0.15); st.astre[2] *= 0.9; }
+      if (vh < 500) st.astre = st.astre.map(([sx, ...more]) => [mix(0.5 + st.dx, sx, 0.15), more[0], more[1] * 0.9, more[2]]);
     }
     // Au chargement, le téléphone monte avec les lamelles.
-    if (p < 0.5) st.pose[1] -= 6.2 * (1 - clamp((age - 0.45) / 1.9)) ** 4;
+    if (from === 0) st.pose[1] -= 6.2 * (1 - clamp((age - 0.45) / 1.9)) ** 4 * (1 - st.turn);
+    // Trajet détourné en route (autre lien, barre de défilement) : l'iPhone rejoint le nouveau chemin depuis là où il est, sans sauter.
+    const way = String(pair), whole = [...st.pose, st.dx];
+    if (way !== route) { route = way; slip = paused || !posed ? null : posed.map((v, n) => (n === 4 ? Math.atan2(Math.sin(v - whole[n]), Math.cos(v - whole[n])) : v - whole[n])); }
+    if (slip) { const left = Math.exp(-dt * 4.5); slip = slip.map(v => v * left); whole.forEach((v, n) => { whole[n] = v + slip[n]; }); if (slip.every(v => Math.abs(v) < 0.001)) slip = null; }
+    posed = whole; st.pose = whole.slice(0, 7); st.dx = whole[7];
+    // La page claire recouvre la nuit : l'iPhone monte avec elle.
+    if (!end) st.pose[1] += 1.3 * smooth(dawn);
+    const wish = going ? drive.value : poise.value;
+    fine = Math.abs(fine - wish) < 0.004 ? wish : mix(fine, wish, 1 - Math.exp(-dt * (going ? 16 : 6)));
     scene.render({
-      ...st, dy: end ? (wide ? 0.005 : 0.322 - Math.max(0.34, fits[last].from + 0.01)) - clamp((spans[last].rest - y) / vh) : st.dy, time: now.time, lean: [lean[0], lean[1] + held.angle], front, slats, received,
+      ...st, dy: end ? (wide ? 0.005 : 0.322 - Math.max(0.34, fits[last].from + 0.01)) - clamp((spans[last].rest - y) / vh) : st.dy, time: now.time, lean: [lean[0], lean[1] + held.angle], front, sweep, slats, received, fine, moving: going || steer.held(),
       send: gone ? 1 : 0, heads: [0, 1].map(i => ((now.time * 0.42 + i * 0.5) % 1.25)), assemble: end ? 1 - (1 - clamp((now.finale - 0.2) / 1.7)) ** 3 : 0, launch: end ? smooth(clamp((now.finale - 2.3) / 0.9)) : 0,
-      text: end ? [0.1, 0.42, 1, 0.55] : wide ? [0.74, p > 5.4 && p < 6.6 ? 1.02 : 0.86, 2, 0.94 * amount] : [0.16, 0.5, 1, 0.94 * amount], halo: [0.5 + st.dx, 0.5 + st.dy, 0.5 * st.scale * Math.min(1.3, st.pose[6]), end ? 0.35 : 0.6 * Math.max(amount, 0.75)]
+      text: end ? [0.1, 0.42, 1, 0.55] : wide ? [0.74, mix(0.86, 1.02, st.dark), 2, 0.94 * amount] : [0.16, 0.5, 1, 0.94 * amount], halo: [0.5 + st.dx, 0.5 + st.dy, 0.5 * st.scale * Math.min(1.3, st.pose[6]), end ? 0.35 : 0.6 * Math.max(amount, 0.75)]
     });
 
-    // Finesse ajustée à la machine : si la moitié des images tarde, on baisse d'un cran ; si cela n'a rien changé, on revient.
-    // Une image isolée en retard (capture reçue, onglet voisin) ne compte pas : la netteté ne se perd pas pour un hoquet.
-    if (!paused && !idle && raw < 400 && now.time > 1.5 && tried < 3 && pace.push(raw) >= 50) {
-      const middle = pace.sort((u, v) => u - v)[25]; pace = [];
-      if (frame.last && middle > frame.last * 0.92) { quality = frame.back; frame.last = 0; tried = 9; layout(); }
-      else if (middle > 23) { frame.last = middle; frame.back = quality; quality *= 0.8; tried++; layout(); } else frame.last = 0;
-    }
+    // Finesse ajustée à la machine (cadence.js) : en trajet d'abord, à l'arrêt seulement si elle peine vraiment. Une image espacée exprès ne compte pas.
+    if (!paused && !uneven && now.time > 1.5) { if (going) drive.feed(raw, beat.beat); else if (!idle) poise.feed(raw, beat.beat); }
+    uneven = false;
   }
   pauseButton.addEventListener('click', () => { paused = !paused; pauseButton.setAttribute('aria-pressed', String(paused)); scene.dirty = true; ask(); }, {signal});
   pauseButton.setAttribute('aria-pressed', String(paused));
@@ -341,12 +387,14 @@ async function live() {
   // Texte agrandi dans les réglages du navigateur : la fenêtre ne change pas, le bloc de texte si.
   const grown = new ResizeObserver(again); grown.observe($('.ouverture-texte')); signal.addEventListener('abort', () => grown.disconnect());
   addEventListener('scroll', ask, {passive: true, signal});
-  document.addEventListener('visibilitychange', () => { before = performance.now(); pace = []; ask(); }, {signal});
+  document.addEventListener('visibilitychange', () => { before = performance.now(); drive.drop(); poise.drop(); ask(); }, {signal});
   overlap(); layout();
   await document.fonts?.ready; measured = true; overlap(); layout();
   if (dead) return;
   now.p = locate(scrollY);
-  scene.stats = () => ({p: now.p, local: now.local, stay: now.stay, finale: now.finale, quality, stops: [...stops], size: scene.size});
+  steering = () => rolling;
+  scene.rehearse();
+  scene.stats = () => ({p: now.p, local: now.local, stay: now.stay, finale: now.finale, fine, beat: beat.beat, drive: drive.value, stops: [...stops], size: scene.size});
   window.parcellesScene = scene;
   before = performance.now(); ask();
   // Arrivée entre deux étapes (lien vers la fin, page rechargée) : on se pose.
@@ -358,18 +406,18 @@ const able = () => Boolean(window.WebGL2RenderingContext) && !still.matches && !
 function start() {
   if (studio || !able()) return;
   doc.classList.add('vivant');
-  live().then(() => { if (studio && near) showApps(); }).catch(error => { console.warn('Scène 3D indisponible, page simple affichée :', error); scene = null; if (studio) studio.stop(); else doc.classList.remove('vivant'); });
+  live().then(() => { if (studio && near) showApps(); }).catch(error => { console.warn('Scène 3D indisponible, page simple affichée :', error); if (studio) studio.stop(); else doc.classList.remove('vivant'); scene?.release(); scene = null; });
 }
 for (const query of [still, forced]) query.addEventListener('change', () => { if (able()) start(); else studio?.stop(); });
 // La carte graphique peut reprendre la scène (mise en veille, mémoire) : on la rend, puis on la redessine à neuf.
-canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); scene = null; studio?.stop(); });
+canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); studio?.stop(); scene?.release(); scene = null; });
 canvas.addEventListener('webglcontextrestored', () => start());
 // Fenêtre trop petite ou texte agrandi : la page simple a pris le relais ; on réessaie quand la place change.
 let sized = 0;
 addEventListener('resize', () => { watchInk(); clearTimeout(sized); sized = setTimeout(() => { if (doc.classList.contains('js') && !studio) start(); }, 500); });
 
 // ——— Applis : la petite scène attend que le visiteur s'en approche, la grande passe d'abord ———
-const apps = mountApps($('.applis'), {calm: () => calm(), paused: () => paused});
+const apps = mountApps($('.applis'), {calm: () => calm(), paused: () => paused, busy: () => steering()});
 mountMap($('.carte'), {calm: () => still.matches});
 mountData($('.donnees'));
 let near = false;

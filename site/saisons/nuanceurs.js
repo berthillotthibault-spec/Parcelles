@@ -43,20 +43,29 @@ void main(){
 // Mur : douze lames de verre devant une soie de lumière. À l'ouverture, chacune a la couleur de son mois.
 export const WALL_FS = `${COMMON}
 in vec2 vQ; out vec4 o;
-uniform float uEdges[13], uTops[12], uHot[12]; uniform vec3 uPal[36]; uniform float uMerge, uBase, uPx, uAspect, uFront; uniform vec3 uBack; uniform vec4 uText; uniform vec3 uCoin; uniform vec4 uHalo, uAstre, uSoie; uniform float uLevel; uniform sampler2D uSilk;
+uniform float uEdges[13], uTops[12], uHot[12]; uniform vec3 uPal[36]; uniform float uMerge, uBase, uPx, uAspect, uFront; uniform vec3 uBack; uniform vec4 uText; uniform vec3 uCoin; uniform vec4 uHalo, uAstre, uAstreB; uniform vec2 uShine, uSilkAt; uniform vec3 uTide, uTintB[3]; uniform float uLevel; uniform sampler2D uSilk, uSilkB;
 // L'astre du mois, vu à travers les cannelures : un disque aux bords fondus, plus chaud en bas, et sa lueur.
-vec2 orb(float a,float y){ float d=length(vec2(a/1.65-uAstre.x*uAspect,y-uAstre.y))/max(uAstre.z,.001); return vec2(smoothstep(1.16,.80,d)*mix(.80,1.,clamp((y-uAstre.y)/max(uAstre.z,.001)*.5+.5,0.,1.)),exp(-d*d*.36)); }
+vec2 orb(float a,float y,vec4 s){ float d=length(vec2(a/1.65-s.x*uAspect,y-s.y))/max(s.z,.001); return vec2(smoothstep(1.16,.80,d)*mix(.80,1.,clamp((y-s.y)/max(s.z,.001)*.5+.5,0.,1.)),exp(-d*d*.36)); }
 // La soie est dessinée à part (SILK_FS), une fois par image, au lieu d'être recalculée trois fois par pixel ; ici on la lit.
-vec3 silk(vec2 p,vec3 a,vec3 b,vec3 c){ vec3 q=texture(uSilk,vec2((p.x/(uAspect*1.65)+.12)/1.24,(p.y-.4)/1.65)).rgb; return mix(a,b,q.x*.95)+c*q.y+b*.10*q.z; }
+vec3 silk(sampler2D from,vec2 p,vec3 a,vec3 b,vec3 c){ vec3 q=texture(from,min(vec2((p.x/(uAspect*1.65)+.12)/1.24,(p.y-.4)/1.65),.996)*uSilkAt).rgb; return mix(a,b,q.x*.95)+c*q.y+b*.10*q.z; }
+// Un mois derrière le verre : son drapé, puis son astre, un peu décalés d'une couleur à l'autre comme dans une vraie lentille.
+vec3 month(sampler2D from,float at,float spread,float y,vec3 a,vec3 b,vec3 c,vec4 sun,float shine){
+  float high=y*1.65+.4, s=spread*1.5; vec3 q=vec3(silk(from,vec2(at-spread,high),a,b,c).r,silk(from,vec2(at,high),a,b,c).g,silk(from,vec2(at+spread,high),a,b,c).b)*shine;
+  if(sun.w>.001){ vec2 q0=orb(at-s,y,sun), q1=orb(at,y,sun), q2=orb(at+s,y,sun); q+=(c*1.25*vec3(q0.x,q1.x,q2.x)+b*.9*vec3(q0.y,q1.y,q2.y))*sun.w; }
+  return q;
+}
 void main(){
   vec2 uv=vQ*.5+.5; int k=0; for(int i=1;i<12;i++) if(uv.x>=uEdges[i]) k=i;
   float a0=uEdges[k], w=uEdges[k+1]-a0, u=(uv.x-a0)/w, n=u*2.-1., open=1.-uMerge, wp=w*uRes.x;
   vec3 A=mix(lin(uPal[k*3]),uTint[0],uMerge), B=mix(lin(uPal[k*3+1]),uTint[1],uMerge), C=mix(lin(uPal[k*3+2]),uTint[2],uMerge);
   // À l'ouverture, chaque lame est une lentille cylindrique ; une fois réunies, chacune porte quatre cannelures fines, comme un vrai verre strié.
   float fu=u*4., fn=fract(fu)*2.-1., fc=a0+w*(floor(fu)+.5)*.25, bar=n*(.55+.45*n*n), rib=fn*(.62+.38*fn*fn), k1=uAspect*1.65, amp=w*k1, m=smoothstep(.0,.9,uMerge);
-  float at=mix((a0+w*.5)*k1+bar*amp*1.1,fc*k1+rib*amp*.62,m), spread=mix(bar*amp*.08,rib*amp*.045,m), high=uv.y*1.65+.4; vec3 c;
-  c.r=silk(vec2(at-spread,high),A,B,C).r; c.g=silk(vec2(at,high),A,B,C).g; c.b=silk(vec2(at+spread,high),A,B,C).b;
-  if(uAstre.w>.001){ float s=spread*1.5; vec2 q0=orb(at-s,uv.y), q1=orb(at,uv.y), q2=orb(at+s,uv.y); c=c*uSoie.w+(C*1.25*vec3(q0.x,q1.x,q2.x)+B*.9*vec3(q0.y,q1.y,q2.y))*uAstre.w; }
+  float at=mix((a0+w*.5)*k1+bar*amp*1.1,fc*k1+rib*amp*.62,m), spread=mix(bar*amp*.08,rib*amp*.045,m); vec3 c=vec3(0);
+  // Changement de mois : le nouveau gagne cannelure après cannelure. Sous la crête, le verre disperse davantage.
+  float gone=uTide.x-(uTide.y>0.?fc:1.-fc), won=uTide.z*smoothstep(0.,.13,gone), edgy=(gone-.055)/.05, crest=uTide.z*exp(-edgy*edgy); spread*=1.+2.2*crest; at+=rib*amp*.5*crest*m;
+  if(won<.999) c+=month(uSilk,at,spread,uv.y,A,B,C,uAstre,uShine.x)*(1.-won);
+  if(won>.001){ vec3 Z=mix(C,uTintB[2],uMerge); c+=month(uSilkB,at,spread,uv.y,mix(A,uTintB[0],uMerge),mix(B,uTintB[1],uMerge),Z,uAstreB,uShine.y)*won; C=mix(C,Z,won); B=mix(B,uTintB[1],won*uMerge); }
+  c+=(B*.55+C*.20)*crest*(.3+.7*uv.y)*m;
   float edge=1.-abs(n), fine=1.-abs(fn); c*=mix(.52+.48*smoothstep(0.,.5,edge),.84+.16*smoothstep(0.,.42,fine),m);
   float glint=mix(.16*smoothstep(.10,.0,abs(n+.62))+.05*smoothstep(.05,.0,abs(n-.74)),.07*smoothstep(.22,.0,abs(fn+.62))+.03*smoothstep(.12,.0,abs(fn-.78)),m); c+=C*glint*(.35+.65*uv.y)*mix(1.,.35+dot(c,vec3(.8)),m);
   c*=1.+uHot[k]*.55;
@@ -140,16 +149,18 @@ void main(){
   o=vec4(tone(col*mix(1.,.55,uDark)),1.);
 }`;
 
-// Écran (en points d'iPhone, 402 × 874) : image, volet à douze bandes entre deux écrans, ombres des blocs détachés, reflet du verre.
+// Écran (en points d'iPhone, 402 × 874) : image, ombres des blocs détachés, reflet du verre. D'une étape à l'autre, le front de lumière qui
+// traverse le mur passe aussi sur l'iPhone : l'écran suivant est derrière lui.
 export const SCREEN_VS = `${COMMON}
 layout(location=0) in vec2 aP; uniform mat4 uM; uniform vec4 uRect; uniform float uZ, uGrow, uFit; out vec2 vU; out vec3 vP; out vec3 vN; out vec2 vL;
 void main(){ vec2 mid=(uRect.xy+uRect.zw)*.5, c=mix(uRect.xy,uRect.zw,aP*.5+.5); vec2 l=aP*.5+.5; vU=mix(c/vec2(402.,874.),vec2(l.x,l.y*(uRect.w-uRect.y)/(uRect.z-uRect.x)*402./874.),uFit); vL=c; vec2 s=mid+(c-mid)*uGrow; vec4 w=uM*vec4((s.x/402.-.5)*2.,(.5-s.y/874.)*${PHONE.h.toFixed(5)},uZ,1.); vP=w.xyz; vN=normalize(mat3(uM)*vec3(0.,0.,1.)); gl_Position=uVP*w; }`;
 export const SCREEN_FS = `${COMMON}
-in vec2 vU; in vec3 vP; in vec3 vN; in vec2 vL; out vec4 o; uniform sampler2D uA, uB; uniform float uMix, uLit, uCard, uRound, uCurve, uFade; uniform vec4 uRect; uniform vec4 uCuts[8]; uniform float uLift[8]; uniform float uCorner[8];
+in vec2 vU; in vec3 vP; in vec3 vN; in vec2 vL; out vec4 o; uniform sampler2D uA, uB; uniform float uMix, uLit, uCard, uRound, uCurve, uFade; uniform vec4 uRect; uniform vec4 uCuts[8]; uniform float uLift[8]; uniform float uCorner[8]; uniform vec3 uTide;
 float box(vec2 p,vec4 r,float k,float n){ vec2 c=(r.xy+r.zw)*.5,h=(r.zw-r.xy)*.5-k, q=abs(p-c)-h, a=max(q,0.); return (a.x>0.&&a.y>0.?pow(pow(a.x,n)+pow(a.y,n),1./n):max(a.x,a.y))+min(max(q.x,q.y),0.)-k; }
 void main(){
   float d=box(vL,uRect,uRound,uCurve), aa=fwidth(d), alpha=clamp(.5-d/max(aa,.0001),0.,1.); if(alpha<=0.) discard;
-  float strip=floor(vU.x*12.), t=smoothstep(0.,1.,clamp(uMix*1.9-strip*.075,0.,1.)); vec3 a=texture(uA,vU,-.6).rgb, b=texture(uB,vU,-.6).rgb; float cut=step(1.-t,fract(vU.x*12.)); vec3 c=mix(a,b,uMix<=0.?0.:uMix>=1.?1.:cut);
+  float across=gl_FragCoord.x/uRes.x, gone=uTide.x-.06-(uTide.y>0.?across:1.-across), won=uTide.z>.5?smoothstep(0.,.03,gone):uMix, edgy=(gone-.012)/.022, crest=uTide.z*exp(-edgy*edgy);
+  vec3 a=texture(uA,vU,-.6).rgb, b=texture(uB,vU,-.6).rgb, c=mix(a,b,won);
   // Sous un bloc soulevé : la couleur de la page autour, puis, une fois toutes les places vidées, une ombre large et douce.
   if(uCard<.5) for(int i=0;i<8;i++) if(uLift[i]>.001){
     float l=uLift[i]; vec4 r=uCuts[i]; vec2 beside=vec2(max(r.x-5.,3.),(r.y+r.w)*.5)/vec2(402.,874.); vec3 page=uMix<.5?textureLod(uA,beside,1.).rgb:textureLod(uB,beside,1.).rgb;
@@ -157,7 +168,7 @@ void main(){
   if(uCard<.5) for(int i=0;i<8;i++) if(uLift[i]>.001){
     float l=uLift[i], s=5.+44.*l; vec4 r=uCuts[i]; float near=box(vL-vec2(0.,4.+12.*l),r,uCorner[i]+4.,2.), far=box(vL-vec2(0.,10.+30.*l),r,uCorner[i]+s*.5,2.);
     c*=1.-(.10*smoothstep(4.+10.*l,-6.,near)+.13*smoothstep(s,-s*.6,far))*smoothstep(0.,.15,l); }
-  c=mix(vec3(.012),c,uLit);
+  c=mix(c,vec3(1.),crest*.55); c=mix(vec3(.012),c,uLit);
   vec3 V=normalize(uEye-vP), R=reflect(-V,vN); float f=.028+.97*pow(1.-max(dot(vN,V),0.),5.); vec3 g=(panels(vP,R,.05)*.5+room(R,.1)*.3)*f;
   if(uCard>.5){ g*=.25; c+=.05*smoothstep(1.4,0.,abs(d+.8)); }
   o=vec4(c+g*(1.-c*.7),1.)*vec4(1.,1.,1.,alpha*uFade);
@@ -169,12 +180,21 @@ uniform vec3 uFrom, uTo; uniform float uRise, uHead, uPx; out float vA;
 void main(){ float u=float(gl_VertexID)/399., t=u; vec3 m=(uFrom+uTo)*.5+vec3(0.,uRise,0.); vec3 p=mix(mix(uFrom,m,t),mix(m,uTo,t),t); float d=uHead-t; vA=.10+(d>0.?exp(-d*7.):exp(d*90.))*.9; gl_Position=uVP*vec4(p,1.); gl_PointSize=(1.6+5.*exp(-d*d*900.))*uPx; }`;
 export const THREAD_FS = `precision highp float; in float vA; out vec4 o; uniform float uFade; uniform vec3 uColor; void main(){ float d=length(gl_PointCoord-.5); o=vec4(uColor,vA*uFade*smoothstep(.5,.1,d)); }`;
 
+// Halo : la scène réduite de moitié en moitié (seize lectures par pixel, donc sans scintillement), puis remontée en s'adoucissant.
+export const DOWN_FS = `
+precision highp float; in vec2 vQ; out vec4 o; uniform sampler2D uFrom; uniform vec2 uSpan, uPix;
+void main(){ vec2 uv=(vQ*.5+.5)*uSpan; vec3 c=vec3(0); for(int y=0;y<4;y++) for(int x=0;x<4;x++) c+=textureLod(uFrom,clamp(uv+(vec2(x,y)-1.5)*.42*uPix,vec2(0.),uSpan),0.).rgb; o=vec4(c/16.,1.); }`;
+export const UP_FS = `
+precision highp float; in vec2 vQ; out vec4 o; uniform sampler2D uFrom, uBase; uniform vec2 uPix; uniform float uWide;
+void main(){ vec2 uv=vQ*.5+.5; vec3 c=vec3(0); for(int y=-1;y<2;y++) for(int x=-1;x<2;x++) c+=textureLod(uFrom,uv+vec2(x,y)*uPix,0.).rgb*float((2-abs(x))*(2-abs(y))); o=vec4(mix(textureLod(uBase,uv,0.).rgb,c/16.,uWide),1.); }`;
+
 // Image finale, au pixel près de l'écran. Le studio est dessiné plus fin que l'écran quand il le peut (chaque pixel moyenne alors ce
 // qu'il couvre), ou un peu moins si la machine peine (agrandissement bicubique) ; puis les contours sont raffermis, sans halo.
+// `uRes` : pixels dessinés cette fois-ci, dans un tampon de `uFull` pixels.
 export const FINAL_FS = `
-precision highp float; in vec2 vQ; out vec4 o; uniform sampler2D uScene; uniform vec2 uRes, uOut; uniform float uTime, uBare, uCrisp; uniform vec2 uBloom;
+precision highp float; in vec2 vQ; out vec4 o; uniform sampler2D uScene, uGlow; uniform vec2 uRes, uFull, uOut; uniform float uTime, uBare, uCrisp, uBloom;
 float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
-vec3 at(vec2 uv){ return textureLod(uScene,uv,0.).rgb; }
+vec3 at(vec2 uv){ return textureLod(uScene,clamp(uv*uRes,vec2(.5),uRes-.5)/uFull,0.).rgb; }
 vec3 cubic(vec2 uv){
   vec2 p=uv*uRes, c=floor(p-.5)+.5, f=p-c, w0=f*(-.5+f*(1.-.5*f)), w1=1.+f*f*(-2.5+1.5*f), w2=f*(.5+f*(2.-1.5*f)), w3=f*f*(-.5+.5*f), w=w1+w2, a=(c-1.)/uRes, b=(c+w2/w)/uRes, d=(c+2.)/uRes;
   vec3 s=at(vec2(b.x,a.y))*w.x*w0.y+at(vec2(a.x,b.y))*w0.x*w.y+at(b)*w.x*w.y+at(vec2(d.x,b.y))*w3.x*w.y+at(vec2(b.x,d.y))*w.x*w3.y;
@@ -186,5 +206,5 @@ void main(){
   vec3 n=at(uv+vec2(0.,px.y)), s=at(uv-vec2(0.,px.y)), e=at(uv+vec2(px.x,0.)), w=at(uv-vec2(px.x,0.)), lo=min(c,min(min(n,s),min(e,w))), hi=max(c,max(max(n,s),max(e,w))), room=(hi-lo)*.10;
   c=clamp(c+(c-(n+s+e+w)*.25)*uCrisp,max(lo-room,0.),min(hi+room,1.));
   if(uBare>.5){ o=vec4(c+(hash(gl_FragCoord.xy)-.5)/200.,1.); return; }
-  vec3 b=textureLod(uScene,uv,uBloom.y).rgb*.5+textureLod(uScene,uv,uBloom.y+2.).rgb*.5; c+=b*b*uBloom.x*(1.-c); c+=(hash(gl_FragCoord.xy+fract(uTime)*61.)-.5)/170.; o=vec4(c,1.);
+  vec3 b=textureLod(uGlow,uv,0.).rgb; c+=b*b*uBloom*(1.-c); c+=(hash(gl_FragCoord.xy+fract(uTime)*61.)-.5)/170.; o=vec4(c,1.);
 }`;

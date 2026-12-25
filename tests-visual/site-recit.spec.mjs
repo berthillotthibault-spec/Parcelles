@@ -31,7 +31,9 @@ test.describe('site vitrine, douze mois', () => {
     await page.evaluate(() => { document.documentElement.style.scrollBehavior = 'auto'; document.querySelector('#mai').scrollIntoView(); });
     await expect.poll(() => step(page), {timeout: 40000}).toBe(4);
     expect(await page.locator('.mois [aria-current]').evaluateAll(all => all.map(a => a.dataset.mois))).toEqual(['7', '8']);
-    await expect(page.locator('#mai .texte')).toHaveCSS('visibility', 'visible');
+    // Le texte de l'étape est entier ; ceux des autres sont transparents, sans être cachés aux lecteurs d'écran.
+    const seen = id => page.locator(`${id} .texte`).evaluate(el => [Math.min(...[...el.children].map(c => Number(getComputedStyle(c).opacity))), Math.max(...[...el.children].map(c => Number(getComputedStyle(c).opacity))), getComputedStyle(el).visibility]);
+    await expect.poll(() => seen('#mai'), {timeout: 20000}).toEqual([1, 1, 'visible']); expect(await seen('#janvier')).toEqual([0, 0, 'visible']);
     // Sous une section opaque, la frise est cachée, donc hors du parcours au clavier.
     await page.evaluate(() => document.querySelector('#tarifs').scrollIntoView());
     await expect(page.locator('.mois')).toHaveCSS('visibility', 'hidden');
@@ -64,6 +66,46 @@ test.describe('site vitrine, douze mois', () => {
     expect(await page.evaluate(() => [location.hash, document.activeElement.id])).toEqual(['#aout', 'aout']);
   });
 
+  test('en trajet : un seul texte à la fois, immobile sur la page qui défile ; un lien va droit à son chapitre', async ({page}) => {
+    await openSteps(page, '#janvier');
+    await onStop(page, 2);
+    // À chaque image : textes visibles, décalage du texte montré par rapport à sa place, chapitre et étapes reliées par la scène.
+    await page.evaluate(() => {
+      window.vu = []; window.parcellesScene.render = st => { window.leg = st.leg; };
+      const texts = [...document.querySelectorAll('.chapitre .texte, .ouverture-texte')], look = () => {
+        const shown = texts.filter(t => [...t.children].some(c => Number(getComputedStyle(c).opacity) > 0.02));
+        window.vu.push({shown: shown.map(t => t.closest('[data-etape]').id), top: shown[0] && Math.round(shown[0].getBoundingClientRect().top * 10) / 10, leg: window.leg}); requestAnimationFrame(look);
+      };
+      look();
+    });
+    await page.keyboard.press('ArrowDown'); await onStop(page, 3);
+    await expect.poll(() => page.evaluate(() => window.vu.at(-1).shown), {timeout: 20000}).toEqual(['avril']); await page.waitForTimeout(500);
+    const seen = await page.evaluate(() => window.vu.splice(0));
+    expect(Math.max(...seen.map(v => v.shown.length)), 'jamais deux textes').toBeLessThanOrEqual(1);
+    for (const id of ['janvier', 'avril']) { const tops = seen.filter(v => v.shown[0] === id).map(v => v.top); expect(tops.length, `${id} mesuré`).toBeGreaterThan(5); expect(Math.max(...tops) - Math.min(...tops), `${id} ne défile pas`).toBeLessThan(1); }
+    await page.evaluate(() => document.querySelector('.mois a[href="#aout"]').click()); await onStop(page, 6);
+    await expect.poll(() => page.evaluate(() => window.vu.at(-1).shown), {timeout: 20000}).toEqual(['aout']);
+    const direct = await page.evaluate(() => window.vu.splice(0));
+    expect([...new Set(direct.flatMap(v => v.shown))].sort(), 'rien des chapitres passés').toEqual(['aout', 'avril']);
+    expect(direct.some(v => v.leg && v.leg[0] === 3 && v.leg[1] === 6), 'd’avril à août sans feuilleter').toBe(true);
+  });
+
+  test('lien choisi en plein trajet : rien ne saute, la page finit au bon chapitre ; fenêtre changée en route : le but reste le même', async ({page}) => {
+    await openSteps(page, '#janvier');
+    await onStop(page, 2);
+    // Ce que voit la scène, image par image : étapes reliées, part parcourue, place de l'iPhone, voile du texte, opacité du titre quitté.
+    await page.evaluate(() => { window.vu = []; window.parcellesScene.render = st => { window.vu.push({leg: st.leg, dx: st.dx, veil: st.text[3], left: Number(getComputedStyle(document.querySelector('#janvier h2')).opacity)}); }; });
+    const link = id => page.evaluate(q => document.querySelector(`.mois a[href="${q}"]`).click(), id), along = () => page.evaluate(() => window.vu.splice(0));
+    const smooth = list => list.slice(1).map((v, k) => [v, list[k]]).filter(([v, w]) => Math.abs(v.dx - w.dx) > 0.12 || Math.abs(v.veil - w.veil) > 0.4 || (v.leg[0] === w.leg[0] && v.leg[1] !== w.leg[1] && w.leg[2] > 0.2 && w.leg[2] < 0.8));
+    await link('#avril'); await page.waitForTimeout(500); await link('#aout'); await onStop(page, 6, 'le second lien l’emporte');
+    const first = await along(); expect(first.length).toBeGreaterThan(20); expect(smooth(first), 'un trajet neuf').toEqual([]);
+    const gone = first.findIndex(v => v.left === 0); expect(gone).toBeGreaterThan(0); expect(first.slice(gone).every(v => v.left === 0), 'le texte quitté ne revient pas').toBe(true);
+    // Trajet qui saute des chapitres : le lien suivant attend l'arrivée.
+    await link('#octobre'); await page.waitForTimeout(400); await link('#mai'); await onStop(page, 4, 'le lien qui attendait'); expect(smooth(await along())).toEqual([]);
+    const size = page.viewportSize(); await link('#juillet'); await page.waitForTimeout(300);
+    await page.setViewportSize({width: size.width, height: Math.round(size.height * 0.85)}); await page.waitForTimeout(600); await onStop(page, 5, 'fenêtre changée en route');
+  });
+
   test('un geste, une étape : au doigt aussi ; un geste à peine esquissé ou de côté ne change pas de chapitre', async ({page, isMobile}) => {
     test.skip(!isMobile, 'écran tactile');
     await openSteps(page, '#janvier');
@@ -75,6 +117,10 @@ test.describe('site vitrine, douze mois', () => {
     await swipe(0, 120); await onStop(page, 3, 'vers le bas : chapitre précédent');
     await swipe(0, -12, 60); await page.waitForTimeout(900); expect(await stop(page)).toBe(3);
     await swipe(120, 4); await page.waitForTimeout(600); expect(await stop(page)).toBe(3);
+    // Doigt posé pendant le trajet et gardé jusqu'à l'arrivée : la page ne recule pas, et le geste suivant compte.
+    await swipe(0, -90); await page.waitForTimeout(200); await touch('touchStart', 200, 500); await touch('touchMove', 200, 492); await onStop(page, 4, 'arrivée, doigt posé');
+    const rest = await page.evaluate(() => scrollY); await touch('touchMove', 200, 489); await page.waitForTimeout(100); expect(Math.abs(await page.evaluate(() => scrollY) - rest)).toBeLessThan(12);
+    for (let i = 1; i <= 8; i++) { await touch('touchMove', 200, 489 - i * 25); await page.waitForTimeout(16); } await touch('touchEnd'); await onStop(page, 5, 'même doigt, étape suivante');
   });
 
   test('entre les applis et les questions, la page se lit librement ; laissée entre deux chapitres, elle se pose', async ({page, isMobile}) => {
@@ -178,9 +224,12 @@ test.describe('site vitrine, douze mois', () => {
     await expect(page.locator('html')).not.toHaveClass(/vivant/);
     await expect(page.locator('.scene')).toBeHidden();
     await expect(page.locator('#mai .texte')).toBeVisible();
+    // Imprimée alors que la scène est en route, devant un seul chapitre : tous les textes sortent.
+    await page.goto('about:blank'); await page.emulateMedia({forcedColors: 'none'}); await openSteps(page, '#aout'); await onStop(page, 6); await expect.poll(() => step(page), {timeout: 20000}).toBe(6);
     await page.emulateMedia({reducedMotion: 'no-preference', forcedColors: 'none', media: 'print'});
     await expect(page.locator('.scene')).toBeHidden();
     await expect(page.locator('#mai .texte')).toBeVisible();
+    expect(await page.locator('.ouverture-texte > *, .chapitre .texte > *, .fin .texte > *').evaluateAll(all => all.filter(el => { const s = getComputedStyle(el); return s.display !== 'none' && (s.opacity !== '1' || s.visibility !== 'visible'); }).map(el => el.textContent.slice(0, 30)))).toEqual([]);
   });
 
   test('arrivée directe sur #tarifs : la section est en haut de l’écran', async ({page}) => {

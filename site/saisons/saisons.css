@@ -341,13 +341,15 @@ html:not(.js) .rythme{display:none}
 /* ——— Avec la scène 3D ——— */
 html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
 .vivant .scene{position:fixed;inset:0;z-index:0;display:block;width:100%;height:100vh;height:100lvh}
-/* Arrondi d'un pixel : sans lui, Chromium rogne le mauvais bord de la scène (bande noire) quand un bloc plein, menu ou section,
-   la recouvre en partie. */
-.vivant .scene{cursor:grab;touch-action:pan-y pinch-zoom;border-radius:1px}
+/* Rotation invisible (moins d'un centième de pixel d'un bord à l'autre) : sans elle, Chromium rogne le mauvais bord de la scène, laissée
+   vide, quand un bloc plein, menu ou section, la recouvre en partie. */
+.vivant .scene{cursor:grab;touch-action:pan-y pinch-zoom;transform:rotate(.0002deg)}
 .vivant .mois a{touch-action:pan-y pinch-zoom;-webkit-user-drag:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .vivant .scene.tenu{cursor:grabbing}
 .vivant main{pointer-events:none}
 .vivant main :is(a,button,.texte),.vivant main>section:not([data-etape]){pointer-events:auto}
+/* Texte d'une étape qu'on ne regarde pas : invisible, il reste lisible par un lecteur d'écran et ne reçoit pas le pointeur. */
+.vivant main :is(.absent,.absent *){pointer-events:none}
 /* Un écran par étape : un geste suffit pour passer à la suivante (pas.js). */
 .vivant .ouverture{height:100vh}
 /* La légende annote les dernières lamelles, au-dessus d'août : loin du texte et des boutons à toutes les hauteurs. */
@@ -551,6 +553,16 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
   .barre .bouton{padding-inline:.9rem}
   .marque{font-size:1rem;gap:.4rem}
 }
+/* Sections du bas : chaque bloc finit de monter en entrant dans l'écran, à la main du visiteur (le défilement, pas une durée). Déplacement
+   seul : rien n'est jamais invisible, et un navigateur qui ne connaît pas ces animations affiche les blocs à leur place. */
+@supports (animation-timeline:view()){
+  @media screen and (prefers-reduced-motion:no-preference){
+    .vivant:not(:has(.pause[aria-pressed=true])) :is(.etapes li,.aujourdhui,.tarifs-tete,.forfaits article,.questions h2,.questions details){animation:monte linear both;animation-timeline:view();animation-range:entry 0% entry calc(100% + 9vh)}
+    .vivant .forfaits article:nth-child(2){--loin:4.2rem}
+    .vivant .forfaits article:nth-child(3){--loin:5.6rem}
+  }
+}
+@keyframes monte{from{transform:translateY(var(--loin,2.8rem))}}
 @media (max-width:21.9rem){
   /* Plus la place pour le nom à côté des boutons : le logo reste, le nom est toujours lu. */
   .marque{font-size:0}
@@ -562,7 +574,7 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
   .mois .nom::first-letter{font-size:.875rem;text-transform:uppercase}
   /* Les mois lus à l'écran s'écrivent en un seul repère, centré sous leurs lamelles et gardé dans l'écran. */
   .vivant .mois:not(.lamelles) a[aria-current] .nom{visibility:hidden}
-  .vivant .curseur{position:absolute;bottom:0;left:clamp(2.25rem,calc((var(--t,0) + var(--n,1)/2)/12*100%),calc(100% - 1.4rem));display:block;font-size:.8125rem;font-weight:700;line-height:var(--frise);white-space:nowrap;transform:translateX(-50%);opacity:0;transition:opacity .3s,left .5s var(--glisse)}
+  .vivant .curseur{position:absolute;bottom:0;left:clamp(2.25rem,calc((var(--t,0) + var(--n,1)/2)/12*100%),calc(100% - 1.4rem));display:block;font-size:.8125rem;font-weight:700;line-height:var(--frise);white-space:nowrap;transform:translateX(-50%);opacity:0;transition:opacity .3s}
   .vivant .mois:not(.lamelles) .curseur{opacity:1}
 }
 /* Encoche sur le côté, téléphone couché. */
@@ -588,7 +600,7 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
   .vivant :is(.ouverture,.chapitre,.fin),.ouverture{height:auto!important;min-height:0!important;padding:1.5rem 0}
   .vivant .colle,.chapitre .colle,.fin .colle{position:static;display:block;height:auto;min-height:0;padding:0}
   .vivant .capture,.capture{--l:9rem;display:block;margin-top:1rem}
-  .texte,.mot{visibility:visible!important;opacity:1!important}
+  .texte,:is(.texte,.ouverture-texte)>*,.mot{visibility:visible!important;opacity:1!important;translate:none!important}
   section,.aujourdhui{background:none!important;color:#10261b!important;break-inside:avoid}
   .aujourdhui{min-height:0;padding:0}
   .gratuit,.envoi li span{color:inherit!important}

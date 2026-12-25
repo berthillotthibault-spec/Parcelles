@@ -62,7 +62,12 @@ export function program(gl, vertex, fragment, defines = '') {
       }
     }
   };
-  return {use(values) { ready(); gl.useProgram(p); if (values) set(values); return this; }, set, ready};
+  const later = gl.getExtension('KHR_parallel_shader_compile');
+  return {
+    use(values) { ready(); gl.useProgram(p); if (values) set(values); return this; }, set, ready,
+    /** Compilation finie ? Le demander ainsi ne bloque pas la page, contrairement à `ready`. */
+    done: () => !later || gl.isContextLost() || gl.getProgramParameter(p, later.COMPLETION_STATUS_KHR)
+  };
 }
 
 /** Tableau de sommets : attributs [emplacement, taille] entrelacés, puis attributs par instance. */

@@ -3,7 +3,7 @@
 import {mat, program, texture, vertexArray, sharpen} from './gl.js';
 import {MARK, LIGHT} from './annee.js';
 import {PHONE, buildPhone, buildTile, buildSlab, buildQuad} from './modeles.js';
-import {SCREENS, mix} from './mise-en-scene.js';
+import {SCREENS, mix, direct} from './mise-en-scene.js';
 import * as S from './nuanceurs.js';
 
 const FOV = 28 * Math.PI / 180, EYE = [0, 0, 12], FACE = PHONE.deep / 2 + 0.0004, FULL = [0, 0, ...PHONE.points], CUTS = 8;
@@ -14,8 +14,8 @@ const linear = v => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
 const LIGHTS = LIGHT.map(month => month.map(rgb)), PALETTE = new Float32Array(LIGHTS.flat(2));
 const BACK = [16, 38, 27].map(v => linear(v / 255)), DAY = [0.66, 0.69, 0.68, 1.15, 1.19, 1.17, 1, 1, 0.99];
 
-/** Couleur de lumière au mois m (fraction comprise), en valeurs linéaires. */
-export const tintAt = m => { const i = Math.min(11, Math.floor(m)), j = Math.min(11, i + 1), f = m - i; return [0, 1, 2].flatMap(k => [0, 1, 2].map(c => mix(linear(LIGHTS[i][k][c]), linear(LIGHTS[j][k][c]), f))); };
+/** Couleurs de lumière d'un mois (ombre, couleur, éclat), en valeurs linéaires. */
+const TINTS = LIGHTS.map(month => month.flat().map(linear));
 
 /** Boîtes à lumière du studio : centre, demi-largeur, demi-hauteur, couleur. La dernière balaie l'objet quand une étape arrive. */
 function studio(st, tint) {
@@ -39,66 +39,99 @@ export async function createScene(canvas, {mediaBase = './ecrans/', bare = false
   const gl = canvas.getContext('webgl2', {antialias: false, alpha: false, powerPreference: 'high-performance'});
   if (!gl) throw new Error('WebGL2 absent');
   const programs = {solid: program(gl, S.SOLID_VS, S.SOLID_FS), screen: program(gl, S.SCREEN_VS, S.SCREEN_FS), final: program(gl, S.FULL_VS, S.FINAL_FS)};
-  Object.assign(programs, bare ? {day: program(gl, S.FULL_VS, S.DAY_FS)} : {silk: program(gl, S.FULL_VS, S.SILK_FS), wall: program(gl, S.FULL_VS, S.WALL_FS), thread: program(gl, S.THREAD_VS, S.THREAD_FS)});
+  Object.assign(programs, bare ? {day: program(gl, S.FULL_VS, S.DAY_FS)} : {silk: program(gl, S.FULL_VS, S.SILK_FS), wall: program(gl, S.FULL_VS, S.WALL_FS), thread: program(gl, S.THREAD_VS, S.THREAD_FS), down: program(gl, S.FULL_VS, S.DOWN_FS), up: program(gl, S.FULL_VS, S.UP_FS)});
   await new Promise(resolve => { requestAnimationFrame(resolve); });
   // Un nuanceur refusé par la carte graphique doit échouer ici, avant la première image : la page simple prend alors le relais.
+  // Les compilations se font en parallèle : on attend sans bloquer la page.
+  while (!Object.values(programs).every(p => p.done())) await new Promise(resolve => { requestAnimationFrame(resolve); });
   for (const p of Object.values(programs)) p.ready();
   const solid = data => vertexArray(gl, data, [[0, 3], [1, 3], [2, 4]]), phone = solid(buildPhone()), quad = vertexArray(gl, buildQuad(), [[0, 2]]), empty = gl.createVertexArray();
   // Marque : le carré de l'icône et ses trois parcelles, centrés sur l'origine (512 unités du dessin = 4 unités de scène).
   const place = ([x, y]) => [(x - 256) / 128, (256 - y) / 128], slab = bare ? null : solid(buildSlab(4, 0.42)), marks = bare ? [] : MARK.map(m => ({...m, mesh: solid(buildTile(m.poly.map(place), {gap: 0, radius: 0.07, deep: 0.3, bevel: 0.07}))}));
 
   const msaa = gl.createFramebuffer(), colorRb = gl.createRenderbuffer(), depthRb = gl.createRenderbuffer(), resolve = gl.createFramebuffer(), samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
-  const most = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)), silk = bare ? null : {tex: null, target: gl.createFramebuffer(), w: 0, h: 0};
-  let sceneTex = null, W = 0, H = 0, ratio = 1, halo = 4;
+  const most = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE));
+  // Textures où l'on dessine : la soie du mois et celle du suivant, le halo à cinq tailles, réduit puis remonté.
+  const layer = (h = 0) => ({tex: null, target: gl.createFramebuffer(), w: 0, h}), silks = bare ? [] : [layer(720), layer(720)], small = bare ? [] : [256, 128, 64, 32, 16].map(layer), large = bare ? [] : [null, 128, 64, 32].map(h => h && layer(h));
+  /** Dix bits par couleur : les dégradés sombres ne se découpent pas en bandes. */
+  function allot(l, w, format = gl.RGB10_A2) {
+    if (l.tex && l.w === w) return;
+    if (l.tex) gl.deleteTexture(l.tex);
+    l.w = w; l.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, l.tex); gl.texStorage2D(gl.TEXTURE_2D, 1, format, w, l.h);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, l.target); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, l.tex, 0);
+  }
+  // W × H : taille des tampons ; w × h : ce qu'on y dessine cette fois-ci (`fine` : la part gardée). Rien n'est réalloué en route.
+  const shot = {tex: null, target: resolve, w: 0, h: 0};
+  let W = 0, H = 0, w = 0, h = 0, ratio = 1, fine = 1;
+  const focus = part => { fine = part; w = Math.max(2, Math.round(W * part)); h = Math.max(2, Math.round(H * part)); };
   /** Toile à la définition de l'écran (`out` pixels par point), studio à la sienne (`inner`) : l'image finale passe de l'une à l'autre. */
   function resize(cssW, cssH, {out, inner}) {
     const outW = Math.max(2, Math.round(cssW * out)), outH = Math.max(2, Math.round(cssH * out));
     if (canvas.width !== outW) canvas.width = outW;
     if (canvas.height !== outH) canvas.height = outH;
     ratio = Math.min(inner, most / cssW, most / cssH);
-    const same = Math.abs(ratio - out) < 0.001, w = same ? outW : Math.max(2, Math.round(cssW * ratio)), h = same ? outH : Math.max(2, Math.round(cssH * ratio));
-    if (w === W && h === H) return;
-    W = w; H = h;
-    // Le halo garde sa largeur à l'écran, quelle que soit la finesse du studio.
-    halo = 4 + Math.log2(ratio / Math.min(out, 2));
+    const same = Math.abs(ratio - out) < 0.001, toW = same ? outW : Math.max(2, Math.round(cssW * ratio)), toH = same ? outH : Math.max(2, Math.round(cssH * ratio));
+    if (toW === W && toH === H) return;
+    W = toW; H = toH; focus(fine);
     gl.bindRenderbuffer(gl.RENDERBUFFER, colorRb); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA8, W, H);
     gl.bindRenderbuffer(gl.RENDERBUFFER, depthRb); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.DEPTH_COMPONENT24, W, H);
     gl.bindFramebuffer(gl.FRAMEBUFFER, msaa); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, colorRb); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthRb);
-    if (sceneTex) gl.deleteTexture(sceneTex);
-    sceneTex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, sceneTex); gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(Math.max(W, H))) + 1, gl.RGBA8, W, H);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, resolve); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, sceneTex, 0);
-    if (!silk) return;
-    silk.h = 720; silk.w = Math.min(most, Math.round(720 * 1.24 * W / H));
-    if (silk.tex) gl.deleteTexture(silk.tex);
-    // Dix bits par couleur : les dégradés sombres ne se découpent pas en bandes.
-    silk.tex = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, silk.tex); gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGB10_A2, silk.w, silk.h);
-    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]]) gl.texParameteri(gl.TEXTURE_2D, k, v);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, silk.target); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, silk.tex, 0);
+    shot.w = 0; shot.h = H; allot(shot, W, gl.RGBA8);
+    for (const l of silks) allot(l, Math.min(most, Math.round(l.h * 1.24 * W / H)));
+    for (const l of [...small, ...large]) if (l) allot(l, Math.max(2, Math.min(most, Math.round(l.h * W / H))));
   }
 
   // Écrans : image fixe d'abord ; la vidéo la remplace dès qu'elle joue.
   // En vitrine, un écran qui n'est pas arrivé est en veille : sombre, il s'allume à la réception.
   const blank = texture(gl, {data: new Uint8Array(bare ? [17, 22, 20, 255] : [244, 245, 247, 255]), w: 1, h: 1}), screens = list.map(s => ({...s, tex: null, clip: null, wants: !!s.video && !navigator.connection?.saveData, frame: -1}));
+  // Décodage hors du fil principal quand le navigateur le permet : une capture qui arrive ne fait pas sauter d'image.
+  async function receive(url) {
+    if (window.createImageBitmap) { const answer = await fetch(url); if (!answer.ok) throw new Error(url); const file = await answer.blob(); try { return await createImageBitmap(file); } catch { /* décodeur absent : l'image ordinaire prend le relais */ } }
+    const img = new Image(); img.decoding = 'async'; img.src = url; await img.decode();
+    return img;
+  }
+  const hang = s => { s.tex = texture(gl, {source: s.ready, mips: true}); s.ready.close?.(); s.ready = null; };
   function loadScreen(i) {
     const s = screens[i];
     if (!s || s.asked || performance.now() < (s.later || 0)) return s?.done || null;
     s.asked = true;
-    const img = new Image(); img.decoding = 'async'; img.src = `${mediaBase}${s.media}.webp`;
-    s.done = img.decode().then(() => { s.tex = texture(gl, {source: img, mips: true}); api.dirty = true; api.wake(); }).catch(() => {
+    s.done = receive(`${mediaBase}${s.media}.webp`).then(picture => { s.ready = picture; if (bare) hang(s); api.dirty = true; api.wake(); }).catch(() => {
       // Réseau coupé : on réessaie, de plus en plus tard, jamais à chaque image.
       s.tries = (s.tries || 0) + 1; s.later = performance.now() + 2000 * 2 ** Math.min(s.tries, 5); s.asked = false; s.done = null;
     });
     return s.done;
   }
+  /** Page au repos : les captures des étapes d'après arrivent une à une, avant qu'on en ait besoin. */
+  let stocking = false;
+  function stock(from) {
+    if (stocking || navigator.connection?.saveData) return;
+    const order = [...screens.keys()].sort((u, v) => (u - from + screens.length) % screens.length - (v - from + screens.length) % screens.length), i = order.find(k => !screens[k].asked && !(performance.now() < screens[k].later));
+    if (i !== undefined) { stocking = true; Promise.resolve(loadScreen(i)).finally(() => { stocking = false; }); }
+  }
+  /** Envoi à la carte graphique : une capture à la fois, page immobile, sauf celles qu'on est en train de montrer. */
+  function hangScreens(shown, moving) {
+    for (const i of shown) if (screens[i]?.ready) hang(screens[i]);
+    const next = moving ? null : screens.find(s => s.ready);
+    if (next) hang(next);
+  }
+  /** Vidéo de l'étape i : prête d'avance, page immobile, pour démarrer sans attendre à l'arrivée. */
+  function readyClip(i) {
+    const s = screens[i];
+    if (!s?.wants || s.clip) return;
+    const v = s.clip = document.createElement('video'); s.fresh = false;
+    Object.assign(v, {muted: true, loop: true, playsInline: true, preload: 'auto', src: `${mediaBase}${s.media}.webm`}); v.setAttribute('playsinline', ''); v.addEventListener('error', () => { s.wants = false; });
+    // Une image de la vidéo n'est envoyée qu'une fois : le navigateur prévient quand il en a une nouvelle.
+    if (v.requestVideoFrameCallback) { s.signals = true; const seen = () => { s.fresh = true; api.wake(); v.requestVideoFrameCallback(seen); }; v.requestVideoFrameCallback(seen); }
+  }
   function playScreen(active, moving) {
     screens.forEach((s, i) => {
       if (!s.wants) return;
       if (i === active && moving) {
-        if (!s.clip) { const v = s.clip = document.createElement('video'); Object.assign(v, {muted: true, loop: true, playsInline: true, preload: 'auto', src: `${mediaBase}${s.media}.webm`}); v.setAttribute('playsinline', ''); v.addEventListener('error', () => { s.wants = false; }); }
+        readyClip(i);
         if (s.clip.paused) s.clip.play().catch(() => {});
-        if (s.clip.readyState >= 2 && s.clip.currentTime !== s.frame) {
-          s.frame = s.clip.currentTime;
+        if (s.clip.readyState >= 2 && (s.signals ? s.fresh : s.clip.currentTime !== s.frame)) {
+          s.frame = s.clip.currentTime; s.fresh = false;
           if (!s.live) { s.live = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, s.live); sharpen(gl); }
           gl.bindTexture(gl.TEXTURE_2D, s.live); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, s.clip); gl.generateMipmap(gl.TEXTURE_2D);
         }
@@ -128,15 +161,27 @@ export async function createScene(canvas, {mediaBase = './ecrans/', bare = false
     gl.activeTexture(gl.TEXTURE0); gl.disable(gl.BLEND);
   }
 
+  const cover = () => { gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); };
   function begin(back) {
     gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.depthMask(true); gl.disable(gl.BLEND); gl.activeTexture(gl.TEXTURE0);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, msaa); gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, back); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, msaa); gl.viewport(0, 0, w, h); gl.clearColor(0, 0, 0, back); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+  }
+  /** Halo : de grande en petite taille, puis l'inverse. Il a la même largeur à l'écran quelle que soit la finesse du studio. */
+  function spill() {
+    const into = l => { gl.bindFramebuffer(gl.FRAMEBUFFER, l.target); gl.viewport(0, 0, l.w, l.h); };
+    let from = shot.tex, span = [w / W, h / H];
+    for (const l of small) { into(l); gl.bindTexture(gl.TEXTURE_2D, from); programs.down.use({uFrom: 0, uSpan: span, uPix: [span[0] / l.w, span[1] / l.h]}); cover(); from = l.tex; span = [1, 1]; }
+    let last = small[4];
+    for (const [k, share] of [[3, 0.55], [2, 0.65], [1, 0.85]]) { into(large[k]); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, small[k].tex); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, last.tex); programs.up.use({uFrom: 0, uBase: 1, uPix: [1 / last.w, 1 / last.h], uWide: share}); cover(); last = large[k]; }
+    return last.tex;
   }
   function finish(time, bloom) {
     gl.bindVertexArray(null);
-    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, msaa); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, resolve); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.DEPTH_TEST); gl.bindTexture(gl.TEXTURE_2D, sceneTex); if (bloom) gl.generateMipmap(gl.TEXTURE_2D);
-    programs.final.use({uScene: 0, uRes: [W, H], uOut: [canvas.width, canvas.height], uTime: time, uBloom: [bloom, halo], uCrisp: W < canvas.width ? 0.6 : 0.4, uBare: bare ? 1 : 0}); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, msaa); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, resolve); gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+    gl.disable(gl.DEPTH_TEST); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
+    const halo = bloom ? spill() : null;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, halo); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, shot.tex);
+    programs.final.use({uScene: 0, uGlow: 1, uRes: [w, h], uFull: [W, H], uOut: [canvas.width, canvas.height], uTime: time, uBloom: bloom, uCrisp: w < canvas.width ? 0.6 : 0.4, uBare: bare ? 1 : 0}); cover(); gl.bindVertexArray(null);
   }
   const lightsOf = panels => ({uPanel: panels.flatMap(q => q[0]), uPanelU: panels.flatMap(q => q[1]), uPanelV: panels.flatMap(q => q[2]), uPanelC: panels.flatMap(q => q[3])});
 
@@ -149,27 +194,30 @@ export async function createScene(canvas, {mediaBase = './ecrans/', bare = false
     begin(1); gl.depthMask(false); gl.bindVertexArray(empty);
     programs.day.use({uTime: time, uAspect: aspect, uFlutes: sun.flutes, uOld: hue(sun.old), uNew: hue(sun.next), uPaper: PAPER, uFront: sun.front, uWay: sun.way, uLift: 1, uSun: [cx - tall * 0.045 / aspect, 1 - cy + tall * 0.04, tall * sun.size, 1], uCast: [cx * aspect + tall * 0.03, 1 - cy - tall * 0.07, tall * 0.30, tall * 0.52]});
     gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true);
-    drawPhones([{m: mat.pose(0, lift, 0, tilt, turn, roll, scale), a: screen, b: screen, t: 0, out: 0, lit: 1}], {uVP: vp, uEye: EYE, uRes: [W, H], uTime: time, uDark: 0, uTint: DAY, ...lightsOf(DAYLIGHT), uA: 0, uB: 1, uFade: 1});
+    drawPhones([{m: mat.pose(0, lift, 0, tilt, turn, roll, scale), a: screen, b: screen, t: 0, out: 0, lit: 1}], {uVP: vp, uEye: EYE, uRes: [W, H], uTime: time, uDark: 0, uTint: DAY, ...lightsOf(DAYLIGHT), uTide: [0, 1, 0], uA: 0, uB: 1, uFade: 1});
     finish(time, 0);
   }
 
   /** Grande scène : état calculé par mise-en-scene.js et page.js. */
   function render(st) {
-    const aspect = W / H, vp = mat.mul(mat.perspective(FOV, aspect, 1, 60, st.dx, st.dy), mat.look(EYE, [0, 0, 0])), tint = tintAt(st.month);
-    const common = {uVP: vp, uEye: EYE, uRes: [W, H], uTime: st.time, uDark: st.dark * 0.5, uTint: tint, ...lightsOf(studio(st, tint)), uA: 0, uB: 1, uFade: 1};
-    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.bindVertexArray(empty); gl.bindFramebuffer(gl.FRAMEBUFFER, silk.target); gl.viewport(0, 0, silk.w, silk.h);
-    programs.silk.use({uTime: st.time, uAspect: aspect, uSoie: st.soie}); gl.drawArrays(gl.TRIANGLES, 0, 3);
-    begin(1); gl.depthMask(false); gl.bindTexture(gl.TEXTURE_2D, silk.tex);
-    programs.wall.use({uSilk: 0, ...common, uEdges: st.slats.edges, uTops: st.slats.tops, uHot: st.slats.hot, uMerge: st.slats.merge, uBase: st.slats.base, uPal: PALETTE, uPx: ratio, uAspect: aspect, uFront: mix(-0.3, 1.3, st.front), uBack: BACK, uText: st.text, uCoin: st.coin, uHalo: st.halo, uLevel: st.level, uAstre: st.astre, uSoie: st.soie});
-    gl.drawArrays(gl.TRIANGLES, 0, 3); gl.depthMask(true);
+    focus(st.fine ?? 1); hangScreens([st.screen[0], st.screen[1], ...(st.trio > 0.01 ? [st.team] : [])], st.moving);
+    const aspect = W / H, vp = mat.mul(mat.perspective(FOV, aspect, 1, 60, st.dx, st.dy), mat.look(EYE, [0, 0, 0])), px = ratio * fine, [before, after] = st.month.map(m => TINTS[m]), tint = before.map((v, k) => mix(v, after[k], st.turn)), going = st.leg[2] > 0 && st.leg[2] < 1;
+    const common = {uVP: vp, uEye: EYE, uRes: [w, h], uTime: st.time, uDark: st.dark * 0.5, uTint: tint, ...lightsOf(studio(st, tint)), uTide: [...st.tide, going ? 1 : 0], uA: 0, uB: 1, uFade: 1};
+    // Pendant un trajet, deux drapés : celui du mois quitté et celui du mois qui vient. Ils sont flous et bougent : moins de pixels suffisent.
+    const part = going ? 0.72 : 1, cloth = [...silks.keys()].filter(k => !k || going);
+    gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
+    for (const k of cloth) { gl.bindFramebuffer(gl.FRAMEBUFFER, silks[k].target); gl.viewport(0, 0, Math.round(silks[k].w * part), Math.round(silks[k].h * part)); programs.silk.use({uTime: st.time, uAspect: aspect, uSoie: st.soie[k]}); cover(); }
+    begin(1); gl.depthMask(false); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, silks[1].tex); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, silks[0].tex);
+    programs.wall.use({...common, uSilk: 0, uSilkB: 1, uSilkAt: [part, part], uTint: before, uTintB: after, uEdges: st.slats.edges, uTops: st.slats.tops, uHot: st.slats.hot, uMerge: st.slats.merge, uBase: st.slats.base, uPal: PALETTE, uPx: px, uAspect: aspect, uFront: mix(-0.3, 1.3, st.sweep), uBack: BACK, uText: st.text, uCoin: st.coin, uHalo: st.halo, uLevel: st.level, uAstre: st.astre[0], uAstreB: st.astre[1], uShine: [st.soie[0][3], st.soie[1][3]]});
+    cover(); gl.depthMask(true);
 
     const float = Math.sin(st.time * 0.55) * 0.045, [x, y, z, rx, ry, rz, k] = st.pose, size = k * st.scale, wide = st.spread;
     const first = mat.pose(x, y + float, z, rx + st.lean[0], ry + st.lean[1], rz, size), phones = [{m: first, a: st.screen[0], b: st.screen[1], t: st.screen[2], out: st.out, lit: 1}];
     if (st.mark > 0.5) {
       // Fin : l'icône de l'appli se compose devant l'écran d'accueil, puis s'y pose. Son ombre se resserre à mesure.
-      const near = 1 - st.assemble, go = st.launch || 0, h = 0.10 + near * 1.5 + Math.sin(st.time * 0.8) * 0.012, half = ICON.size * 100.5 * 2, box = [ICON.x - half, ICON.y - half, ICON.x + half, ICON.y + half, half * 0.45, Math.min(1, 0.2 + near * 0.8)];
+      const near = 1 - st.assemble, go = st.launch || 0, above = 0.10 + near * 1.5 + Math.sin(st.time * 0.8) * 0.012, half = ICON.size * 100.5 * 2, box = [ICON.x - half, ICON.y - half, ICON.x + half, ICON.y + half, half * 0.45, Math.min(1, 0.2 + near * 0.8)];
       Object.assign(phones[0], {out: 1 - go, cuts: [box], bare: true, launch: go && {k: go, box}});
-      const base = mat.mul(first, mat.pose((ICON.x - 201) / 201, (437 - ICON.y) / 201, FACE + h, near * 0.6 + st.lean[0] * 0.6, near * -1.1 + st.lean[1] * 0.6, near * 0.25, ICON.size * (1 + near * 0.5))), pr = programs.solid.use(common);
+      const base = mat.mul(first, mat.pose((ICON.x - 201) / 201, (437 - ICON.y) / 201, FACE + above, near * 0.6 + st.lean[0] * 0.6, near * -1.1 + st.lean[1] * 0.6, near * 0.25, ICON.size * (1 + near * 0.5))), pr = programs.solid.use(common);
       const piece = (m, mesh, color, glow) => { pr.set({uM: m, uColor: color, uGlow: glow}); gl.bindVertexArray(mesh.vao); gl.drawArrays(gl.TRIANGLES, 0, mesh.count); };
       // L'appli s'ouvre par-dessus l'icône, qui n'est alors plus dessinée.
       if (go < 0.09) piece(base, slab, [0.98, 0.98, 0.965], 0.62);
@@ -177,11 +225,11 @@ export async function createScene(canvas, {mediaBase = './ecrans/', bare = false
     }
 
     // Téléphones : le premier porte les blocs soulevés, les deux autres montrent l'équipe, la nuit.
-    if (st.trio > 0.01) for (const s of [-1, 1]) phones.push({m: mat.pose(x + s * mix(0.4, wide, st.trio) * st.scale, y - 0.1 + s * 0.1 + Math.sin(st.time * 0.55 + s) * 0.04, z - mix(2.4, 1.7, st.trio), rx, s * -0.44 + st.lean[1], s * -0.05, size * 0.86), a: st.team, b: st.team, t: 0, out: 0, lit: mix(0.3, 1, st.received[s < 0 ? 0 : 1])});
+    if (st.trio > 0.01) for (const s of [-1, 1]) phones.push({m: mat.pose(x + s * wide * st.trio * st.scale, y - 0.1 + s * 0.1 + Math.sin(st.time * 0.55 + s) * 0.04, z - mix(2.4, 1.7, st.trio), rx, s * -0.44 + st.lean[1], s * -0.05, size * mix(0.68, 0.86, st.trio)), a: st.team, b: st.team, t: 0, out: 0, lit: mix(0.3, 1, st.received[s < 0 ? 0 : 1])});
     const shown = phones.filter((q, i) => i || Math.abs(y) < 5.8);
     if (shown.length) drawPhones(shown, common);
     if (shown.length && st.trio > 0.6 && st.send > 0) {
-      const top = PHONE.tall / 2 * size, thread = programs.thread.use({...common, uColor: [0.78, 0.87, 1], uFade: Math.min(1, st.send * 3) * (st.trio - 0.6) * 2.5, uPx: ratio, uRise: 1.5 * st.scale});
+      const top = PHONE.tall / 2 * size, thread = programs.thread.use({...common, uColor: [0.78, 0.87, 1], uFade: Math.min(1, st.send * 3) * (st.trio - 0.6) * 2.5, uPx: px, uRise: 1.5 * st.scale});
       gl.enable(gl.BLEND); gl.depthMask(false); gl.blendFunc(gl.SRC_ALPHA, gl.ONE); gl.bindVertexArray(empty);
       for (const s of [-1, 1]) { thread.set({uFrom: [x + s * 0.5 * st.scale, y + top + 0.05 + float, z], uTo: [x + s * wide * st.scale, y - 0.1 + top * 0.86 + 0.05, z - 1.7], uHead: st.heads[s < 0 ? 0 : 1]}); gl.drawArrays(gl.POINTS, 0, 400); }
       gl.depthMask(true); gl.disable(gl.BLEND);
@@ -189,9 +237,22 @@ export async function createScene(canvas, {mediaBase = './ecrans/', bare = false
     finish(st.time, mix(0.22, 0.5, st.dark));
   }
 
+  /**
+   * Répétition générale, en tout petit : chaque nuanceur et chaque forme sert une fois avant que le visiteur n'arrive, sinon la carte
+   * graphique les prépare au moment où ils apparaissent (août, la fin) et l'image s'arrête.
+   */
+  function rehearse() {
+    const slats = {edges: Float32Array.from({length: 13}, (_, i) => i / 12), tops: new Float32Array(12).fill(0.5), hot: new Float32Array(12), merge: 0.5, base: 0.05}, extra = {time: 0, lean: [0, 0], slats, received: [1, 1], send: 1, heads: [0.3, 0.6], assemble: 0.5, launch: 0.05, sweep: 1, text: [0.7, 0.8, 2, 0.9], halo: [0.5, 0.5, 0.5, 0.5], fine: 0.06, moving: true};
+    for (const p of [2.5, 6, 8]) render({...direct(p, {local: 1, open: 1}), ...extra});
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.clearColor(16 / 255, 38 / 255, 27 / 255, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+
+  /** Contexte graphique perdu : les vidéos se taisent et rendent leur mémoire. */
+  const release = () => { for (const s of screens) if (s.clip) { s.clip.pause(); s.clip.removeAttribute('src'); s.clip.load(); s.clip = null; s.wants = false; } };
+
   const api = {
-    gl, render, show, resize, loadScreen, playScreen, dirty: true, wake() {},
-    get size() { return {W: canvas.width, H: canvas.height, inner: [W, H], ratio}; }
+    gl, release, render, show, resize, rehearse, loadScreen, stock, readyClip, playScreen, dirty: true, wake() {},
+    get size() { return {W: canvas.width, H: canvas.height, inner: [W, H], ratio, fine}; }
   };
   return api;
 }

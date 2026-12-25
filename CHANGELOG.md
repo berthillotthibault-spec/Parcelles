@@ -1,5 +1,15 @@
 # Changelog
 
+## Site vitrine · Des passages d’un mois à l’autre refaits, plus fluides — 2026-12-25
+
+- D’un chapitre au suivant, la lumière du nouveau mois gagne le mur cannelure après cannelure, du côté où va l’iPhone, et l’écran du téléphone change au passage de ce front. Avant, les couleurs se mélangeaient et le drapé tourbillonnait.
+- Les textes ne se croisent plus et ne passent plus derrière le menu ni sur l’iPhone : l’un s’efface sur place, l’iPhone traverse, l’autre se pose bloc après bloc. Un lien de la frise qui saute des chapitres y va tout droit, sans feuilleter les mois passés.
+- Fluidité : la page, les textes et la scène avancent dans la même image (deux boucles se suivaient avec une image de retard). Captures décodées hors du fil principal et envoyées à la carte graphique à l’arrêt seulement, vidéos prêtes d’avance, nuanceurs compilés sans bloquer la page puis essayés une fois avant l’arrivée du visiteur.
+- Netteté : une machine qui peine dessine moins fin pendant le trajet seulement, et l’image redevient pleine dès l’arrivée (`site/saisons/cadence.js`). La finesse perdue ne revenait jamais, et chaque baisse figeait l’image.
+- Halo lumineux plus doux et moins coûteux, dégradés sombres sur dix bits par couleur. L’iPhone monte avec la page claire à la fin de l’année.
+- Plus bas, étapes, forfaits et questions finissent de monter en entrant dans l’écran, au rythme du défilement (navigateurs récents).
+- Corrigé : bande noire qui revenait entre septembre et les applis, petit saut de l’iPhone en quittant l’ouverture, assombrissement qui changeait d’un coup autour d’août, chapitres cachés aux lecteurs d’écran, page qui reculait sous un doigt resté posé, chapitre perdu quand la fenêtre changeait en plein trajet, vidéo qui continuait après la perte de la carte graphique. L’appli, son cache et son numéro de version ne changent pas.
+
 ## Site vitrine · Un geste, une étape, et une image nette — 2026-12-25
 
 - L’année se parcourt chapitre par chapitre : un cran de molette, un coup de doigt, une flèche ou la barre d’espace, et la page va seule de décembre-janvier à février-avril. Il fallait faire défiler 14,6 écrans pour traverser l’année, il en reste 8, un geste chacun. L’élan d’un pavé tactile ne compte qu’une fois ; un geste à rebours fait demi-tour ; des applis aux questions, la page se lit librement (`site/saisons/pas.js`).
