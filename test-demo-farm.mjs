@@ -1,11 +1,13 @@
 // n° 118 : exploitation de démonstration (demo-farm.js) et espace séparé du Store.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {buildDemoFarm, DEMO_FARM_NAME, DEMO_WORKSPACE_ID} from './demo-farm.js';
+import {readFileSync} from 'node:fs';
+import {buildDemoFarm, isStaleVisit, DEMO_FARM_NAME, DEMO_WORKSPACE_ID} from './demo-farm.js';
 import {Store, migrateData, emptyState, externalBackupStatus, isDemoState} from './state.js';
 import {APP_VERSION, ENTITY_TYPES, campaignFor, validateIntervention, validateParcel} from './utils.js';
 import {parcelMargin} from './pilotage.js';
 import {SyncService, DEMO_SYNC_MESSAGE} from './sync.js';
+import {computeNotifications} from './notifications.js';
 
 const REF = '2026-10-14';
 const DAY = 86400000;
@@ -73,21 +75,39 @@ test('contenu attendu : 15 parcelles, 3 campagnes, un lot au pré, 2 engins, un 
   assert.ok(demo.chantiers[0].tpLogs.length >= 1);
 });
 
-test('travaux faits, à faire et en retard, datés par rapport à la référence', () => {
-  for (const ref of [REF, '2027-03-02', '2026-08-03']) {
-    const demo = buildDemoFarm(ref), works = demo.interventions;
-    const done = works.filter(w => w.status === 'Terminé'), pending = works.filter(w => PENDING.includes(w.status));
-    assert.ok(done.length >= 10, ref);
-    assert.ok(done.every(w => days(w.date, ref) <= 0), `${ref} : un travail fait est dans le futur`);
-    assert.ok(pending.some(w => days(w.plannedDate || w.date, ref) < 0), `${ref} : aucun retard`);
-    assert.ok(pending.some(w => days(w.plannedDate || w.date, ref) === 0), `${ref} : rien aujourd’hui`);
-    assert.ok(pending.some(w => days(w.plannedDate || w.date, ref) > 0), `${ref} : rien à venir`);
-    assert.ok(demo.tasks.some(t => t.status === 'À faire' && days(t.dueDate, ref) < 0), `${ref} : aucune tâche en retard`);
+test('une journée normale, chaque jour de l’année : deux travaux et une tâche, rien en retard, du fait et de l’à venir', () => {
+  for (let i = 0; i < 366; i++) {
+    const ref = new Date(Date.UTC(2027, 7, 1 + i, 12)).toISOString().slice(0, 10), demo = migrateData(buildDemoFarm(ref)), works = demo.interventions;
+    const gap = w => days(w.plannedDate || w.date, ref), pending = works.filter(w => PENDING.includes(w.status)), today = pending.filter(w => gap(w) === 0);
+    assert.deepEqual(pending.filter(w => gap(w) < 0).map(w => w.type), [], `${ref} : travail en retard`);
+    assert.deepEqual(demo.tasks.filter(t => t.status === 'À faire' && days(t.dueDate, ref) < 0), [], `${ref} : tâche en retard`);
+    assert.deepEqual(today.map(w => w.startTime), ['08:30', '14:00'], ref); assert.notEqual(today[0].parcelId, today[1].parcelId, ref);
+    assert.equal(demo.tasks.filter(t => t.status === 'À faire' && t.dueDate === ref).length, 1, ref);
+    assert.ok(pending.filter(w => gap(w) > 0).length >= 3, `${ref} : presque rien à venir`);
+    const done = works.filter(w => w.status === 'Terminé');
+    assert.ok(done.every(w => days(w.date, ref) < 0), `${ref} : un travail fait est dans le futur`);
+    assert.ok(done.filter(w => days(w.date, ref) >= -45).length >= 3, `${ref} : presque rien de fait récemment`);
+    // Aucune alerte de retard, y compris les rappels « de saison » appris des campagnes passées.
+    const alerts = computeNotifications(demo, {now: Date.parse(`${ref}T12:00:00Z`), today: ref});
+    assert.deepEqual(alerts.filter(n => n.level === 'urgent' || /retard|non fait/i.test(n.title)).map(n => n.title), [], ref);
   }
-  // Décalage de la référence : les dates relatives suivent.
-  const a = buildDemoFarm(REF), b = buildDemoFarm('2026-11-13');
-  const recent = a.interventions.filter(w => Math.abs(days(w.date, REF)) < 65);
-  for (const w of recent) assert.equal(days(b.interventions.find(x => x.id === w.id).date, w.date), 30, w.id);
+});
+
+test('travaux de saison : pas de semis en hiver ni de moisson à l’automne', () => {
+  const near = ref => buildDemoFarm(ref).interventions.filter(w => w.status === 'À faire').map(w => w.type).join(' ');
+  assert.doesNotMatch(near('2026-12-25'), /Semis|Récolte|Fauche/); assert.match(near('2026-12-25'), /Taille des haies/);
+  assert.match(near('2027-04-20'), /Semis maïs/); assert.match(near('2027-07-10'), /Récolte/); assert.match(near(REF), /Semis blé/);
+});
+
+test('visite rouverte un autre jour : la ferme repart à la date du jour, les vraies données ne bougent pas', async () => {
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  assert.match(app, /if\(store\.isDemo&&!demoFarm\(\)\.isStaleVisit\(state\(\)\)\)\{/); assert.match(app, /if\(store\.isDemo\)await store\.exitDemo\(\);await store\.enterDemo\(/);
+  const visit = buildDemoFarm(REF); assert.equal(isStaleVisit(visit, new Date(`${REF}T23:30:00`)), false); assert.equal(isStaleVisit(visit, new Date('2026-10-15T00:10:00')), true);
+  const {storage, store} = await realStore(), before = structuredClone(storage.data.get('state'));
+  await store.enterDemo(buildDemoFarm(REF)); assert.equal(store.state.metadata.demoReferenceDate, REF);
+  await store.exitDemo(); await store.enterDemo(buildDemoFarm('2026-10-20'));
+  assert.equal(store.state.metadata.demoReferenceDate, '2026-10-20'); assert.equal(store.state.metadata.demoReturnWorkspace, 'local');
+  assert.deepEqual(storage.data.get('state'), before);
 });
 
 test('contours fictifs plausibles : anneaux fermés, surfaces cohérentes, sans chevauchement', () => {
