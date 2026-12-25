@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.62.6",
+      "date": "2026-12-25",
+      "title": "Plusieurs onglets sans blocage",
+      "items": [
+        "Ouvrir Parcelles dans plusieurs onglets à la fois n’affiche plus « Mode récupération ».",
+        "Une saisie faite dans un autre onglet pendant l’ouverture est reprise.",
+        "La sauvegarde avant changement de format reste obligatoire."
+      ]
+    },
+    {
       "version": "10.62.5",
       "date": "2026-12-23",
       "title": "Données locales mieux protégées",

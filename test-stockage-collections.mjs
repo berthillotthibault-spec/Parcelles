@@ -230,6 +230,51 @@ test('conflit entre onglets : la révision porte sur toutes les collections, la 
   assert.deepEqual(titles(assembled(idb)),['Saisie A','Saisie A2']);
 });
 
+// Onglets rouverts ensemble par le navigateur, ou appli installée et onglet lancés d’affilée : personne ne doit rester à la porte.
+function closedTab(idb){
+  globalThis.indexedDB=idb;
+  const storage=new StorageService();storage.hasHistory=()=>false;storage.hasSyncBase=()=>false;
+  return new Store(storage);
+}
+test('ouvertures simultanées : chaque onglet démarre, sur les mêmes données, base vide, remplie ou à convertir',async()=>{
+  const filled=fakeIndexedDB(),first=await openTab(filled);await first.store.upsert('tasks',{title:'Clôture'});
+  const old=realisticState(5);old.version=APP_VERSION-1;
+  for(const [name,idb,expected] of [['vide',fakeIndexedDB(),[]],['remplie',filled,['Clôture']],['à convertir',await legacyDatabase(old),['Clôture']]]){
+    const tabs=[1,2,3].map(()=>closedTab(idb)),opened=await Promise.allSettled(tabs.map(tab=>tab.init()));
+    assert.deepEqual(opened.map(r=>r.reason?.message||'ouvert'),['ouvert','ouvert','ouvert'],`base ${name}`);
+    for(const tab of tabs){assert.equal(tab.startupFailed,false);assert.equal(tab.tabReadOnly,null);assert.deepEqual(titles(tab.state),expected,`base ${name}`);}
+    assert.deepEqual(titles(assembled(idb)),expected,`base ${name}`);
+    // Et chacun peut ensuite enregistrer.
+    await tabs[0].upsert('tasks',{title:'Ajout'});assert.deepEqual(titles(assembled(idb)),['Ajout',...expected].sort());
+  }
+});
+test('ouverture avec conversion : la sauvegarde retirée par un autre onglet est refaite ; toujours absente, rien n’est converti',async()=>{
+  const old=realisticState(2);old.version=APP_VERSION-1;
+  const migrations=idb=>[...dbOf(idb).stores.get('backups').data.values()].filter(row=>row.period==='migration');
+  const once=await legacyDatabase(old),tab=closedTab(once);let lost=0;
+  const drop=async(storage,times)=>{const prune=storage.pruneBackups.bind(storage);storage.pruneBackups=async policy=>{await prune(policy);if(policy.migration&&lost<times){lost++;for(const row of migrations(storage===tab.storage?once:never))await storage.backupDelete(row.id);}};};
+  const never=await legacyDatabase(old),before=structuredClone(appData(never).get('state')),stuck=closedTab(never);
+  globalThis.indexedDB=once;await drop(tab.storage,1);await tab.init();
+  assert.equal(lost,1);assert.equal(tab.state.version,APP_VERSION);assert.ok(migrations(once).some(row=>row.verified&&row.state.version===APP_VERSION-1),'la sauvegarde d’avant conversion existe');
+  lost=0;globalThis.indexedDB=never;await drop(stuck.storage,Infinity);
+  await assert.rejects(stuck.init(),{name:'StaleStateError'});
+  assert.deepEqual(appData(never).get('state'),before,'données d’origine intactes');
+});
+test('ouverture : une saisie faite entre-temps par un autre onglet est reprise, jamais écrasée',async()=>{
+  const idb=fakeIndexedDB(),a=await openTab(idb),b=closedTab(idb),read=b.storage.readState.bind(b.storage);let reads=0;
+  b.storage.readState=async(...args)=>{const result=await read(...args);if(++reads===1)await a.store.upsert('tasks',{title:'Pendant l’ouverture'});return result;};
+  await b.init();
+  assert.equal(reads,2,'une seule relecture');
+  assert.deepEqual(titles(b.state),['Pendant l’ouverture']);assert.deepEqual(titles(assembled(idb)),['Pendant l’ouverture']);
+});
+test('ouverture : un stockage qui change sans arrêt finit par un refus clair, sans rien écrire',async()=>{
+  const idb=fakeIndexedDB(),a=await openTab(idb),b=closedTab(idb),read=b.storage.readState.bind(b.storage);let reads=0;
+  b.storage.readState=async(...args)=>{const result=await read(...args);await a.store.upsert('tasks',{title:`Saisie ${++reads}`});return result;};
+  await assert.rejects(b.init(),error=>error.name==='StaleStateError'&&/pendant l’ouverture/.test(error.message));
+  assert.ok(reads>1&&reads<=6,`${reads} lectures`);assert.equal(b.startupFailed,true);assert.ok(b.tabReadOnly);
+  assert.equal(titles(assembled(idb)).length,reads,'toutes les saisies de l’autre onglet sont là');
+});
+
 test('échec au milieu de la transaction : rien n’est écrit, l’état en mémoire est rétabli et la suite reste exacte',async()=>{
   const idb=fakeIndexedDB(),{store}=await openTab(idb);
   await store.replaceState(realisticState(),'Import',{log:false});

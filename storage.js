@@ -298,6 +298,8 @@ export class StorageService{
       observeWorkspaceSwitch(store,base,observed=>{
         try{
           if(observed.switchToken!==startup.token||switchValue(active.result)!==switchValue(startup.active)){stale=true;tx.abort();return;}
+          // Sauvegarde retirée entre-temps par la rotation d’un autre onglet : l’ouverture reprend et la refait, elle ne s’en passe jamais.
+          if(required.some(({request})=>request.result===undefined)){stale=true;tx.abort();return;}
           if(required.some(({expected,request})=>!request.result?.verified||switchValue(request.result.state)!==switchValue(expected.state)))throw invalidWorkspaceStorage();
           proceed(observed.meta||observed.value,observed.format,observed.meta,observed.marked);
         }catch(error){abort(error);}
