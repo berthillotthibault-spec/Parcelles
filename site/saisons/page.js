@@ -145,8 +145,8 @@ async function live() {
     spans[last].rest = spans[last].top + parseFloat(getComputedStyle(steps[last]).paddingTop);
     spans[0].hold = 0; strip = $('.nom', nav).offsetHeight / vh;
     // Arrêts de la page : l'ouverture, les sept chapitres, les applis ; puis la fin de page, qui commence là où finissent les questions.
-    const bottom = doc.scrollHeight - innerHeight, {top: night, rest: close} = spans[last];
-    stops = [...spans.slice(0, last).map(s => s.top), apps.section.getBoundingClientRect().top + page, night - innerHeight, close, ...(bottom > close + 8 ? [bottom] : [])];
+    const bottom = doc.scrollHeight - innerHeight, {top: ending, rest: close} = spans[last];
+    stops = [...spans.slice(0, last).map(s => s.top), apps.section.getBoundingClientRect().top + page, ending - innerHeight, close, ...(bottom > close + 8 ? [bottom] : [])];
     // En portrait, les lamelles montent jusque sous les boutons de l'ouverture.
     roomy = clamp(1 - ($('.ouverture-texte').getBoundingClientRect().bottom + page + 26) / vh, 0.3, 0.72);
     // Les lamelles placées sous le texte de l'ouverture s'arrêtent avant lui (écrans bas, téléphone en paysage).

@@ -57,8 +57,8 @@ export function mountSteps({read, cut, start, claim, find, signal}) {
     const {stops} = read(), from = scrollY, to = stops[j], far = to - from, screens = Math.abs(far) / innerHeight;
     start(j);
     if (Math.abs(far) < 1.5 || cut()) { jump(to); return done(j, to); }
-    const time = Math.min(LONGEST, screens < 1 ? STEP * clamp(Math.sqrt(screens), 0.45) : STEP + MORE * (screens - 1)), push = speed ? clamp(speed * time / far, -1.2, 2.2) : 0.6;
-    run = {j, from, far, to, time, push, way: Math.sign(far), begin: performance.now(), at: from};
+    const time = Math.min(LONGEST, screens < 1 ? STEP * clamp(Math.sqrt(screens), 0.45) : STEP + MORE * (screens - 1)), launch = speed ? clamp(speed * time / far, -1.2, 2.2) : 0.6;
+    run = {j, from, far, to, time, push: launch, way: Math.sign(far), begin: performance.now(), at: from};
     requestAnimationFrame(advance);
   }
   function advance() {

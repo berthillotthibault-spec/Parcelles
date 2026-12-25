@@ -49,7 +49,7 @@ export async function createScene(canvas, {mediaBase = './ecrans/', bare = false
 
   const msaa = gl.createFramebuffer(), colorRb = gl.createRenderbuffer(), depthRb = gl.createRenderbuffer(), resolve = gl.createFramebuffer(), samples = Math.min(4, gl.getParameter(gl.MAX_SAMPLES));
   const most = Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE), gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)), silk = bare ? null : {tex: null, target: gl.createFramebuffer(), w: 0, h: 0};
-  let sceneTex = null, W = 0, H = 0, ratio = 1, glow = 4;
+  let sceneTex = null, W = 0, H = 0, ratio = 1, halo = 4;
   /** Toile à la définition de l'écran (`out` pixels par point), studio à la sienne (`inner`) : l'image finale passe de l'une à l'autre. */
   function resize(cssW, cssH, {out, inner}) {
     const outW = Math.max(2, Math.round(cssW * out)), outH = Math.max(2, Math.round(cssH * out));
@@ -60,7 +60,7 @@ export async function createScene(canvas, {mediaBase = './ecrans/', bare = false
     if (w === W && h === H) return;
     W = w; H = h;
     // Le halo garde sa largeur à l'écran, quelle que soit la finesse du studio.
-    glow = 4 + Math.log2(ratio / Math.min(out, 2));
+    halo = 4 + Math.log2(ratio / Math.min(out, 2));
     gl.bindRenderbuffer(gl.RENDERBUFFER, colorRb); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.RGBA8, W, H);
     gl.bindRenderbuffer(gl.RENDERBUFFER, depthRb); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, samples, gl.DEPTH_COMPONENT24, W, H);
     gl.bindFramebuffer(gl.FRAMEBUFFER, msaa); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, colorRb); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depthRb);
@@ -136,7 +136,7 @@ export async function createScene(canvas, {mediaBase = './ecrans/', bare = false
     gl.bindVertexArray(null);
     gl.bindFramebuffer(gl.READ_FRAMEBUFFER, msaa); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, resolve); gl.blitFramebuffer(0, 0, W, H, 0, 0, W, H, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, canvas.width, canvas.height); gl.disable(gl.DEPTH_TEST); gl.bindTexture(gl.TEXTURE_2D, sceneTex); if (bloom) gl.generateMipmap(gl.TEXTURE_2D);
-    programs.final.use({uScene: 0, uRes: [W, H], uOut: [canvas.width, canvas.height], uTime: time, uBloom: [bloom, glow], uCrisp: W < canvas.width ? 0.6 : 0.4, uBare: bare ? 1 : 0}); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
+    programs.final.use({uScene: 0, uRes: [W, H], uOut: [canvas.width, canvas.height], uTime: time, uBloom: [bloom, halo], uCrisp: W < canvas.width ? 0.6 : 0.4, uBare: bare ? 1 : 0}); gl.bindVertexArray(empty); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.bindVertexArray(null);
   }
   const lightsOf = panels => ({uPanel: panels.flatMap(q => q[0]), uPanelU: panels.flatMap(q => q[1]), uPanelV: panels.flatMap(q => q[2]), uPanelC: panels.flatMap(q => q[3])});
 

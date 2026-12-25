@@ -230,7 +230,7 @@ test('un geste, une étape : le chapitre suivant ou précédent, et la page libr
 });
 
 test('molette et pavé tactile : l’élan d’un geste ne fait pas avancer deux fois', () => {
-  const count = list => { const read = wheelReader(), seen = new Set(); for (const [delta, time] of list) { const {id, way, armed} = read(delta, time); if (armed) seen.add(`${id}:${way}`); } return seen.size; };
+  const count = list => { const wheel = wheelReader(), seen = new Set(); for (const [delta, time] of list) { const {id, way, armed} = wheel(delta, time); if (armed) seen.add(`${id}:${way}`); } return seen.size; };
   assert.equal(count([[100, 0]]), 1); assert.equal(count([[100, 0], [100, 1500]]), 2); assert.equal(count([[100, 0], [-100, 60]]), 2);
   assert.equal(count([0, 1, 2, 3, 4].map(i => [100, i * 40])), 1, 'cinq crans rapprochés');
   // Pavé tactile : une montée, puis plus d’une seconde d’élan qui s’éteint.
