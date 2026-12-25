@@ -75,7 +75,7 @@ export function mountApps(section, {calm, paused, busy = () => false}) {
     const life = new AbortController(), {signal} = life, aim = [0, 0], lean = [0, 0], color = i => tabs[i].app.color;
     // angle : écart à la pose de repos ; from et to : trajet en cours ; hand : geste en cours.
     const spin = {angle: 0, from: 0, to: 0, start: 0, time: SPIN, curve: ease, screen: chosen, next: chosen}, sun = {old: color(chosen), next: color(chosen), front: 1, way: 1, since: 0};
-    let seen = false, last = 0, time = 0, dirty = true, dead = false, asked = 0, drawn = false, rest = false, hand = null, at = [0.5, 0.5, 0.7], flutes = 48;
+    let seen = false, last = 0, drawnAt = 0, time = 0, dirty = true, dead = false, asked = 0, drawn = false, rest = false, hand = null, at = [0.5, 0.5, 0.7], flutes = 48;
     // Une seule image en attente : revenir sur l'onglet du navigateur ne lance pas une deuxième boucle.
     const next = () => { asked ||= requestAnimationFrame(frameAt); };
     // À l'arrêt, rien ne reste : ni écouteur, ni mémoire graphique.
@@ -127,7 +127,8 @@ export function mountApps(section, {calm, paused, busy = () => false}) {
       if (sun.front < 1) sun.front = still ? 1 : clamp((now - sun.since) / 1000);
       section.classList.toggle('tourne', Math.abs(spin.angle) > 0.7 && spin.screen !== chosen || Math.abs(spin.angle) > 0.7 && Boolean(hand));
       dirty = false;
-      scene.show({turn: REST + spin.angle + lean[1] + Math.sin(time * 0.5) * 0.05, tilt: 0.07 + lean[0], lift: Math.sin(time * 0.8) * 0.03, screen: spin.screen, at, time, sun: {...sun, front: ease(sun.front), flutes, size: 0.385}});
+      scene.show({turn: REST + spin.angle + lean[1] + Math.sin(time * 0.5) * 0.05, tilt: 0.07 + lean[0], lift: Math.sin(time * 0.8) * 0.03, screen: spin.screen, at, time, dt: (t - drawnAt) / 1000, sun: {...sun, front: ease(sun.front), flutes, size: 0.385}});
+      drawnAt = t;
       // Le mur et le téléphone n'apparaissent qu'une fois dessinés.
       if (!drawn) { drawn = true; canvas.classList.add('pret'); show.classList.add('volume'); }
     }

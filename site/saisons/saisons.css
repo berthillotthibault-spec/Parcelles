@@ -41,6 +41,9 @@ main>section:not([data-etape]) :focus-visible{outline-color:var(--feuille)}
 .barre nav a{display:flex;align-items:center;min-height:2.75rem;font-size:.95rem;font-weight:500;text-decoration:none;text-underline-offset:.4em}
 /* Fonds pleins : aucun titre ne se devine derrière le menu, quel que soit le navigateur. */
 .barre.sur-clair{color:var(--sapin);background:#f3f8f4}
+/* Fond plein, puis un court fondu sous le menu : son bord ne coupe plus la nuit de septembre ni les lamelles qui passent derrière. */
+.barre::before{content:'';position:absolute;inset:100% 0 auto;height:1.6rem;pointer-events:none;opacity:0;background:linear-gradient(#f3f8f4,rgb(243 248 244/.72) 30%,rgb(243 248 244/.26) 65%,rgb(243 248 244/0));transition:opacity .35s}
+.barre.sur-clair::before{opacity:1}
 .pause{display:grid;place-items:center;width:2.75rem;height:2.75rem;margin:0 -.6rem;padding:0;border:0;border-radius:99px;background:none;color:inherit;cursor:pointer}
 .pause .l,.pause[aria-pressed=true] .p{display:none}
 .pause[aria-pressed=true] .l{display:block}

@@ -5,6 +5,16 @@
 - Deux onglets de Parcelles ouverts au même moment (navigateur qui rouvre ses onglets, appli installée et onglet lancés ensemble) : l’un des deux affichait « Mode récupération, Parcelles n’a pas pu démarrer ». Depuis 10.62.5, un stockage modifié pendant l’ouverture arrêtait tout. L’appli relit maintenant les données depuis le début et repart de la version de l’autre onglet, sans jamais l’écraser (`Store.init`, six essais au plus, puis le même refus qu’avant).
 - Mise à jour du format avec trois onglets ouverts : la sauvegarde d’avant conversion d’un onglet pouvait être retirée par un autre, et l’ouverture échouait. Elle est refaite ; aucune conversion ne se fait sans elle.
 
+## Site vitrine · Un iPhone qui a du poids, un air propre à chaque saison — 2026-12-25
+
+- L’iPhone ne glisse plus : il traîne un peu derrière son trajet, se penche en route, puis se balance une fois à l’arrivée avant de se poser. En pause, rien de tout cela.
+- Flou de mouvement, comme sur un film : seul l’iPhone s’étale sur le chemin qu’il parcourt, le mur et les textes restent nets. À l’arrêt, l’image est aussi nette qu’avant. Il sert aussi quand on fait tourner l’iPhone dans la section des applis.
+- Chaque chapitre a son air : poussière de semis en octobre, neige en décembre-janvier, giboulée de février à avril, pollen en mai-juin, balle de blé à la moisson, lueurs qui clignotent les nuits d’août. En route, le vent du trajet emporte les grains, et l’air du nouveau mois arrive avec sa lumière. Ils s’effacent derrière les textes et ne se voient pas sur un écran clair.
+- Les blocs de l’écran se détachent l’un après l’autre, plus vite, avec un léger élan ; ils montaient tous ensemble, lentement.
+- Couleurs plus franches, soleil bas qui a du volume et une lueur plus large.
+- De septembre aux applis, le menu clair coupait la nuit d’un trait : son fond reste plein, son bord se fond maintenant dans la page.
+- Même coût de calcul qu’avant, à la mesure près : le mur n’est plus calculé là où l’iPhone le cache. L’appli, son cache et son numéro de version ne changent pas.
+
 ## Site vitrine · Des passages d’un mois à l’autre refaits, plus fluides — 2026-12-25
 
 - D’un chapitre au suivant, la lumière du nouveau mois gagne le mur cannelure après cannelure, du côté où va l’iPhone, et l’écran du téléphone change au passage de ce front. Avant, les couleurs se mélangeaient et le drapé tourbillonnait.

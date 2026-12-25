@@ -90,6 +90,13 @@ export function buildPhone() {
   return m.done();
 }
 
+/** Boîte centrée, position seule : l'encombrement d'un téléphone. */
+export function buildBox(w, h, d) {
+  const out = [], half = [w / 2, h / 2, d / 2];
+  for (const k of [0, 1, 2]) for (const s of [-1, 1]) for (const [u, v] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) { const p = [0, 0, 0]; p[k] = s * half[k]; p[(k + 1) % 3] = u * half[(k + 1) % 3]; p[(k + 2) % 3] = v * half[(k + 2) % 3]; out.push(...p); }
+  return new Float32Array(out);
+}
+
 /** Écran : position (2) ; l'image et les coins sont traités dans le nuanceur. */
 export const buildQuad = () => new Float32Array([-1, -1, 1, -1, 1, 1, -1, -1, 1, 1, -1, 1]);
 

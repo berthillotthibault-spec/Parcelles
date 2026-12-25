@@ -45,7 +45,7 @@ export const WALL_FS = `${COMMON}
 in vec2 vQ; out vec4 o;
 uniform float uEdges[13], uTops[12], uHot[12]; uniform vec3 uPal[36]; uniform float uMerge, uBase, uPx, uAspect, uFront; uniform vec3 uBack; uniform vec4 uText; uniform vec3 uCoin; uniform vec4 uHalo, uAstre, uAstreB; uniform vec2 uShine, uSilkAt; uniform vec3 uTide, uTintB[3]; uniform float uLevel; uniform sampler2D uSilk, uSilkB;
 // L'astre du mois, vu à travers les cannelures : un disque aux bords fondus, plus chaud en bas, et sa lueur.
-vec2 orb(float a,float y,vec4 s){ float d=length(vec2(a/1.65-s.x*uAspect,y-s.y))/max(s.z,.001); return vec2(smoothstep(1.16,.80,d)*mix(.80,1.,clamp((y-s.y)/max(s.z,.001)*.5+.5,0.,1.)),exp(-d*d*.36)); }
+vec2 orb(float a,float y,vec4 s){ float d=length(vec2(a/1.65-s.x*uAspect,y-s.y))/max(s.z,.001); return vec2(smoothstep(1.14,.84,d)*mix(.62,1.,clamp((y-s.y)/max(s.z,.001)*.5+.5,0.,1.))*(1.08-.30*d*d),exp(-d*d*.36)+.35*exp(-d*.95)); }
 // La soie est dessinée à part (SILK_FS), une fois par image, au lieu d'être recalculée trois fois par pixel ; ici on la lit.
 vec3 silk(sampler2D from,vec2 p,vec3 a,vec3 b,vec3 c){ vec3 q=texture(from,min(vec2((p.x/(uAspect*1.65)+.12)/1.24,(p.y-.4)/1.65),.996)*uSilkAt).rgb; return mix(a,b,q.x*.95)+c*q.y+b*.10*q.z; }
 // Un mois derrière le verre : son drapé, puis son astre, un peu décalés d'une couleur à l'autre comme dans une vraie lentille.
@@ -73,7 +73,7 @@ void main(){
   float f=(a0+w*.5)-uFront; c*=1.+1.1*exp(-f*f*90.);
   // À l'ouverture, chaque lame garde sa propre lumière, plus vive vers le haut.
   float col=clamp((uv.y-uBase)/max(uTops[k]-uBase,.01),0.,1.); c+=open*edge*(B*(.22+.75*col*col)+C*.30*pow(col,5.));
-  c=mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,.86)*uLevel;
+  c=max(mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.02),0.)*uLevel;
   if(open>.001){
     float gap=2.*uPx*open, top=mix(uTops[k],1.04,uMerge), base=uBase*open, x=u*wp, e=min(x,wp-x)-gap, h=(uv.y-base)*uRes.y, t=(top-uv.y)*uRes.y, rad=min(5.*uPx,wp*.2)*open;
     vec2 q=vec2(rad-e,rad-min(h,t)); float d=(q.x>0.&&q.y>0.)?rad-length(q):min(e,min(h,t));
@@ -146,7 +146,8 @@ void main(){
   } else if(m<4.5){ // émail satiné
     vec3 b=lin(uColor), R=reflect(-V,N); float f=.045+.8*pow(1.-max(dot(N,V),0.),5.); col=b*(diffusePanels(vP,N)*.95+room(N,1.)*.6)+(panels(vP,R,sqrt(.0196+thin))*.9+panels(vP,R,.5)*.5+room(R,.35)*.5)*f+b*uGlow;
   } else col=lin(vC.rgb)*.4;
-  o=vec4(tone(col*mix(1.,.55,uDark)),1.);
+  // Alpha : 0 sur un objet, 1 sur le mur. Le flou de mouvement s'en sert pour ne flouter que ce qui bouge.
+  o=vec4(tone(col*mix(1.,.55,uDark)),0.);
 }`;
 
 // Écran (en points d'iPhone, 402 × 874) : image, ombres des blocs détachés, reflet du verre. D'une étape à l'autre, le front de lumière qui
@@ -180,6 +181,32 @@ uniform vec3 uFrom, uTo; uniform float uRise, uHead, uPx; out float vA;
 void main(){ float u=float(gl_VertexID)/399., t=u; vec3 m=(uFrom+uTo)*.5+vec3(0.,uRise,0.); vec3 p=mix(mix(uFrom,m,t),mix(m,uTo,t),t); float d=uHead-t; vA=.10+(d>0.?exp(-d*7.):exp(d*90.))*.9; gl_Position=uVP*vec4(p,1.); gl_PointSize=(1.6+5.*exp(-d*d*900.))*uPx; }`;
 export const THREAD_FS = `precision highp float; in float vA; out vec4 o; uniform float uFade; uniform vec3 uColor; void main(){ float d=length(gl_PointCoord-.5); o=vec4(uColor,vA*uFade*smoothstep(.5,.1,d)); }`;
 
+// Air du mois, entre le mur et le visiteur : poussière de semis, neige, giboulée, pollen, balle de blé, lucioles. Chaque grain a sa
+// profondeur ; loin du téléphone il se fond, en trajet le vent l'emporte et l'étire. Additif : il disparaît sur un écran clair.
+export const AIR_VS = `${COMMON}
+uniform vec4 uFall, uGrain; uniform vec2 uGust, uGale; uniform vec3 uTide; uniform vec4 uText; uniform vec3 uCoin; uniform float uAspect, uSide, uShare; out float vA; out vec2 vWay; out float vR; out float vBox;
+void main(){
+  float id=float(gl_VertexID); vec4 s=vec4(hash(vec2(id,3.1)),hash(vec2(id,17.7)),hash(vec2(id,41.3)),hash(vec2(id,73.9)));
+  float z=mix(-2.2,5.2,s.z*s.z), d=12.-z, half_=.24933*d, one=uRes.y*.5/half_, big=mix(.55,1.6,s.w*s.w)*uFall.w;
+  vec2 v=uFall.xy*mix(.7,1.3,s.w), sway=uFall.z*vec2(sin(uTime*(.5+s.x)+s.y*40.),cos(uTime*(.4+s.y)+s.x*40.)*.5);
+  vec2 room=vec2(half_*uAspect,half_), at=vec2(s.x,s.y)*2.4+(v*uTime+uGust)/room; at=mod(at,2.4)-1.2+sway/room;
+  vec4 c=uVP*vec4(0.,0.,z,1.); gl_Position=vec4(at*c.w,c.z,c.w);
+  // Vitesse à l'écran pendant la pose : le grain s'étire dans son sens.
+  vec2 run=(v*uGrain.y+uGale*.016)*one; float len=min(length(run),130.); vWay=len>.5?run/length(run)*len:vec2(0.);
+  float blur=abs(z)*.0052*one, r=max(big*one,.6)+blur, across=at.x*.5+.5, won=uTide.z*smoothstep(0.,.13,uTide.x-(uTide.y>0.?across:1.-across));
+  float keep=max(big*one,.6)/r; vR=r; vBox=min(2.*r+len+2.,240.); gl_PointSize=vBox;
+  vec2 uv=at*.5+.5; float calm=uText.z>1.5?dot(uCoin,vec3(smoothstep(1.1,.4,length(uv/uText.xy)),smoothstep(1.1,.4,length(vec2(1.-uv.x,uv.y)/uText.xy)),smoothstep(1.1,.4,length(vec2(uv.x,1.-uv.y)/uText.xy)))):smoothstep(uText.y,uText.x,1.-uv.y);
+  float blink=mix(1.,pow(.5+.5*sin(uTime*(.7+s.x*1.4)+s.y*60.),3.),uGrain.w);
+  vA=uGrain.x*uShare*mix(.45,1.,s.y)*pow(keep,1.25)*blink*(1.-.72*calm)*pow(r*2./(r*2.+len),.8)*(uSide>.5?won:1.-won)*smoothstep(1.2,1.05,max(abs(at.x),abs(at.y)));
+}`;
+export const AIR_FS = `precision highp float; in float vA; in vec2 vWay; in float vR; in float vBox; out vec4 o; uniform vec3 uColor; uniform vec4 uGrain;
+void main(){ vec2 q=(gl_PointCoord-.5)*vec2(1.,-1.)*vBox; float l2=dot(vWay,vWay), t=l2>.01?clamp(dot(q,vWay)/l2,-.5,.5):0.; float d=length(q-vWay*t)/(vR*(1.-1.5*t*t)), k=max(1.-d*d,0.); o=vec4(uColor,vA*mix(k*k*1.25,smoothstep(1.,.55,d),uGrain.z)*(1.-2.6*t*t)); }`;
+
+// Vitesse de l'iPhone à l'écran, dessinée en petit avec une simple boîte : où il était, où il est, où il va.
+export const HASTE_VS = `precision highp float; layout(location=0) in vec3 aP; uniform mat4 uNow, uWas; uniform float uReach, uAt; out vec2 vV;
+void main(){ vec4 a=uNow*vec4(aP,1.), b=uWas*vec4(aP,1.); vec2 v=clamp((a.xy/a.w-b.xy/b.w)*.5*uReach,-.08,.08); vV=v; gl_Position=vec4(a.xy+v*2.*uAt*a.w,a.zw); }`;
+export const HASTE_FS = `precision highp float; in vec2 vV; out vec4 o; void main(){ o=vec4(vV/.16+.5,1.,1.); }`;
+
 // Halo : la scène réduite de moitié en moitié (seize lectures par pixel, donc sans scintillement), puis remontée en s'adoucissant.
 export const DOWN_FS = `
 precision highp float; in vec2 vQ; out vec4 o; uniform sampler2D uFrom; uniform vec2 uSpan, uPix;
@@ -192,9 +219,10 @@ void main(){ vec2 uv=vQ*.5+.5; vec3 c=vec3(0); for(int y=-1;y<2;y++) for(int x=-
 // qu'il couvre), ou un peu moins si la machine peine (agrandissement bicubique) ; puis les contours sont raffermis, sans halo.
 // `uRes` : pixels dessinés cette fois-ci, dans un tampon de `uFull` pixels.
 export const FINAL_FS = `
-precision highp float; in vec2 vQ; out vec4 o; uniform sampler2D uScene, uGlow; uniform vec2 uRes, uFull, uOut; uniform float uTime, uBare, uCrisp, uBloom;
+precision highp float; in vec2 vQ; out vec4 o; uniform sampler2D uScene, uGlow, uHaste; uniform vec2 uRes, uFull, uOut; uniform float uTime, uBare, uCrisp, uBloom, uRush;
 float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
-vec3 at(vec2 uv){ return textureLod(uScene,clamp(uv*uRes,vec2(.5),uRes-.5)/uFull,0.).rgb; }
+vec4 full(vec2 uv){ return textureLod(uScene,clamp(uv*uRes,vec2(.5),uRes-.5)/uFull,0.); }
+vec3 at(vec2 uv){ return full(uv).rgb; }
 vec3 cubic(vec2 uv){
   vec2 p=uv*uRes, c=floor(p-.5)+.5, f=p-c, w0=f*(-.5+f*(1.-.5*f)), w1=1.+f*f*(-2.5+1.5*f), w2=f*(.5+f*(2.-1.5*f)), w3=f*f*(-.5+.5*f), w=w1+w2, a=(c-1.)/uRes, b=(c+w2/w)/uRes, d=(c+2.)/uRes;
   vec3 s=at(vec2(b.x,a.y))*w.x*w0.y+at(vec2(a.x,b.y))*w0.x*w.y+at(b)*w.x*w.y+at(vec2(d.x,b.y))*w3.x*w.y+at(vec2(b.x,d.y))*w.x*w3.y;
@@ -205,6 +233,16 @@ void main(){
   if(uRes==uOut) c=at(uv); else if(uRes.x>uOut.x) c=(at(uv+q*vec2(1.,1.))+at(uv+q*vec2(-1.,1.))+at(uv+q*vec2(1.,-1.))+at(uv-q))*.25; else c=cubic(uv);
   vec3 n=at(uv+vec2(0.,px.y)), s=at(uv-vec2(0.,px.y)), e=at(uv+vec2(px.x,0.)), w=at(uv-vec2(px.x,0.)), lo=min(c,min(min(n,s),min(e,w))), hi=max(c,max(max(n,s),max(e,w))), room=(hi-lo)*.10;
   c=clamp(c+(c-(n+s+e+w)*.25)*uCrisp,max(lo-room,0.),min(hi+room,1.));
+  // Flou de mouvement, comme sur un film : chaque point de l'iPhone s'étale sur le chemin qu'il parcourt pendant la pose. Le mur, lui, reste net.
+  if(uRush>.5){
+    vec2 v=(texture(uHaste,uv).rg-.5)*.16; float far=length(v*uOut);
+    if(far>1.2){
+      vec3 thing=vec3(0), wall=vec3(0); float seen=0., slip=hash(gl_FragCoord.xy+fract(uTime)*37.)-.5;
+      for(int i=0;i<11;i++){ vec4 k=full(uv+v*((float(i)+.5+slip*.8)/11.-.5)); thing+=k.rgb*(1.-k.a); wall+=k.rgb*k.a; seen+=1.-k.a; }
+      float bare=full(uv).a; vec3 behind=mix(seen<10.9?wall/(11.-seen):c,c,bare);
+      c=mix(c,(thing+behind*(11.-seen))/11.,smoothstep(1.2,3.,far));
+    }
+  }
   if(uBare>.5){ o=vec4(c+(hash(gl_FragCoord.xy)-.5)/200.,1.); return; }
   vec3 b=textureLod(uGlow,uv,0.).rgb; c+=b*b*uBloom*(1.-c); c+=(hash(gl_FragCoord.xy+fract(uTime)*61.)-.5)/170.; o=vec4(c,1.);
 }`;
