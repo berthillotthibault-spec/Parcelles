@@ -8,6 +8,7 @@
 }
 *,*::before,*::after{box-sizing:border-box}
 html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;scroll-padding-top:0}
+html.arrive{scroll-behavior:auto}
 body{margin:0;background:var(--sapin);color:var(--givre);font:400 1.0625rem/1.55 'Instrument Sans',system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip;overflow-wrap:anywhere}
 h1,h2,h3,p,ul,dl,dd,figure{margin:0;padding:0}
 ul{list-style:none}
@@ -30,6 +31,7 @@ main>section:not([data-etape]) :focus-visible{outline-color:var(--feuille)}
 .bouton{display:inline-flex;align-items:center;min-height:3.25rem;padding:.4rem 1.6rem;line-height:1.2;border-radius:99px;background:var(--craie);color:var(--sapin);font-weight:600;text-decoration:none;transition:background .2s,transform .2s var(--glisse)}
 .bouton.petit{min-height:2.75rem;padding:.3rem 1.15rem;font-size:.95rem}
 .bouton:active{transform:scale(.97)}
+.court{display:none}
 .lien{display:inline-flex;align-items:center;min-height:3.25rem;font-weight:600;text-underline-offset:.3em;text-decoration-thickness:1px}
 .actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1.6rem}
 
@@ -358,6 +360,9 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
 /* La légende annote les dernières lamelles, au-dessus d'août : loin du texte et des boutons à toutes les hauteurs. */
 .vivant .legende{animation:arrive .8s 1.3s var(--glisse) both;position:absolute;left:calc(100%*10/12 + .8rem);right:1rem;max-width:12.5rem;top:calc((1 - var(--aout,.6))*100svh - .9rem);margin:0;transform:translateY(-100%)}
 .vivant .chapitre,.vivant .fin{background:none}
+/* Fond du mois, en attendant la scène : elle apparaît dessous, puis il se lève. Ni écran vide, ni image qui surgit. */
+.vivant .chapitre::before{content:'';position:absolute;z-index:-1;inset:0;background:radial-gradient(95% 80% at 38% 46%,var(--ton),color-mix(in srgb,var(--ton) 42%,#070d0a) 58%,#070d0a);transition:opacity .9s cubic-bezier(.4,0,.2,1),visibility 0s .9s}
+.vivant.pret .chapitre::before{opacity:0;visibility:hidden}
 .vivant .chapitre{height:100vh}
 [data-etape]:focus{outline:0}
 .vivant .colle{position:sticky;top:0;height:100svh;min-height:0;max-width:none;padding-block:var(--barre) var(--frise)}
@@ -486,9 +491,16 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
   .donnees dl>div{align-content:start;min-height:min(44svh,22rem);padding:1.6rem 0 2rem}
   .donnees dl>div:first-child{border-top:0}
   .donnees .liens{grid-column:auto;margin-top:1rem}
-  .forfaits{grid-template-columns:minmax(0,1fr);row-gap:3.2rem}
-  .forfaits article{padding:0!important;border:0!important}
-  .places{height:7.5rem;margin-bottom:1.2rem}
+  /* Les lamelles se rangent à côté du nom : chaque forfait tient sur un écran, les trois se comparent en deux gestes. */
+  .forfaits{grid-template-columns:minmax(0,1fr);row-gap:2.6rem}
+  .forfaits article{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:1.4rem;padding:0!important;border:0!important}
+  .forfaits article>:is(.prix,.note,ul){grid-column:1/-1}
+  .places{grid-area:1/2/span 2;justify-content:flex-end;width:min(9.4rem,36vw);height:5.6rem;margin:0}
+  .forfaits h4{align-self:end}
+  .pour{margin-top:.35rem}
+  .prix{margin-top:1rem}
+  .note{margin-top:.45rem}
+  .forfaits li{padding:.55rem 0}
   /* Carte en hauteur : le dessin garde son échelle et se cale sur le bourg et les parcelles déjà touchées. */
   .carte{min-height:max(100svh,55rem);padding-top:calc(var(--barre) + 1.6rem);padding-bottom:1.1rem}
   .carte::before{background:linear-gradient(to bottom,rgb(9 22 15/.94),rgb(9 22 15/.86) 15rem,transparent 24rem)}
@@ -549,6 +561,10 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
   .vivant .ouverture .actions{margin-top:1rem}
   .vivant .gratuit{margin-top:.6rem}
 }
+@media (max-width:27rem){
+  .actions .long{display:none}
+  .actions .court{display:inline}
+}
 @media (max-width:22rem){
   .vivant .ouverture .actions{gap:.4rem .85rem}
   .vivant .ouverture .actions .bouton{padding-inline:1.1rem;font-size:.98rem}
@@ -601,6 +617,7 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
   .scene,.mois,.barre,.evite,.pause,.legende,.barres,.combien,.schema,.vitrine canvas{display:none!important}
   html,body{background:#fff;color:#10261b}
   .vivant :is(.ouverture,.chapitre,.fin),.ouverture{height:auto!important;min-height:0!important;padding:1.5rem 0}
+  .chapitre::before{display:none!important}
   .vivant .colle,.chapitre .colle,.fin .colle{position:static;display:block;height:auto;min-height:0;padding:0}
   .vivant .capture,.capture{--l:9rem;display:block;margin-top:1rem}
   .texte,:is(.texte,.ouverture-texte)>*,.mot{visibility:visible!important;opacity:1!important;translate:none!important}

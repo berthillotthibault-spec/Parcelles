@@ -237,6 +237,28 @@ test.describe('site vitrine, douze mois', () => {
     await expect.poll(() => page.evaluate(() => Math.abs(document.querySelector('#tarifs').getBoundingClientRect().top)), {timeout: 15000}).toBeLessThan(3);
   });
 
+  test('arrivée directe sur un chapitre : en place dès la première image, sur le fond du mois, l’écran de l’iPhone demandé une seule fois', async ({page}) => {
+    const asked = []; page.on('request', r => r.url().endsWith('/facturation.webp') && asked.push(r.url()));
+    // Relevé à chaque image, page lue : écart au chapitre, et fond du mois tant que la scène n'est pas prête.
+    await page.addInitScript(() => { window.track = []; const look = () => { const box = document.readyState !== 'loading' && document.querySelector('#janvier'); if (box && window.track.length < 400) window.track.push([Math.abs(box.getBoundingClientRect().top), document.documentElement.classList.contains('pret'), Number(getComputedStyle(box, '::before').opacity)]); requestAnimationFrame(look); }; requestAnimationFrame(look); });
+    await openLive(page, `${PAGE}#janvier`);
+    await expect(page.locator('html')).toHaveClass(/pret/, {timeout: 20000});
+    const track = await page.evaluate(() => window.track);
+    expect(Math.max(...track.map(t => t[0])), 'la page n’a jamais défilé toute seule').toBeLessThan(3);
+    expect(track.filter(t => !t[1]).every(t => t[2] === 1), 'fond du mois en attendant la scène').toBe(true);
+    await expect.poll(() => page.evaluate(() => getComputedStyle(document.querySelector('#janvier'), '::before').visibility), {timeout: 20000}).toBe('hidden');
+    await expect(page.locator('html')).not.toHaveClass(/arrive/); expect(asked.length).toBe(1);
+  });
+
+  test('ouverture : le titre reste lisible pendant que la scène démarre ; la ferme d’exemple est à un geste', async ({page}) => {
+    await page.addInitScript(() => { window.dim = 1; const look = () => { for (const el of document.querySelectorAll('.ouverture h1,.ouverture .mot')) window.dim = Math.min(window.dim, Number(getComputedStyle(el).opacity)); requestAnimationFrame(look); }; requestAnimationFrame(look); });
+    await openLive(page);
+    await expect.poll(() => page.evaluate(() => window.parcellesScene.stats().stay), {timeout: 30000}).toBeGreaterThan(0.4);
+    expect(await page.evaluate(() => window.dim)).toBe(1);
+    const link = page.locator('.ouverture .actions .lien'); await expect(link).toBeVisible(); await expect(link).toHaveAttribute('href', '../?ouvrir=exemple');
+    expect((await link.innerText()).trim()).toMatch(/^Voir un(?:e ferme d’)? ?exemple$/);
+  });
+
   test('vitrine des applis : l’iPhone en volume se retourne sur l’écran choisi', async ({page}) => {
     await openLive(page, `${PAGE}#applis`);
     await expect(page.locator('.vitrine')).toHaveClass(/volume/, {timeout: 40000});
