@@ -9,10 +9,10 @@ import {cultureColor} from './crop-colors.js';
 import {APPS} from './apps.js';
 import {LINK_TARGETS} from './site-links.js';
 import {LIGHT, DAY_HOURS, MARK, dayLength} from './site/saisons/annee.js';
-import {STEPS, SCREENS, direct, leg, cue, finesse} from './site/saisons/mise-en-scene.js';
+import {STEPS, SCREENS, AIR, direct, leg, cue, sway, yields, finesse} from './site/saisons/mise-en-scene.js';
 import {pulse, governor} from './site/saisons/cadence.js';
 import {course, pace, nextStop, landing, wheelReader} from './site/saisons/pas.js';
-import {PHONE, buildPhone, buildTile, buildSlab} from './site/saisons/modeles.js';
+import {PHONE, buildPhone, buildTile, buildSlab, buildBox} from './site/saisons/modeles.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url)), site = path.join(root, 'site');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
@@ -232,6 +232,35 @@ test('trajet entre deux mois : lisible dans les deux sens, sans saut, et le mois
   for (let f = 0; f <= 1; f += 0.01) for (const k of [0, 1, 2]) for (const n of [0, 1, 2]) assert.ok(cue(f, true, k)[0] === 0 || cue(f, false, n)[0] === 0, `deux textes à la fois (${f.toFixed(2)})`);
   for (const k of [0, 1, 2, 3]) { assert.deepEqual(cue(0, true, k).map(Math.abs), [1, 0]); assert.deepEqual(cue(1, false, k).map(Math.abs), [1, 0]); assert.equal(cue(1, true, k)[0], 0); assert.equal(cue(0, false, k)[0], 0); }
   assert.ok(cue(0.2, true)[1] < 0 && cue(0.7, false)[1] > 0, 'il part vers le haut, il arrive d’en bas');
+});
+
+test('poids de l’iPhone : il traîne derrière son trajet, se balance un peu à l’arrivée, puis ne bouge plus', () => {
+  // Un trajet de 1,35 s, à 60 puis à 15 images par seconde : la même course, à peu de chose près.
+  const play = step => { const s = sway(), gaps = []; for (let t = 0; t < 4; t += step) gaps.push(s.add(0.5 * course(Math.min(1, t / 1.35), 0), step)); return gaps; };
+  const gaps = play(1 / 60), late = Math.min(...gaps), swing = Math.max(...gaps);
+  assert.ok(late < -0.04 && late > -0.3, `retard ${late}`); assert.ok(swing > 0.003 && swing < -late * 0.7, `balancement ${swing}`);
+  assert.ok(gaps.slice(-30).every(v => Math.abs(v) < 0.001), 'il finit immobile'); assert.ok(Math.abs(Math.min(...play(1 / 15)) - late) < 0.05);
+  // Page reprise ailleurs, image très en retard, pause : jamais d’élan fou.
+  const s = sway(); s.add(0, 0.016); assert.equal(s.add(50, 0.016), 0); assert.ok(Math.abs(s.add(50.5, 5)) < 0.01); s.still(); assert.equal(s.add(-3, 0.016), 0); assert.equal(s.add(-3, 0), 0);
+  // L’inclinaison plie vers sa limite sans buter : la pente ne casse jamais.
+  for (let v = -2, pente = null; v < 2; v += 0.02) { const next = yields(v + 0.02, 0.36) - yields(v, 0.36); assert.ok(Math.abs(yields(v, 0.36)) < 0.36 && next > 0 && (pente === null || Math.abs(next - pente) < 0.001)); pente = next; }
+});
+
+test('air du mois : chaque étape a le sien, et en route les deux mois sont donnés par paire', () => {
+  for (const step of STEPS) assert.ok(Object.values(AIR).includes(step.air), step.id);
+  for (const [name, {fall, grain, share}] of Object.entries(AIR)) {
+    assert.ok(fall.length === 4 && grain.length === 4 && [...fall, ...grain, share].every(Number.isFinite), name); assert.ok(share > 0 && share <= 1 && fall[3] > 0 && fall[3] < 0.05, name);
+  }
+  // La neige et la pluie tombent, la pluie bien plus vite.
+  assert.ok(AIR.neige.fall[1] < 0 && AIR.giboulee.fall[1] < AIR.neige.fall[1] * 5);
+  assert.deepEqual(direct(2.5).air, [STEPS[2].air, STEPS[3].air]); assert.deepEqual(direct(4, {trip: [2, 6]}).air, [STEPS[2].air, STEPS[6].air]);
+});
+
+test('flou de mouvement : seulement quand l’iPhone bouge, jamais en pause ni après un saut', () => {
+  const scene = read('site/saisons/scene.js');
+  assert.match(page, /before: cut \|\| raw > 120 \? null : past/); assert.match(page, /cut = paused \|\| !from0/); assert.match(scene, /if \(far < 1\.2\) return false;/);
+  // Encombrement du téléphone : une boîte fermée, à ses dimensions.
+  const box = buildBox(PHONE.body, PHONE.tall, PHONE.deep), size = [PHONE.body, PHONE.tall, PHONE.deep]; assert.equal(box.length, 36 * 3); box.forEach((v, i) => assert.ok(Math.abs(Math.abs(v) - size[i % 3] / 2) < 1e-6));
 });
 
 test('cadence : une machine en retard dessine moins fin en route, retrouve sa finesse, et ne baisse pas pour rien', () => {

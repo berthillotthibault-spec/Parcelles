@@ -16,21 +16,32 @@ export const SCREENS = [
 ];
 export const HOME = SCREENS.length - 1, TEAM = HOME - 1;
 
+// L'air de chaque saison, en grains de lumière. fall : [vitesse de côté, vitesse de haut en bas, balancement, taille] (unités de scène par
+// seconde) ; grain : [éclat, durée de pose, netteté du bord, clignotement] ; share : part des grains montrée.
+export const AIR = {
+  semis: {fall: [0.09, 0.035, 0.12, 0.0085], grain: [0.6, 0, 0.05, 0], share: 0.6},
+  neige: {fall: [-0.13, -0.4, 0.2, 0.02], grain: [0.85, 0, 0.2, 0], share: 1},
+  giboulee: {fall: [-0.7, -6.2, 0, 0.0052], grain: [3.4, 0.03, 0, 0], share: 0.75},
+  pollen: {fall: [0.1, 0.09, 0.3, 0.0125], grain: [0.7, 0, 0.1, 0], share: 0.55},
+  paille: {fall: [0.36, 0.1, 0.16, 0.0088], grain: [0.75, 0, 0.05, 0], share: 1},
+  lucioles: {fall: [0.02, 0.015, 0.1, 0.0085], grain: [1, 0, 0, 1], share: 0.7}
+};
+
 // Chaque étape a son cadrage et sa lumière.
 //   pose : [x, y, z, bascule, cap, roulis, taille] (angles en degrés) ; dx : décalage du téléphone, en part de largeur ;
 //   coin : où se tient le texte (bg, bd, hg : bas gauche, bas droite, haut gauche) ; out : blocs détachés de l'écran ;
 //   month : mois de la lumière (0 = octobre) ; soie : [échelle, angle, place, éclat] du drapé derrière le verre ;
-//   astre : [x, y, rayon, force], soleil bas l'hiver et haut l'été, lune en août ; tall : ce qui change en portrait.
+//   air : ce qui flotte devant le mur ; astre : [x, y, rayon, force], soleil bas l'hiver et haut l'été, lune en août ; tall : ce qui change en portrait.
 export const STEPS = [
-  {id: 'ouverture', month: 0, pose: [0.1, -0.34, 0, -5, -27, 5, 0.98], dx: 0.215, coin: 'hg', out: 0, level: 1, soie: [1, 0, 0, 1], astre: [0.8, 0.3, 0.2, 0], tall: {pose: [0.42, 0, 0, -5, -24, 5, 1], grow: 1.5}},
-  {id: 'octobre', month: 0, pose: [0, -0.06, 0, 5, 25, -3, 1.04], dx: 0.215, coin: 'bg', out: 0, level: 0.5, soie: [1, 0, 0, 1], astre: [0.93, 0.36, 0.2, 0.9], tall: {pose: [0, 0, 0, 5, 20, -3, 1.02]}},
-  {id: 'janvier', month: 3, pose: [0, 0, 0, 6, TURN + 30, -4, 1.06], dx: -0.2, coin: 'bd', out: 1, level: 0.46, soie: [0.72, 0.55, 3, 0.95], astre: [0.43, 0.36, 0.13, 1], tall: {pose: [0.05, 0, -0.1, 6, TURN - 30, 3, 0.98]}},
-  {id: 'avril', month: 6, pose: [0.1, -0.12, 0, -50, TURN + 10, 24, 1.32], dx: 0.16, coin: 'hg', out: 1, level: 0.48, soie: [1.2, -0.7, 6, 1], astre: [0.6, 0.66, 0.2, 0.55], tall: {pose: [0.05, 0.05, 0, -34, TURN + 12, 15, 1.02]}},
-  {id: 'mai', month: 7, pose: [0, 0, 0, 7, TURN + 27, -3, 1.06], dx: -0.2, coin: 'bd', out: 1, level: 0.46, soie: [1.4, 0.95, 9, 1], astre: [0.45, 0.67, 0.2, 0.8], tall: {pose: [0, 0, 0, 7, TURN + 27, -4, 1]}},
-  {id: 'juillet', month: 9, pose: [0, -0.56, 0, 2, TURN - 15, 2, 1.34], dx: 0.215, coin: 'bg', out: 0, level: 0.5, soie: [0.78, -0.3, 12, 1.1], astre: [0.36, 0.685, 0.205, 1], tall: {pose: [0, 0, 0, 3, TURN - 16, 2, 1.02], grow: 1.42}},
-  {id: 'aout', month: 10, pose: [0, 0, 0.3, 2, TURN * 2 - 4, 0, 0.92], dx: 0.215, coin: 'bg', out: 0.6, level: 0.4, dark: 1, trio: 1, soie: [1, 1.5, 15, 0.9], astre: [0.44, 0.83, 0.055, 1.5]},
-  {id: 'septembre', month: 11, pose: [0, 0, 0, 6, TURN * 2 + 28, -4, 1.06], dx: -0.2, coin: 'bd', out: 1, level: 0.48, soie: [0.9, 0.35, 18, 1], astre: [0.43, 0.63, 0.2, 0.85], tall: {pose: [0.05, 0, 0, 6, TURN * 2 - 28, 4, 1]}},
-  {id: 'final', month: 0, pose: [0, -2.12, 0, -4, TURN * 2 - 13, 2, 1.22], dx: 0, coin: 'hg', out: 0, level: 1, mark: 1, soie: [1, 0, 21, 1], astre: [0.5, 0.1, 0.3, 0], tall: {pose: [0, -1.15, 0, -3, TURN * 2 - 12, 2, 0.92]}}
+  {id: 'ouverture', month: 0, air: AIR.semis, pose: [0.1, -0.34, 0, -5, -27, 5, 0.98], dx: 0.215, coin: 'hg', out: 0, level: 1, soie: [1, 0, 0, 1], astre: [0.8, 0.3, 0.2, 0], tall: {pose: [0.42, 0, 0, -5, -24, 5, 1], grow: 1.5}},
+  {id: 'octobre', month: 0, air: AIR.semis, pose: [0, -0.06, 0, 5, 25, -3, 1.04], dx: 0.215, coin: 'bg', out: 0, level: 0.5, soie: [1, 0, 0, 1], astre: [0.93, 0.36, 0.2, 0.9], tall: {pose: [0, 0, 0, 5, 20, -3, 1.02]}},
+  {id: 'janvier', month: 3, air: AIR.neige, pose: [0, 0, 0, 6, TURN + 30, -4, 1.06], dx: -0.2, coin: 'bd', out: 1, level: 0.46, soie: [0.72, 0.55, 3, 0.95], astre: [0.43, 0.36, 0.13, 1], tall: {pose: [0.05, 0, -0.1, 6, TURN - 30, 3, 0.98]}},
+  {id: 'avril', month: 6, air: AIR.giboulee, pose: [0.1, -0.12, 0, -50, TURN + 10, 24, 1.32], dx: 0.16, coin: 'hg', out: 1, level: 0.48, soie: [1.2, -0.7, 6, 1], astre: [0.6, 0.66, 0.2, 0.55], tall: {pose: [0.05, 0.05, 0, -34, TURN + 12, 15, 1.02]}},
+  {id: 'mai', month: 7, air: AIR.pollen, pose: [0, 0, 0, 7, TURN + 27, -3, 1.06], dx: -0.2, coin: 'bd', out: 1, level: 0.46, soie: [1.4, 0.95, 9, 1], astre: [0.45, 0.67, 0.2, 0.8], tall: {pose: [0, 0, 0, 7, TURN + 27, -4, 1]}},
+  {id: 'juillet', month: 9, air: AIR.paille, pose: [0, -0.56, 0, 2, TURN - 15, 2, 1.34], dx: 0.215, coin: 'bg', out: 0, level: 0.5, soie: [0.78, -0.3, 12, 1.1], astre: [0.36, 0.685, 0.205, 1], tall: {pose: [0, 0, 0, 3, TURN - 16, 2, 1.02], grow: 1.42}},
+  {id: 'aout', month: 10, air: AIR.lucioles, pose: [0, 0, 0.3, 2, TURN * 2 - 4, 0, 0.92], dx: 0.215, coin: 'bg', out: 0.6, level: 0.4, dark: 1, trio: 1, soie: [1, 1.5, 15, 0.9], astre: [0.44, 0.83, 0.055, 1.5]},
+  {id: 'septembre', month: 11, air: AIR.semis, pose: [0, 0, 0, 6, TURN * 2 + 28, -4, 1.06], dx: -0.2, coin: 'bd', out: 1, level: 0.48, soie: [0.9, 0.35, 18, 1], astre: [0.43, 0.63, 0.2, 0.85], tall: {pose: [0.05, 0, 0, 6, TURN * 2 - 28, 4, 1]}},
+  {id: 'final', month: 0, air: AIR.semis, pose: [0, -2.12, 0, -4, TURN * 2 - 13, 2, 1.22], dx: 0, coin: 'hg', out: 0, level: 1, mark: 1, soie: [1, 0, 21, 1], astre: [0.5, 0.1, 0.3, 0], tall: {pose: [0, -1.15, 0, -3, TURN * 2 - 12, 2, 0.92]}}
 ];
 const COINS = {bg: [1, 0, 0], bd: [0, 1, 0], hg: [0, 0, 1]};
 
@@ -67,6 +78,26 @@ export function cue(f, leaving, k = 0) {
   return [smooth(s), (leaving ? -1 : 1) * (1 - s) ** 2];
 }
 
+/**
+ * Poids de l'iPhone : un ressort le suit et traîne derrière lui ; l'écart le penche en route, puis le balance une fois ou deux à l'arrivée.
+ * `add(but, dt)` rend cet écart, négatif quand le ressort est en retard vers la droite ou le haut. Il se reprend à tout instant.
+ */
+export function sway(speed = 7, damp = 0.4) {
+  let at = null, pace = 0;
+  return {
+    add(goal, dt) {
+      if (at === null || Math.abs(goal - at) > 12) { at = goal; pace = 0; }
+      // Pas courts : le ressort reste juste même quand une image arrive en retard.
+      for (let left = dt; left > 1e-5; left -= 0.008) { const h = Math.min(left, 0.008); pace += ((goal - at) * speed * speed - 2 * damp * speed * pace) * h; at += pace * h; }
+      return at - goal;
+    },
+    still() { at = null; pace = 0; }
+  };
+}
+
+/** Limite progressive : `v` plie en approchant de `most` au lieu de buter dessus, sans cassure de vitesse. */
+export const yields = (v, most) => most * Math.tanh(v / most);
+
 // Écran montré par une étape.
 const screenOf = i => (i > TEAM ? HOME : Math.max(0, i - 1));
 
@@ -81,8 +112,8 @@ export function direct(p, {wide = true, local = 0.5, open = smooth(clamp(0.35 + 
   // Jamais plus d'un tour sur lui-même, même d'un bout à l'autre de l'année.
   while (to[4] - from[4] > 400) to[4] -= TURN;
   const pose = blend(from, to), arc = Math.sin(Math.PI * f), cross = wide ? b.dx - a.dx : 0;
-  // En traversant l'écran, l'iPhone prend du recul, se penche et regarde où il va.
-  pose[2] -= arc * (0.7 + 2.6 * Math.abs(cross)); pose[4] += arc * cross * 46; pose[5] -= arc * cross * 17;
+  // En traversant l'écran, l'iPhone prend du recul, se penche et regarde où il va ; son inertie s'y ajoute (sway).
+  pose[2] -= arc * (0.7 + 2.6 * Math.abs(cross)); pose[4] += arc * cross * 40; pose[5] -= arc * cross * 11;
   // Dérive lente pendant la lecture ; à l'ouverture il n'y en a pas, elle s'installe en route.
   const adrift = (i ? 1 : smooth(clamp(f / 0.4))) * (local - 0.5);
   pose[4] += adrift * 13; pose[3] += adrift * 3;
@@ -95,7 +126,7 @@ export function direct(p, {wide = true, local = 0.5, open = smooth(clamp(0.35 + 
   return {
     leg: [i, j, f], at: f < 0.5 ? i + f : j - 1 + f, turn: t,
     pose: pose.map((v, k) => (k > 2 && k < 6 ? v * RAD : v)), out, screen: [screenOf(i), screenOf(j), smooth(clamp((f - 0.42) / 0.16))], month: [now.month, b.month], level: val('level'), dark: val('dark'), trio: val('trio'), mark: val('mark'), team: TEAM, spread: wide ? 2.12 : 1.2,
-    coin: blend(COINS[a.coin], COINS[b.coin]), soie: [now.soie, b.soie], astre: [sky(now), sky(b)], tide: [mix(-0.16, 1.16, smooth(clamp((f - 0.1) / 0.78))), cross < 0 ? -1 : 1], grow: wide ? 1 : mix(a.tall?.grow || 1, b.tall?.grow || 1, t),
+    coin: blend(COINS[a.coin], COINS[b.coin]), soie: [now.soie, b.soie], astre: [sky(now), sky(b)], air: [now.air, b.air], tide: [mix(-0.16, 1.16, smooth(clamp((f - 0.1) / 0.78))), cross < 0 ? -1 : 1], grow: wide ? 1 : mix(a.tall?.grow || 1, b.tall?.grow || 1, t),
     scale: wide ? 1 : 0.66, dx: wide ? val('dx') : 0, dy: wide ? 0.005 : -0.17, front: f > 0.5 ? smooth((f - 0.5) / 0.5) : 1
   };
 }
