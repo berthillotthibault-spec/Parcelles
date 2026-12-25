@@ -9,7 +9,8 @@ import {cultureColor} from './crop-colors.js';
 import {APPS} from './apps.js';
 import {LINK_TARGETS} from './site-links.js';
 import {LIGHT, DAY_HOURS, MARK, dayLength} from './site/saisons/annee.js';
-import {STEPS, SCREENS, direct} from './site/saisons/mise-en-scene.js';
+import {STEPS, SCREENS, direct, finesse} from './site/saisons/mise-en-scene.js';
+import {course, pace, nextStop, landing, wheelReader} from './site/saisons/pas.js';
 import {PHONE, buildPhone, buildTile, buildSlab} from './site/saisons/modeles.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url)), site = path.join(root, 'site');
@@ -191,6 +192,64 @@ test('mise en scène : une étape par bloc de la page, valeurs finies et continu
   // Blocs détachés : dans la capture, et refermés quand l'écran change.
   for (const s of SCREENS) for (const [x0, y0, x1, y1] of s.cuts) assert.ok(x0 >= 0 && y0 >= 0 && x1 <= PHONE.points[0] && y1 <= PHONE.points[1] && x1 > x0 && y1 > y0);
   for (let p = 1; p < 6; p += 0.01) { const st = direct(p); if (st.screen[2] > 0 && st.screen[2] < 1) assert.equal(st.out, 0, `blocs ouverts pendant un changement d’écran (p = ${p.toFixed(2)})`); }
+});
+
+test('netteté : la scène est affichée au pixel près de l’écran, et dessinée plus fine qu’affichée quand l’écran est ordinaire', () => {
+  // Téléphone à 3 pixels par point : l’affichage suit l’écran (il s’arrêtait à 2), sans dépasser ce qu’un téléphone dessine en une image.
+  const phone = finesse({width: 402, height: 740, dpr: 3}); assert.equal(phone.out, 3); assert.ok(phone.inner >= 2.9 && phone.inner <= 3);
+  const screen = finesse({width: 1440, height: 900, dpr: 1}); assert.equal(screen.out, 1); assert.ok(screen.inner >= 1.39, `suréchantillonnage ${screen.inner}`);
+  const retina = finesse({width: 1440, height: 900, dpr: 2}); assert.equal(retina.out, 2); assert.ok(retina.inner >= 1.9);
+  for (const [width, height, dpr] of [[320, 568, 2], [402, 740, 3], [820, 1180, 2], [1280, 720, 1], [1920, 1080, 1.25], [2560, 1440, 1.5], [3840, 2160, 2], [0, 0, 1], [1024, 640, undefined]]) for (const quality of [1, 0.8, 0.64, 0.512]) {
+    const {out, inner} = finesse({width, height, dpr, quality}), area = width * height;
+    assert.ok(Number.isFinite(out) && Number.isFinite(inner) && out >= 1 && out <= 3 && inner > 0, `${width} × ${height}`);
+    assert.ok(area * out * out <= Math.max(area, 9e6) * 1.001 && area * inner * inner <= 5.6e6 * 1.001, `trop de pixels à ${width} × ${height}`);
+    // Une machine lente perd en finesse, jamais jusqu’au flou d’avant (0,32 pixel par point).
+    if (area && area < 4e6) assert.ok(inner >= 0.8, `flou à ${width} × ${height} : ${inner}`);
+  }
+});
+
+test('trajet : part et arrive en douceur, sans dépasser l’étape ni reculer', () => {
+  for (const push of [0, 0.6, 1, 2.2]) {
+    assert.equal(course(0, push), 0); assert.ok(Math.abs(course(1, push) - 1) < 1e-9); assert.ok(Math.abs(pace(0, push) - push) < 1e-9 && Math.abs(pace(1, push)) < 1e-9);
+    for (let t = 0, last = 0; t <= 1; t += 0.01) { const y = course(t, push); assert.ok(y >= last - 1e-9 && y <= 1 + 1e-9, `élan ${push}, t = ${t.toFixed(2)}`); last = y; }
+  }
+  // Repris à rebours, le mouvement freine avant de revenir, sans saut.
+  assert.ok(course(0.1, -1) < 0 && course(0.1, -1) > -0.2); assert.ok(Math.abs(course(1, -1) - 1) < 1e-9);
+});
+
+test('un geste, une étape : le chapitre suivant ou précédent, et la page libre entre les applis et les questions', () => {
+  // Ouverture, sept chapitres, applis (8), puis la fin (9) et le pied de page (10).
+  const stops = [0, 800, 1600, 2400, 3200, 4000, 4800, 5600, 6700, 12000, 12900, 13100], free = 8, go = (y, way) => nextStop(stops, free, y, way);
+  assert.equal(go(1600, 1), 3, 'de décembre-janvier à février-avril'); assert.equal(go(1600, -1), 1);
+  assert.equal(go(1601, 1), 3); assert.equal(go(1599, -1), 1); assert.equal(go(0, -1), -1); assert.equal(go(13100, 1), -1);
+  assert.equal(go(5600, 1), 8); assert.equal(go(6700, -1), 7); assert.equal(go(6700, 1), -1, 'tarifs et questions se lisent librement'); assert.equal(go(9000, 1), -1); assert.equal(go(9000, -1), -1);
+  assert.equal(go(12000, 1), 10); assert.equal(go(12000, -1), -1);
+  // Page lâchée entre deux étapes : elle finit dans le sens pris, ou revient si le geste était à peine esquissé.
+  assert.equal(landing(stops, free, 2000, 1600), 3); assert.equal(landing(stops, free, 1650, 1600), 2); assert.equal(landing(stops, free, 2000, 2400), 2); assert.equal(landing(stops, free, 2350, 2400), 3);
+  assert.equal(landing(stops, free, 1600, 800), -1, 'déjà posée'); assert.equal(landing(stops, free, 9000, 6700), -1, 'zone libre'); assert.equal(landing(stops, free, 13100, 12900), -1);
+});
+
+test('molette et pavé tactile : l’élan d’un geste ne fait pas avancer deux fois', () => {
+  const count = list => { const read = wheelReader(), seen = new Set(); for (const [delta, time] of list) { const {id, way, armed} = read(delta, time); if (armed) seen.add(`${id}:${way}`); } return seen.size; };
+  assert.equal(count([[100, 0]]), 1); assert.equal(count([[100, 0], [100, 1500]]), 2); assert.equal(count([[100, 0], [-100, 60]]), 2);
+  assert.equal(count([0, 1, 2, 3, 4].map(i => [100, i * 40])), 1, 'cinq crans rapprochés');
+  // Pavé tactile : une montée, puis plus d’une seconde d’élan qui s’éteint.
+  const swipe = from => [...Array(90).keys()].map(i => [i < 8 ? 6 + i * 9 : Math.max(1, 78 * 0.94 ** (i - 8)), from + i * 16]);
+  assert.equal(count(swipe(0)), 1); assert.equal(count([...swipe(0).slice(0, 60), ...swipe(960)]), 2, 'un second geste pendant l’élan du premier');
+  assert.equal(count([[1, 0], [2, 16], [1, 32]]), 0, 'un effleurement ne suffit pas');
+});
+
+test('étapes : un écran par chapitre, rien à faire défiler dans le vide ; les blocs se referment en route', () => {
+  assert.match(css, /\.vivant \.ouverture\{[^}]*height:100vh/); assert.match(css, /\.vivant \.chapitre\{[^}]*height:100vh/);
+  assert.ok(!/\.chapitre\{height:1[1-9]\dv/.test(css));
+  for (let i = 1; i < STEPS.length - 2; i++) { assert.equal(direct(i + 0.5).out, 0); assert.ok(direct(i, {open: 1}).out >= direct(i, {open: 0.35}).out); assert.equal(direct(i, {open: 0}).out, 0); }
+  // Scène recouverte en partie par un bloc plein : sans cet arrondi, Chromium laisse une bande noire de l’autre côté.
+  assert.match(css, /\.vivant \.scene\{[^}]*border-radius:1px/);
+  // Écouteurs posés avec `signal` : tout se débranche avec la scène.
+  const steps = read('site/saisons/pas.js'), wired = [...steps.matchAll(/addEventListener\(/g)].length;
+  assert.ok(wired >= 10); assert.equal((steps.match(/passive: false, signal/g) || []).length, 2, 'molette et doigt seulement');
+  assert.match(steps, /e\.ctrlKey \|\| e\.metaKey/); // le zoom du navigateur reste au navigateur
+  assert.match(page, /cut: \(\) => paused/);
 });
 
 test('volumes : nombres finis, normales unitaires', () => {

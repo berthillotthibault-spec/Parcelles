@@ -24,23 +24,30 @@ vec3 room(vec3 r,float rough){ vec3 a=mix(uTint[0]*.5,uTint[1]*.55,smoothstep(-.
 
 export const FULL_VS = `out vec2 vQ; void main(){ vec2 p=vec2(float((gl_VertexID<<1)&2),float(gl_VertexID&2)); vQ=p*2.-1.; gl_Position=vec4(vQ,.99999,1.); }`;
 
-// Mur : douze lames de verre devant une soie de lumière. À l'ouverture, chacune a la couleur de son mois.
-export const WALL_FS = `${COMMON}
-in vec2 vQ; out vec4 o;
-uniform float uEdges[13], uTops[12], uHot[12]; uniform vec3 uPal[36]; uniform float uMerge, uBase, uPx, uAspect, uFront; uniform vec3 uBack; uniform vec4 uText; uniform vec3 uCoin; uniform vec4 uHalo, uAstre, uSoie; uniform float uLevel;
-// L'astre du mois, vu à travers les cannelures : un disque aux bords fondus, plus chaud en bas, et sa lueur.
-vec2 orb(float a,float y){ float d=length(vec2(a/1.65-uAstre.x*uAspect,y-uAstre.y))/max(uAstre.z,.001); return vec2(smoothstep(1.16,.80,d)*mix(.80,1.,clamp((y-uAstre.y)/max(uAstre.z,.001)*.5+.5,0.,1.)),exp(-d*d*.36)); }
+// Soie de lumière derrière le verre : ce qu'elle prend de la couleur claire (r), son éclat (g), son relief (b), dans le repère du mur.
+export const SILK_FS = `
+precision highp float; in vec2 vQ; out vec4 o; uniform float uTime, uAspect; uniform vec4 uSoie;
+float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float height(vec2 p,float t){
   p+=vec2(.42*sin(p.y*1.35+t*.23),.36*sin(p.x*1.1-t*.17)); p+=vec2(.23*sin(p.y*2.6-t*.19+1.7),.2*sin(p.x*2.3+t*.21+.6)); p+=.11*sin(p.yx*4.7+t*.13+vec2(0.,2.));
   return sin(p.x*1.5+p.y*1.05)*.62+sin(p.x*2.7-p.y*1.9+1.)*.27+sin(p.y*3.3+p.x*.6)*.13;
 }
-vec3 silk(vec2 p,float t,vec3 a,vec3 b,vec3 c){
+void main(){
   // Le drapé change d'échelle, d'orientation et de place à chaque étape.
-  vec2 mid=vec2(uAspect*.825,1.2); float cs=cos(uSoie.y), sn=sin(uSoie.y); p=(p-mid)*uSoie.x; p=vec2(cs*p.x-sn*p.y,sn*p.x+cs*p.y)+mid+uSoie.z;
+  vec2 uv=vQ*.5+.5, p=vec2((uv.x*1.24-.12)*uAspect*1.65,uv.y*1.65+.4), mid=vec2(uAspect*.825,1.2); float t=uTime, cs=cos(uSoie.y), sn=sin(uSoie.y); p=(p-mid)*uSoie.x; p=vec2(cs*p.x-sn*p.y,sn*p.x+cs*p.y)+mid+uSoie.z;
   float e=.014, h=height(p,t); vec2 g=vec2(height(p+vec2(e,0.),t)-h,height(p+vec2(0.,e),t)-h)/e; vec3 n=normalize(vec3(-g*.50,1.));
   float key=smoothstep(.12,.98,dot(n,normalize(vec3(-.55,.62,.56)))), rim=pow(max(dot(reflect(vec3(0.,0.,-1.),n),normalize(vec3(.62,.28,.73))),0.),18.), strip=smoothstep(.05,.0,abs(n.y*.82+n.x*.34-.30)-.02);
-  return mix(a,b,key*.95)+c*(rim*.42+strip*.16*key)+b*.10*(h*.5+.5);
-}
+  o=vec4(vec3(key,rim*.42+strip*.16*key,h*.5+.5)+(hash(gl_FragCoord.xy)-.5)/1023.,1.);
+}`;
+
+// Mur : douze lames de verre devant une soie de lumière. À l'ouverture, chacune a la couleur de son mois.
+export const WALL_FS = `${COMMON}
+in vec2 vQ; out vec4 o;
+uniform float uEdges[13], uTops[12], uHot[12]; uniform vec3 uPal[36]; uniform float uMerge, uBase, uPx, uAspect, uFront; uniform vec3 uBack; uniform vec4 uText; uniform vec3 uCoin; uniform vec4 uHalo, uAstre, uSoie; uniform float uLevel; uniform sampler2D uSilk;
+// L'astre du mois, vu à travers les cannelures : un disque aux bords fondus, plus chaud en bas, et sa lueur.
+vec2 orb(float a,float y){ float d=length(vec2(a/1.65-uAstre.x*uAspect,y-uAstre.y))/max(uAstre.z,.001); return vec2(smoothstep(1.16,.80,d)*mix(.80,1.,clamp((y-uAstre.y)/max(uAstre.z,.001)*.5+.5,0.,1.)),exp(-d*d*.36)); }
+// La soie est dessinée à part (SILK_FS), une fois par image, au lieu d'être recalculée trois fois par pixel ; ici on la lit.
+vec3 silk(vec2 p,vec3 a,vec3 b,vec3 c){ vec3 q=texture(uSilk,vec2((p.x/(uAspect*1.65)+.12)/1.24,(p.y-.4)/1.65)).rgb; return mix(a,b,q.x*.95)+c*q.y+b*.10*q.z; }
 void main(){
   vec2 uv=vQ*.5+.5; int k=0; for(int i=1;i<12;i++) if(uv.x>=uEdges[i]) k=i;
   float a0=uEdges[k], w=uEdges[k+1]-a0, u=(uv.x-a0)/w, n=u*2.-1., open=1.-uMerge, wp=w*uRes.x;
@@ -48,7 +55,7 @@ void main(){
   // À l'ouverture, chaque lame est une lentille cylindrique ; une fois réunies, chacune porte quatre cannelures fines, comme un vrai verre strié.
   float fu=u*4., fn=fract(fu)*2.-1., fc=a0+w*(floor(fu)+.5)*.25, bar=n*(.55+.45*n*n), rib=fn*(.62+.38*fn*fn), k1=uAspect*1.65, amp=w*k1, m=smoothstep(.0,.9,uMerge);
   float at=mix((a0+w*.5)*k1+bar*amp*1.1,fc*k1+rib*amp*.62,m), spread=mix(bar*amp*.08,rib*amp*.045,m), high=uv.y*1.65+.4; vec3 c;
-  c.r=silk(vec2(at-spread,high),uTime,A,B,C).r; c.g=silk(vec2(at,high),uTime,A,B,C).g; c.b=silk(vec2(at+spread,high),uTime,A,B,C).b;
+  c.r=silk(vec2(at-spread,high),A,B,C).r; c.g=silk(vec2(at,high),A,B,C).g; c.b=silk(vec2(at+spread,high),A,B,C).b;
   if(uAstre.w>.001){ float s=spread*1.5; vec2 q0=orb(at-s,uv.y), q1=orb(at,uv.y), q2=orb(at+s,uv.y); c=c*uSoie.w+(C*1.25*vec3(q0.x,q1.x,q2.x)+B*.9*vec3(q0.y,q1.y,q2.y))*uAstre.w; }
   float edge=1.-abs(n), fine=1.-abs(fn); c*=mix(.52+.48*smoothstep(0.,.5,edge),.84+.16*smoothstep(0.,.42,fine),m);
   float glint=mix(.16*smoothstep(.10,.0,abs(n+.62))+.05*smoothstep(.05,.0,abs(n-.74)),.07*smoothstep(.22,.0,abs(fn+.62))+.03*smoothstep(.12,.0,abs(fn-.78)),m); c+=C*glint*(.35+.65*uv.y)*mix(1.,.35+dot(c,vec3(.8)),m);
@@ -98,10 +105,10 @@ void main(){
 }`;
 
 export const SOLID_VS = `${COMMON}
-layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aC; uniform mat4 uM; out vec3 vP; out vec3 vN; out vec4 vC; out vec3 vO; out vec3 vON;
+layout(location=0) in vec3 aP; layout(location=1) in vec3 aN; layout(location=2) in vec4 aC; uniform mat4 uM; centroid out vec3 vP; centroid out vec3 vN; out vec4 vC; out vec3 vO; out vec3 vON;
 void main(){ vec4 w=uM*vec4(aP,1.); vP=w.xyz; vN=mat3(uM)*aN; vC=aC; vO=aP; vON=aN; gl_Position=uVP*w; }`;
 export const SOLID_FS = `${COMMON}
-in vec3 vP; in vec3 vN; in vec4 vC; in vec3 vO; in vec3 vON; out vec4 o; uniform mat4 uM; uniform vec3 uColor; uniform float uGlow;
+centroid in vec3 vP; centroid in vec3 vN; in vec4 vC; in vec3 vO; in vec3 vON; out vec4 o; uniform mat4 uM; uniform vec3 uColor; uniform float uGlow;
 const float MM=${MM.toFixed(6)};
 float hole(vec2 q,float len,float r){ return length(vec2(max(abs(q.x)-len,0.),q.y))-r; }
 void main(){
@@ -143,10 +150,12 @@ float box(vec2 p,vec4 r,float k,float n){ vec2 c=(r.xy+r.zw)*.5,h=(r.zw-r.xy)*.5
 void main(){
   float d=box(vL,uRect,uRound,uCurve), aa=fwidth(d), alpha=clamp(.5-d/max(aa,.0001),0.,1.); if(alpha<=0.) discard;
   float strip=floor(vU.x*12.), t=smoothstep(0.,1.,clamp(uMix*1.9-strip*.075,0.,1.)); vec3 a=texture(uA,vU,-.6).rgb, b=texture(uB,vU,-.6).rgb; float cut=step(1.-t,fract(vU.x*12.)); vec3 c=mix(a,b,uMix<=0.?0.:uMix>=1.?1.:cut);
-  if(uCard<.5) for(int i=0;i<8;i++) if(uLift[i]>.001){ // sous un bloc soulevé : la couleur de la page autour, et une ombre large et douce
+  // Sous un bloc soulevé : la couleur de la page autour, puis, une fois toutes les places vidées, une ombre large et douce.
+  if(uCard<.5) for(int i=0;i<8;i++) if(uLift[i]>.001){
     float l=uLift[i]; vec4 r=uCuts[i]; vec2 beside=vec2(max(r.x-5.,3.),(r.y+r.w)*.5)/vec2(402.,874.); vec3 page=uMix<.5?textureLod(uA,beside,1.).rgb:textureLod(uB,beside,1.).rgb;
-    c=mix(c,page,clamp(.5-box(vL,r,uCorner[i],2.4)/aa,0.,1.)*smoothstep(0.,.12,l));
-    float s=5.+44.*l; float near=box(vL-vec2(0.,4.+12.*l),r,uCorner[i]+4.,2.), far=box(vL-vec2(0.,10.+30.*l),r,uCorner[i]+s*.5,2.);
+    c=mix(c,page,clamp(.5-(box(vL,r,uCorner[i],2.4)-1.8)/aa,0.,1.)*smoothstep(0.,.12,l)); }
+  if(uCard<.5) for(int i=0;i<8;i++) if(uLift[i]>.001){
+    float l=uLift[i], s=5.+44.*l; vec4 r=uCuts[i]; float near=box(vL-vec2(0.,4.+12.*l),r,uCorner[i]+4.,2.), far=box(vL-vec2(0.,10.+30.*l),r,uCorner[i]+s*.5,2.);
     c*=1.-(.10*smoothstep(4.+10.*l,-6.,near)+.13*smoothstep(s,-s*.6,far))*smoothstep(0.,.15,l); }
   c=mix(vec3(.012),c,uLit);
   vec3 V=normalize(uEye-vP), R=reflect(-V,vN); float f=.028+.97*pow(1.-max(dot(vN,V),0.),5.); vec3 g=(panels(vP,R,.05)*.5+room(R,.1)*.3)*f;
@@ -160,10 +169,22 @@ uniform vec3 uFrom, uTo; uniform float uRise, uHead, uPx; out float vA;
 void main(){ float u=float(gl_VertexID)/399., t=u; vec3 m=(uFrom+uTo)*.5+vec3(0.,uRise,0.); vec3 p=mix(mix(uFrom,m,t),mix(m,uTo,t),t); float d=uHead-t; vA=.10+(d>0.?exp(-d*7.):exp(d*90.))*.9; gl_Position=uVP*vec4(p,1.); gl_PointSize=(1.6+5.*exp(-d*d*900.))*uPx; }`;
 export const THREAD_FS = `precision highp float; in float vA; out vec4 o; uniform float uFade; uniform vec3 uColor; void main(){ float d=length(gl_PointCoord-.5); o=vec4(uColor,vA*uFade*smoothstep(.5,.1,d)); }`;
 
+// Image finale, au pixel près de l'écran. Le studio est dessiné plus fin que l'écran quand il le peut (chaque pixel moyenne alors ce
+// qu'il couvre), ou un peu moins si la machine peine (agrandissement bicubique) ; puis les contours sont raffermis, sans halo.
 export const FINAL_FS = `
-precision highp float; in vec2 vQ; out vec4 o; uniform sampler2D uScene; uniform vec2 uRes; uniform float uTime, uBloom, uBare;
+precision highp float; in vec2 vQ; out vec4 o; uniform sampler2D uScene; uniform vec2 uRes, uOut; uniform float uTime, uBare, uCrisp; uniform vec2 uBloom;
 float hash(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
+vec3 at(vec2 uv){ return textureLod(uScene,uv,0.).rgb; }
+vec3 cubic(vec2 uv){
+  vec2 p=uv*uRes, c=floor(p-.5)+.5, f=p-c, w0=f*(-.5+f*(1.-.5*f)), w1=1.+f*f*(-2.5+1.5*f), w2=f*(.5+f*(2.-1.5*f)), w3=f*f*(-.5+.5*f), w=w1+w2, a=(c-1.)/uRes, b=(c+w2/w)/uRes, d=(c+2.)/uRes;
+  vec3 s=at(vec2(b.x,a.y))*w.x*w0.y+at(vec2(a.x,b.y))*w0.x*w.y+at(b)*w.x*w.y+at(vec2(d.x,b.y))*w3.x*w.y+at(vec2(b.x,d.y))*w.x*w3.y;
+  return clamp(s/(w.x*w0.y+w0.x*w.y+w.x*w.y+w3.x*w.y+w.x*w3.y),0.,1.);
+}
 void main(){
-  vec2 uv=vQ*.5+.5; vec4 s=textureLod(uScene,uv,0.); if(uBare>.5){ o=vec4(s.rgb+(hash(gl_FragCoord.xy)-.5)/200.*s.a,s.a); return; }
-  vec3 c=s.rgb, b=textureLod(uScene,uv,4.).rgb*.5+textureLod(uScene,uv,6.).rgb*.5; c+=b*b*uBloom*(1.-c); c+=(hash(gl_FragCoord.xy+fract(uTime)*61.)-.5)/170.; o=vec4(c,1.);
+  vec2 uv=gl_FragCoord.xy/uOut, px=1./uOut, q=px*.25; vec3 c;
+  if(uRes==uOut) c=at(uv); else if(uRes.x>uOut.x) c=(at(uv+q*vec2(1.,1.))+at(uv+q*vec2(-1.,1.))+at(uv+q*vec2(1.,-1.))+at(uv-q))*.25; else c=cubic(uv);
+  vec3 n=at(uv+vec2(0.,px.y)), s=at(uv-vec2(0.,px.y)), e=at(uv+vec2(px.x,0.)), w=at(uv-vec2(px.x,0.)), lo=min(c,min(min(n,s),min(e,w))), hi=max(c,max(max(n,s),max(e,w))), room=(hi-lo)*.10;
+  c=clamp(c+(c-(n+s+e+w)*.25)*uCrisp,max(lo-room,0.),min(hi+room,1.));
+  if(uBare>.5){ o=vec4(c+(hash(gl_FragCoord.xy)-.5)/200.,1.); return; }
+  vec3 b=textureLod(uScene,uv,uBloom.y).rgb*.5+textureLod(uScene,uv,uBloom.y+2.).rgb*.5; c+=b*b*uBloom.x*(1.-c); c+=(hash(gl_FragCoord.xy+fract(uTime)*61.)-.5)/170.; o=vec4(c,1.);
 }`;

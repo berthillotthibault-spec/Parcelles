@@ -2,7 +2,8 @@
 // s'il échoue, la classe « vivant » est retirée et la page reste complète, immobile. Il repart si la cause disparaît.
 import {PLANS, planPrice, formatPrice, priceNote} from '../../pricing.js';
 import {DAY_HOURS} from './annee.js';
-import {direct, clamp, smooth, mix, TEAM, HOME} from './mise-en-scene.js';
+import {direct, clamp, smooth, mix, finesse, TEAM, HOME} from './mise-en-scene.js';
+import {mountSteps} from './pas.js';
 import {mountApps} from './vitrine.js';
 import {mountMap} from './carte.js';
 import {mountData} from './donnees.js';
@@ -10,6 +11,8 @@ import {mountData} from './donnees.js';
 const doc = document.documentElement;
 const $ = (sel, root = document) => root.querySelector(sel), $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
 const easeOut = t => 1 - (1 - clamp(t)) ** 4;
+// Durée du mouvement lent devant une étape, en secondes.
+const STAY = 9;
 
 // ——— Menu : encre sombre sur les sections claires, avec ou sans 3D ; panneau sur petit écran ———
 const bar = $('.barre'), menu = $('.menu'), night = $$('.demarrer,.donnees'), light = $$('main > section:not([data-etape]),.passage'), under = new Set();
@@ -117,7 +120,7 @@ async function live() {
   const covers = steps.map(el => { const own = months.flatMap((a, i) => (a.hash === `#${el.id}` ? [i] : [])); return own.length ? [own[0], own.length] : null; });
   covers[0] = covers[1]; covers[steps.length - 1] = covers[steps.length - 2];
   const showRuler = on => { if (nav.dataset.on !== String(on)) { nav.dataset.on = on; nav.style.visibility = on ? '' : 'hidden'; } };
-  const upright = matchMedia('(max-width: 47rem), (orientation: portrait)'), small = innerWidth < 760;
+  const upright = matchMedia('(max-width: 47rem), (orientation: portrait)');
   // Arrêt : la page simple prend le relais, sans rien garder de la scène dans le document.
   let dead = false;
   function stop() {
@@ -131,20 +134,24 @@ async function live() {
   if (dead) return;
   pauseButton.hidden = false;
 
-  let vw = 0, vh = 0, spans = [], quality = 1, roomy = 0.45, strip = 0.05, fits = [], keep = {right: 0, top: 1}, measured = false;
+  let vw = 0, vh = 0, spans = [], stops = [], quality = 1, roomy = 0.45, strip = 0.05, fits = [], keep = {right: 0, top: 1}, measured = false;
   function layout() {
     vw = doc.clientWidth; vh = canvas.clientHeight || innerHeight;
-    scene.resize(vw, vh, Math.min(devicePixelRatio || 1, Math.sqrt((small ? 1.9e6 : 4.2e6) / (vw * vh)), 2) * quality);
+    scene.resize(vw, vh, finesse({width: vw, height: vh, dpr: devicePixelRatio, quality}));
     const page = scrollY;
     for (const c of cues) { c.slip = 0; c.text.style.transform = ''; }
     spans = steps.map(el => { const top = el.getBoundingClientRect().top + page; return {top, hold: Math.max(top, top + el.offsetHeight - innerHeight)}; });
     // La fin attend sous les lamelles de jour : son contenu se pose un peu plus bas que le haut de la section.
     spans[last].rest = spans[last].top + parseFloat(getComputedStyle(steps[last]).paddingTop);
     spans[0].hold = 0; strip = $('.nom', nav).offsetHeight / vh;
+    // Arrêts de la page : l'ouverture, les sept chapitres, les applis ; puis la fin de page, qui commence là où finissent les questions.
+    const bottom = doc.scrollHeight - innerHeight, {top: night, rest: close} = spans[last];
+    stops = [...spans.slice(0, last).map(s => s.top), apps.section.getBoundingClientRect().top + page, night - innerHeight, close, ...(bottom > close + 8 ? [bottom] : [])];
     // En portrait, les lamelles montent jusque sous les boutons de l'ouverture.
     roomy = clamp(1 - ($('.ouverture-texte').getBoundingClientRect().bottom + page + 26) / vh, 0.3, 0.72);
     // Les lamelles placées sous le texte de l'ouverture s'arrêtent avant lui (écrans bas, téléphone en paysage).
-    const boxes = $$('.ouverture .mot, .ouverture-texte > p:first-of-type, .ouverture .actions a, .gratuit').map(el => el.getBoundingClientRect());
+    // Un élément masqué n'a pas de place : sa boîte vide fausserait la mesure dès que la page est défilée.
+    const boxes = $$('.ouverture .mot, .ouverture-texte > p:first-of-type, .ouverture .actions a, .gratuit').map(el => el.getBoundingClientRect()).filter(r => r.width);
     // La légende se pose juste au-dessus de la lamelle d'octobre.
     doc.style.setProperty('--aout', (strip + 0.13 + tall[10] * (0.86 - 0.13 - strip)).toFixed(3));
     doc.style.setProperty('--octobre', (strip + 0.11 + tall[0] * (roomy - 0.11 - strip)).toFixed(3));
@@ -163,16 +170,15 @@ async function live() {
   // Le pied de page glisse par-dessus la fin de la scène : le bouton final n'est pas poussé hors de l'écran.
   const foot = $('.pied'), overlap = () => doc.style.setProperty('--pied', `${foot.offsetHeight}px`);
 
-  // Défilement vers avancement : palier devant chaque étape, trajet entre deux.
+  // Défilement vers avancement : une étape par arrêt, trajet entre deux.
   const last = steps.length - 1;
   function locate(y) {
-    if (y >= spans[last].top - innerHeight) return {p: last, local: clamp((y - spans[last].rest + innerHeight * 0.5) / (spans[last].hold - spans[last].rest + innerHeight * 0.5))};
+    if (y >= spans[last].top - innerHeight) return last;
     for (let i = last - 1; i >= 0; i--) if (y >= spans[i].top) {
-      const {top, hold} = spans[i];
-      if (y <= hold || i === last - 1) return {p: i, local: clamp((y - top) / Math.max(1, hold - top))};
-      return {p: i + (y - hold) / (spans[i + 1].top - hold), local: 1};
+      const {hold} = spans[i];
+      return y <= hold || i === last - 1 ? i : i + (y - hold) / (spans[i + 1].top - hold);
     }
-    return {p: 0, local: 0};
+    return 0;
   }
   const onScreen = y => y < spans[last - 1].hold + innerHeight - 2 || y > spans[last].top - innerHeight;
 
@@ -202,19 +208,27 @@ async function live() {
     const flung = held.on && type === 'pointerup' && e.timeStamp - held.when < 90 ? clamp(held.speed, -8, 8) * 0.3 : 0;
     held.angle -= Math.round((held.angle + flung) / (2 * Math.PI)) * 2 * Math.PI; held.on = false; ask();
   }, {signal});
-  const now = {p: 0, local: 0, scroll: scrollY, time: 0}, lean = [0, 0], received = [0, 0];
+  // Ce qui se joue à une étape suit le temps passé devant elle : `stay` secondes à l'étape, `finale` secondes devant la fin.
+  const now = {p: 0, local: 0, open: 1, stay: 0, finale: 0, sent: 0, scroll: scrollY, time: 0}, lean = [0, 0], received = [0, 0];
   const day = $$('.passage:not(.bas) i');
-  let before = performance.now(), slow = 0, frames = 0, tried = 0, shownSend = -1, shownDawn = '', asked = 0, awake = performance.now(), rest = 0;
+  let before = performance.now(), pace = [], tried = 0, shownSend = -1, shownDawn = '', asked = 0, awake = performance.now(), rest = 0;
   // Une seule image demandée à la fois ; rien n'est redemandé hors de l'écran ni en pause : défiler, bouger la souris ou
   // recevoir une capture réveille la scène.
   function ask() { if (!dead) asked ||= requestAnimationFrame(frame); }
   scene.wake = ask;
+  // Un geste, une étape. Le dernier lien de la page vers l'année et la frise des mois prennent le même trajet.
+  const ids = [...steps.slice(0, last).map(el => el.id), apps.section.id];
+  const steer = mountSteps({
+    signal, read: () => ({stops, free: last}), cut: () => paused, find: hash => ids.indexOf(hash.slice(1)),
+    start: j => { awake = performance.now(); if (j > 0 && j < last) scene.loadScreen(j - 1); ask(); },
+    claim: () => { held.id = -1; held.on = false; canvas.classList.remove('tenu'); }
+  });
 
   function frame(t) {
     asked = 0;
     if (dead) return;
     // Page immobile depuis un moment : une image sur trois suffit à la respiration de la lumière.
-    if (scrollY !== now.scroll || pointer.moved || hovered >= 0) awake = t;
+    if (scrollY !== now.scroll || pointer.moved || hovered >= 0 || (now.stay > 0 && now.stay < STAY) || (now.finale > 0 && now.finale < 4)) awake = t;
     const idle = t - awake > 2200 && now.time > 5;
     // Au passage vers la page claire, la vitrine dessine aussi : la nuit, presque couverte, lui laisse la carte graphique.
     if ((idle || shownDawn > 0.28) && (rest = (rest + 1) % 3)) { ask(); return; }
@@ -222,19 +236,27 @@ async function live() {
     before = t;
     if (document.hidden) { scene.playScreen(-1, false); return; }
     // Sous les sections opaques, la frise est cachée : elle ne doit pas non plus recevoir le clavier.
-    if (!seen) { showRuler(false); scene.playScreen(-1, false); return; }
-    const target = locate(y), jump = Math.abs(target.p - now.p), moved = Math.abs(y - now.scroll);
+    if (!seen) { now.finale = 0; showRuler(false); scene.playScreen(-1, false); return; }
+    const target = locate(y), jump = Math.abs(target - now.p), moved = Math.abs(y - now.scroll);
     now.scroll = y;
     // Un saut caché derrière les sections opaques se fait sans trajet.
-    const k = jump > 1.6 && (target.p === last || now.p === last) ? 1 : 1 - Math.exp(-dt * 6.5);
-    now.p = jump < 0.0004 ? target.p : mix(now.p, target.p, k); now.local = mix(now.local, target.local, Math.abs(target.p - now.p) > 0.5 ? 0.02 : 1 - Math.exp(-dt * 5));
+    const k = paused || (jump > 1.6 && (target === last || now.p === last)) ? 1 : 1 - Math.exp(-dt * (steer.moving() ? 12 : 6.5));
+    now.p = jump < 0.0004 ? target : mix(now.p, target, k);
+    // Arrivé : le temps court. En route, tout se range pour l'étape d'après. En pause, l'étape est montrée finie.
+    const here = Math.round(target), there = Math.abs(target - here) < 0.004 && Math.abs(now.p - here) < 0.03;
+    now.stay = !there ? 0 : paused ? STAY : now.stay + dt;
+    const told = 1 - (1 - clamp(now.stay / STAY)) ** 2;
+    now.local = paused ? told : mix(now.local, told, 1 - Math.exp(-dt * (there ? 5 : 3)));
+    // Les blocs ne changent d'ouverture qu'une fois refermés (direct) : ils finissent toujours de s'ouvrir devant le visiteur.
+    now.open = paused ? 1 : there ? mix(now.open, 1, 1 - Math.exp(-dt * 3.4)) : Math.abs(now.p % 1 - 0.5) < 0.2 ? 0.35 : now.open;
+    now.finale = target !== last ? 0 : paused ? 60 : now.finale || y > spans[last].rest - innerHeight * 0.45 ? now.finale + dt : 0;
     const settled = slats.hot.every((v, i) => Math.abs(v - (i === hovered ? 1 : 0)) < 0.01);
-    if (paused && jump < 0.0004 && Math.abs(target.local - now.local) < 0.001 && moved < 0.5 && !scene.dirty && !pointer.moved && settled) return;
+    if (paused && jump < 0.0004 && moved < 0.5 && !scene.dirty && !pointer.moved && settled) return;
     ask();
     scene.dirty = false; pointer.moved = false;
     if (!paused) now.time += dt;
 
-    const wide = !upright.matches, p = now.p, st = direct(p, {wide, local: now.local}), nearest = Math.round(p), age = paused && now.time < 4 ? 9 : now.time;
+    const wide = !upright.matches, p = now.p, st = direct(p, {wide, local: now.local, open: now.open}), nearest = Math.round(p), age = paused && now.time < 4 ? 9 : now.time;
     // Première lumière au chargement, puis à l'arrivée de chaque étape.
     const front = p < 0.02 ? smooth(clamp((age - 0.35) / 2)) : p < 0.45 ? 1 : st.front;
     for (const title of titles) {
@@ -249,7 +271,7 @@ async function live() {
     }
 
     // Lamelles : elles montent au chargement, s'élargissent sous le pointeur, puis se rejoignent en un seul mur de verre.
-    const end = p > 7.6, merge = end ? 0 : smooth(clamp((p - 0.02) / 0.5)), follow = 1 - Math.exp(-dt * 9), base = end ? 0 : strip, grown = end ? now.local * 4.2 : age;
+    const end = p > 7.6, merge = end ? 0 : smooth(clamp((p - 0.02) / 0.5)), follow = 1 - Math.exp(-dt * 9), base = end ? 0 : strip, grown = end ? now.finale : age;
     let total = 0, x = 0;
     for (let i = 0; i < 12; i++) { slats.w[i] += ((wide && hovered === i && merge < 0.2 ? 2.1 : 1) - slats.w[i]) * follow; slats.hot[i] += ((hovered === i && merge < 0.5 ? 1 : 0) - slats.hot[i]) * follow; total += slats.w[i]; }
     // À la fin, l'année se rouvre : les douze lamelles remontent derrière le téléphone, plus basses que le titre.
@@ -270,7 +292,9 @@ async function live() {
     if (dawn !== shownDawn) { shownDawn = dawn; day.forEach((el, i) => { el.style.setProperty('--l', smooth(clamp(dawn * 2.6 - (1 - tall[i]) * 0.42)).toFixed(3)); }); }
 
     // La nuit, le réseau revient au milieu de l'étape : les saisies partent, les autres téléphones s'allument.
-    const net = p > 5.6 && p < 6.6 ? clamp((now.local - 0.28) / 0.5) : 0, gone = p > 6.6 ? 3 : Math.floor(net * 3.99);
+    // Ce qui est envoyé le reste, même si l'on repart avant la fin.
+    now.sent = p > 6.6 ? 3 : p < 5.6 ? 0 : Math.max(now.sent, there && here === 6 ? Math.floor(clamp((now.stay - 1.2) / 3.2) * 3.99) : 0);
+    const gone = now.sent;
     if (gone !== shownSend) {
       shownSend = gone; send.classList.toggle('la', gone > 0); $('[data-reseau]', send).textContent = gone ? 'Réseau retrouvé' : 'Pas de réseau'; $('[data-compte]', send).textContent = gone ? `${gone} saisie${gone > 1 ? 's' : ''} sur 3 envoyée${gone > 1 ? 's' : ''}` : '3 saisies gardées';
       sendItems.forEach((li, i) => { const ok = i < gone; li.classList.toggle('parti', ok); $('span', li).textContent = ok ? 'Envoyé aux autres appareils' : 'Gardé dans le téléphone'; });
@@ -297,36 +321,36 @@ async function live() {
     if (p < 0.5) st.pose[1] -= 6.2 * (1 - clamp((age - 0.45) / 1.9)) ** 4;
     scene.render({
       ...st, dy: end ? (wide ? 0.005 : 0.322 - Math.max(0.34, fits[last].from + 0.01)) - clamp((spans[last].rest - y) / vh) : st.dy, time: now.time, lean: [lean[0], lean[1] + held.angle], front, slats, received,
-      send: gone ? 1 : 0, heads: [0, 1].map(i => ((now.time * 0.42 + i * 0.5) % 1.25)), assemble: end ? 1 - (1 - clamp(now.local * 2.6)) ** 3 : 0, launch: end ? smooth(clamp((now.local - 0.46) / 0.22)) : 0,
+      send: gone ? 1 : 0, heads: [0, 1].map(i => ((now.time * 0.42 + i * 0.5) % 1.25)), assemble: end ? 1 - (1 - clamp((now.finale - 0.2) / 1.7)) ** 3 : 0, launch: end ? smooth(clamp((now.finale - 2.3) / 0.9)) : 0,
       text: end ? [0.1, 0.42, 1, 0.55] : wide ? [0.74, p > 5.4 && p < 6.6 ? 1.02 : 0.86, 2, 0.94 * amount] : [0.16, 0.5, 1, 0.94 * amount], halo: [0.5 + st.dx, 0.5 + st.dy, 0.5 * st.scale * Math.min(1.3, st.pose[6]), end ? 0.35 : 0.6 * Math.max(amount, 0.75)]
     });
 
-    // Finesse d'affichage ajustée à la machine : on baisse d'un cran si les images tardent, et on revient si cela n'a rien changé.
-    if (!paused && !idle && raw < 400 && now.time > 1.5 && tried < 4) {
-      frames++; slow += raw;
-      if (frames >= 50) {
-        const mean = slow / frames; frames = 0; slow = 0;
-        if (frame.last && mean > frame.last * 0.92) { quality = frame.back; frame.last = 0; tried = 9; layout(); }
-        else if (mean > 24) { frame.last = mean; frame.back = quality; quality *= 0.75; tried++; layout(); } else frame.last = 0;
-      }
+    // Finesse ajustée à la machine : si la moitié des images tarde, on baisse d'un cran ; si cela n'a rien changé, on revient.
+    // Une image isolée en retard (capture reçue, onglet voisin) ne compte pas : la netteté ne se perd pas pour un hoquet.
+    if (!paused && !idle && raw < 400 && now.time > 1.5 && tried < 3 && pace.push(raw) >= 50) {
+      const middle = pace.sort((u, v) => u - v)[25]; pace = [];
+      if (frame.last && middle > frame.last * 0.92) { quality = frame.back; frame.last = 0; tried = 9; layout(); }
+      else if (middle > 23) { frame.last = middle; frame.back = quality; quality *= 0.8; tried++; layout(); } else frame.last = 0;
     }
   }
   pauseButton.addEventListener('click', () => { paused = !paused; pauseButton.setAttribute('aria-pressed', String(paused)); scene.dirty = true; ask(); }, {signal});
   pauseButton.setAttribute('aria-pressed', String(paused));
   let timer = 0;
-  const again = () => { clearTimeout(timer); timer = setTimeout(() => { if (dead) return; overlap(); layout(); ask(); }, 120); };
+  const again = () => { clearTimeout(timer); timer = setTimeout(() => { if (dead) return; overlap(); layout(); steer.hold(); ask(); }, 120); };
   addEventListener('resize', again, {signal});
   // Texte agrandi dans les réglages du navigateur : la fenêtre ne change pas, le bloc de texte si.
   const grown = new ResizeObserver(again); grown.observe($('.ouverture-texte')); signal.addEventListener('abort', () => grown.disconnect());
   addEventListener('scroll', ask, {passive: true, signal});
-  document.addEventListener('visibilitychange', () => { before = performance.now(); frames = slow = 0; ask(); }, {signal});
+  document.addEventListener('visibilitychange', () => { before = performance.now(); pace = []; ask(); }, {signal});
   overlap(); layout();
   await document.fonts?.ready; measured = true; overlap(); layout();
   if (dead) return;
-  Object.assign(now, locate(scrollY));
-  scene.stats = () => ({p: now.p, local: now.local, quality, size: scene.size});
+  now.p = locate(scrollY);
+  scene.stats = () => ({p: now.p, local: now.local, stay: now.stay, finale: now.finale, quality, stops: [...stops], size: scene.size});
   window.parcellesScene = scene;
   before = performance.now(); ask();
+  // Arrivée entre deux étapes (lien vers la fin, page rechargée) : on se pose.
+  steer.settle();
 }
 
 // Le studio démarre si l'appareil et les réglages du visiteur le permettent, et repart quand l'obstacle disparaît.

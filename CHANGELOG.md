@@ -1,5 +1,12 @@
 # Changelog
 
+## Site vitrine · Un geste, une étape, et une image nette — 2026-12-25
+
+- L’année se parcourt chapitre par chapitre : un cran de molette, un coup de doigt, une flèche ou la barre d’espace, et la page va seule de décembre-janvier à février-avril. Il fallait faire défiler 14,6 écrans pour traverser l’année, il en reste 8, un geste chacun. L’élan d’un pavé tactile ne compte qu’une fois ; un geste à rebours fait demi-tour ; des applis aux questions, la page se lit librement (`site/saisons/pas.js`).
+- Devant chaque étape, la suite se joue seule : blocs qui se détachent, saisies d’août qui partent, icône qui se pose à la fin. En pause, on change de chapitre d’un coup, sans mouvement.
+- Netteté : la scène est affichée à la définition exacte de l’écran (un iPhone n’en recevait que 44 % des pixels), dessinée plus fine qu’affichée sur un écran ordinaire, puis réduite par un filtre qui garde les contours francs. Sur une machine lente, la finesse baisse moins, et seulement si cela aide.
+- Corrigé : bande noire en travers de la scène quand le menu clair ou la section des applis la recouvrait (vue dans Chromium), liseré fantôme autour des blocs soulevés, reflets en pointillés sur les bords du téléphone, menu clair posé sur la nuit en fin de page, iPhone couché qui perdait la 3D en arrivant par un lien. L’appli, son cache et son numéro de version ne changent pas.
+
 ## Site vitrine · Les douze lamelles servent à quelque chose — 2026-12-24
 
 - Les lamelles restent dans tous les chapitres : petites, au-dessus des mois, à la hauteur de la durée du jour, celles du chapitre allumées. Sur téléphone, un seul repère (« févr. – avr. ») remplace les noms qui se touchaient ou sortaient de l’écran.

@@ -3,7 +3,7 @@
 // Sans 3D, le téléphone est dessiné en CSS (.iphone) et montre la même capture.
 import {APPS} from '../../apps.js';
 import {icon} from '../../ui.js';
-import {clamp, mix} from './mise-en-scene.js';
+import {clamp, mix, finesse} from './mise-en-scene.js';
 
 const REST = -0.4, TURN = 2 * Math.PI, SPIN = 1250;
 const make = (tag, props = {}, ...kids) => { const el = Object.assign(document.createElement(tag), props); el.append(...kids); return el; };
@@ -80,7 +80,7 @@ export function mountApps(section, {calm, paused}) {
     // Le mur couvre toute la section ; le téléphone garde la place de la vitrine.
     const layout = () => {
       const s = section.getBoundingClientRect(), v = show.getBoundingClientRect();
-      scene.resize(s.width, s.height, Math.min(devicePixelRatio || 1, 2, Math.sqrt(4.2e6 / (s.width * s.height))));
+      scene.resize(s.width, s.height, finesse({width: s.width, height: s.height, dpr: devicePixelRatio}));
       at = [(v.left - s.left + v.width / 2) / s.width, (v.top - s.top + v.height / 2) / s.height, Math.min(v.height * 0.9, v.width * 1.75) / s.height]; flutes = Math.max(4, Math.round(s.width / 132)) * 4; dirty = true; next();
     };
     const size = new ResizeObserver(layout), eye = new IntersectionObserver(entries => { const now = entries.at(-1).isIntersecting; if (now && !seen) { seen = true; wake(); } else if (!now) seen = false; });
@@ -173,5 +173,5 @@ export function mountApps(section, {calm, paused}) {
       }
     };
   }
-  return {show, live, stop: () => { lit = false; turn++; volume?.stop(); }};
+  return {section, show, live, stop: () => { lit = false; turn++; volume?.stop(); }};
 }
