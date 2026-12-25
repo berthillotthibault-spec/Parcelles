@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.62.8",
+      "date": "2026-12-25",
+      "title": "Une ferme d’exemple au rythme des saisons",
+      "items": [
+        "La ferme d’exemple s’ouvre sur une journée normale : deux travaux, une tâche, aucun retard.",
+        "Ses travaux suivent la saison : haies en hiver, semis au printemps, moisson en juillet.",
+        "Rouverte un autre jour, elle repart à la date du jour. Vos données ne sont ni lues ni modifiées."
+      ]
+    },
+    {
       "version": "10.62.7",
       "date": "2026-12-25",
       "title": "La ferme d’exemple en un lien",

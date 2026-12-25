@@ -25,6 +25,9 @@ const isoOf = ms => new Date(ms).toISOString().slice(0, 10);
 const campaignOfIso = iso => campaignFor(`${iso}T12:00:00`);
 const previousCampaignId = id => { const y = Number(String(id).slice(0, 4)) - 1; return `${y}/${String(y + 1).slice(-2)}`; };
 
+// Visite ouverte un autre jour : ses travaux du jour sont devenus des retards, app.js repart alors d'une ferme neuve.
+export const isStaleVisit = (state, ref = Date.now()) => state?.metadata?.demoReferenceDate !== isoOf(referenceDay(ref));
+
 // Petit générateur pseudo-aléatoire déterministe (contours légèrement irréguliers).
 function random(seed) {
   let x = seed >>> 0 || 1;
@@ -87,6 +90,43 @@ function polygon({x, y, w, h}, rnd) {
   return {type: 'Polygon', coordinates: [ring]};
 }
 
+// Calendrier d'une campagne, d'août à juillet : [mois-jour, parcelle, travail, coût €, opérateur].
+// Les récoltes portent le nom de celles des campagnes passées (sinon l'appli les croit oubliées). Assez serré pour qu'à toute date il y ait du travail fait, du travail le jour même et du travail à venir.
+const CALENDAR = [
+  ['08-04', 5, 'Déchaumage', 340, 'Julien'], ['08-09', 14, 'Fauche', 240, 'Paul'], ['08-14', 12, 'Déchaumage', 250, 'Julien'], ['08-20', 1, 'Déchaumage', 520, 'Paul'],
+  ['08-29', 4, 'Semis colza', 610, 'Paul'], ['09-03', 7, 'Fauche', 260, 'Julien'], ['09-10', 6, 'Ensilage maïs', 2100, 'Julien'], ['09-16', 5, 'Labour', 690, 'Paul'],
+  ['09-22', 4, 'Désherbage', 560, 'Paul'], ['09-26', 15, 'Récolte tournesol', 350, 'Julien'], ['09-30', 8, 'Récolte soja', 890, 'Julien'],
+  ['10-05', 11, 'Déchaumage', 390, 'Paul'], ['10-09', 5, 'Semis orge', 720, 'Julien'], ['10-13', 1, 'Semis blé', 980, 'Paul'], ['10-16', 2, 'Récolte maïs grain', 1850, 'Julien'],
+  ['10-19', 12, 'Semis triticale', 410, 'Julien'], ['10-22', 13, 'Récolte maïs grain', 1400, 'Julien'], ['10-26', 11, 'Semis blé', 840, 'Paul'], ['10-30', 2, 'Broyage des cannes', 430, 'Paul'],
+  ['11-04', 10, 'Ébousage', 120, 'Paul'], ['11-09', 5, 'Désherbage', 430, 'Paul'], ['11-13', 13, 'Broyage des cannes', 320, 'Julien'], ['11-19', 2, 'Labour', 1150, 'Paul'],
+  ['11-26', 13, 'Labour', 860, 'Julien'], ['12-02', 9, 'Taille des haies', 160, 'Paul'], ['12-08', 8, 'Labour', 560, 'Julien'], ['12-14', 10, 'Taille des haies', 190, 'Paul'],
+  ['12-20', 14, 'Curage des fossés', 210, 'Julien'], ['12-29', 4, 'Taille des haies', 170, 'Paul'], ['01-06', 15, 'Labour', 320, 'Julien'], ['01-12', 9, 'Clôture électrique', 110, 'Paul'],
+  ['01-19', 6, 'Épandage fumier', 380, 'Julien'], ['01-26', 11, 'Analyse de sol', 60, 'Paul'], ['02-02', 2, 'Épandage fumier', 560, 'Julien'], ['02-09', 1, 'Analyse de sol', 60, 'Paul'],
+  ['02-17', 4, 'Fertilisation', 690, 'Paul'], ['02-22', 5, 'Fertilisation', 610, 'Paul'], ['02-26', 1, 'Fertilisation', 870, 'Paul'], ['03-03', 11, 'Fertilisation', 720, 'Julien'],
+  ['03-08', 9, 'Ébousage', 90, 'Julien'], ['03-13', 12, 'Désherbage', 330, 'Paul'], ['03-18', 1, 'Désherbage', 640, 'Paul'], ['03-24', 4, 'Fertilisation', 640, 'Paul'],
+  ['03-30', 2, 'Préparation du sol', 540, 'Julien'], ['04-05', 13, 'Préparation du sol', 410, 'Julien'], ['04-10', 1, 'Fertilisation', 870, 'Paul'], ['04-15', 15, 'Semis tournesol', 370, 'Julien'],
+  ['04-20', 2, 'Semis maïs', 1480, 'Paul'], ['04-24', 13, 'Semis maïs', 1090, 'Paul'], ['04-29', 6, 'Semis maïs', 1010, 'Paul'], ['05-04', 8, 'Semis soja', 720, 'Julien'],
+  ['05-11', 7, 'Fauche', 260, 'Julien'], ['05-14', 7, 'Pressage', 310, 'Paul'], ['05-19', 2, 'Désherbage', 820, 'Paul'], ['05-24', 13, 'Désherbage', 610, 'Paul'],
+  ['05-29', 9, 'Fauche', 180, 'Julien'], ['06-01', 9, 'Pressage', 230, 'Paul'], ['06-06', 6, 'Binage', 340, 'Julien'], ['06-11', 15, 'Binage', 140, 'Julien'],
+  ['06-16', 14, 'Fauche', 240, 'Julien'], ['06-19', 14, 'Pressage', 270, 'Paul'], ['06-24', 8, 'Binage', 240, 'Julien'], ['06-30', 10, 'Ébousage', 120, 'Paul'],
+  ['07-04', 5, "Récolte orge d'hiver", 950, 'Julien'], ['07-08', 4, 'Récolte colza', 1010, 'Julien'], ['07-12', 12, 'Récolte triticale', 690, 'Julien'], ['07-16', 1, 'Récolte blé tendre', 1410, 'Julien'],
+  ['07-19', 11, 'Récolte blé tendre', 1180, 'Julien'], ['07-23', 1, 'Pressage de la paille', 450, 'Paul'], ['07-28', 4, 'Déchaumage', 310, 'Paul']
+];
+const HORIZON = 28; // travaux à venir montrés, en jours
+const TODAY_HOURS = ['08:30', '14:00'];
+
+// Travaux de la campagne à la date du jour, jamais en retard : ce qui est passé est fait, les deux travaux les plus
+// proches (sur deux parcelles) font la journée, la suite est à faire. [parcelle, travail, date, statut, coût, heure, opérateur]
+function workDays(day0, startYear) {
+  const rows = [startYear, startYear + 1].flatMap(year => CALENDAR.map(([md, n, type, cost, operator]) => ({ms: Date.parse(`${md < '08' ? year + 1 : year}-${md}T12:00:00Z`), n, type, cost, operator})))
+    .filter(row => row.ms <= day0 + HORIZON * DAY);
+  const near = [...rows].sort((a, b) => Math.abs(a.ms - day0) - Math.abs(b.ms - day0)), first = near[0], day = [first, near.find(row => row.n !== first.n)].sort((a, b) => a.ms - b.ms);
+  return rows.map(row => {
+    const slot = day.indexOf(row), ms = slot < 0 ? row.ms : day0;
+    return [row.n, row.type, isoOf(ms), ms < day0 ? 'Terminé' : 'À faire', row.cost, slot < 0 ? '' : TODAY_HOURS[slot], row.operator];
+  });
+}
+
 // Construit l'état complet de la démonstration. ref : date de référence (Date, ms ou AAAA-MM-JJ).
 export function buildDemoFarm(ref = Date.now(), {preferences = {}} = {}) {
   const day0 = referenceDay(ref), today = isoOf(day0), D = n => isoOf(day0 + n * DAY), at = n => day0 + n * DAY;
@@ -118,24 +158,8 @@ export function buildDemoFarm(ref = Date.now(), {preferences = {}} = {}) {
     {...meta('demo_m2'), nom: 'Pelle mécanique 14 t', brand: 'Exemple', model: 'P14', registration: '', currentMeter: 2310, hourlyCost: 62, workingWidthM: null, maintenanceDue: '', controleDate: '', insurance: '', insuranceDue: '', amortization: '', actualFuel: '', note: 'Utilisée pour les chantiers de terrassement.', location: 'Cour'}
   ];
 
-  // Travaux : [parcelle, type, décalage en jours, statut, coût €, heure, opérateur]
-  const DONE = 'Terminé', TODO = 'À faire';
-  const workRows = [
-    [1, 'Déchaumage', -41, DONE, 520, '', 'Paul'], [1, 'Semis blé', -12, DONE, 980, '09:00', 'Paul'], [1, 'Désherbage', 3, TODO, 640, '', 'Paul'],
-    [2, 'Récolte maïs', -9, DONE, 1850, '08:30', 'Julien'], [2, 'Broyage des cannes', -6, TODO, 430, '', 'Julien'],
-    [3, 'Clôture électrique', -20, DONE, 90, '', 'Paul'],
-    [4, 'Semis colza', -52, DONE, 610, '', 'Paul'], [4, 'Désherbage', -3, TODO, 560, '', 'Paul'],
-    [5, 'Labour', -18, DONE, 690, '', 'Julien'], [5, 'Semis orge', 0, TODO, 720, '14:00', 'Julien'],
-    [6, 'Ensilage maïs', -33, DONE, 2100, '', 'Julien'], [6, 'Épandage fumier', 6, TODO, 380, '', 'Paul'],
-    [7, 'Fauche', -60, DONE, 260, '', 'Paul'],
-    [8, 'Récolte soja', -2, DONE, 890, '', 'Julien'],
-    [10, 'Ébousage', 2, TODO, 120, '', 'Paul'],
-    [11, 'Semis blé', -1, DONE, 840, '10:00', 'Paul'], [11, 'Analyse de sol', 12, TODO, null, '', ''],
-    [12, 'Semis triticale', 1, TODO, 410, '', 'Julien'],
-    [13, 'Récolte maïs', -5, TODO, 1400, '', 'Julien'],
-    [14, 'Sursemis prairie', -25, DONE, 300, '', 'Paul'],
-    [15, 'Récolte tournesol', -15, DONE, 350, '', 'Julien']
-  ];
+  const DONE = 'Terminé';
+  const workRows = workDays(day0, Number(current.slice(0, 4)));
   // Récoltes des campagnes précédentes : rendements et coûts pour l'historique et les marges.
   const history = parcelles.flatMap((p, i) => [0, 1].flatMap(k => {
     const culture = PARCELS[i][2][k];
@@ -144,19 +168,18 @@ export function buildDemoFarm(ref = Date.now(), {preferences = {}} = {}) {
     const date = `${month <= 7 ? start + 1 : start}-${pad(month)}-${pad(10 + (i % 15))}`;
     return [[i + 1, `Récolte ${culture.toLowerCase().replace('’', '\'')}`, date, DONE, Math.round(PARCELS[i][1] * 135), '', i % 2 ? 'Julien' : 'Paul']];
   }));
-  const interventions = [...workRows, ...history].map(([n, type, when, status, cost, startTime, operator], i) => {
-    const date = typeof when === 'number' ? D(when) : when, done = status === DONE;
+  const interventions = [...workRows, ...history].map(([n, type, date, status, cost, startTime, operator], i) => {
     return {
-      ...meta(`demo_w${pad(i + 1)}`, -60), parcelId: pid(n), type, date, plannedDate: done ? (typeof when === 'number' ? D(when - 1) : date) : date, status,
-      campaignId: campaignOfIso(date), operator, startTime, surfaceWorked: surface(n), cost, equipmentId: /Récolte|Ensilage/.test(type) ? null : 'demo_m1',
-      machineCost: cost ? Math.round(cost * 0.35) : 0, inputCost: cost && /Semis|Désherbage/.test(type) ? Math.round(cost * 0.5) : 0, operatorCost: 0, otherCost: 0,
+      ...meta(`demo_w${pad(i + 1)}`, -60), parcelId: pid(n), type, date, plannedDate: date, status,
+      campaignId: campaignOfIso(date), operator, startTime, surfaceWorked: surface(n), cost, equipmentId: /Récolte|Ensilage|Analyse|Clôture/.test(type) ? null : 'demo_m1',
+      machineCost: cost ? Math.round(cost * 0.35) : 0, inputCost: cost && /Semis|Désherbage|Fertilisation/.test(type) ? Math.round(cost * 0.5) : 0, operatorCost: 0, otherCost: 0,
       fuelCost: 0, doseUnit: '', productUnitPrice: null, note: ''
     };
   });
 
   const tasks = [
-    {...meta('demo_t1'), title: 'Réparer la clôture du Pré Bas', parcelId: pid(3), dueDate: D(-2), status: 'À faire', note: ''},
-    {...meta('demo_t2'), title: 'Commander les semences d’orge', parcelId: null, dueDate: D(1), status: 'À faire', note: ''},
+    {...meta('demo_t1'), title: 'Réparer la clôture du Pré Bas', parcelId: pid(3), dueDate: today, status: 'À faire', note: ''},
+    {...meta('demo_t2'), title: 'Commander les semences', parcelId: null, dueDate: D(2), status: 'À faire', note: ''},
     {...meta('demo_t3'), title: 'Contrôle du pulvérisateur', parcelId: null, dueDate: D(-30), status: 'Terminé', note: ''}
   ];
 

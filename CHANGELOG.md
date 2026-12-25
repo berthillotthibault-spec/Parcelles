@@ -1,5 +1,11 @@
 # Changelog
 
+## 10.62.8 · Une ferme d’exemple au rythme des saisons — 2026-12-25
+
+- La ferme d’exemple s’ouvre sur une journée normale : deux travaux à 8 h 30 et 14 h, une tâche, aucun retard. Avant, elle affichait quatre lignes « Retard » en rouge.
+- Ses travaux suivent un calendrier de campagne, d’août à juillet. Avant, c’étaient ceux d’octobre toute l’année : un semis d’orge le jour de Noël.
+- « Voir une ferme d’exemple », quand une visite d’un autre jour est encore ouverte, repart d’une ferme à la date du jour au lieu de montrer d’anciens travaux devenus des retards.
+
 ## 10.62.7 · La ferme d’exemple s’ouvre depuis le site — 2026-12-25
 
 - Nouveau lien `?ouvrir=exemple` : il ouvre la ferme d’exemple, dans son espace à part. Les données de l’exploitation ne sont ni lues ni écrites, et « Revenir à ma ferme » ramène au point de départ.

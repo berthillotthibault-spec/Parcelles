@@ -333,9 +333,9 @@ function startTabCoordination(){
 function renderDemoBanner(){const on=Boolean(store?.isDemo);document.documentElement.classList.toggle('is-demo',on);$('#demo-banner')?.classList.toggle('hidden',!on);}
 function reloadHome(){location.replace(`${location.pathname}${location.search}`);}
 async function enterDemo(){
-  if(store.isDemo){closeModal();switchView('today');return;}
   if(!(await lazy.need('demoFarm',{label:'Préparation de la ferme d’exemple…'})))return;
-  try{await store.enterDemo(demoFarm().buildDemoFarm(new Date(),{preferences:state().preferences}));closeModal();reloadHome();}
+  if(store.isDemo&&!demoFarm().isStaleVisit(state())){closeModal();switchView('today');return;}
+  try{if(store.isDemo)await store.exitDemo();await store.enterDemo(demoFarm().buildDemoFarm(new Date(),{preferences:state().preferences}));closeModal();reloadHome();}
   catch(error){if(error?.name==='TabReadOnlyError'){toast(error.message,'error',{label:'Utiliser ici',run:takeOverHere});return;}toast(`Ferme d’exemple indisponible : ${error?.message||error}`,'error');}
 }
 async function exitDemo(){
