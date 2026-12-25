@@ -1,5 +1,17 @@
 # Changelog
 
+## 10.62.10 · La ferme d’exemple est remplie partout — 2026-12-25
+
+- La facturation affichait 0 €, le registre « 0 complet » et le troupeau « 0 présents ». La ferme d’exemple a maintenant cinq factures dont deux à encaisser, un registre complet, des apports d’azote, 24 animaux avec leurs soins et leurs vêlages, cinq engins et quatre contrats de vente.
+- L’accueil ne signale plus « 5 parcelles sans rendement ni prix » : les fourrages ont une valeur par tonne, et la part de récolte vendue n’est plus à 0 %.
+- Tout reste juste quel que soit le jour de la visite : aucune facture en retard, aucun entretien dépassé, aucun soin en souffrance (vérifié sur 366 jours). Produits, numéros AMM, animaux et clients sont fictifs.
+- Nouveaux liens `?ouvrir=exemple&ecran=…` (saisie, travaux, carte, parcelles, parcelle, facturation, registre, azote, troupeau, sante, materiel, tresorerie, marches, chantiers) : ils ouvrent un écran de la ferme d’exemple, jamais de la vraie.
+
+## Site vitrine · Chaque écran s’essaie — 2026-12-25
+
+- Chaque chapitre et chacune des huit applis a son lien « Essayer… » : il ouvre l’écran dont on parle, dans la ferme d’exemple déjà remplie. Sur téléphone, il se place sous le pouce, devant le bas de l’iPhone.
+- En août, sur téléphone, les arcs de lumière ne traversent plus la ligne « Réseau retrouvé ».
+
 ## 10.62.9 · La ferme d’exemple a une vraie trésorerie — 2026-12-25
 
 - L’accueil de la ferme d’exemple n’annonce plus une trésorerie négative : elle n’avait que des dépenses, sans solde ni recette.

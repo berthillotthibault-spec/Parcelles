@@ -11,32 +11,62 @@ export const LINK_TARGETS = Object.freeze({
   forfaits: ['action', 'open-pricing']
 });
 
+// 10.62.10 : ?ouvrir=exemple&ecran=<nom> ouvre un écran précis de la ferme d'exemple. Valeur : attributs data-* du bouton
+// qui l'ouvre dans l'appli, ou `hash`, son adresse. Liste fermée : un écran inconnu laisse simplement sur l'accueil de la ferme d'exemple.
+export const DEMO_SCREENS = Object.freeze({
+  saisie: {action: 'new-work'},
+  travaux: {view: 'work'},
+  carte: {view: 'map'},
+  parcelles: {view: 'parcels'},
+  parcelle: {hash: '#parcel/demo_p01/activity'},
+  facturation: {action: 'open-invoices', tab: 'suivi'},
+  registre: {action: 'open-phyto-register'},
+  azote: {action: 'open-nitrogen'},
+  troupeau: {action: 'open-herd-view'},
+  sante: {action: 'open-herd-health'},
+  materiel: {action: 'materiel-engins'},
+  tresorerie: {action: 'open-treasury'},
+  marches: {action: 'open-markets'},
+  chantiers: {action: 'open-public-works'}
+});
+
 // Lit ?ouvrir= : renvoie la cible connue (ou null) et l'adresse nettoyée (autres paramètres et ancre gardés).
 export function readLink(href) {
   const url = new URL(href);
-  const what = url.searchParams.get('ouvrir');
+  const what = url.searchParams.get('ouvrir'), wanted = url.searchParams.get('ecran');
   if (what === null) return null;
   url.searchParams.delete('ouvrir');
-  return {what, target: Object.hasOwn(LINK_TARGETS, what) ? LINK_TARGETS[what] : null, clean: `${url.pathname}${url.search}${url.hash}`};
+  const screen = what === 'exemple' && Object.hasOwn(DEMO_SCREENS, wanted || '') ? DEMO_SCREENS[wanted] : null;
+  if (what === 'exemple') url.searchParams.delete('ecran');
+  return {what, target: Object.hasOwn(LINK_TARGETS, what) ? LINK_TARGETS[what] : null, ...(screen ? {screen} : {}), clean: `${url.pathname}${url.search}${url.hash}`};
 }
 
-export function openFromLink({openHelp, openDiscovery, doc = document, win = window, delay = 600}) {
+// Même chemin qu'un vrai toucher : bouton temporaire traité par le délégué de clics de l'appli.
+function press(doc, data) {
+  const button = Object.assign(doc.createElement('button'), {type: 'button', hidden: true});
+  Object.assign(button.dataset, data);
+  doc.body.append(button);
+  button.click();
+  button.remove();
+}
+
+/** `enterDemo()` : entre dans la ferme d'exemple ; vrai si l'on y est déjà, sinon la page se recharge et l'on repasse ici. */
+export function openFromLink({openHelp, openDiscovery, enterDemo, doc = document, win = window, delay = 600}) {
   const link = readLink(win.location.href);
   if (!link) return null;
-  win.history.replaceState(win.history.state, '', link.clean);
+  const clean = () => win.history.replaceState(win.history.state, '', link.clean);
+  // Écran de la ferme d'exemple : l'adresse garde le lien jusqu'à ce que l'on soit dans la ferme, puis l'écran s'ouvre.
+  if (link.screen) {
+    win.setTimeout(async () => { if (await enterDemo()) { clean(); if (link.screen.hash) win.location.hash = link.screen.hash; else press(doc, link.screen); } }, delay);
+    return link;
+  }
+  clean();
   const [kind, value] = link.target || [];
   if (!kind) return link;
   win.setTimeout(() => {
     if (kind === 'help') openHelp(value);
     else if (kind === 'discovery') openDiscovery();
-    else {
-      // Même chemin qu'un vrai toucher : bouton temporaire traité par le délégué de clics de l'appli.
-      const button = Object.assign(doc.createElement('button'), {type: 'button', hidden: true});
-      button.dataset.action = value;
-      doc.body.append(button);
-      button.click();
-      button.remove();
-    }
+    else press(doc, {action: value});
   }, delay);
   return link;
 }

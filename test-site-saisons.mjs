@@ -142,7 +142,7 @@ test('pages annexes : la feuille, le menu et les lamelles du site, un sommaire q
 });
 
 test('huit applis : toutes celles du lanceur, hors Réglages, chacune avec son écran et son texte', () => {
-  const items = [...html.matchAll(/<li data-appli="(\w+)"([^>]*)><h3>([^<]+)<\/h3><p>([^<]{20,})<\/p><\/li>/g)].map(m => ({id: m[1], screen: m[2].match(/data-ecran="([\w-]+)"/)?.[1], title: m[3]}));
+  const items = [...html.matchAll(/<li data-appli="(\w+)"([^>]*)><h3>([^<]+)<\/h3><p>([^<]{20,})<\/p><a class="essai" [^>]*>Essayer ([^<]+)<span/g)].map(m => { assert.equal(m[5], m[3], 'le lien nomme son appli'); return {id: m[1], screen: m[2].match(/data-ecran="([\w-]+)"/)?.[1], title: m[3]}; });
   assert.deepEqual(items.map(i => i.id).sort(), APPS.map(a => a.id).filter(id => id !== 'reglages').sort());
   for (const i of items) { assert.ok(i.screen, `${i.id} : aucun écran à montrer`); assert.equal(i.title, APPS.find(a => a.id === i.id).title); }
   assert.equal(new Set(items.map(i => i.screen)).size, 8, 'huit écrans différents');

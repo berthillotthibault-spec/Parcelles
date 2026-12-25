@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.62.10",
+      "date": "2026-12-25",
+      "title": "La ferme d’exemple est remplie partout",
+      "items": [
+        "Factures, registre, plan azote, animaux, soins et engins : chaque écran de la ferme d’exemple a de quoi se lire.",
+        "Depuis le site, un lien ouvre directement l’écran décrit : facturation, registre, carte ou fiche d’une parcelle.",
+        "Vos données ne sont ni lues ni modifiées."
+      ]
+    },
+    {
       "version": "10.62.9",
       "date": "2026-12-25",
       "title": "La ferme d’exemple a une vraie trésorerie",

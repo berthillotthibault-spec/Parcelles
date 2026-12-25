@@ -34,6 +34,9 @@ main>section:not([data-etape]) :focus-visible{outline-color:var(--feuille)}
 .court{display:none}
 .lien{display:inline-flex;align-items:center;min-height:3.25rem;font-weight:600;text-underline-offset:.3em;text-decoration-thickness:1px}
 .actions{display:flex;flex-wrap:wrap;align-items:center;gap:.5rem 1.6rem}
+/* « Essayer… » : l'écran dont on parle, ouvert dans la ferme d'exemple. */
+.essai{display:flex;align-items:center;gap:.55rem;width:fit-content;min-height:2.75rem;margin-top:.9rem;font-weight:600;text-underline-offset:.3em;text-decoration-thickness:1px}
+.essai::after{content:'';flex:none;width:.5rem;height:.5rem;border:solid;border-width:2px 2px 0 0;transform:rotate(45deg);transition:transform .25s var(--glisse)}
 
 /* Barre du haut */
 .barre{position:fixed;inset:0 0 auto;z-index:10;display:flex;align-items:center;gap:2rem;height:var(--barre);padding:env(safe-area-inset-top) var(--marge) 0;color:var(--craie);transition:color .3s,background .3s}
@@ -423,6 +426,7 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
   .tarifs .aujourdhui .bouton:hover{background:var(--paille)}
   .reponses summary:hover{color:var(--feuille)}
   .barre nav a:hover,.pied a:hover{text-decoration:underline}
+  .essai:hover::after{transform:translateX(.28rem) rotate(45deg)}
   .applis-liste button:hover{color:var(--sapin)}
   .tour button:hover{background:var(--craie)}
   .parcelles path:not(.prise):hover{fill:rgb(237 243 238/.2);stroke:#fff}
@@ -453,10 +457,11 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
   .vitrine{height:min(76svh,42rem);margin:.6rem calc(var(--marge)*-1) 0}
   .vitrine .iphone{--l:min(17rem,33svh)}
   .appli-fiches{min-height:0;margin-top:-.4rem}
-  .appli-fiche{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:0 1rem}
+  /* Même hauteur pour les huit textes : la page ne bouge pas quand on en change. */
+  .appli-fiche{display:grid;grid-template-columns:auto 1fr;align-items:center;align-content:start;gap:0 1rem;min-height:15.6rem}
   .appli-fiche[hidden]{display:none}
   .appli-fiche h3{margin-top:0}
-  .appli-fiche p{grid-column:1/-1;min-height:7em}
+  .appli-fiche :is(p,.essai){grid-column:1/-1}
   .tour{margin-bottom:1.2rem}
   .geste{flex-basis:auto}
   .applis-note{margin-top:1.2rem}
@@ -472,6 +477,9 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
   .vivant .chapitre .colle{align-items:start;align-content:start;padding-bottom:0;padding-top:calc(var(--barre) + 1.2vh)}
   .vivant .texte{max-width:34rem}
   .vivant .texte>p{margin-top:.8rem;font-size:1.0625rem;line-height:1.45}
+  /* Sous le pouce, devant le bas de l'iPhone : le texte garde sa place en haut. Placé depuis le texte, il se déplace avec lui. */
+  .vivant .chapitre .texte{position:relative}
+  .vivant .texte .essai{position:absolute;left:calc(50vw - var(--marge));top:calc(100svh - var(--barre) - 1.2vh - var(--frise) - var(--mini) - 3.9rem);margin:0;padding:.4rem 1.25rem;border-radius:99px;background:var(--sapin);box-shadow:0 0 0 1px rgb(255 255 255/.28),0 10px 26px rgb(0 0 0/.4);text-decoration:none;white-space:nowrap;transform:translateX(-50%)}
   .vivant .envoi{margin-top:.8rem}
   .vivant .envoi ul{display:none}
   .vivant .compte{display:inline;font-weight:400}
@@ -529,6 +537,7 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
   .ouverture-texte>p:first-of-type,.vivant .texte>p{margin-top:.7rem;font-size:.98rem;line-height:1.4}
   .vivant .envoi{margin-top:.7rem}
   .vivant .envoi ul{display:none}
+  .vivant .texte .essai{min-height:2rem;margin-top:.15rem}
   .vivant .ouverture-texte>p:first-of-type{max-width:56vw}
   /* Écran bas : le voile de la frise s'arrête sous la dernière ligne du texte, et la pause reste lisible devant l'iPhone. */
   .vivant .mois::before{height:calc(var(--frise)*1.15)}
@@ -541,11 +550,18 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
 }
 @media (max-height:24rem) and (min-width:47.01rem) and (orientation:landscape){
   .vivant .chapitre h2{font-size:1.8rem}
+  .vivant .texte>p{line-height:1.35}
+  .vivant .texte .essai{min-height:1.75rem;margin-top:0}
+  .vivant .chapitre[data-coin=hg] .colle{padding-top:var(--barre)}
   /* Téléphone couché, barres du navigateur affichées : ouverture resserrée pour garder les lamelles sous le texte. */
   .vivant .ouverture h1{font-size:3.6vw}
   .vivant .ouverture-texte>p:first-of-type{margin-top:.5rem;font-size:.92rem;line-height:1.35}
   .vivant .ouverture .actions{margin-top:.8rem}
   .vivant .ouverture .actions .bouton{min-height:2.75rem}
+}
+@media (max-height:20.9rem) and (orientation:landscape){
+  /* Plus la place d'une ligne : la scène passe avant, et les mêmes liens attendent dans la section des applis. */
+  .vivant .texte .essai{display:none}
 }
 @media (max-width:80rem) and (min-width:47.01rem) and (orientation:landscape){
   .vivant .legende{left:calc(100%*10/12 + 2rem);right:.5rem;font-size:.8125rem;line-height:1.35}
@@ -571,6 +587,7 @@ html:not(.vivant) .ouverture{padding-bottom:calc(var(--frise) + 32svh)}
   .vivant .ouverture .actions .lien{font-size:.95rem}
   .barre .bouton{padding-inline:.9rem}
   .marque{font-size:1rem;gap:.4rem}
+  .vivant .compte{display:none}
 }
 /* Sections du bas : chaque bloc finit de monter en entrant dans l'écran, à la main du visiteur (le défilement, pas une durée). Déplacement
    seul : rien n'est jamais invisible, et un navigateur qui ne connaît pas ces animations affiche les blocs à leur place. */

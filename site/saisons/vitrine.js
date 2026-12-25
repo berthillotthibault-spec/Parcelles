@@ -21,7 +21,7 @@ export function mountApps(section, {calm, paused, busy = () => false}) {
   for (const li of list.querySelectorAll('li')) {
     const app = APPS.find(a => a.id === li.dataset.appli), title = li.querySelector('h3').textContent, text = li.querySelector('p').textContent, tab = make('button', {type: 'button', id: `appli-${app.id}`}, title);
     // Les huit textes restent dans la page, un seul est montré : rien ne se perd pour les moteurs ni pour les lecteurs d'écran.
-    const sheet = make('div', {className: 'appli-fiche', id: `fiche-${app.id}`, tabIndex: 0, hidden: true}, badge(app, 26), make('h3', {textContent: title}), make('p', {textContent: text}));
+    const sheet = make('div', {className: 'appli-fiche', id: `fiche-${app.id}`, tabIndex: 0, hidden: true}, badge(app, 26), make('h3', {textContent: title}), make('p', {textContent: text}), li.querySelector('a'));
     sheet.setAttribute('role', 'tabpanel'); sheet.setAttribute('aria-labelledby', tab.id);
     tab.setAttribute('role', 'tab'); tab.setAttribute('aria-controls', sheet.id); li.setAttribute('role', 'presentation');
     tabs.push({app, tab, sheet, media: li.dataset.ecran}); li.replaceChildren(tab); sheets.append(sheet);

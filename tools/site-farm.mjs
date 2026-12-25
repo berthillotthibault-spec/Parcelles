@@ -187,7 +187,7 @@ export function buildSiteFarm(ref = '2027-01-12', {preferences = {}} = {}) {
   state.preferences.teamPeople = [...SITE_TEAM];
 
   // Clients.
-  state.clients = [...state.clients, ...CLIENTS.map(c => ({...meta(c.id, -300), contact: '', phone: '', email: '', note: 'Client fictif.', tonneRate: null, ...c, name: c.name}))];
+  state.clients = [...state.clients.slice(0, 1), ...CLIENTS.map(c => ({...meta(c.id, -300), contact: '', phone: '', email: '', note: 'Client fictif.', tonneRate: null, ...c, name: c.name}))];
 
   // Factures : une seule collection (integrationImports, farmKind « invoice »), totaux calculés par le moteur.
   const invoices = INVOICES.map(([number, clientId, issue, due, lines, payments], i) => {
@@ -202,7 +202,7 @@ export function buildSiteFarm(ref = '2027-01-12', {preferences = {}} = {}) {
     doc.totals = documentTotals(doc);
     return doc;
   });
-  state.integrationImports = [...(state.integrationImports || []), ...invoices];
+  state.integrationImports = invoices;
 
   // Troupeau : deux lots au pré, trois animaux suivis, deux vêlages à venir (gestation de 283 jours, comme herd.js).
   const lot = (id, name, field, type, count, from, to = null) => ({...meta(id, from), nom: name, parcelId: parcelOf[field].id, animalType: type, animalsCount: count, startDate: iso(from), endDate: to === null ? null : iso(to), note: name});

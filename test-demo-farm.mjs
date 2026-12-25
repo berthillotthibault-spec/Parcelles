@@ -9,6 +9,13 @@ import {parcelMargin} from './pilotage.js';
 import {SyncService, DEMO_SYNC_MESSAGE} from './sync.js';
 import {computeNotifications} from './notifications.js';
 import {treasuryForecast} from './treasury.js';
+import {campaignCardModel} from './campaign-card.js';
+import {legalRows} from './phyto-register.js';
+import {numberingIssues, receivable, settingsReady} from './invoices.js';
+import {herdSummary, normalizeAnimal, normalizeAnimalEvent} from './herd.js';
+import {activeWithdrawals, healthReminders} from './herd-health.js';
+import {herdWatch} from './herd-watch.js';
+import {validateContract} from './sales.js';
 
 const REF = '2026-10-14';
 const DAY = 86400000;
@@ -60,7 +67,7 @@ test('chaque fiche porte ses champs communs et des références valides', () => 
   for (const c of demo.chantiers) { assert.ok(has('clients', c.clientId)); assert.ok(has('materiels', c.equipmentId)); for (const log of c.tpLogs) assert.ok(has('materiels', log.equipmentId)); }
 });
 
-test('contenu attendu : 15 parcelles, 3 campagnes, un lot au pré, 2 engins, un chantier TP', () => {
+test('contenu attendu : 15 parcelles, 3 campagnes, un lot au pré, 5 engins, un chantier TP', () => {
   const demo = buildDemoFarm(REF), current = campaignFor(`${REF}T12:00:00`);
   assert.equal(demo.parcelles.length, 15);
   const campaigns = [...new Set(demo.rotations.map(r => r.campaignId))].sort();
@@ -71,7 +78,7 @@ test('contenu attendu : 15 parcelles, 3 campagnes, un lot au pré, 2 engins, un 
   }
   const onPasture = demo.grazingSessions.filter(g => !g.endDate);
   assert.equal(onPasture.length, 1); assert.ok(onPasture[0].animalsCount > 0);
-  assert.equal(demo.materiels.length, 2);
+  assert.equal(demo.materiels.length, 5);
   assert.equal(demo.chantiers.filter(c => c.kind === 'tp').length, 1);
   assert.ok(demo.chantiers[0].tpLogs.length >= 1);
 });
@@ -123,9 +130,40 @@ test('trésorerie : jamais négative, chaque jour de l’année, avec un point b
 });
 
 test('trésorerie : d’un mois à l’autre, le solde de départ suit le prévisionnel', () => {
-  // Hors travaux prévus (comptés à part), le solde ouvert en janvier est celui que décembre prévoyait.
-  const plain = day => { const s = buildDemoFarm(day); s.interventions = []; return treasuryForecast(s, {start: day.slice(0, 7), today: day}); };
+  // Hors travaux prévus et factures à encaisser (comptés à part), le solde ouvert en janvier est celui que décembre prévoyait.
+  const plain = day => { const s = buildDemoFarm(day); s.interventions = []; s.integrationImports = []; return treasuryForecast(s, {start: day.slice(0, 7), today: day}); };
   for (const [a, b] of [['2026-08-03', '2026-09-03'], ['2026-10-14', '2026-11-14'], ['2026-12-25', '2027-01-25'], ['2027-06-10', '2027-07-10']]) assert.ok(Math.abs(plain(a).months[0].balance - plain(b).opening) <= 1, `${a} puis ${b}`);
+});
+
+test('écrans montrés par le site : ni vides ni en défaut, chaque jour de l’année', () => {
+  for (let i = 0; i < 366; i += 1) {
+    const day = new Date(Date.UTC(2026, 11, 25 + i, 12)).toISOString().slice(0, 10), demo = migrateData(buildDemoFarm(day)), campaign = campaignFor(`${day}T12:00:00`);
+    // Facturation : de quoi encaisser, rien en retard, numéros sans trou ni doublon.
+    const due = receivable(demo, day);
+    assert.ok(due.due > 0 && due.lateCount === 0, `${day} : factures`); assert.deepEqual(numberingIssues(demo), {duplicates: [], gaps: []}, day); assert.ok(settingsReady(demo));
+    // Registre : tout traitement fait est complet ; il y en a dès le 6 août, la campagne commençant le 1er.
+    const rows = legalRows(demo).filter(r => r.work.campaignId === campaign);
+    assert.deepEqual(rows.filter(r => !r.ready).map(r => r.missing), [], day); if (!/-08-0[1-5]$/.test(day)) assert.ok(rows.length, `${day} : registre vide`);
+    // Troupeau : animaux présents, vêlages attendus, aucun soin ni rappel en souffrance.
+    const herd = herdSummary(demo, {today: day});
+    assert.deepEqual([herd.present, herd.males, herd.calvings, herd.bdni], [24, 1, 2, []], day); assert.deepEqual(herdWatch(demo, {today: day}), [], day);
+    assert.equal(activeWithdrawals(demo, {today: day}).active, false, day); assert.ok(healthReminders(demo, {today: day}).every(r => r.status === 'ok'), day);
+    // Accueil : une marge fiable, une part de récolte vendue, et rien à renseigner.
+    const card = campaignCardModel(demo, {campaign});
+    assert.ok(card.reliable && card.sold > 0.3 && card.sold < 1, `${day} : ${card.sold}`); assert.equal(card.action.kind, 'invoice', `${day} : ${card.action.text}`);
+  }
+});
+
+test('fiches ajoutées : acceptées par les règles de saisie de l’appli, sans numéro réel', () => {
+  const demo = buildDemoFarm(REF), after = Date.parse(`${REF}T12:00:00Z`);
+  for (const a of demo.animals) assert.equal(normalizeAnimal(a, {state: demo, id: a.id, today: REF}).nationalId, a.nationalId);
+  for (const e of demo.animalEvents) normalizeAnimalEvent(e, {state: demo, today: REF});
+  assert.equal(demo.animals.filter(a => a.sessionId === 'demo_g1').length, demo.grazingSessions[0].animalsCount);
+  for (const c of demo.integrationImports.filter(x => x.farmKind === 'salesContract')) assert.equal(validateContract(c).error, undefined);
+  for (const w of demo.interventions) if (w.amm) assert.match(w.amm, /^999\d{4}$/, 'aucun numéro AMM réel');
+  for (const m of demo.materiels) assert.ok(m.maintenanceDue > m.currentMeter, m.nom);
+  for (const x of demo.integrationImports) assert.ok(x.createdAt <= after, x.id);
+  assert.equal(demo.exploitation.invoicing.siret, '0'.repeat(14));
 });
 
 test('contours fictifs plausibles : anneaux fermés, surfaces cohérentes, sans chevauchement', () => {

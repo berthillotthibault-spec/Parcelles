@@ -6,7 +6,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {PHONE, VIDEOS} from './tools/make-site-media.mjs';
-import {LINK_TARGETS, readLink, openFromLink} from './site-links.js';
+import {DEMO_SCREENS, LINK_TARGETS, readLink, openFromLink} from './site-links.js';
+import {buildDemoFarm} from './demo-farm.js';
 import {SCREENS} from './site/saisons/mise-en-scene.js';
 import {PAYMENT_READY} from './pricing.js';
 
@@ -67,6 +68,36 @@ test('openFromLink : ouvre l’écran, nettoie l’adresse, action par le délé
   win.location.href = 'https://x.test/Parcelles/?ouvrir=support';
   openFromLink({openHelp: g => calls.push(`help:${g}`), openDiscovery: () => {}, doc, win});
   assert.deepEqual(calls.slice(-1), ['help:support']);
+});
+
+test('?ouvrir=exemple&ecran= : chaque lien du site mène à un écran que l’appli sait ouvrir', () => {
+  const used = [...html.matchAll(/\?ouvrir=exemple&amp;ecran=(\w+)/g)].map(m => m[1]), code = fs.readdirSync(root).filter(f => /-actions\.js$|^app[\w-]*\.js$/.test(f)).map(read).join('\n');
+  assert.equal(used.length, 15, 'sept chapitres et huit applis');
+  for (const name of used) assert.ok(Object.hasOwn(DEMO_SCREENS, name), `ecran=${name} inconnu de site-links.js`);
+  for (const [name, {action, view, hash}] of Object.entries(DEMO_SCREENS)) {
+    if (action) assert.ok(code.includes(`'${action}'(`), `${name} : action ${action} absente de l’appli`);
+    if (view) assert.ok(read('index.html').includes(`id="view-${view}"`), `${name} : écran ${view} absent`);
+    if (hash) assert.ok(buildDemoFarm(new Date()).parcelles.some(p => p.id === hash.split('/')[1]), `${name} : parcelle absente de la ferme d’exemple`);
+    assert.ok(action || view || hash, name);
+  }
+  assert.deepEqual(readLink('https://x.test/Parcelles/?ouvrir=exemple&ecran=facturation&a=1'), {what: 'exemple', target: ['action', 'open-demo'], screen: {action: 'open-invoices', tab: 'suivi'}, clean: '/Parcelles/?a=1'});
+  // Écran inconnu : l'accueil de la ferme d'exemple ; ailleurs que dans l'exemple, le paramètre n'est pas le nôtre.
+  for (const bad of ['zzz', 'toString', '__proto__', '']) assert.equal(readLink(`https://x.test/?ouvrir=exemple&ecran=${bad}`).screen, undefined, bad);
+  assert.equal(readLink('https://x.test/?ouvrir=aide&ecran=carte').clean, '/?ecran=carte');
+});
+
+test('?ouvrir=exemple&ecran= : jamais d’écran ouvert dans la vraie ferme', async () => {
+  const log = [], href = 'https://x.test/Parcelles/?ouvrir=exemple&ecran=facturation', location = {href, hash: ''};
+  const win = {location, history: {state: null, replaceState: (s, t, url) => log.push(`adresse ${url}`)}, setTimeout: fn => log.push(fn())};
+  const doc = {createElement: () => ({dataset: {}, click() { log.push({...this.dataset}); }, remove() {}}), body: {append() {}}};
+  const go = async inside => { log.length = 0; openFromLink({openHelp() {}, openDiscovery() {}, enterDemo: async () => inside, doc, win}); await log.find(x => x instanceof Promise); return log.filter(x => !(x instanceof Promise)); };
+  // Pas encore dans l'exemple : l'appli y entre et se recharge ; l'adresse garde le lien, rien ne s'ouvre avant.
+  assert.deepEqual(await go(undefined), []);
+  assert.deepEqual(await go(true), ['adresse /Parcelles/', {action: 'open-invoices', tab: 'suivi'}]);
+  location.href = 'https://x.test/Parcelles/?ouvrir=exemple&ecran=parcelle';
+  assert.deepEqual(await go(true), ['adresse /Parcelles/']); assert.equal(location.hash, '#parcel/demo_p01/activity');
+  const app = read('app.js');
+  assert.match(app, /openFromLink\(\{openHelp,openDiscovery,enterDemo\}\)/); assert.match(app, /isStaleVisit\(state\(\)\)\)\{closeModal\(\);switchView\('today'\);return true;\}/);
 });
 
 test('site/index.html redirige vers accueil.html (page servie même par un ancien service worker de l’appli)', () => {
