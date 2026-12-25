@@ -1,5 +1,10 @@
 # Changelog
 
+## 10.62.6 · Plusieurs onglets ouverts en même temps — 2026-12-25
+
+- Deux onglets de Parcelles ouverts au même moment (navigateur qui rouvre ses onglets, appli installée et onglet lancés ensemble) : l’un des deux affichait « Mode récupération, Parcelles n’a pas pu démarrer ». Depuis 10.62.5, un stockage modifié pendant l’ouverture arrêtait tout. L’appli relit maintenant les données depuis le début et repart de la version de l’autre onglet, sans jamais l’écraser (`Store.init`, six essais au plus, puis le même refus qu’avant).
+- Mise à jour du format avec trois onglets ouverts : la sauvegarde d’avant conversion d’un onglet pouvait être retirée par un autre, et l’ouverture échouait. Elle est refaite ; aucune conversion ne se fait sans elle.
+
 ## Site vitrine · Des passages d’un mois à l’autre refaits, plus fluides — 2026-12-25
 
 - D’un chapitre au suivant, la lumière du nouveau mois gagne le mur cannelure après cannelure, du côté où va l’iPhone, et l’écran du téléphone change au passage de ce front. Avant, les couleurs se mélangeaient et le drapé tourbillonnait.

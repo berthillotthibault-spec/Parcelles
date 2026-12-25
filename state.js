@@ -360,6 +360,7 @@ export function stateStamp(value){if(!value||typeof value!=='object')return null
 export const DEMO_WORKSPACE_ID='demo';
 export const isDemoState=data=>Boolean(data?.metadata?.demo);
 export const TAB_READ_ONLY_MESSAGE='Parcelles est ouvert dans une autre fenêtre : celle-ci est en lecture seule. Touchez « Utiliser ici » pour y travailler.';
+const OPENING_ATTEMPTS=6;
 function concurrentWriteError(cause){const error=new Error('Parcelles a été modifié dans une autre fenêtre. Les données affichées ont été rechargées : recommencez votre dernière action.');error.name='StaleStateError';error.cause=cause;return error;}
 // Une relance automatique ne doit jamais réinterpréter une saisie sur une fiche modifiée ailleurs.
 const entityFingerprint=value=>value===undefined||value===null?null:JSON.stringify(value);
@@ -539,7 +540,10 @@ export class Store{
 
   async init(){
     this.startupFailed=false;
-    try{return await this._initStored();}catch(error){
+    // Un autre onglet a enregistré pendant l’ouverture (onglets rouverts ensemble par le navigateur) : rien n’a été écrit ici,
+    // on relit tout depuis le début et on repart de sa version. Au-delà de quelques essais, on s’arrête sans rien remplacer.
+    for(let attempt=1;;attempt++)try{return await this._initStored();}catch(error){
+      if(error?.name==='StaleStateError'&&attempt<OPENING_ATTEMPTS){await new Promise(resolve=>setTimeout(resolve,attempt*(20+Math.random()*40)));continue;}
       this.startupFailed=true;
       this.setTabReadOnly('Ouverture du stockage non confirmée. Rechargez l’application avant toute modification.');
       throw error;
