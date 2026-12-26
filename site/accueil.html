@@ -22,9 +22,9 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Parcelles","url":"https://berthillotthibault-spec.github.io/Parcelles/","image":"https://berthillotthibault-spec.github.io/Parcelles/site/partage.jpg","applicationCategory":"BusinessApplication","operatingSystem":"iOS, Android, Windows, macOS (navigateur web)","inLanguage":"fr","description":"Gestion agricole au champ et sans réseau : parcelles, travaux, troupeau, factures, registre phytosanitaire, plan azote.","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}</script>
   <link rel="preload" href="../instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./saisons/saisons.css?v=11">
+  <link rel="stylesheet" href="./saisons/saisons.css?v=12">
   <!-- Une seule version pour tous les modules : un ancien fichier gardé en cache ne se mélange jamais aux nouveaux. -->
-  <script type="importmap">{"imports":{"./saisons/annee.js":"./saisons/annee.js?v=11","./saisons/cadence.js":"./saisons/cadence.js?v=11","./saisons/carte.js":"./saisons/carte.js?v=11","./saisons/donnees.js":"./saisons/donnees.js?v=11","./saisons/gl.js":"./saisons/gl.js?v=11","./saisons/mise-en-scene.js":"./saisons/mise-en-scene.js?v=11","./saisons/modeles.js":"./saisons/modeles.js?v=11","./saisons/nuanceurs.js":"./saisons/nuanceurs.js?v=11","./saisons/pas.js":"./saisons/pas.js?v=11","./saisons/scene.js":"./saisons/scene.js?v=11","./saisons/vitrine.js":"./saisons/vitrine.js?v=11","../pricing.js":"../pricing.js?v=11","../apps.js":"../apps.js?v=11","../ui.js":"../ui.js?v=11","../safe-html.js":"../safe-html.js?v=11"}}</script>
+  <script type="importmap">{"imports":{"./saisons/annee.js":"./saisons/annee.js?v=12","./saisons/cadence.js":"./saisons/cadence.js?v=12","./saisons/carte.js":"./saisons/carte.js?v=12","./saisons/donnees.js":"./saisons/donnees.js?v=12","./saisons/gl.js":"./saisons/gl.js?v=12","./saisons/mise-en-scene.js":"./saisons/mise-en-scene.js?v=12","./saisons/modeles.js":"./saisons/modeles.js?v=12","./saisons/nuanceurs.js":"./saisons/nuanceurs.js?v=12","./saisons/pas.js":"./saisons/pas.js?v=12","./saisons/scene.js":"./saisons/scene.js?v=12","./saisons/vitrine.js":"./saisons/vitrine.js?v=12","../pricing.js":"../pricing.js?v=12","../apps.js":"../apps.js?v=12","../ui.js":"../ui.js?v=12","../safe-html.js":"../safe-html.js?v=12"}}</script>
   <!-- La scène 3D ne s'active qu'avec WebGL2, sans demande de réduction des animations ni contraste forcé ; sinon la page
        reste immobile, avec les captures. « js » est posé tout de suite : rien ne change de hauteur après l'affichage. -->
   <script>
@@ -40,22 +40,22 @@
     }
   </script>
   <!-- Tous les modules sont demandés ensemble : sinon chacun attend que le précédent soit lu pour nommer les siens. -->
-  <link rel="modulepreload" href="./saisons/scene.js?v=11">
-  <link rel="modulepreload" href="./saisons/nuanceurs.js?v=11">
-  <link rel="modulepreload" href="./saisons/gl.js?v=11">
-  <link rel="modulepreload" href="./saisons/modeles.js?v=11">
-  <link rel="modulepreload" href="./saisons/mise-en-scene.js?v=11">
-  <link rel="modulepreload" href="./saisons/annee.js?v=11">
-  <link rel="modulepreload" href="./saisons/cadence.js?v=11">
-  <link rel="modulepreload" href="./saisons/pas.js?v=11">
-  <link rel="modulepreload" href="./saisons/vitrine.js?v=11">
-  <link rel="modulepreload" href="./saisons/carte.js?v=11">
-  <link rel="modulepreload" href="./saisons/donnees.js?v=11">
-  <link rel="modulepreload" href="../pricing.js?v=11">
-  <link rel="modulepreload" href="../apps.js?v=11">
-  <link rel="modulepreload" href="../ui.js?v=11">
-  <link rel="modulepreload" href="../safe-html.js?v=11">
-  <script type="module" src="./saisons/page.js?v=11" onerror="document.documentElement.classList.remove('vivant', 'js')"></script>
+  <link rel="modulepreload" href="./saisons/scene.js?v=12">
+  <link rel="modulepreload" href="./saisons/nuanceurs.js?v=12">
+  <link rel="modulepreload" href="./saisons/gl.js?v=12">
+  <link rel="modulepreload" href="./saisons/modeles.js?v=12">
+  <link rel="modulepreload" href="./saisons/mise-en-scene.js?v=12">
+  <link rel="modulepreload" href="./saisons/annee.js?v=12">
+  <link rel="modulepreload" href="./saisons/cadence.js?v=12">
+  <link rel="modulepreload" href="./saisons/pas.js?v=12">
+  <link rel="modulepreload" href="./saisons/vitrine.js?v=12">
+  <link rel="modulepreload" href="./saisons/carte.js?v=12">
+  <link rel="modulepreload" href="./saisons/donnees.js?v=12">
+  <link rel="modulepreload" href="../pricing.js?v=12">
+  <link rel="modulepreload" href="../apps.js?v=12">
+  <link rel="modulepreload" href="../ui.js?v=12">
+  <link rel="modulepreload" href="../safe-html.js?v=12">
+  <script type="module" src="./saisons/page.js?v=12" onerror="document.documentElement.classList.remove('vivant', 'js')"></script>
 </head>
 <body>
 <a class="evite" href="#contenu">Aller au contenu</a>

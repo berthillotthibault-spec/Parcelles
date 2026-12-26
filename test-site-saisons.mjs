@@ -371,3 +371,9 @@ test('accessibilité de base : langue, titre unique, images décrites', () => {
   assert.match(html, /<html lang="fr">/); assert.equal((html.match(/<h1\b/g) || []).length, 1);
   for (const [tag] of html.matchAll(/<img\b[^>]*>/g)) assert.match(tag, /\balt="/, tag);
 });
+
+test('netteté : aucun grain sur les écrans, pleine définition à l’arrêt, bouton de fin jamais grisé', () => {
+  const scene = read('site/saisons/scene.js'), draw = scene.slice(scene.indexOf('function render(st)'));
+  assert.ok(draw.indexOf('breeze(st') < draw.indexOf('drawScreens(seen'), 'l’air du mois se dessine avant les écrans');
+  assert.match(page, /going \? drive\.value : idle \? 1 : poise\.value/); assert.match(page, /Math\.max\(0, spans\[last\]\.rest - y\)/);
+});

@@ -266,7 +266,8 @@ async function live() {
       for (const w of title.words) { const v = (0.14 + 0.86 * smooth(clamp((lit * 1.35 - w.x) / 0.28))).toFixed(2); if (v !== w.now) { w.now = v; w.el.style.opacity = v; } }
     }
     // La fin monte avec la page, sous les lamelles de jour : elle s'éclaire en approchant de sa place.
-    const said = clamp(1.18 - Math.abs(spans[last].rest - y) / innerHeight / 0.9).toFixed(3);
+    // Une fois en place, elle reste pleine : au bas de la page, son bouton ne doit pas paraître désactivé.
+    const said = clamp(1.18 - Math.max(0, spans[last].rest - y) / innerHeight / 0.9).toFixed(3);
     if (said !== ended) { ended = said; farewell.style.opacity = said; farewell.classList.toggle('absent', !Number(said)); }
   }
 
@@ -383,7 +384,8 @@ async function live() {
     for (const n of [0, 1]) { gust[n] += wind[n]; gale[n] = mix(gale[n], wind[n] / Math.max(dt, 0.004), cut ? 1 : 1 - Math.exp(-dt * 24)); }
     // La page claire recouvre la nuit : l'iPhone monte avec elle.
     if (!end) st.pose[1] += 1.3 * smooth(dawn);
-    const wish = going ? drive.value : poise.value;
+    // Page immobile : une image sur deux laisse le temps de dessiner à la pleine définition, même sur une machine chargée.
+    const wish = going ? drive.value : idle ? 1 : poise.value;
     fine = Math.abs(fine - wish) < 0.004 ? wish : mix(fine, wish, 1 - Math.exp(-dt * (going ? 16 : 6)));
     const shot = {
       ...st, dy: end ? (wide ? 0.005 : 0.322 - Math.max(0.34, fits[last].from + 0.01)) - clamp((spans[last].rest - y) / vh) : st.dy, time: now.time, lean: [lean[0], lean[1] + held.angle], front, sweep, slats, received, fine, moving: going || steer.held(),

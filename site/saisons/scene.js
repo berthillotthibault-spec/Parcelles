@@ -244,7 +244,7 @@ export async function createScene(canvas, {mediaBase = './ecrans/', bare = false
     const part = going ? 0.72 : 1, cloth = [...silks.keys()].filter(k => !k || going);
     gl.disable(gl.DEPTH_TEST); gl.disable(gl.BLEND); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, null);
     for (const k of cloth) { gl.bindFramebuffer(gl.FRAMEBUFFER, silks[k].target); gl.viewport(0, 0, Math.round(silks[k].w * part), Math.round(silks[k].h * part)); programs.silk.use({uTime: st.time, uAspect: aspect, uSoie: st.soie[k]}); cover(); }
-    // L'opaque d'abord, le mur ensuite, là où rien ne le cache ; puis les écrans, l'envoi entre appareils et l'air du mois.
+    // L'opaque d'abord, le mur ensuite, là où rien ne le cache ; puis l'air du mois, les écrans et l'envoi entre appareils.
     begin(1);
     if (seen.length) drawBodies(seen, common);
     if (st.mark > 0.5) {
@@ -261,6 +261,8 @@ export async function createScene(canvas, {mediaBase = './ecrans/', bare = false
     programs.wall.use({...common, uSilk: 0, uSilkB: 1, uSilkAt: [part, part], uTint: before, uTintB: after, uEdges: st.slats.edges, uTops: st.slats.tops, uHot: st.slats.hot, uMerge: st.slats.merge, uBase: st.slats.base, uPal: PALETTE, uPx: px, uAspect: aspect, uFront: mix(-0.3, 1.3, st.sweep), uBack: BACK, uText: st.text, uCoin: st.coin, uHalo: st.halo, uLevel: st.level, uAstre: st.astre[0], uAstreB: st.astre[1], uShine: [st.soie[0][3], st.soie[1][3]]});
     cover(); gl.depthMask(true);
 
+    // L'air du mois passe devant le mur et le cadre, jamais sur les écrans : un flocon y effacerait du texte.
+    breeze(st, common, aspect, going, before, after);
     if (seen.length) drawScreens(seen, common);
     if (seen.length && st.trio > 0.6 && st.send > 0) {
       const top = PHONE.tall / 2 * size, thread = programs.thread.use({...common, uColor: [0.78, 0.87, 1], uFade: Math.min(1, st.send * 3) * (st.trio - 0.6) * 2.5, uPx: px, uRise: (aspect < 1 ? 0.62 : 1.5) * st.scale}); // En portrait, le texte est juste au-dessus : l'arc reste sous lui.
@@ -268,7 +270,6 @@ export async function createScene(canvas, {mediaBase = './ecrans/', bare = false
       for (const s of [-1, 1]) { thread.set({uFrom: [x + s * 0.5 * st.scale, y + top + 0.05 + float, z], uTo: [x + s * wide * st.scale, y - 0.1 + top * 0.86 + 0.05, z - 1.7], uHead: st.heads[s < 0 ? 0 : 1]}); gl.drawArrays(gl.POINTS, 0, 400); }
       gl.depthMask(true); gl.disable(gl.BLEND);
     }
-    breeze(st, common, aspect, going, before, after);
     finish(st.time, mix(0.22, 0.5, st.dark), st.before && !fresh ? [vp, phones, stage(st.before), st.dt] : null); fresh = false;
   }
   /** Air du mois : en trajet, celui qu'on quitte et celui qui vient, chacun de son côté du front de lumière. */
