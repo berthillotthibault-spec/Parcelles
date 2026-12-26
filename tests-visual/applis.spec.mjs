@@ -25,7 +25,7 @@ test('lanceur, barre de l’appli et réouverture sur la dernière appli', async
   page.on('pageerror', e => erreurs.push(e.message));
   expect(await appli(page)).toBe('champs');
   await logo(page, info).click();
-  await expect(page.locator('.apps-sheet .app-tile')).toHaveCount(8);
+  await expect(page.locator('.apps-sheet .app-tile')).toHaveCount(9);
   await page.locator('.apps-sheet [data-app="facturation"]').click();
   await expect(page).toHaveURL(/#app\/facturation$/);
   expect(await appli(page)).toBe('facturation');

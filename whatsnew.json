@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.62.13",
+      "date": "2026-12-26",
+      "title": "L’accueil s’ouvre tout en haut",
+      "items": [
+        "Après une mise à jour, le haut de l’accueil n’est plus caché sous l’en-tête.",
+        "Les lecteurs d’écran annoncent le titre de l’accueil sur téléphone et tablette.",
+        "L’écran de lancement a la même couleur de fond que l’appli."
+      ]
+    },
+    {
       "version": "10.62.12",
       "date": "2026-12-26",
       "title": "Des mises à jour qui aboutissent",
