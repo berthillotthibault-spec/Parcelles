@@ -50,23 +50,45 @@ function press(doc, data) {
   button.remove();
 }
 
-/** `enterDemo()` : entre dans la ferme d'exemple ; vrai si l'on y est déjà, sinon la page se recharge et l'on repasse ici. */
-export function openFromLink({openHelp, openDiscovery, enterDemo, doc = document, win = window, delay = 600}) {
+// 10.62.11 : ce que l'appli ouvre d'elle-même en arrivant ne compte pas comme une étape : « précédent » ramène au site en un
+// appui. L'arrivée prend fin au premier vrai geste qui suit l'ouverture (jamais au clic simulé de `press`).
+const GESTURES = ['pointerdown', 'keydown', 'click'];
+function endAtFirstGesture(win, arrival) {
+  const end = event => {
+    if (!event.isTrusted) return;
+    arrival(false);
+    for (const type of GESTURES) win.removeEventListener(type, end, true);
+  };
+  for (const type of GESTURES) win.addEventListener(type, end, true);
+}
+
+/**
+ * `enterDemo()` : entre dans la ferme d'exemple ; vrai si l'on y est déjà, sinon la page se recharge et l'on repasse ici.
+ * `arrival(actif)` : tant que c'est vrai, l'appli remplace l'entrée d'historique au lieu d'en ajouter une.
+ */
+export function openFromLink({openHelp, openDiscovery, enterDemo, arrival = () => {}, doc = document, win = window, delay = 600}) {
   const link = readLink(win.location.href);
   if (!link) return null;
-  const clean = () => win.history.replaceState(win.history.state, '', link.clean);
+  // L'ancre est celle du moment : l'appli a pu passer sur son accueil depuis la lecture du lien.
+  const clean = () => win.history.replaceState(win.history.state, '', `${link.clean.split('#')[0]}${win.location.hash}`);
+  arrival(true);
   // Écran de la ferme d'exemple : l'adresse garde le lien jusqu'à ce que l'on soit dans la ferme, puis l'écran s'ouvre.
   if (link.screen) {
-    win.setTimeout(async () => { if (await enterDemo()) { clean(); if (link.screen.hash) win.location.hash = link.screen.hash; else press(doc, link.screen); } }, delay);
+    win.setTimeout(async () => {
+      try {
+        if (await enterDemo()) { clean(); if (link.screen.hash) win.location.replace(link.screen.hash); else press(doc, link.screen); }
+      } finally { endAtFirstGesture(win, arrival); }
+    }, delay);
     return link;
   }
   clean();
   const [kind, value] = link.target || [];
-  if (!kind) return link;
+  if (!kind) { arrival(false); return link; }
   win.setTimeout(() => {
     if (kind === 'help') openHelp(value);
     else if (kind === 'discovery') openDiscovery();
     else press(doc, {action: value});
+    endAtFirstGesture(win, arrival);
   }, delay);
   return link;
 }
