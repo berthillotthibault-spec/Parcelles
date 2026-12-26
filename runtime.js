@@ -96,6 +96,16 @@ async function otherTabsOpen(locks){
   catch{return false;}
 }
 
+// Version annoncée par un service worker ; null s’il ne répond pas en 1 s.
+function askWorker(worker){
+  return new Promise(resolve=>{
+    const {port1,port2}=new MessageChannel(),done=value=>{clearTimeout(timer);port1.close();resolve(value);};
+    const timer=setTimeout(()=>done(null),1000);
+    port1.onmessage=event=>done(event.data||null);
+    try{worker.postMessage({type:'GET_STATUS'},[port2]);}catch{done(null);}
+  });
+}
+
 export async function registerAppServiceWorker({onUpdate,onMessage,autoActivateOnBoot=true,now=()=>Date.now(),setIntervalFn=(fn,ms)=>setInterval(fn,ms),clearIntervalFn=id=>clearInterval(id),locks=globalThis.navigator?.locks}={}){
   if(!('serviceWorker'in navigator))return {supported:false};
   // Lu avant le premier await : app.js appelle markAppReady() juste après, sans attendre l'enregistrement.
@@ -111,7 +121,10 @@ export async function registerAppServiceWorker({onUpdate,onMessage,autoActivateO
   const onSwMessage=event=>onMessage?.(event.data);
   navigator.serviceWorker.addEventListener('controllerchange',onControllerChange);
   navigator.serviceWorker.addEventListener('message',onSwMessage);
-  const registration=await navigator.serviceWorker.register(`./sw.js?build=${encodeURIComponent(BUILD_ID)}`,{updateViaCache:'none'});
+  // Version déjà active, enregistrée sous l’adresse d’une version d’avant : la réenregistrer la réinstallerait en entier.
+  const current=await navigator.serviceWorker.getRegistration?.().catch(()=>null);
+  const kept=current?.active&&(await askWorker(current.active))?.build===BUILD_ID;
+  const registration=kept?current:await navigator.serviceWorker.register(`./sw.js?build=${encodeURIComponent(BUILD_ID)}`,{updateViaCache:'none'});
 
   const announceWaiting=worker=>{
     if(!worker)return;
@@ -158,15 +171,7 @@ export async function serviceWorkerStatus(){
   const registration=await navigator.serviceWorker.getRegistration();
   if(!registration)return {supported:true,registered:false};
   const worker=registration.active||registration.waiting||registration.installing;
-  let reported=null;
-  if(worker&&'MessageChannel'in window){
-    reported=await new Promise(resolve=>{
-      const channel=new MessageChannel();
-      const timer=setTimeout(()=>resolve(null),1000);
-      channel.port1.onmessage=event=>{clearTimeout(timer);resolve(event.data||null);};
-      try{worker.postMessage({type:'GET_STATUS'},[channel.port2]);}catch{clearTimeout(timer);resolve(null);}
-    });
-  }
+  const reported=worker?await askWorker(worker):null;
   return {supported:true,registered:true,scope:registration.scope,controller:Boolean(navigator.serviceWorker.controller),state:worker?.state||null,reported};
 }
 

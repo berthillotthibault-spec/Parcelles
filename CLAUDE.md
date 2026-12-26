@@ -77,6 +77,8 @@ Bales, maintenance, lots, team push (10.61): a bale stack is a `points` entity o
 
 Crop colours (10.61.1): one table, `crop-colors.js` (`cultureColor`), for the map, lists, charts and RPG outlines; `test-crop-colors.mjs` enforces a minimum perceptual gap between common crops. Never redefine them elsewhere.
 
+App updates (10.62.12): the active service worker gives way only once it has no request in progress, so `sw.js` must never `respondWith` a cross-origin request it does not cache (Firestore keeps one open: « Mettre à jour » did nothing). `registerAppServiceWorker` keeps the current registration when the active worker already answers `BUILD_ID`: registering `sw.js?build=<new>` over it reinstalls all of `CORE` and offers the update again. `coreFile` in `sw.js` asks for a failed file three times in all; never resume a half-filled cache, files uploaded to `main` one by one would mix versions. Tests: `test-sw-update.mjs`, `test-app-update-check.mjs`, `npm run offline-check`.
+
 Service-worker caching makes stale files likely in a normal browser: use a private window or `Plus › Mes données › Diagnostic` (Mise à jour / Nettoyer cache).
 
 ## Architecture

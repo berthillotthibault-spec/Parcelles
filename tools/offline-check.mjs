@@ -2,9 +2,11 @@
 // Usage : npm run offline-check   (démarre son propre petit serveur statique sur un port libre)
 // Étapes : précache complet de CORE, passage hors ligne et rechargement, 5 onglets, création d'un travail
 // hors ligne (présent dans la file de synchronisation), puis nouveau BUILD servi par une route :
-// l'invite « Mettre à jour » apparaît et l'activation recharge une seule version (page, modules, SW, cache).
+// l'invite « Mettre à jour » apparaît et l'activation recharge une seule version (page, modules, SW, cache), malgré une
+// connexion longue ouverte vers un autre site, puis rien ne se réinstalle.
 import {chromium, devices} from 'playwright';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {startStaticServer} from './static-server.mjs';
@@ -18,9 +20,13 @@ const VIEWS = ['today', 'map', 'parcels', 'herd', 'work']; // n° 160 : « Plus 
 
 // Le serveur intégré « publie » le nouveau BUILD : la vérification de mise à jour du service worker
 // (registration.update) ne passe pas par les routes Playwright.
-let newRelease = false;
-const server = await startStaticServer(root, {rewrite: (rel, body) => newRelease && ['sw.js', 'index.html', 'utils.js'].includes(rel) ? body.toString('utf8').replaceAll(BUILD, NEXT) : null});
+let newRelease = false, served = 0;
+const server = await startStaticServer(root, {rewrite: (rel, body) => ++served && newRelease && ['sw.js', 'index.html', 'utils.js'].includes(rel) ? body.toString('utf8').replaceAll(BUILD, NEXT) : null});
 const {origin, url: URL_} = server;
+// Autre site qui garde la connexion ouverte, comme l'écoute en temps réel de la synchronisation : elle ne doit pas retenir l'ancienne version.
+const live = http.createServer((req, res) => { res.writeHead(200, {'access-control-allow-origin': '*', 'content-type': 'text/plain'}); res.write('x'.repeat(2048)); });
+await new Promise(resolve => live.listen(0, '127.0.0.1', resolve));
+const LIVE = `http://localhost:${live.address().port}`;
 
 const results = [];
 const step = async (name, fn) => {
@@ -33,7 +39,7 @@ const browser = await chromium.launch();
 const ctx = await browser.newContext({...devices['iPhone 14'], locale: 'fr-FR', timezoneId: 'Europe/Paris', serviceWorkers: 'allow'});
 const errors = [];
 // Réseau externe coupé (tuiles, météo, Firebase).
-await ctx.route(/^https?:\/\//, route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
+await ctx.route(/^https?:\/\//, route => [origin, LIVE].includes(new URL(route.request().url()).origin) ? route.continue() : route.abort());
 const page = await ctx.newPage();
 page.on('pageerror', e => errors.push(`pageerror: ${e.message}`));
 page.on('console', m => m.type() === 'error' && !/Failed to load resource|net::ERR_/.test(m.text()) && errors.push(`console: ${m.text()}`));
@@ -124,8 +130,11 @@ try {
   });
 
   await step('nouveau BUILD : invite « Mettre à jour »', async () => {
-    await ctx.setOffline(false);
+    // Publiée avant le retour du réseau : l'appli vérifie dès qu'il revient. Dans l'autre ordre, cette vérification pouvait lire
+    // l'ancien sw.js, la suivante s'y joignait, et l'invite manquait parfois sur une machine chargée.
     newRelease = true;
+    await ctx.setOffline(false);
+    await page.evaluate(async url => { const answer = await fetch(url); answer.text().catch(() => {}); }, LIVE); // reste ouverte
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration())?.update());
     await page.locator('#toast-root button', {hasText: 'Mettre à jour'}).waitFor({timeout: 30000});
   });
@@ -134,6 +143,7 @@ try {
     const reloaded = page.waitForEvent('load', {timeout: 30000});
     await page.locator('#toast-root button', {hasText: 'Mettre à jour'}).click();
     await reloaded;
+    served = 0;
     await appReady();
     const seen = await page.evaluate(async () => {
       const meta = document.querySelector('meta[name="parcelles-build"]')?.content;
@@ -153,14 +163,23 @@ try {
     return `page, modules et SW en ${NEXT}`;
   });
 
+  await step('mise à jour faite une seule fois', async () => {
+    // La page neuve enregistrait sw.js sous une nouvelle adresse : tout était retéléchargé et l'invite revenait.
+    await page.waitForTimeout(4000);
+    if (served > 40) throw new Error(`${served} fichiers redemandés après la mise à jour`);
+    if (await page.locator('#toast-root button', {hasText: 'Mettre à jour'}).count()) throw new Error('invite affichée une seconde fois');
+    return `${served} fichier(s) redemandé(s)`;
+  });
+
   await step('aucune erreur console', async () => { if (errors.length) throw new Error(errors.slice(0, 3).join(' | ')); });
 } catch {}
 await browser.close();
 await server.close();
+live.closeAllConnections(); live.close();
 
 console.log(`\n| Étape | Résultat | Détail | Durée |\n|---|---|---|---|`);
 for (const r of results) console.log(`| ${r.name} | ${r.ok ? 'OK' : 'KO'} | ${r.detail.replaceAll('|', '/')} | ${(r.ms / 1000).toFixed(1)} s |`);
 if (errors.length) console.log(`\nErreurs console :\n${errors.map(e => `- ${e}`).join('\n')}`);
-const ok = results.length === 8 && results.every(r => r.ok);
+const ok = results.length === 9 && results.every(r => r.ok);
 console.log(ok ? '\nHors connexion : OK' : '\nHors connexion : KO');
 process.exitCode = ok ? 0 : 1;

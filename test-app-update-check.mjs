@@ -121,3 +121,27 @@ test('démarrage à froid avec un autre onglet ouvert : annonce, pas d’activat
   assert.equal(posted2.length, 1, 'seul onglet : activation');
   second.result.stop();
 });
+
+test('version déjà active sous l’adresse d’une version d’avant : gardée, jamais réinstallée ni annoncée une seconde fois', async () => {
+  const {BUILD_ID} = await import('./utils.js');
+  const register = sw.register, calls = [];
+  sw.register = async url => { calls.push(url); return registration; };
+  const active = build => ({postMessage(message, [port]) { assert.equal(message.type, 'GET_STATUS'); if (build) port.postMessage({type: 'STATUS', build}); port.close?.(); }});
+  try {
+    for (const [build, installs, why] of [[BUILD_ID, 0, 'même version : on garde'], ['2020.01.01-v1.0.0', 1, 'autre version : on enregistre'], [null, 1, 'sans réponse : on enregistre'], [undefined, 1, 'aucun service worker : on enregistre']]) {
+      clock += 60 * MIN; calls.length = 0; doc.documentElement.dataset.appReady = '1';
+      registration = fakeRegistration();
+      if (build !== undefined) registration.active = active(build);
+      sw.getRegistration = async () => (build === undefined ? undefined : registration);
+      const announced = [], result = await registerAppServiceWorker({onUpdate: u => announced.push(u), now: () => clock, setIntervalFn: () => 1, clearIntervalFn() {}});
+      assert.equal(calls.length, installs, why);
+      assert.equal(result.registration, registration);
+      assert.equal(registration.updates, 1, 'la recherche d’une version suivante a lieu dans tous les cas');
+      // La version suivante reste annoncée, même sur l'enregistrement gardé.
+      const next = new EventTarget(); next.state = 'installing'; registration.installing = next;
+      registration.dispatchEvent(new Event('updatefound')); next.state = 'installed'; next.dispatchEvent(new Event('statechange'));
+      assert.equal(announced.length, 1, why);
+      result.stop();
+    }
+  } finally { sw.register = register; delete sw.getRegistration; }
+});

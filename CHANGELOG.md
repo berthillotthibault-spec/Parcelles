@@ -1,5 +1,12 @@
 # Changelog
 
+## 10.62.12 · Des mises à jour qui aboutissent — 2026-12-26
+
+- Un seul fichier en échec sur 589 annulait l’installation de la nouvelle version : l’invite « Mettre à jour » n’apparaissait pas, et tout repartait de zéro à la vérification suivante, au moins 15 minutes plus tard. Chaque fichier est maintenant redemandé deux fois.
+- « Mettre à jour » restait sans effet tant qu’une connexion longue vers un autre site était ouverte. Le service worker prenait toutes les requêtes externes sans rien en garder ; il les laisse maintenant au navigateur.
+- Après chaque mise à jour, la même version se réinstallait en entier (3,2 Mo) et l’invite revenait. L’appli garde désormais la version déjà active.
+- `npm run offline-check` publiait la nouvelle version juste après le retour du réseau, d’où un échec de temps en temps. Il vérifie en plus une connexion longue ouverte et l’absence de seconde installation.
+
 ## 10.62.11 · Retour au site en un appui — 2026-12-26
 
 - Depuis un écran ouvert par un lien du site (« Essayer… », `?ouvrir=…`), « précédent » ramène au site en un seul appui, au même chapitre. Il en fallait deux à quatre : l’appli ajoutait à l’historique l’adresse du lien, son accueil, puis l’écran demandé.
