@@ -33,6 +33,13 @@ test('bascule rapide et couleur de barre', () => {
   assert.notEqual(themeColor({dark: true, night: true}), themeColor({dark: true, night: false}));
 });
 
+test('écran de lancement et barre du navigateur : le fond d’Épuré, sans passer par l’ancien crème', () => {
+  const read = file => fs.readFileSync(new URL(file, import.meta.url), 'utf8');
+  const light = themeColor({dark: false, night: false, style: 'terroir', look: 'epure'}), manifest = JSON.parse(read('./manifest.webmanifest'));
+  assert.deepEqual([manifest.background_color, manifest.theme_color], [light, light]);
+  assert.equal(read('./index.html').match(/<meta name="theme-color" content="([^"]+)"/)[1], light);
+});
+
 test('le fond de carte est assombri en thème sombre et en cabine de nuit', () => {
   const css = fs.readFileSync(new URL('./design-v3.css', import.meta.url), 'utf8');
   assert.match(css, /\.theme-dark \.leaflet-tile-pane\{filter:brightness/);

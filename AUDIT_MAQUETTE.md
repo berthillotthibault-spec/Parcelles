@@ -1,4 +1,33 @@
-# Audit de conformité — maquette v3 (build 2026.10.06-v10.10.8-design3.7)
+# Audit de conformité à la maquette
+
+## État actuel (10.62.13)
+
+La maquette v3 (`Parcelles v3.dc.html`) date d’octobre 2026. Des refontes l’ont remplacée en partie : menu profil (10.25), accueil sans salutation (10.41), style Épuré (10.48), style unique (10.49). `npm run audit` suit l’appli d’aujourd’hui ; les 16 points qui attendaient encore l’ancienne maquette ont été revus ainsi :
+
+| Attendu par la maquette v3 | Aujourd’hui | Décidé en | Contrôle actuel |
+|---|---|---|---|
+| `theme-color` `#f7f5f0` | `#f5f5f7` | 10.48 | Barre du navigateur et écran de lancement |
+| Police Instrument Sans | Police du système | 10.48 | Police du corps de page |
+| Fond `#f7f5f0` | `#f5f5f7` | 10.48 | Fond de page |
+| Date au-dessus du titre | Date et campagne dans l’en-tête | avant 10.47 | Date du jour exacte et campagne |
+| « Bonjour » en Instrument Serif | Nom de l’exploitation, sans salutation | 10.41 | Nom affiché, et titre « Aujourd’hui » pour les lecteurs d’écran |
+| Phrase « … aujourd’hui » | « N travaux · M en retard » | avant 10.47 | Nombres égaux à la liste |
+| Raccourcis Carte, Pâturage, Stocks, Météo | Sur ordinateur ; sur téléphone, menu profil | 10.25 | Les deux |
+| Raccourcis en pastilles de 40 px | Tuiles de 64 px, sur ordinateur | avant 10.47 | Hauteur des tuiles |
+| Case ronde de 32 px | Cible de 48 px, rond de 26 px | refonte Figma, avant 10.47 | Les deux tailles, à gauche du texte |
+| « Les outils utiles, rangés par usage. » | Recherche d’un outil | 10.25 | Champ de recherche |
+| Carte Assistant IA | Ligne du menu, sous « Autres réglages » | 10.41 | Trouvée par la recherche ; bouton sur ordinateur |
+| Favoris | « Personnaliser l’accueil » | avant 10.47 | Accueil et menu |
+| Toutes les fonctions | Tout le catalogue dans le menu | 10.25 | 59 lignes ou plus, aucune hors groupe |
+| Production | Groupe Exploitation | 10.25 | Titre du groupe |
+| Gestion | Groupe Gestion | 10.25 | Titre du groupe |
+| Outils | Groupes Réglementaire et Réglages | 10.25 | Titres des groupes |
+
+Un écart à venir se règle dans l’appli, ou ici si la refonte est voulue : ajouter la ligne au tableau avec la version qui l’a décidée.
+
+---
+
+## Audit d’origine : maquette v3 (build 2026.10.06-v10.10.8-design3.7)
 
 ## Fichiers servis par GitHub Pages
 - Pages publie la **racine à plat** de `main` (`index.html`, `app.js`, `design-v3.css`…). Il n'y a pas de workflow `.github/workflows`.

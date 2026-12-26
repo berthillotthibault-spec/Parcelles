@@ -15,5 +15,5 @@ Aucune montée de version de ces bibliothèques n’a été effectuée.
 
 - [ARCHITECTURE.md](ARCHITECTURE.md) : architecture du code (modules, état, synchronisation, service worker, recettes), mise en service du cloud Firebase, jobs de la CI et vérifications manuelles.
 - [BUGS.md](BUGS.md) : dernière chasse aux bugs et corrections.
-- [AUDIT_MAQUETTE.md](AUDIT_MAQUETTE.md) : conformité de l'app à la maquette de conception.
+- [AUDIT_MAQUETTE.md](AUDIT_MAQUETTE.md) : conformité de l'app à la maquette de conception, et ce que les refontes ont remplacé.
 - [CHANGELOG.md](CHANGELOG.md) et [MISE_A_JOUR.md](MISE_A_JOUR.md) : historique des versions et mise à jour côté utilisateur.

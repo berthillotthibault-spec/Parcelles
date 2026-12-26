@@ -1,5 +1,13 @@
 # Changelog
 
+## 10.62.13 · L’accueil s’ouvre tout en haut, audit de la maquette remis à jour — 2026-12-26
+
+- Accueil, téléphone et tablette : après un rechargement (donc après « Mettre à jour »), la page s’ouvrait 35 px trop bas et le début de la météo restait caché sous l’en-tête (mesuré dans Chrome). Le navigateur gardait la suite en place pendant que la météo se remplissait ; le titre de la page, de nouveau rendu, le retient en haut.
+- Accessibilité : ce titre « Aujourd’hui » était masqué avec l’ancien bloc de salutation depuis la 10.41, et les lecteurs d’écran ne trouvaient aucun titre sur l’accueil.
+- Écran de lancement et couleur de barre (`manifest.webmanifest`, `index.html`) : fond d’Épuré (#f5f5f7) à la place de l’ancien crème.
+- `npm run audit` : 16 points attendaient encore la maquette d’octobre, remplacée depuis (menu profil 10.25, accueil 10.41, style Épuré 10.48 et 10.49). Chacun contrôle maintenant l’écran actuel ; l’audit exige que l’élément soit affiché, et plus seulement présent dans la page, et regarde aussi l’accueil sur ordinateur. Correspondance point par point dans `AUDIT_MAQUETTE.md`.
+- Le même audit ne compte plus comme erreurs les refus normaux du relais « veille » hors de GitHub Pages.
+
 ## 10.62.12 · Des mises à jour qui aboutissent — 2026-12-26
 
 - Un seul fichier en échec sur 589 annulait l’installation de la nouvelle version : l’invite « Mettre à jour » n’apparaissait pas, et tout repartait de zéro à la vérification suivante, au moins 15 minutes plus tard. Chaque fichier est maintenant redemandé deux fois.

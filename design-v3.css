@@ -3336,7 +3336,7 @@ html[data-style="terroir"] .soil-home:hover{background:var(--surface-tertiary)}
 /* Accueil A sur téléphone (refonte 10.41, sans salutation) : « Ce matin » compact, « À faire aujourd’hui » juste dessous ;
    « Actualisé » et « Planning › » restent présents, sur une seule ligne et sans filet. */
 @media (max-width:1023px){
-  html[data-style="terroir"] .today-welcome{display:none}
+  .today-welcome{display:contents}.today-welcome>:not(h1){display:none} /* h1 : lecteurs d’écran */
   html[data-style="terroir"] .today-grid .weather-card{margin-top:0}
   html[data-style="terroir"] .ws-a{padding:4px 0 0;gap:2px}
   html[data-style="terroir"] .ws-a .ws-sentence{font-size:20px;line-height:24px}
