@@ -20,10 +20,10 @@ test.beforeEach(async ({page, context, baseURL}, info) => {
   const origin = new URL(baseURL).origin;
   await context.route(/^https?:\/\//, route => (new URL(route.request().url()).origin === origin ? route.continue() : route.abort()));
   await page.clock.setFixedTime(MOMENT);
-  await page.goto('index.html', {waitUntil: 'load'});
+  await page.goto('cgu.html', {waitUntil: 'load'});
   await page.evaluate(seedDemoFarm);
   await page.evaluate(semerChauffeur);
-  await page.reload({waitUntil: 'load'});
+  await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
 });
 

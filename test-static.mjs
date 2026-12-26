@@ -80,7 +80,7 @@ for(const page of ['index.html','cgu.html','confidentialite.html','404.html','pa
 }
 const ogImage=html.match(/<meta property="og:image" content="https:\/\/berthillotthibault-spec\.github\.io\/Parcelles\/([^"]+)"/);
 assert.ok(ogImage&&fs.existsSync(path.join(root,ogImage[1])),'aperçu réseaux sociaux (og:image) absent ou introuvable');
-// Régression visuelle (n° 146) : tests-visual/ ne contient que la configuration, les scénarios (.mjs)
+// Régression visuelle (n° 146) : tests-visual/ ne contient que la configuration, les scénarios (.mjs), les polices des photos
 // et les références PNG de __screenshots__ ; les sorties d'exécution (.resultats, .rapport) sont ignorées par git.
 const VISUAL_DIR=path.join(root,'tests-visual');
 if(fs.existsSync(VISUAL_DIR))for(const e of fs.readdirSync(VISUAL_DIR,{withFileTypes:true})){
@@ -90,7 +90,7 @@ if(fs.existsSync(VISUAL_DIR))for(const e of fs.readdirSync(VISUAL_DIR,{withFileT
     for(const png of fs.readdirSync(path.join(VISUAL_DIR,e.name)))assert.match(png,/^[a-z0-9-]+-(darwin|linux|win32)\.png$/,`tests-visual/__screenshots__/${png} : référence visuelle mal nommée`);
     continue;
   }
-  assert.match(e.name,/\.mjs$/,`tests-visual/${e.name} : seuls des modules .mjs sont attendus`);
+  if(e.name!=='polices-linux.conf')assert.match(e.name,/\.mjs$/,`tests-visual/${e.name} : seuls des modules .mjs sont attendus`);
 }
 // Données géographiques, archives et tableurs : uniquement la fixture anonymisée explicitement autorisée
 // (générée par tools/make-fixture.mjs), nulle part ailleurs dans les dossiers publiés.

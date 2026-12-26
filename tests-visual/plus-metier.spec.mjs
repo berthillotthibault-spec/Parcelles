@@ -50,14 +50,14 @@ test.beforeEach(async ({page, context, baseURL}) => {
   const origin = new URL(baseURL).origin;
   await context.route(/^https?:\/\//, route => (new URL(route.request().url()).origin === origin ? route.continue() : route.abort()));
   await page.clock.setFixedTime(MOMENT);
-  await page.goto('index.html', {waitUntil: 'load'});
+  await page.goto('cgu.html', {waitUntil: 'load'});
   await page.evaluate(seedDemoFarm);
   await page.evaluate(async () => {
     const {Store} = await import('./state.js'); const {StorageService} = await import('./storage.js');
     const s = new Store(new StorageService()); await s.init();
     await s.upsert('parcelles', {id: 'pc', nom: 'Champ Test', culture: 'Blé tendre', surfaceHa: 10, commune: 'Montrevel'});
   });
-  await page.reload({waitUntil: 'load'});
+  await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
   await page.evaluate(() => document.querySelector('#modal-root .modal-close')?.click());
 });

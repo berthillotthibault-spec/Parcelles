@@ -483,3 +483,13 @@ export function docAdvice(state, doc, today = isoDay()) {
   if (OPEN_STATUSES.has(r.status) && doc.dueDate) { const d = daysBetween(today, doc.dueDate); if (d >= 0 && d <= 3) return {text: d ? `Échéance dans ${days(d)}.` : 'Échéance aujourd’hui.', action: 'pay'}; }
   return null;
 }
+
+// Aperçu : feuille A4 (820 x 1160 px) mise à l’échelle pour tenir dans sa colonne, éditeur et fiche d’un document émis.
+const PREVIEW_W = 820, PREVIEW_H = 1160;
+export function fitPreview(frame) {
+  const box = frame?.parentElement; if (!box) return;
+  const k = Math.min(1, Math.max(0.3, (box.clientWidth || PREVIEW_W) / PREVIEW_W));
+  frame.style.transform = `scale(${k})`;
+  box.style.height = `${Math.round(PREVIEW_H * k)}px`;
+}
+globalThis.addEventListener?.('resize', () => fitPreview(globalThis.document?.querySelector?.('.bd-preview-frame')));

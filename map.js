@@ -422,11 +422,16 @@ export class ParcelMap{
       this.isolateLegend(this.legendFocus===group.label?null:group.label);
     });
   }
+  // Bande du haut cachée par la recherche et la légende : les cadrages la laissent libre.
+  legendInsets(){
+    const box=this.map.getContainer().getBoundingClientRect(),lg=document.getElementById('map-legend')?.getBoundingClientRect();
+    return {paddingTopLeft:[0,lg?.width>box.width*.5?Math.max(0,lg.bottom-box.top):0]};
+  }
   isolateLegend(label){
     this.legendFocus=label??null;this.render(this.lastState);
     const group=label!=null?this.legendValues?.find(v=>v.label===label):null;
     const bounds=group&&groupBounds(this.lastState.parcelles,group.ids);
-    if(this.map&&bounds){try{const box=this.map.getContainer().getBoundingClientRect(),lg=document.getElementById('map-legend')?.getBoundingClientRect();const covers=lg&&lg.width&&lg.height&&lg.width>box.width*.5;const bottom=covers?Math.max(0,box.bottom-lg.top)+16:0;this.map.fitBounds(L.latLngBounds(bounds).pad(.15),{maxZoom:17,paddingTopLeft:[0,covers?72:0],paddingBottomRight:[0,bottom]});}catch{}}
+    if(this.map&&bounds){try{this.map.fitBounds(L.latLngBounds(bounds).pad(.15),{maxZoom:17,...this.legendInsets()});}catch{}}
     document.querySelector('#map-legend [aria-pressed="true"]')?.focus({preventScroll:true});
   }
 
@@ -451,13 +456,13 @@ export class ParcelMap{
     if(this.satelliteOverlay&&this.satelliteParcelId!==id)this.clearSatelliteOverlay();
     this.selectedId=id;const parcel=(this.lastState.parcelles||[]).find(item=>item.id===id&&!item.deletedAt);if(!parcel)return;
     this.render(this.lastState);
-    if(zoom&&parcel.geometry){try{const bounds=L.geoJSON(parcel.geometry).getBounds();if(bounds.isValid())this.map.fitBounds(bounds.pad(.18),{maxZoom:17});}catch{}}
+    if(zoom&&parcel.geometry){try{const bounds=L.geoJSON(parcel.geometry).getBounds();if(bounds.isValid())this.map.fitBounds(bounds.pad(.18),{maxZoom:17,...this.legendInsets()});}catch{}}
     this.onSelect?.(parcel);
   }
 
   fitParcels(){
     if(!this.layers.parcels?.getLayers().length){this.onToast?.('Aucune géométrie de parcelle à cadrer.');return;}
-    const bounds=this.layers.parcels.getBounds();if(bounds.isValid())this.map.fitBounds(bounds.pad(.12));
+    const bounds=this.layers.parcels.getBounds();if(bounds.isValid())this.map.fitBounds(bounds.pad(.12),this.legendInsets());
   }
 
   locate({tracking=false}={}){

@@ -20,6 +20,8 @@ test('correspondance : outils, actions en langage courant et une faute tolérée
   assert.equal(matchCommands('registe phyto', index)[0].action, 'open-phyto-register');
   assert.equal(matchCommands('paturge', index)[0].action, 'open-grazing');
   assert.deepEqual(matchCommands('zzzz', index), []);
+  // Mot de 4 lettres : pas de tolérance, « maïs » n'est pas une faute de « mois ».
+  assert.deepEqual(matchCommands('maïs', buildCommandIndex({}, [['tresorerie', 'Trésorerie', 'open-treasury', 'Prévisionnel 12 mois']])), []);
   assert.equal(matchCommands('paturage', index, {visible: a => a !== 'open-grazing'}).some(c => c.action === 'open-grazing'), false);
 });
 

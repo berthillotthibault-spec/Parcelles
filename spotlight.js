@@ -41,12 +41,13 @@ function levenshtein(a, b) {
   return prev[b.length];
 }
 
-// Score d'un mot cherché dans un texte : préfixe > inclusion > une faute (mots de 4 lettres et plus).
+// Score d'un mot cherché dans un texte : préfixe > inclusion > une faute (mots de 5 lettres et plus :
+// à 4 lettres, « maïs » trouvait « 3 mois offerts » avant la parcelle de maïs).
 function wordScore(words, hay, token) {
   if (words.some(w => w.startsWith(token))) return 5;
   if (hay.includes(token)) return 3;
-  if (token.length >= 4 && words.some(w => Math.abs(w.length - token.length) <= 1 && levenshtein(w, token) <= 1)) return 2;
-  if (token.length >= 4 && words.some(w => w.length > token.length && levenshtein(w.slice(0, token.length), token) <= 1)) return 1;
+  if (token.length >= 5 && words.some(w => Math.abs(w.length - token.length) <= 1 && levenshtein(w, token) <= 1)) return 2;
+  if (token.length >= 5 && words.some(w => w.length > token.length && levenshtein(w.slice(0, token.length), token) <= 1)) return 1;
   return 0;
 }
 

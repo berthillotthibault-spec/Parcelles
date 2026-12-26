@@ -40,41 +40,65 @@ jobs:
         with:
           name: audit
           path: audit/
-  # Régression visuelle (n° 146), séparée des tests : le rendu des polices diffère entre macOS et Linux,
-  # d'où des références par plateforme (tests-visual/__screenshots__/*-linux.png).
-  # Tant qu'aucune référence -linux n'est versionnée, l'échec n'est pas bloquant et les captures
-  # produites sont publiées dans l'artefact « references-visuelles-linux » (voir ARCHITECTURE.md).
+  # Régression visuelle (n° 146) : tests d'écran et comparaison de chaque écran à sa photo de référence
+  # (tests-visual/__screenshots__/*-linux.png). Bloquant. Les photos dépendent de la machine : celle-ci est l'image
+  # officielle de Playwright, à la version exacte de @playwright/test, la même que « npm run visual:linux ».
+  # Un écran changé exprès : ses nouvelles photos sont dans l'artefact « nouvelles-photos-… » (voir ARCHITECTURE.md).
   visuel:
     runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      options: --ipc=host
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        projet: [iphone14-clair, iphone14-sombre, bureau-clair, bureau-sombre]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: lts/*
-          cache: npm
       - run: npm ci
-      - name: Références Linux présentes ?
-        id: refs
-        run: |
-          if ls tests-visual/__screenshots__/*-linux.png >/dev/null 2>&1; then echo "linux=true" >> "$GITHUB_OUTPUT"; else echo "linux=false" >> "$GITHUB_OUTPUT"; fi
-      - run: npx playwright install --with-deps chromium
-      - name: Tests visuels
-        continue-on-error: ${{ steps.refs.outputs.linux != 'true' }}
-        run: npm run visual
+      - name: Tests d'écran et photos
+        run: npm run visual -- --project=${{ matrix.projet }} --grep-invert "site vitrine"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure()
         with:
-          name: rapport-visuel
+          name: rapport-visuel-${{ matrix.projet }}
           path: |
             tests-visual/.rapport/
             tests-visual/.resultats/
           include-hidden-files: true
           if-no-files-found: ignore
+      - name: Photos des écrans tels qu'ils sont maintenant
+        if: failure()
+        run: npm run visual:update -- --project=${{ matrix.projet }} --grep-invert "site vitrine" || true
       - uses: actions/upload-artifact@v4
-        if: always() && steps.refs.outputs.linux != 'true'
+        if: failure()
         with:
-          name: references-visuelles-linux
-          path: tests-visual/__screenshots__/*-linux.png
+          name: nouvelles-photos-${{ matrix.projet }}
+          path: tests-visual/__screenshots__/*-${{ matrix.projet }}-linux.png
+          if-no-files-found: ignore
+  # Scène 3D du site vitrine : sans carte graphique, une image par seconde environ, d'où des échecs de délai qui ne
+  # disent rien du site. À part et non bloquant ; à lire quand site/ change.
+  visuel-site:
+    runs-on: ubuntu-latest
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      options: --ipc=host
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci
+      - name: Site vitrine
+        continue-on-error: true
+        run: npm run visual -- --grep "site vitrine"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rapport-visuel-site
+          path: |
+            tests-visual/.rapport/
+            tests-visual/.resultats/
+          include-hidden-files: true
           if-no-files-found: ignore
   # Règles Firestore et Storage (n° 143) sur l'émulateur Firebase : la vraie frontière de sécurité.
   # Les outils restent hors de package.json (aucune dépendance ajoutée au projet) : installés dans un

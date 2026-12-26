@@ -53,10 +53,10 @@ async function preparer(page, context, baseURL, {documents = false, visuel = fal
   });
   if (visuel) await context.addInitScript(css => { const poser = () => { const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); }; if (document.head) poser(); else document.addEventListener('DOMContentLoaded', poser, {once: true}); }, SANS_MOUVEMENT);
   await page.clock.setFixedTime(MOMENT);
-  await page.goto('index.html', {waitUntil: 'load'});
+  await page.goto('cgu.html', {waitUntil: 'load'});
   await page.evaluate(seedDemoFarm);
   await page.evaluate(semerFacturation, {documents});
-  await page.reload({waitUntil: 'load'});
+  await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
   await page.evaluate(() => document.querySelector('#modal-root .modal-close')?.click());
 }
@@ -250,7 +250,7 @@ test.describe('captures', () => {
     await ouvrir(page, {bdoc: 'open', id: facture});
     await expect(modale(page).locator('.bd-timeline')).toBeVisible();
     await stable(page);
-    await expect(page).toHaveScreenshot('facturation-fiche.png', {mask: [page.locator('#build-label'), page.locator('.bd-preview-frame')]});
+    await expect(page).toHaveScreenshot('facturation-fiche.png', {mask: [page.locator('#build-label')]});
   });
   // Accessibilité des écrans remplis (axe-core, WCAG 2.1 AA) : aucune violation « serious » ou « critical ».
   test('accessibilité des écrans remplis', async ({page}) => {
@@ -294,6 +294,6 @@ test.describe('captures', () => {
     await expect(page.locator('#bd-editor')).toBeVisible();
     await expect(page.locator('.bd-compliance')).toBeVisible();
     await stable(page);
-    await expect(page).toHaveScreenshot('facturation-editeur.png', {mask: [page.locator('#build-label'), page.locator('.bd-preview-frame')]});
+    await expect(page).toHaveScreenshot('facturation-editeur.png', {mask: [page.locator('#build-label')]});
   });
 });

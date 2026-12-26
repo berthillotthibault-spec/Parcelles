@@ -1,6 +1,6 @@
 // @ts-check
 // Navigation principale (n° 160) : logique pure, sans DOM.
-// Barre du bas : Accueil · Carte · + · Parcelles · Troupeau (ou Travaux sans élevage).
+// Barre du bas : Accueil · Carte · + · Parcelles · Planning (10.49 ; le Troupeau a son appli).
 // Barre latérale : Accueil · Carte · Parcelles · Troupeau · Planning · Modules.
 
 /** Vues que le routeur sait afficher. */
@@ -11,16 +11,15 @@ export const PROFILE_VIEWS = ['more', 'more-category'];
 
 /**
  * Onglets de la barre du bas, dans l'ordre. Le « + » n'est pas un onglet : il n'est jamais actif.
- * @param {{livestock?: boolean}} [options]
  * @returns {{kind: 'tab'|'action', view?: string, action?: string, label: string}[]}
  */
-export function primaryTabs({livestock = true} = {}) {
+export function primaryTabs() {
   return [
     {kind: 'tab', view: 'today', label: 'Accueil'},
     {kind: 'tab', view: 'map', label: 'Carte'},
     {kind: 'action', action: 'new-work', label: 'Ajouter'},
     {kind: 'tab', view: 'parcels', label: 'Parcelles'},
-    livestock ? {kind: 'tab', view: 'herd', label: 'Troupeau'} : {kind: 'tab', view: 'work', label: 'Travaux'}
+    {kind: 'tab', view: 'work', label: 'Planning'}
   ];
 }
 
@@ -35,9 +34,8 @@ export function sidebarViews({livestock = true} = {}) {
 
 /**
  * Onglet à marquer actif pour une vue affichée.
- * La fiche relève de Parcelles, les modules du menu profil, le Planning de l'Accueil
- * (sauf sans élevage : l'onglet Travaux est alors dans la barre et s'allume lui-même).
- * Sur ordinateur, Planning et Modules ont leur propre entrée.
+ * La fiche relève de Parcelles, les modules du menu profil ; le Planning a son onglet partout.
+ * Sur ordinateur, Modules a aussi sa propre entrée.
  * @param {string} view
  * @param {{livestock?: boolean, desktop?: boolean}} [options]
  * @returns {string}
@@ -46,7 +44,6 @@ export function activeNavView(view, {livestock = true, desktop = false} = {}) {
   if (view === 'parcel') return 'parcels';
   if (view === 'more-category') return 'more';
   if (desktop) return view;
-  if (view === 'work') return livestock ? 'today' : 'work';
   if (view === 'more') return '';
   if (view === 'herd' && !livestock) return '';
   return view;

@@ -18,10 +18,10 @@ test.beforeEach(async ({page, context, baseURL}) => {
     if (document.head) poser(); else document.addEventListener('DOMContentLoaded', poser, {once: true});
   }, SANS_MOUVEMENT);
   await page.clock.setFixedTime(MOMENT);
-  await page.goto('index.html', {waitUntil: 'load'});
+  await page.goto('cgu.html', {waitUntil: 'load'});
   await page.evaluate(seedDemoFarm);
   await page.evaluate(semerFacturation);
-  await page.reload({waitUntil: 'load'});
+  await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
   await page.evaluate(() => document.fonts.ready);
 });
@@ -216,10 +216,11 @@ test.describe('correctifs', () => {
   test.beforeEach(({page: _page}, info) => { test.skip(info.project.name.endsWith('sombre'), 'comportement : un thème suffit'); });
   const actif = page => page.evaluate(() => { const a = document.activeElement; return a ? (a.id || a.dataset?.bh || a.dataset?.value || a.tagName) : null; });
   const toasts = page => page.evaluate(() => [...document.querySelectorAll('#toast-root .toast')].map(t => t.textContent));
-  // Lignes ajoutées au jeu semé (dans la page, puis rechargement).
+  // Lignes ajoutées au jeu semé (hors de l'application, puis réouverture).
   async function semer(page, fn) {
+    await page.goto('cgu.html', {waitUntil: 'load'});
     await page.evaluate(fn);
-    await page.reload({waitUntil: 'load'});
+    await page.goto('index.html', {waitUntil: 'load'});
     await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
   }
 
