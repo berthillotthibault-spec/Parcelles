@@ -60,7 +60,7 @@ test('liens ?ouvrir= : chacun est reconnu par l’appli, l’adresse est nettoy�
 
 test('openFromLink : ouvre l’écran, nettoie l’adresse, action par le délégué de clics', () => {
   const calls = [], clicked = [];
-  const win = {location: {href: 'https://x.test/Parcelles/?ouvrir=suggestions'}, history: {state: null, replaceState: (s, t, url) => calls.push(url)}, setTimeout: fn => fn()};
+  const win = {location: {href: 'https://x.test/Parcelles/?ouvrir=suggestions', hash: ''}, history: {state: null, replaceState: (s, t, url) => calls.push(url)}, setTimeout: fn => fn(), addEventListener() {}};
   const doc = {createElement: () => ({dataset: {}, click() { clicked.push(this.dataset.action); }, remove() {}}), body: {append() {}}};
   openFromLink({openHelp: g => calls.push(`help:${g}`), openDiscovery: () => calls.push('discovery'), doc, win});
   assert.deepEqual(calls, ['/Parcelles/']);
@@ -87,17 +87,42 @@ test('?ouvrir=exemple&ecran= : chaque lien du site mène à un écran que l’ap
 });
 
 test('?ouvrir=exemple&ecran= : jamais d’écran ouvert dans la vraie ferme', async () => {
-  const log = [], href = 'https://x.test/Parcelles/?ouvrir=exemple&ecran=facturation', location = {href, hash: ''};
-  const win = {location, history: {state: null, replaceState: (s, t, url) => log.push(`adresse ${url}`)}, setTimeout: fn => log.push(fn())};
+  const log = [], href = 'https://x.test/Parcelles/?ouvrir=exemple&ecran=facturation', location = {href, hash: '', replace: hash => log.push(`remplace ${hash}`)};
+  const win = {location, history: {state: null, replaceState: (s, t, url) => log.push(`adresse ${url}`)}, setTimeout: fn => log.push(fn()), addEventListener() {}};
   const doc = {createElement: () => ({dataset: {}, click() { log.push({...this.dataset}); }, remove() {}}), body: {append() {}}};
   const go = async inside => { log.length = 0; openFromLink({openHelp() {}, openDiscovery() {}, enterDemo: async () => inside, doc, win}); await log.find(x => x instanceof Promise); return log.filter(x => !(x instanceof Promise)); };
   // Pas encore dans l'exemple : l'appli y entre et se recharge ; l'adresse garde le lien, rien ne s'ouvre avant.
   assert.deepEqual(await go(undefined), []);
   assert.deepEqual(await go(true), ['adresse /Parcelles/', {action: 'open-invoices', tab: 'suivi'}]);
   location.href = 'https://x.test/Parcelles/?ouvrir=exemple&ecran=parcelle';
-  assert.deepEqual(await go(true), ['adresse /Parcelles/']); assert.equal(location.hash, '#parcel/demo_p01/activity');
+  // La fiche d'une parcelle remplace l'entrée d'arrivée, et l'adresse garde l'accueil où l'appli vient de passer.
+  location.hash = '#today';
+  assert.deepEqual(await go(true), ['adresse /Parcelles/#today', 'remplace #parcel/demo_p01/activity']);
   const app = read('app.js');
-  assert.match(app, /openFromLink\(\{openHelp,openDiscovery,enterDemo\}\)/); assert.match(app, /isStaleVisit\(state\(\)\)\)\{closeModal\(\);switchView\('today'\);return true;\}/);
+  assert.match(app, /openFromLink\(\{openHelp,openDiscovery,enterDemo,arrival:on=>\{arriving=on;\}\}\)/); assert.match(app, /isStaleVisit\(state\(\)\)\)\{closeModal\(\);switchView\('today'\);return true;\}/);
+});
+
+test('arrivée depuis le site : rien ne s’ajoute à l’historique avant le premier vrai geste (un seul « précédent »)', async () => {
+  const run = async (search, enterDemo) => {
+    const log = [], on = new Map(); let pending;
+    const win = {location: {href: `https://x.test/Parcelles/${search}`, hash: '', replace() {}}, history: {state: null, replaceState() {}}, setTimeout: fn => { pending = fn(); },
+      addEventListener: (type, fn) => on.set(type, fn), removeEventListener: type => on.delete(type)};
+    const doc = {createElement: () => ({dataset: {}, click() { log.push('ouvre'); on.get('click')?.({isTrusted: false}); }, remove() {}}), body: {append() {}}};
+    openFromLink({openHelp: () => log.push('ouvre'), openDiscovery: () => log.push('ouvre'), enterDemo, arrival: active => log.push(active), doc, win});
+    await Promise.resolve(pending).catch(() => {});
+    return {log, on};
+  };
+  for (const [search, inside] of [['?ouvrir=exemple&ecran=facturation', true], ['?ouvrir=suggestions'], ['?ouvrir=aide']]) {
+    const {log, on} = await run(search, async () => inside);
+    assert.deepEqual(log, [true, 'ouvre'], search);
+    on.get('click')({isTrusted: false}); assert.equal(log.length, 2, 'un clic simulé n’est pas un geste');
+    on.get('pointerdown')({isTrusted: true}); assert.deepEqual(log, [true, 'ouvre', false]); assert.equal(on.size, 0);
+  }
+  // Lien inconnu, ou entrée impossible dans la ferme d'exemple : l'appli ne reste jamais bloquée en mode « arrivée ».
+  assert.deepEqual((await run('?ouvrir=zzz')).log, [true, false]);
+  const failed = await run('?ouvrir=exemple&ecran=carte', async () => { throw new Error('stockage plein'); });
+  failed.on.get('keydown')({isTrusted: true}); assert.deepEqual(failed.log, [true, false]);
+  assert.match(read('app.js'), /function updateRoute\(hash,mode='push'\)\{if\(location\.hash!==hash\)history\[arriving\|\|mode==='replace'\?'replaceState':'pushState'\]/);
 });
 
 test('site/index.html redirige vers accueil.html (page servie même par un ancien service worker de l’appli)', () => {

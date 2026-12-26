@@ -272,6 +272,35 @@ test.describe('site vitrine, douze mois', () => {
     await expect.poll(async () => (await place('#janvier')).seen, {timeout: 20000}).toBe(true);
   });
 
+  // 10.62.11 : l'appli ouvrait l'écran en empilant ses propres étapes ; il fallait 3 ou 4 « précédent » pour revenir au site.
+  for (const [mois, vu] of [['janvier', '#modal-title'], ['avril', '#modal-title'], ['mai', '#view-herd.is-active']]) {
+    test(`« Essayer… » (${mois}) puis « précédent » : un seul appui ramène au chapitre`, async ({page}) => {
+      await page.emulateMedia({reducedMotion: 'reduce'});
+      await page.goto(`${PAGE}#${mois}`);
+      const go = async () => {
+        await page.locator(`#${mois} .essai`).click();
+        await page.waitForFunction(() => document.documentElement.classList.contains('is-demo') && !location.search, null, {timeout: 40000});
+        await expect(page.locator(vu)).toBeVisible({timeout: 20000});
+      };
+      await go();
+      await page.goBack();
+      expect(new URL(page.url()).pathname + new URL(page.url()).hash).toBe(`${new URL(PAGE, 'http://x').pathname}#${mois}`);
+      // La ferme d'exemple est déjà ouverte, la fenêtre se ferme : même résultat. Un écran ouvert par le visiteur, lui, garde son étape.
+      await go();
+      await page.keyboard.press('Escape');
+      await expect(page.locator('#modal-root.has-modal')).toHaveCount(0);
+      if (mois === 'mai') {
+        const before = await page.evaluate(() => location.hash);
+        await page.locator('[data-view="map"]:visible, [data-view="work"]:visible, [data-view="space"]:visible').first().click();
+        await expect.poll(() => page.evaluate(() => location.hash)).not.toBe(before);
+        await page.goBack();
+        await expect.poll(() => page.evaluate(() => location.hash)).toBe(before);
+      }
+      await page.goBack();
+      expect(page.url()).toContain(`accueil.html#${mois}`);
+    });
+  }
+
   test('vitrine des applis : l’iPhone en volume se retourne sur l’écran choisi', async ({page}) => {
     await openLive(page, `${PAGE}#applis`);
     await expect(page.locator('.vitrine')).toHaveClass(/volume/, {timeout: 40000});

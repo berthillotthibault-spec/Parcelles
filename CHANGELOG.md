@@ -1,5 +1,10 @@
 # Changelog
 
+## 10.62.11 · Retour au site en un appui — 2026-12-26
+
+- Depuis un écran ouvert par un lien du site (« Essayer… », `?ouvrir=…`), « précédent » ramène au site en un seul appui, au même chapitre. Il en fallait deux à quatre : l’appli ajoutait à l’historique l’adresse du lien, son accueil, puis l’écran demandé.
+- Tant que le visiteur n’a rien touché, l’écran ouvert remplace l’entrée d’arrivée. Dès son premier geste, chaque écran qu’il ouvre redevient une étape que « précédent » défait.
+
 ## 10.62.10 · La ferme d’exemple est remplie partout — 2026-12-25
 
 - La facturation affichait 0 €, le registre « 0 complet » et le troupeau « 0 présents ». La ferme d’exemple a maintenant cinq factures dont deux à encaisser, un registre complet, des apports d’azote, 24 animaux avec leurs soins et leurs vêlages, cinq engins et quatre contrats de vente.

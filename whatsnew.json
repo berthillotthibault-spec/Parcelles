@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.62.11",
+      "date": "2026-12-26",
+      "title": "Du site à l’appli, et retour",
+      "items": [
+        "Un écran ouvert depuis le site se quitte en un seul « précédent » : vous retrouvez la page où vous étiez.",
+        "Les écrans que vous ouvrez ensuite vous-même se quittent un par un, comme avant.",
+        "Vos données ne sont ni lues ni modifiées."
+      ]
+    },
+    {
       "version": "10.62.10",
       "date": "2026-12-25",
       "title": "La ferme d’exemple est remplie partout",
