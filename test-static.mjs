@@ -87,7 +87,7 @@ if(fs.existsSync(VISUAL_DIR))for(const e of fs.readdirSync(VISUAL_DIR,{withFileT
   if(e.name.startsWith('.'))continue;
   if(e.isDirectory()){
     assert.equal(e.name,'__screenshots__',`tests-visual/${e.name}/ : dossier inattendu`);
-    for(const png of fs.readdirSync(path.join(VISUAL_DIR,e.name)))assert.match(png,/^[a-z0-9-]+-(darwin|linux|win32)\.png$/,`tests-visual/__screenshots__/${png} : référence visuelle mal nommée`);
+    for(const png of fs.readdirSync(path.join(VISUAL_DIR,e.name)))assert.match(png,/^[a-z0-9-]+-linux\.png$/,`tests-visual/__screenshots__/${png} : référence mal nommée, ou prise hors de l'image officielle (npm run visual:linux)`);
     continue;
   }
   if(e.name!=='polices-linux.conf')assert.match(e.name,/\.mjs$/,`tests-visual/${e.name} : seuls des modules .mjs sont attendus`);

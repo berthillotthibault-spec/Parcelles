@@ -54,6 +54,15 @@ const nav = async (page, vue) => {
   if (await bouton.count()) return bouton.click();
   await page.evaluate(v => { location.hash = `#${v}`; }, vue);
 };
+// L'éditeur place le curseur 30 ms après un ajout de ligne. L'attendre avant de remplir une case : sinon, sur une machine lente,
+// il part entre le clic et la frappe, et le texte arrive dans l'autre case (« Plantationplants »).
+const curseurDans = champ => expect(champ).toBeFocused();
+async function ajouterSection(page, titre) {
+  await page.locator('[data-bdoc="line-add"][data-kind="section"]').click();
+  const champ = page.locator('#bd-lines [data-line]').last().locator('[data-f="label"]');
+  await curseurDans(champ);
+  await champ.fill(titre);
+}
 async function enregistre(page) { await expect(page.locator('#bd-save-state')).toHaveText(/^Brouillon enregistré/, {timeout: 8000}); }
 async function emettre(page, bouton) {
   await enregistre(page);
@@ -180,20 +189,21 @@ test('facturation : réglages, client, catalogue, devis libre, acompte, solde, p
     await expect(page.locator('#bd-editor')).toBeVisible();
     await expect(page.locator('.bd-client-card')).toContainText('SARL Bresse Paysage');
     await page.locator('#bd-editor [name="subject"]').fill('Création d’une haie et accès');
-    await page.locator('[data-bdoc="line-add"][data-kind="section"]').click();
-    await page.locator('#bd-lines [data-line]').last().locator('[data-f="label"]').fill('Terrassement');
+    await ajouterSection(page, 'Terrassement');
     await page.locator('[data-bdoc="panel"][data-panel="catalog"]').click();
+    await curseurDans(page.locator('[name="catalogQuery"]'));
     await page.locator('[name="catalogQuery"]').fill('PEL');
     await page.locator('#bd-cat-list [data-bdoc="catalog-pick"]').first().click();
     const pelle = page.locator('#bd-lines [data-line]').filter({has: page.locator('[data-f="label"][value="Pelle 8 t avec chauffeur"]')});
+    await curseurDans(pelle.locator('[data-f="quantity"]'));
     await pelle.locator('[data-f="quantity"]').fill('8');
-    await page.locator('[data-bdoc="line-add"][data-kind="section"]').click();
-    await page.locator('#bd-lines [data-line]').last().locator('[data-f="label"]').fill('Plantation');
+    await ajouterSection(page, 'Plantation');
     await page.locator('[name="catalogQuery"]').fill('plants');
     // Attendre la liste filtrée : sinon, sous charge, le clic part sur le résultat précédent (Pelle, 20 %).
     await page.locator('#bd-cat-list [data-bdoc="catalog-pick"]').filter({hasText: 'Plants de haie'}).first().click();
     const plants = page.locator('#bd-lines [data-line]').last();
     await expect(plants.locator('[data-f="vatRate"]')).toHaveValue('10');
+    await curseurDans(plants.locator('[data-f="quantity"]'));
     await plants.locator('[data-f="quantity"]').fill('100');
     await page.locator('#bd-editor [data-chip-target="discountType"] [data-value="pct"]').click();
     await page.locator('#bd-editor [name="discountValue"]').fill('5');

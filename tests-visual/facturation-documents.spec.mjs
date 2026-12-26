@@ -106,15 +106,19 @@ test.describe('parcours', () => {
     await fiche.locator('[name="paymentDays"]').selectOption('30');
     await pied(page).getByRole('button', {name: 'Enregistrer'}).click();
     await expect(page.locator('.bd-client-card')).toContainText('Martin TP');
-    // Catalogue (recherche par code) puis ligne libre
+    // Catalogue (recherche par code) puis ligne libre. L'éditeur place le curseur 30 ms après un ajout : l'attendre avant de
+    // remplir une case, sinon, sur une machine lente, il part pendant la frappe et le texte arrive dans l'autre case.
     await page.locator('[data-bdoc="panel"][data-panel="catalog"]').click();
+    await expect(page.locator('[name="catalogQuery"]')).toBeFocused();
     await page.locator('[name="catalogQuery"]').fill('PEL');
     await page.locator('#bd-cat-list [data-bdoc="catalog-pick"]').first().click();
     const premiere = page.locator('#bd-lines [data-line]').first();
     await expect(premiere.locator('[data-f="label"]')).toHaveValue('Pelle 8 t avec chauffeur');
+    await expect(premiere.locator('[data-f="quantity"]')).toBeFocused();
     await premiere.locator('[data-f="quantity"]').fill('8');
     await page.locator('[data-bdoc="line-add"][data-kind="item"]').click();
     const seconde = page.locator('#bd-lines [data-line]').nth(1);
+    await expect(seconde.locator('[data-f="label"]')).toBeFocused();
     await seconde.locator('[data-f="label"]').fill('Évacuation des terres');
     await seconde.locator('[data-f="unit"]').selectOption('forfait');
     await seconde.locator('[data-f="unitPrice"]').fill('450');
