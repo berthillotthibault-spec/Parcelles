@@ -35,7 +35,7 @@ jobs:
           npx http-server -p 8080 -c-1 -s . &
           npx wait-on -t 30000 http://localhost:8080/index.html || sleep 5
           npm run audit
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: audit
@@ -59,7 +59,7 @@ jobs:
       - run: npm ci
       - name: Tests d'écran et photos
         run: npm run visual -- --project=${{ matrix.projet }} --grep-invert "site vitrine"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: rapport-visuel-${{ matrix.projet }}
@@ -71,7 +71,7 @@ jobs:
       - name: Photos des écrans tels qu'ils sont maintenant
         if: failure()
         run: npm run visual:update -- --project=${{ matrix.projet }} --grep-invert "site vitrine" || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: nouvelles-photos-${{ matrix.projet }}
@@ -91,7 +91,7 @@ jobs:
       - name: Site vitrine
         continue-on-error: true
         run: npm run visual -- --grep "site vitrine"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: rapport-visuel-site
