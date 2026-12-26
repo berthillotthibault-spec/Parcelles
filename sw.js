@@ -1,4 +1,4 @@
-const BUILD='2026.12.26-v10.62.11';
+const BUILD='2026.12.26-v10.62.12';
 // Separate installations on the same host must not evict each other's files.
 const SCOPE=new URL(self.registration.scope).pathname;
 const PREFIX=`parcelles-${encodeURIComponent(SCOPE)}-`;
@@ -50,14 +50,22 @@ function buildUrl(path){const url=new URL(path,self.registration.scope);url.sear
 
 // Les polices ont un repli natif ; leur absence ne doit pas bloquer toute la mise à jour.
 const optionalCore=path=>/\.woff2$/i.test(path);
+// Un fichier en panne est redemandé deux fois : sur un réseau faible, une seule coupure annulait toute l'installation,
+// et la nouvelle version n'était pas proposée avant la vérification suivante (15 minutes au moins).
+async function coreFile(path){
+ for(let attempt=1;;attempt++){
+   try{const response=await fetchWithTimeout(new Request(buildUrl(path)),20000);
+     if(!response.ok)throw new Error(`HTTP ${response.status}`);
+     return response;
+   }catch(error){if(attempt>2)throw error;await new Promise(resolve=>setTimeout(resolve,attempt*1500));}
+ }
+}
 async function warmCore(){
  const cache=await caches.open(STATIC), failures=[];
  for(let index=0;index<CORE.length;index+=12){
    const paths=CORE.slice(index,index+12);
    await Promise.all(paths.map(async path=>{
-     try{const response=await fetchWithTimeout(new Request(buildUrl(path)),20000);
-       if(!response.ok)throw new Error(`HTTP ${response.status}`);
-       await cache.put(path,response);
+     try{await cache.put(path,await coreFile(path));
      }catch(error){if(!optionalCore(path))failures.push(path);}
    }));
    if(failures.length)throw new Error(`Cache essentiel incomplet : ${failures.join(', ')}`);
@@ -174,7 +182,8 @@ self.addEventListener('fetch',event=>{
  if(url.hostname==='data.geopf.fr'&&url.pathname==='/wmts'&&url.searchParams.get('REQUEST')==='GetTile'){event.respondWith(tileResponse(req,event));return;}
  const dependencyHost=['cdnjs.cloudflare.com','unpkg.com','www.gstatic.com'].includes(url.hostname);
  if(dependencyHost){event.respondWith(staleWhileRevalidate(req,event));return;}
- event.respondWith(fetch(req).catch(()=>caches.match(req)));
+ // Le reste (synchronisation, météo, fonds de carte) va droit au réseau. Le service worker n'en garde rien, et chaque requête
+ // qu'il prend retient l'ancienne version : une écoute en temps réel rendait « Mettre à jour » sans effet.
 });
 
 // Periodic Background Sync (Android, application installée) : rappel des travaux et tâches du jour.

@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.62.12",
+      "date": "2026-12-26",
+      "title": "Des mises à jour qui aboutissent",
+      "items": [
+        "« Mettre à jour » agit tout de suite, même pendant une synchronisation.",
+        "Une nouvelle version ne se télécharge plus deux fois et n’est plus proposée une seconde fois.",
+        "Sur un réseau faible, une courte coupure n’empêche plus la mise à jour d’arriver."
+      ]
+    },
+    {
       "version": "10.62.11",
       "date": "2026-12-26",
       "title": "Du site à l’appli, et retour",
