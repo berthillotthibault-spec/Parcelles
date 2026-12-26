@@ -7,6 +7,7 @@
 - Écran de lancement et couleur de barre (`manifest.webmanifest`, `index.html`) : fond d’Épuré (#f5f5f7) à la place de l’ancien crème.
 - `npm run audit` : 16 points attendaient encore la maquette d’octobre, remplacée depuis (menu profil 10.25, accueil 10.41, style Épuré 10.48 et 10.49). Chacun contrôle maintenant l’écran actuel ; l’audit exige que l’élément soit affiché, et plus seulement présent dans la page, et regarde aussi l’accueil sur ordinateur. Correspondance point par point dans `AUDIT_MAQUETTE.md`.
 - Le même audit ne compte plus comme erreurs les refus normaux du relais « veille » hors de GitHub Pages.
+- Essai du lanceur (`tests-visual/applis.spec.mjs`) : il attendait 8 applis et s’arrêtait là depuis l’arrivée de Marchés (10.44) ; il en attend 9 et va de nouveau jusqu’au bout.
 
 ## 10.62.12 · Des mises à jour qui aboutissent — 2026-12-26
 
