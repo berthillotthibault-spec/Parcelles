@@ -26,7 +26,7 @@ test.beforeEach(async ({page, context, baseURL}) => {
   const origin = new URL(baseURL).origin;
   await context.route(/^https?:\/\//, route => (new URL(route.request().url()).origin === origin ? route.continue() : route.abort()));
   await page.clock.setFixedTime(MOMENT);
-  await page.goto('index.html', {waitUntil: 'load'});
+  await page.goto('cgu.html', {waitUntil: 'load'});
   await page.evaluate(seedDemoFarm);
   await page.evaluate(async () => {
     const {Store} = await import('./state.js'); const {StorageService} = await import('./storage.js');
@@ -35,7 +35,7 @@ test.beforeEach(async ({page, context, baseURL}) => {
     await s.upsert('parcelles', {id: 'pb', nom: 'Pré Long', culture: 'Prairie', surfaceHa: 2, commune: 'Montrevel'});
     await s.upsert('interventions', {id: 'wp', parcelId: 'pa', type: 'Pâturage', date: '2026-05-12', plannedDate: '2026-05-12', status: 'À faire'});
   });
-  await page.reload({waitUntil: 'load'});
+  await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
   await page.evaluate(() => document.querySelector('#modal-root .modal-close')?.click());
 });
@@ -92,12 +92,13 @@ test('prés : pas de focus dans la recherche ; brouillon abandonné effacé au r
   await plus(page);
   await expect(feuille(page).getByText('Reprendre la saisie')).toHaveCount(0);
   await feuille(page).locator('.qw-close').click();
+  await page.goto('cgu.html', {waitUntil: 'load'});
   await page.evaluate(async () => {
     const {Store} = await import('./state.js'); const {StorageService} = await import('./storage.js');
     const s = new Store(new StorageService()); await s.init();
     await s.upsert('interventions', {...s.get('interventions', 'wp'), note: 'Prévu : 12 animaux · Bovins', grazingPlan: {animalType: 'Bovins', lotName: 'Lot prévu', lines: [{category: '', count: '12'}], picks: [], numbers: ''}});
   });
-  await page.reload({waitUntil: 'load'});
+  await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
   await page.evaluate(() => {
     const b = document.createElement('button');
@@ -200,12 +201,13 @@ test('terminer un Pâturage prévu ouvre la saisie préremplie ; « Terminer san
   expect(data.works.find(w => w.id === 'wp').status).toBe('Terminé');
   expect(data.sessions.find(s => s.parcelId === 'pa').animalsCount).toBe(3);
 
+  await page.goto('cgu.html', {waitUntil: 'load'});
   await page.evaluate(async () => {
     const {Store} = await import('./state.js'); const {StorageService} = await import('./storage.js');
     const s = new Store(new StorageService()); await s.init();
     await s.upsert('interventions', {...s.get('interventions', 'wp'), status: 'À faire'});
   });
-  await page.reload({waitUntil: 'load'});
+  await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
   const avant = (await lire(page)).sessions.length;
   await clic();
@@ -240,12 +242,13 @@ test('troupeau groupé : tout cocher, effectif calculé, fiche reliée, Annuler 
 });
 
 test('animal vendu encore dans un lot : le retrait est proposé et réduit l’effectif', async ({page}) => {
+  await page.goto('cgu.html', {waitUntil: 'load'});
   await page.evaluate(async () => {
     const {Store} = await import('./state.js'); const {StorageService} = await import('./storage.js');
     const s = new Store(new StorageService()); await s.init();
     await s.upsert('grazingSessions', {id: 'gv', parcelId: 'pa', animalType: 'Bovins', note: 'Lot V', startDate: '2026-05-01', animals: [{number: 'FR0112344388', name: 'Bella', animalId: 'a2', gestation: false}], additionalAnimalsCount: 3, animalsCount: 4});
   });
-  await page.reload({waitUntil: 'load'});
+  await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
   await page.evaluate(() => { const b = document.createElement('button'); b.dataset.action = 'open-herd'; document.body.append(b); b.click(); b.remove(); });
   await page.locator('#modal-root [data-herd-animal="a2"]').first().click();

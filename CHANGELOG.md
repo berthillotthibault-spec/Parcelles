@@ -1,5 +1,18 @@
 # Changelog
 
+## 10.62.14 · Des écrans vérifiés un par un — 2026-12-26
+
+- Chaque écran a maintenant sa photo de référence : 31 écrans, sur téléphone et ordinateur, en clair et en sombre. GitHub les compare à chaque modification et refuse un écran qui change sans qu’on l’ait voulu. Les défauts ci-dessous ont été trouvés en regardant ces photos.
+- Accueil : « Position de l’exploitation inconnue » et « Prévisions non chargées » s’écrivaient en blanc sur blanc en clair.
+- Thème sombre : coches de « Mes activités » et de « Bien démarrer », logo du menu et poignée de la comparaison satellite étaient blancs sur blanc.
+- Facturation, ordinateur : dans la fiche d’une facture ou d’un devis émis, l’aperçu était coupé à droite, montants compris. Il est maintenant à l’échelle de sa colonne, comme dans l’éditeur.
+- Carte : toucher une culture dans la légende cadrait la parcelle sous la barre de recherche. Tous les cadrages laissent maintenant libre la bande du haut.
+- Recherche : « maïs » listait sept outils parlant de « mois » ou de « moisson » avant la parcelle. Une faute reste tolérée à partir de cinq lettres.
+- Téléphone : l’onglet Planning s’allume quand le Planning est ouvert (Accueil restait allumé), et les deux boutons du bas de la fiche parcelle ne touchent plus les bords.
+- Ordinateur : « À faire aujourd’hui » n’est plus collé au bord de sa carte, le nom du menu profil est à côté de la pastille, et le trait noir à gauche de l’écran après un changement de vue au clavier a disparu.
+- Contrôle d’accessibilité (`npm run a11y`) : la fenêtre des forfaits s’ouvrait devant chaque écran et il ne regardait qu’elle. Il la ferme, et signale aussi un texte de la même couleur que son fond.
+- Essais d’écran : les données sont écrites avant d’ouvrir l’appli, plus pendant. La scène 3D du site a son contrôle à part, non bloquant.
+
 ## 10.62.13 · L’accueil s’ouvre tout en haut, audit de la maquette remis à jour — 2026-12-26
 
 - Accueil, téléphone et tablette : après un rechargement (donc après « Mettre à jour »), la page s’ouvrait 35 px trop bas et le début de la météo restait caché sous l’en-tête (mesuré dans Chrome). Le navigateur gardait la suite en place pendant que la météo se remplissait ; le titre de la page, de nouveau rendu, le retient en haut.

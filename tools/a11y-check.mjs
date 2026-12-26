@@ -45,6 +45,7 @@ const MODALS = [
   {name: 'Couches de la carte', action: 'open-map-layers', view: 'map'},
   {name: 'Notifications', action: 'open-notifications'},
   {name: 'Personnaliser', action: 'personalize'},
+  {name: 'Forfaits', action: 'open-pricing'},
   // Messages (v13, module différé) : boutons [data-msg] retenus puis rejoués une fois le module chargé.
   {name: 'Messages & SMS', action: 'open-messages'},
   {name: 'Nouveau message', msg: 'compose'},
@@ -74,7 +75,7 @@ async function seed(page) {
     const s = new Store(new StorageService()); await s.init(); if (s.state.parcelles.length) return;
     const sq = (x, y, d = 0.004) => ({type: 'Polygon', coordinates: [[[x, y], [x + d, y], [x + d, y + d * 0.7], [x, y + d * 0.7], [x, y]]]});
     const today = new Date().toISOString().slice(0, 10);
-    await s.setPreferences({onboardingComplete: true});
+    await s.setPreferences({onboardingComplete: true, subscriptionOfferAt: Date.now()}); // choix du forfait déjà proposé : sinon il s'ouvre par-dessus les vues
     for (const [id, nom, culture, surfaceHa, x] of [['p1', 'Les Noues', 'Blé tendre', 11.3, 5.13], ['p2', 'Grand Champ', 'Maïs grain', 8.2, 5.136], ['p3', 'Le Pré Bas', 'Prairie permanente', 4.6, 5.142]])
       await s.upsert('parcelles', {id, nom, culture, surfaceHa, geometry: sq(x, 46.34)});
     await s.upsert('interventions', {id: 'w1', parcelId: 'p2', type: 'Récolte maïs', date: today, plannedDate: today, status: 'À faire'});
@@ -100,14 +101,26 @@ const settle = page => page.waitForTimeout(450);
 async function analyze(page, include) {
   await page.evaluate(AXE);
   return page.evaluate(async ({include: target, tags}) => {
-    const result = await window.axe.run(target ? {include: [target]} : document, {runOnly: {type: 'tag', values: tags}, resultTypes: ['violations']});
-    return result.violations.map(v => ({id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 6).map(n => ({target: n.target.join(' '), summary: (n.failureSummary || '').split('\n').slice(1, 3).join(' ').trim()})), count: v.nodes.length}));
+    const result = await window.axe.run(target ? {include: [target]} : document, {runOnly: {type: 'tag', values: tags}, resultTypes: ['violations', 'incomplete']});
+    // Texte de la même couleur que son fond : axe le range dans « à vérifier » (equalRatio), alors qu'il est invisible.
+    const invisible = result.incomplete.filter(v => v.id === 'color-contrast').map(v => ({...v, impact: 'serious', help: 'Texte invisible : même couleur que son fond', nodes: v.nodes.filter(n => n.any.some(c => c.data?.messageKey === 'equalRatio'))})).filter(v => v.nodes.length);
+    return [...result.violations, ...invisible].map(v => ({id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.slice(0, 6).map(n => ({target: n.target.join(' '), summary: (n.failureSummary || '').split('\n').slice(1, 3).join(' ').trim()})), count: v.nodes.length}));
   }, {include, tags: TAGS});
 }
 
 async function goView(page, view) {
   await page.evaluate(v => { const b = document.querySelector(`[data-view="${v}"]`); b?.click(); }, view);
   await settle(page);
+}
+
+// Une fenêtre qui s'ouvre d'elle-même (choix du forfait, « Quoi de neuf ») rend la page dessous inerte : axe contrôlerait la
+// fenêtre à la place de la vue, sans le dire. La vue n'est analysée qu'une fois dégagée.
+async function clearView(page, name) {
+  for (let i = 0; i < 4; i++) {
+    if (!await page.evaluate(() => Boolean(document.querySelector('dialog[open]')))) return;
+    await closeAnyModal(page);
+  }
+  throw new Error(`vue ${name} : une fenêtre reste ouverte par-dessus, l’écran ne serait pas contrôlé`);
 }
 
 async function closeAnyModal(page) {
@@ -136,6 +149,7 @@ async function checkConfig(browser, origin, config) {
     if (ONLY && !v.name.toLowerCase().includes(ONLY)) continue;
     await goView(page, v.view);
     if (v.open) { await page.evaluate(v.open); await settle(page); }
+    await clearView(page, v.name);
     results.push({config: config.name, target: `vue ${v.name}`, violations: await analyze(page, null)});
   }
   for (const m of MODALS) {

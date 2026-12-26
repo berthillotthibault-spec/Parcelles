@@ -13,15 +13,12 @@ import {invoiceHtmlWithQr} from './billing-export.js';
 import {draftKey, readDraft, writeDraft, removeDraft, draftTimeLabel} from './form-drafts.js';
 import {showPrintable, assetBase} from './dossier-ui.js';
 import {EDITABLE_TYPES, TERM_CHOICES, VALIDITY_CHOICES, editorState, draftValues, workingDoc, applyClient, catalogMatches, billablePicks, priceHint, clientBalance,
-  fuzzyClients, complianceItems, newLine, moveLine, duplicateLine, removeLine, lineAmount, discountInvalid, restoreEditor, termOf, money, rateLabel, plural, newLabel, actionLabel, isQuoteType, newLineId} from './billing-docs-view.js';
+  fuzzyClients, complianceItems, newLine, moveLine, duplicateLine, removeLine, lineAmount, discountInvalid, restoreEditor, termOf, money, rateLabel, plural, newLabel, actionLabel, isQuoteType, newLineId, fitPreview} from './billing-docs-view.js';
 
 const SAVE_DELAY = 700;
 const ALL_UNITS = [...UNITS, ...MORE_UNITS];
 const WIDE = '(min-width: 1180px)';
 const PREVIEW_PREF = 'parcelles:billing-docs:preview';
-const PREVIEW_W = 820, PREVIEW_H = 1160;
-// Au redimensionnement, l’aperçu ouvert se remet à l’échelle de sa colonne.
-globalThis.addEventListener?.('resize', () => { const frame = globalThis.document?.querySelector?.('.bd-preview-frame'); if (frame) { const box = frame.parentElement; if (box) { const k = Math.min(1, Math.max(0.3, (box.clientWidth || PREVIEW_W) / PREVIEW_W)); frame.style.transform = `scale(${k})`; box.style.height = `${Math.round(PREVIEW_H * k)}px`; } } });
 const prefPreview = () => { try { return globalThis.localStorage?.getItem(PREVIEW_PREF) !== 'off'; } catch { return true; } };
 const setPrefPreview = on => { try { globalThis.localStorage?.setItem(PREVIEW_PREF, on ? 'on' : 'off'); } catch { /* préférence non gardée */ } };
 const wide = () => { try { return globalThis.matchMedia?.(WIDE).matches || false; } catch { return false; } };
@@ -422,13 +419,6 @@ export function createDocsEditor(ui) {
       const frame = $('.bd-preview-frame'); if (!frame || !ed) return;
       try { frame.srcdoc = noToolbar(invoiceHtmlWithQr(ui.state(), work().doc, {assetBase: assetBase()})); fitPreview(frame); } catch (error) { console.warn('[Parcelles] aperçu indisponible', error); }
     }, delay);
-  }
-  // Feuille A4 (820 x 1160 px) mise à l’échelle pour tenir dans la colonne d’aperçu, sans débordement.
-  function fitPreview(frame) {
-    const box = frame.parentElement; if (!box) return;
-    const k = Math.min(1, Math.max(0.3, (box.clientWidth || PREVIEW_W) / PREVIEW_W));
-    frame.style.width = `${PREVIEW_W}px`; frame.style.height = `${PREVIEW_H}px`; frame.style.transform = `scale(${k})`;
-    box.style.height = `${Math.round(PREVIEW_H * k)}px`;
   }
   function setState(message, tone = 'ok') { const el = $('#bd-save-state'); if (el) { el.textContent = message; el.dataset.tone = tone; } }
 

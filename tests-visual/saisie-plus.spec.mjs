@@ -38,7 +38,7 @@ const versParcelles = async page => {
 };
 const toasts = page => page.locator('#toast-root, .toast-region');
 const pret = async page => {
-  await page.reload({waitUntil: 'load'});
+  await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
   await page.evaluate(() => document.querySelector('#modal-root .modal-close')?.click());
 };
@@ -54,12 +54,13 @@ test.beforeEach(async ({page, context, baseURL}, info) => {
   const origin = new URL(baseURL).origin;
   await context.route(/^https?:\/\//, route => (new URL(route.request().url()).origin === origin ? route.continue() : route.abort()));
   await page.clock.setFixedTime(MOMENT);
-  await page.goto('index.html', {waitUntil: 'load'});
+  await page.goto('cgu.html', {waitUntil: 'load'});
   if (info.title.startsWith('sans parcelle')) {
     // Accueil de première ouverture passé, aucune parcelle.
     await page.evaluate(async () => {
-      const {Store} = await import('./state.js'); const {StorageService} = await import('./storage.js');
-      const s = new Store(new StorageService()); await s.init(); await s.setPreferences({onboardingComplete: true});
+      const {Store} = await import('./state.js'); const {StorageService} = await import('./storage.js'); const {BUILD_ID} = await import('./utils.js');
+      // Forfait déjà proposé et nouveautés déjà lues : sinon leur fenêtre s'ouvre par-dessus.
+      const s = new Store(new StorageService()); await s.init(); await s.setPreferences({onboardingComplete: true, subscriptionOfferAt: Date.now(), lastSeenBuild: BUILD_ID});
     });
     return pret(page);
   }
@@ -167,6 +168,7 @@ test('étape 2 : l’ordre ne bouge pas à la coche, compte visible, « Tout coc
 });
 
 test('lecteur : le « + » ne s’ouvre pas, rien n’est écrit', async ({page}) => {
+  await page.goto('cgu.html', {waitUntil: 'load'});
   await page.evaluate(async () => {
     const {Store} = await import('./state.js'); const {StorageService} = await import('./storage.js');
     const s = new Store(new StorageService()); await s.init();
@@ -183,6 +185,7 @@ test('lecteur : le « + » ne s’ouvre pas, rien n’est écrit', async ({page}
 });
 
 test('opérateur terrain : met au pré sans « Annuler » (pas de suppression), note un travail', async ({page}) => {
+  await page.goto('cgu.html', {waitUntil: 'load'});
   await page.evaluate(async () => {
     const {Store} = await import('./state.js'); const {StorageService} = await import('./storage.js');
     const s = new Store(new StorageService()); await s.init();

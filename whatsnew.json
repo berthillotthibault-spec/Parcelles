@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "10.62.14",
+      "date": "2026-12-26",
+      "title": "Des écrans plus lisibles",
+      "items": [
+        "Carte : toucher une culture dans la légende montre la parcelle en entier.",
+        "Thème sombre : les coches et le logo du menu sont de nouveau visibles.",
+        "Factures sur ordinateur : l’aperçu d’une facture émise s’affiche en entier.",
+        "Recherche : « maïs » donne d’abord vos travaux et parcelles de maïs."
+      ]
+    },
+    {
       "version": "10.62.13",
       "date": "2026-12-26",
       "title": "L’accueil s’ouvre tout en haut",

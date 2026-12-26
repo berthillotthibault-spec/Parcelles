@@ -48,14 +48,14 @@ test.beforeEach(async ({page, context, baseURL}) => {
   const origin = new URL(baseURL).origin;
   await context.route(/^https?:\/\//, route => (new URL(route.request().url()).origin === origin ? route.continue() : route.abort()));
   await page.clock.setFixedTime(MOMENT);
-  await page.goto('index.html', {waitUntil: 'load'});
+  await page.goto('cgu.html', {waitUntil: 'load'});
   await page.evaluate(seedDemoFarm);
   await page.evaluate(async () => {
     const {Store} = await import('./state.js'); const {StorageService} = await import('./storage.js');
     const s = new Store(new StorageService()); await s.init();
     await s.upsert('parcelles', {id: 'pa', nom: 'Pré Neuf', culture: 'Prairie permanente', surfaceHa: 6, commune: 'Montrevel'});
   });
-  await page.reload({waitUntil: 'load'});
+  await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
   await page.evaluate(() => document.querySelector('#modal-root .modal-close')?.click());
 });
@@ -83,12 +83,13 @@ test('traitement : produit exigé, aucune dose inventée, puis écriture', async
 });
 
 test('le bouton + part de la suggestion ; « Habituel » applique la dernière dose du produit', async ({page}) => {
+  await page.goto('cgu.html', {waitUntil: 'load'});
   await page.evaluate(async () => {
     const {Store} = await import('./state.js'); const {StorageService} = await import('./storage.js');
     const s = new Store(new StorageService()); await s.init();
     await s.upsert('interventions', {parcelId: 'pa', type: 'Traitement', status: 'Terminé', date: '2026-05-01', product: 'Elatus', dose: 0.75, doseUnit: 'L/ha'});
   });
-  await page.reload({waitUntil: 'load'});
+  await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
   await tuile(page, 'Traitement');
   await pre(page); await suivant(page);
@@ -168,6 +169,14 @@ test('onglet secondaire : refus à l’ouverture, avec Utiliser ici', async ({pa
 });
 
 test('lecteur : aucun bouton de saisie visible, la barre garde sa case', async ({page}) => {
-  await page.evaluate(() => { document.documentElement.dataset.role = 'viewer'; });
+  // Vrai rôle enregistré : l'attribut posé à la main était réécrit si l'application finissait de démarrer après lui.
+  await page.goto('cgu.html', {waitUntil: 'load'});
+  await page.evaluate(async () => {
+    const {Store} = await import('./state.js'); const {StorageService} = await import('./storage.js');
+    const s = new Store(new StorageService()); await s.init();
+    await s.setPreferences({syncEnabled: true, workspaceId: 'ws-essai', cloudRole: 'viewer'});
+  });
+  await page.goto('index.html', {waitUntil: 'load'});
+  await expect(page.locator('html')).toHaveAttribute('data-role', 'viewer', {timeout: 30000});
   await expect(page.locator('[data-action="new-work"]:visible')).toHaveCount(0);
 });

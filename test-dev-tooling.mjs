@@ -90,6 +90,28 @@ test('n° 143, 149, 150 : règles, hors connexion et budget de performance lanc�
   assert.ok(!Object.keys(pkg.devDependencies).some(d => /firebase/.test(d)), 'outils de l’émulateur hors de package.json');
 });
 
+test('n° 146 : photos de référence prises et comparées sur la même machine, une par écran et par projet', () => {
+  const ci = read('.github/workflows/tests.yml'), pkg = JSON.parse(read('package.json'));
+  // Autre version de Playwright = autre navigateur, donc d'autres photos : les trois versions vont ensemble.
+  const image = `mcr.microsoft.com/playwright:v${pkg.devDependencies['@playwright/test']}-noble`;
+  const images = [ci, pkg.scripts['visual:linux']].flatMap(s => s.match(/mcr\.microsoft\.com\/playwright:\S+/g));
+  assert.equal(images.length, 3);
+  for (const i of images) assert.equal(i, image);
+  const job = /\n {2}visuel:\n([\s\S]*?)\n {2}\S/.exec(ci)[1];
+  assert.doesNotMatch(job, /continue-on-error/, 'contrôle bloquant');
+  // Le site vitrine est exclu par le titre de son groupe de tests.
+  for (const s of [job, pkg.scripts['visual:linux']]) assert.match(s, /--grep-invert ["']site vitrine["']/);
+  assert.match(read('tests-visual/site-recit.spec.mjs'), /^test\.describe\('site vitrine/m);
+  const projets = [...read('tests-visual/playwright.config.mjs').matchAll(/\{name: '([^']+)'/g)].map(m => m[1]);
+  assert.deepEqual(/projet: \[([^\]]+)\]/.exec(job)[1].split(', '), projets);
+  const dossier = new URL('./tests-visual/', import.meta.url);
+  const ecrans = fs.readdirSync(dossier).filter(f => f.endsWith('.spec.mjs'))
+    .flatMap(f => [...read(`tests-visual/${f}`).matchAll(/(?:await capture\(page, |toHaveScreenshot\()'([a-z0-9-]+)/g)].map(m => m[1]));
+  assert.ok(ecrans.length > 25);
+  const attendues = projets.flatMap(p => ecrans.map(e => `${e}-${p}-linux.png`)).sort();
+  assert.deepEqual(fs.readdirSync(new URL('__screenshots__/', dossier)).filter(f => f.endsWith('-linux.png')).sort(), attendues);
+});
+
 test('n° 150 : couverture JS inutilisée et résumé de l’Action dans perf-budget.mjs', async () => {
   const perf = await import('./tools/perf-budget.mjs');
   // Script de 100 octets : fonction 10-40 jamais appelée, dans laquelle un bloc 20-30 est compté (imbrication).

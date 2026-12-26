@@ -29,10 +29,10 @@ test.beforeEach(async ({page, context, baseURL}) => {
     Object.defineProperty(navigator, 'canShare', {configurable: true, value: () => true});
   });
   await page.clock.setFixedTime(MOMENT);
-  await page.goto('index.html', {waitUntil: 'load'});
+  await page.goto('cgu.html', {waitUntil: 'load'});
   await page.evaluate(seedDemoFarm);
   await page.evaluate(semerPrestation);
-  await page.reload({waitUntil: 'load'});
+  await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
   await page.evaluate(() => document.querySelector('#modal-root .modal-close')?.click());
 });
@@ -507,8 +507,9 @@ async function semerRole(role) {
   await s.setPreferences({syncEnabled: true, workspaceId: 'ws-essai', cloudRole: role});
 }
 async function ouvrirEnRole(page, role) {
+  await page.goto('cgu.html', {waitUntil: 'load'});
   await page.evaluate(semerRole, role);
-  await page.reload({waitUntil: 'load'});
+  await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
   await page.evaluate(() => document.querySelector('#modal-root .modal-close')?.click());
   await expect(page.locator('html')).toHaveAttribute('data-role', role);
@@ -592,12 +593,13 @@ test('hors connexion : devis préparé et émis, message préparé, retour en li
   const erreurs = [];
   page.on('pageerror', e => erreurs.push(e.message));
   await page.route(/^(mailto|sms):/, route => route.abort());
+  await page.goto('cgu.html', {waitUntil: 'load'});
   await page.evaluate(async () => {
     const {Store} = await import('./state.js'); const {StorageService} = await import('./storage.js'); const inv = await import('./invoices.js');
     const s = new Store(new StorageService()); await s.init();
     await inv.saveSettings(s, {legalName: 'EARL des Tilleuls', address: '2 chemin des Tilleuls\n01340 Montrevel-en-Bresse', siret: '73282932000074', vatNumber: 'FR44732829320', paymentDays: 30, vatRate: 20});
   });
-  await page.reload({waitUntil: 'load'});
+  await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
   await page.evaluate(() => document.querySelector('#modal-root .modal-close')?.click());
   await ouvrirFacturation(page);

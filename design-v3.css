@@ -144,7 +144,6 @@ html.theme-dark .small-button.danger{color:var(--danger);border-color:color-mix(
 .today-title-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
 .today-welcome{display:block}
 .today-welcome h1{font-size:44px;line-height:1.05;margin:8px 0 6px}
-.today-welcome p#today-subtitle{margin:0;font-size:16px;color:var(--text-secondary);text-wrap:pretty}
 .today-primary-action{display:flex;flex-direction:row-reverse;justify-content:flex-end;gap:8px;margin-top:16px}
 .today-primary-action .button{min-height:42px;height:42px;border-radius:21px;padding:0 16px;width:auto;min-width:0}
 .today-primary-action .button.primary{padding:0 18px 0 14px;gap:6px}
@@ -242,7 +241,6 @@ html.theme-dark .small-button.danger{color:var(--danger);border-color:color-mix(
 .next-action-card .cockpit-actions .button{height:44px;min-height:44px;border-radius:22px;font-weight:600}
 .next-action-card .cockpit-actions .next-done{flex:1;background:var(--c-mint);border-color:var(--c-mint);color:var(--c-forest)}
 .next-action-card .cockpit-actions .button.secondary{background:transparent;color:var(--c-white);border:1px solid rgba(255,255,255,.3)}
-#today-label{text-transform:uppercase;letter-spacing:.06em;font-size:13px;font-weight:600;color:var(--text-secondary)}
 .today-primary-action{flex-direction:row;justify-content:flex-start}
 .today-primary-action .button{height:42px;min-height:42px;border-radius:21px;padding:0 18px;font-weight:600}
 .today-primary-action .button.secondary{background:var(--c-white);border:1px solid var(--c-stone);color:var(--text-primary)}
@@ -406,6 +404,7 @@ html.theme-dark .small-button.danger{color:var(--danger);border-color:color-mix(
 .parcel-row .crop-dot{color:rgba(0,0,0,.8)}
 
 /* ---------- Fiche parcelle ---------- */
+#main:focus{outline:none} /* cible du changement de vue, pas une commande : au clavier, son cadre barrait l'écran */
 #view-parcel{--crop:var(--brand)}
 #view-parcel .page-container{padding-top:0}
 @media(max-width:1023px){
@@ -2265,7 +2264,7 @@ button.gs-row{cursor:pointer}button.gs-row:hover{background:var(--surface-second
 .gs-row>span:nth-child(2){display:grid;flex:1}
 .gs-row small{color:var(--text-secondary);font-size:13px}
 .gs-row b{color:var(--text-secondary);font-weight:400}
-.gs-check{flex:none;width:24px;height:24px;border-radius:12px;border:2px solid var(--border-strong);display:grid;place-items:center;font-size:14px;color:var(--c-white)}
+.gs-check{flex:none;width:24px;height:24px;border-radius:12px;border:2px solid var(--border-strong);display:grid;place-items:center;font-size:14px;color:var(--on-brand)}
 .gs-steps .is-done .gs-check{background:var(--brand);border-color:var(--brand)}
 .gs-steps .is-done strong{color:var(--text-secondary);text-decoration:line-through;font-weight:500}
 @media (prefers-reduced-motion:reduce){.gs-bar span{transition:none}}
@@ -3116,10 +3115,10 @@ html[data-view="today"] .app-header .profile-chip{display:none}
 }
 /* n° 160 : menu profil (feuille du bas, remplace « Plus ») */
 @layer theme{
-.modal.profile-sheet .modal-header{align-items:center;gap:14px}
+.modal.profile-sheet .modal-header{align-items:center;justify-content:flex-start;gap:14px}
 .modal.profile-sheet .modal-header h2{font-size:19px;font-weight:700;letter-spacing:0}
 .modal.profile-sheet .modal-header p{font-size:var(--fs-meta);color:var(--text-secondary)}
-.modal.profile-sheet .modal-close{width:48px;height:48px;min-width:48px;min-height:48px}
+.modal.profile-sheet .modal-close{width:48px;height:48px;min-width:48px;min-height:48px;margin-left:auto}
 .pm-chip{width:52px;height:52px;min-width:52px;font-size:17px;cursor:default}
 .profile-menu{display:grid;gap:18px}
 .pm-dark{display:flex;align-items:center;gap:14px;width:100%;min-height:64px;padding:14px 16px;border:1px solid var(--border-subtle);border-radius:18px;background:var(--surface);color:var(--text-primary);font:inherit;text-align:left;cursor:pointer}
@@ -3344,9 +3343,9 @@ html[data-style="terroir"] .soil-home:hover{background:var(--surface-tertiary)}
   html[data-style="terroir"] .today-grid .weather-card p:not(.ws-sentence){margin:0;padding:0;border:0;font:400 13px/18px var(--font-sans)}
   html[data-style="terroir"] .ws-a .ws-open{min-height:36px;padding:0;font:600 14px/20px var(--font-sans)}
   html[data-style="terroir"] .today-grid [data-home-card="today"] .panel-heading{margin:0;min-height:0;justify-content:flex-end}
-  /* Maquette A : « À faire aujourd'hui » sans carte (filet haut seul), le texte ne touche plus le bord. */
-  html[data-style="terroir"] .today-grid [data-home-card="today"] #today-work-list{background:none;border:0;box-shadow:none;padding:0;border-radius:0}
 }
+/* Maquette A : « À faire aujourd'hui » sans carte (filet haut seul), le texte ne touche plus le bord. */
+html[data-style="terroir"] .today-grid [data-home-card="today"] #today-work-list{background:none;border:0;box-shadow:none;padding:0;border-radius:0}
 /* Accueil « Aujourd’hui » · frise du style A « Terroir épuré + » (rep-figma-A §5, écran a 33:881).
    Règles complètes, sans @layer : à placer dans la couche theme de design-v3.css (après .home-row de la ligne 3262).
    Scopées html[data-style="terroir"] : n’agissent pas en B. Aucune couleur en dur, seulement var(--…). */
@@ -3450,7 +3449,6 @@ html[data-style="terroir"] .home-more-body > .panel{margin:0}
 #view-today .panel-heading .text-button{min-height:48px;display:inline-flex;align-items:center}
 /* Carte météo : fond sombre « hero », créneaux de la fenêtre de traitement surlignés */
 html body #view-today .weather-card.panel{background:var(--hero);color:var(--hero-ink);border-color:transparent;border-radius:24px;box-shadow:none}
-#view-today .weather-card :not(button,.button,button *,.button *,svg,svg *){color:var(--hero-ink)}
 .weather-card .panel-heading h2,.weather-card .panel-heading .text-button,.weather-card .form-note,.weather-card .weather-v3,.weather-card .weather-v3 small,.weather-card .weather-facts span,.weather-card .weather-facts b,.weather-card .weather-hours small,.weather-card .weather-hours b{color:var(--hero-ink)}
 .weather-card .form-note,.weather-card .weather-hours small{opacity:.85}
 .weather-card .weather-hours span{border-radius:12px;background:transparent}
@@ -3981,8 +3979,6 @@ html body select:not([multiple]):not([size])::-ms-expand{display:none}
 /* Accueil sur téléphone : en-tête plus court pour faire remonter les travaux du jour. */
 @media(max-width:1023px){
   .today-welcome h1{font-size:34px;margin:2px 0 4px}
-  .today-welcome #today-label{margin:0;font-size:var(--fs-caption)}
-  .today-welcome p#today-subtitle{font-size:15px;line-height:1.35}
   .today-welcome .story-name-prompt{margin:6px 0 0;font-size:var(--fs-label)}
   .today-welcome .today-profile-chip{width:44px;height:44px;min-width:44px;font-size:14px;background:var(--brand-soft);color:var(--brand-hover)}
 }
@@ -4070,6 +4066,7 @@ html[data-style="terroir"] .nav-plus-label{display:none}
 .detail-next-actions{display:flex;flex-wrap:wrap;gap:12px}
 .detail-next-actions .button{min-height:var(--hit-primary);flex:1 1 0}
 #view-parcel #parcel-detail-actions{position:static;display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;padding:0;background:none;border:0;box-shadow:none}
+@media(max-width:1023px){#view-parcel #parcel-detail-actions{padding:0 max(20px,var(--safe-right)) 0 max(20px,var(--safe-left))}}
 @media (prefers-reduced-motion:reduce){.parcel-fold,.parcel-fold>summary::after,.detail-tabs button{transition:none!important}}
 
 /* Style A uniquement (html[data-style="terroir"]) */

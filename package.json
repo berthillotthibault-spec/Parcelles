@@ -18,6 +18,7 @@
     "audit": "node tools/audit-maquette.mjs http://localhost:8080/index.html audit/apres --seed",
     "visual": "playwright test -c tests-visual/playwright.config.mjs",
     "visual:update": "playwright test -c tests-visual/playwright.config.mjs --update-snapshots",
+    "visual:linux": "docker run --rm --ipc=host -v .:/projet -w /projet mcr.microsoft.com/playwright:v1.63.0-noble npx playwright test -c tests-visual/playwright.config.mjs --grep-invert 'site vitrine'",
     "parcours": "playwright test -c tests-visual/playwright.config.mjs parcours-complet",
     "saisie-plus": "playwright test -c tests-visual/playwright.config.mjs saisie-plus paturage-plus plus-ecritures plus-metier"
   },

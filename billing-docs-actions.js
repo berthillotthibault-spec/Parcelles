@@ -16,7 +16,7 @@ import {invoicePdf} from './invoice-pdf.js';
 import {dataUrlBytes, isTouchDevice, pdfFile, sharePdf} from './pdf-lite.js';
 import {openPrintable, assetBase} from './dossier-ui.js';
 import {docActions, actionLabel, docAdvice, timeline, reminderLevel, overpaymentTargets, checkPayment, creditLines, complianceItems, upcomingNumber, documentJournal,
-  clientBillingValues, exclusive, lineAmount, money, rateLabel, plural, safeName, OPEN_STATUSES} from './billing-docs-view.js';
+  clientBillingValues, exclusive, lineAmount, money, rateLabel, plural, safeName, OPEN_STATUSES, fitPreview} from './billing-docs-view.js';
 
 const PAY_METHODS = PAYMENT_METHODS.filter(([k]) => !['compensation', 'remboursement'].includes(k));
 const REMINDER_LABELS = {1: 'Rappel courtois', 2: 'Deuxième relance', 3: 'Dernière relance'};
@@ -113,7 +113,7 @@ export function createDocsActions(ui) {
     const footer = html`<button type="button" class="button secondary" data-bdoc="back">Retour</button><button type="button" class="button secondary" data-bdoc="act" data-act="preview" data-id="${d.id}">${touch ? 'Aperçu' : 'Imprimer'}</button><button type="button" class="button secondary" data-bdoc="act" data-act="pdf" data-id="${d.id}">${touch ? 'Partager le PDF' : 'Télécharger le PDF'}</button>`;
     ui.modal(docName(d), d.clientName || '', String(body), String(footer), `large bd-modal${wide() ? ' bd-wide' : ''}`);
     const frame = $('.bd-preview-frame');
-    if (frame) setTimeout(() => { try { frame.srcdoc = noToolbar(invoiceHtmlWithQr(state(), d, {assetBase: assetBase()})); } catch (error) { console.warn('[Parcelles] aperçu indisponible', error); } }, 30);
+    if (frame) setTimeout(() => { try { frame.srcdoc = noToolbar(invoiceHtmlWithQr(state(), d, {assetBase: assetBase()})); fitPreview(frame); } catch (error) { console.warn('[Parcelles] aperçu indisponible', error); } }, 30);
   }
 
   // ---------- Émission ----------

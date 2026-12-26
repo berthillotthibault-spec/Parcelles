@@ -48,7 +48,7 @@ npm run typecheck             # tsc --noEmit sur jsconfig.json (JS vérifié, pa
 npm run release               # tools/release.mjs (aide à la publication)
 npm run offline-check         # vérifie la liste CORE du service worker
 npm run perf | npm run a11y   # budget de performance / axe-core
-npm run visual                # Playwright tests-visual/ ; visual:update pour régénérer les captures
+npm run visual                # Playwright tests-visual/ ; photos de référence : npm run visual:linux -- --update-snapshots (Docker)
 npm run audit                 # Playwright audit of the mockup (needs the server), screenshots in audit/apres/
 npm run parcours              # Playwright end-to-end billing + messages journey (tests-visual/parcours-complet.spec.mjs), PORT_VISUEL to change the port
 ```
@@ -78,6 +78,8 @@ Bales, maintenance, lots, team push (10.61): a bale stack is a `points` entity o
 Crop colours (10.61.1): one table, `crop-colors.js` (`cultureColor`), for the map, lists, charts and RPG outlines; `test-crop-colors.mjs` enforces a minimum perceptual gap between common crops. Never redefine them elsewhere.
 
 App updates (10.62.12): the active service worker gives way only once it has no request in progress, so `sw.js` must never `respondWith` a cross-origin request it does not cache (Firestore keeps one open: « Mettre à jour » did nothing). `registerAppServiceWorker` keeps the current registration when the active worker already answers `BUILD_ID`: registering `sw.js?build=<new>` over it reinstalls all of `CORE` and offers the update again. `coreFile` in `sw.js` asks for a failed file three times in all; never resume a half-filled cache, files uploaded to `main` one by one would mix versions. Tests: `test-sw-update.mjs`, `test-app-update-check.mjs`, `npm run offline-check`.
+
+Reference photos (10.62.14): `tests-visual/__screenshots__/*-linux.png` are compared by the blocking `visuel` job, in the official image `mcr.microsoft.com/playwright:v<@playwright/test version>-noble` (same tag in `tests.yml` and `visual:linux`, tested) with the fonts of `tests-visual/polices-linux.conf`. Any intended change to a screen must regenerate its photos in that image in the same change (`npm run visual:linux -- --update-snapshots`, or the `nouvelles-photos-*` artifact of the failed job), and each changed photo must be looked at before it is adopted. Specs seed their data from `cgu.html`, never while the app is open. `tools/a11y-check.mjs` closes any window that opened by itself before analysing a view (it had been analysing the pricing window everywhere) and reports text whose colour equals its background. Text or an icon on `--brand` / `--ink` takes `--on-brand` / `--on-ink`, never white: both are light in the dark theme.
 
 Service-worker caching makes stale files likely in a normal browser: use a private window or `Plus › Mes données › Diagnostic` (Mise à jour / Nettoyer cache).
 

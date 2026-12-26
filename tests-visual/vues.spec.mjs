@@ -41,9 +41,11 @@ async function preparer(page, context, baseURL) {
     if (document.head) poser(); else document.addEventListener('DOMContentLoaded', poser, {once: true});
   }, SANS_MOUVEMENT);
   await page.clock.setFixedTime(MOMENT);
-  await page.goto('index.html', {waitUntil: 'load'});
+  // Données écrites depuis cgu.html (même origine, sans script) : l'application ouverte enregistre aussi les siennes,
+  // et les deux écritures se croisaient parfois (StaleStateError). Même règle dans les autres fichiers.
+  await page.goto('cgu.html', {waitUntil: 'load'});
   await page.evaluate(seedDemoFarm);
-  await page.reload({waitUntil: 'load'});
+  await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
   await stabiliser(page);
 }
@@ -103,6 +105,18 @@ test('Carte', async ({page}) => {
   await expect(page.locator('#map.leaflet-container')).toBeVisible();
   await stabiliser(page);
   await capture(page, 'carte', {pleinePage: false});
+});
+
+test('Carte : culture touchée dans la légende, parcelle cadrée en entier sous la légende', async ({page}, info) => {
+  test.skip(info.project.name.endsWith('sombre'), 'fonctionnel : un thème suffit');
+  await aller(page, 'map');
+  await page.locator('#map-legend .legend-filter').locator('visible=true').first().click();
+  // Première culture : une parcelle prévue aujourd'hui, dont le contour animé est dessiné en SVG (les autres le sont sur un canevas).
+  await expect.poll(() => page.evaluate(() => {
+    const carte = document.querySelector('#map').getBoundingClientRect(), haut = document.querySelector('#map-legend').getBoundingClientRect().bottom;
+    const boites = [...document.querySelectorAll('#map .parcel-today-ring')].map(e => e.getBoundingClientRect()).filter(r => r.width > carte.width * 0.2);
+    return boites.length > 0 && boites.every(r => r.top >= haut - 1 && r.bottom <= carte.bottom + 1);
+  })).toBe(true);
 });
 
 test('Parcelles', async ({page}) => {
@@ -233,11 +247,12 @@ test('Carte, panneau Couches', async ({page}) => {
 });
 
 test('Mode gants (n° 21)', async ({page}) => {
+  await page.goto('cgu.html', {waitUntil: 'load'});
   await page.evaluate(async () => {
     const {Store} = await import('./state.js'); const {StorageService} = await import('./storage.js');
     const s = new Store(new StorageService()); await s.init(); await s.setPreferences({glovesMode: 'on'});
   });
-  await page.reload({waitUntil: 'load'});
+  await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
   await expect(page.locator('body.gloves')).toBeAttached();
   await aller(page, 'today');
@@ -258,7 +273,14 @@ test('Mode terrain (tablette)', async ({page}) => {
   await page.evaluate(() => { const b = document.createElement('button'); b.dataset.action = 'open-field-mode'; b.hidden = true; document.body.append(b); b.click(); b.remove(); });
   const grilles = page.locator('.field-mode-overlay .field-quick-actions');
   await expect(grilles.first()).toBeVisible();
-  const colonnes = await grilles.evaluateAll(els => els.map(e => getComputedStyle(e).gridTemplateColumns.split(' ').length));
+  // La seconde grille est dans « Autres outils terrain », replié : le navigateur peut ne pas l'avoir mise en page. Mesurée bloc ouvert.
+  const colonnes = await grilles.evaluateAll(els => els.map(e => {
+    const bloc = e.closest('details'), ouvert = bloc?.open;
+    if (bloc) bloc.open = true;
+    const n = getComputedStyle(e).gridTemplateColumns.split(' ').length;
+    if (bloc) bloc.open = ouvert;
+    return n;
+  }));
   expect(colonnes.every(n => n === 3), `colonnes des actions rapides : ${colonnes}`).toBe(true);
   await stabiliser(page);
   await capture(page, 'mode-terrain-820', {pleinePage: false});
@@ -269,11 +291,12 @@ test('Mode terrain (tablette)', async ({page}) => {
 });
 
 test('Mode compact', async ({page}) => {
+  await page.goto('cgu.html', {waitUntil: 'load'});
   await page.evaluate(async () => {
     const {Store} = await import('./state.js'); const {StorageService} = await import('./storage.js');
     const s = new Store(new StorageService()); await s.init(); await s.setPreferences({compactMode: true});
   });
-  await page.reload({waitUntil: 'load'});
+  await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
   await expect(page.locator('html.compact-mode')).toBeAttached();
   await aller(page, 'parcels');

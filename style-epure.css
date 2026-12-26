@@ -136,4 +136,6 @@ html[data-look="epure"] .pw-rules li.ok .pw-dot{background:var(--success);transf
 html[data-look="epure"] .pw-rules .form-error{margin:8px 0 0}
 @media (prefers-reduced-motion:reduce){html[data-look="epure"] .pw-dot{transition:none}}
 html[data-look="epure"] [data-delete-passkey].danger{width:auto;padding:0 12px;border-radius:999px;color:var(--danger);border:1px solid var(--danger);background:transparent;font-weight:600}
+/* Case cochée de « Mes activités » : en sombre, la case est claire, donc la coche est foncée. */
+html[data-look="epure"].theme-dark .activity-chips .activity-chip[aria-pressed="true"]::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3 3 7-7' fill='none' stroke='%231d1d1f' stroke-width='2.4'/%3E%3C/svg%3E")}
 }

@@ -11,9 +11,9 @@ test.beforeEach(async ({page, context, baseURL}, info) => {
   const origin = new URL(baseURL).origin;
   await context.route(/^https?:\/\//, route => (new URL(route.request().url()).origin === origin ? route.continue() : route.abort()));
   await page.clock.setFixedTime(MOMENT);
-  await page.goto('index.html', {waitUntil: 'load'});
+  await page.goto('cgu.html', {waitUntil: 'load'});
   await page.evaluate(seedDemoFarm);
-  await page.reload({waitUntil: 'load'});
+  await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
 });
 
@@ -72,13 +72,12 @@ test('bascule automatique, pastille de retour et retour arrière', async ({page}
 
 test('l’adresse d’une appli cachée ramène à l’accueil', async ({page}) => {
   // Sans le module Prestations, Facturation et Travaux publics disparaissent du lanceur.
+  await page.goto('cgu.html', {waitUntil: 'load'});
   await page.evaluate(async () => {
     const {Store} = await import('./state.js'); const {StorageService} = await import('./storage.js');
     const s = new Store(new StorageService()); await s.init(); await s.setPreferences({activeModules: ['crops', 'livestock']});
   });
-  // Changer seulement l'ancre ne recharge pas la page : on la recharge vraiment sur l'adresse de l'appli.
-  await page.evaluate(() => history.replaceState(null, '', '#app/facturation'));
-  await page.reload({waitUntil: 'load'});
+  await page.goto('index.html#app/facturation', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1');
   await expect(page).toHaveURL(/#today$/);
   expect(await appli(page)).toBe('champs');

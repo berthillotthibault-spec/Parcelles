@@ -1,26 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {primaryTabs, sidebarViews, activeNavView, resolveView, isProfileView} from './nav-model.js';
 
-test('barre du bas : Accueil · Carte · + · Parcelles · Troupeau', () => {
+test('barre du bas : Accueil · Carte · + · Parcelles · Planning, comme dans index.html', () => {
   const tabs = primaryTabs();
-  assert.deepEqual(tabs.map(t => t.view || t.action), ['today', 'map', 'new-work', 'parcels', 'herd']);
-  assert.deepEqual(tabs.map(t => t.label), ['Accueil', 'Carte', 'Ajouter', 'Parcelles', 'Troupeau']);
+  assert.deepEqual(tabs.map(t => t.view || t.action), ['today', 'map', 'new-work', 'parcels', 'work']);
+  const barre = readFileSync(new URL('./index.html', import.meta.url), 'utf8').match(/<nav class="primary-nav" aria-label="Navigation principale">([\s\S]*?)<\/nav>/)[1];
+  const boutons = [...barre.matchAll(/<button[^>]*data-(?:view|action)="([^"]+)"[\s\S]*?<\/button>/g)];
+  assert.deepEqual(boutons.map(b => b[1]), tabs.map(t => t.view || t.action));
+  assert.deepEqual(boutons.map(b => /<small>([^<]*)/.exec(b[0])?.[1] || /aria-label="([^"]+)/.exec(b[0])[1]), tabs.map(t => t.label));
   assert.equal(tabs[2].kind, 'action');
 });
 
-test('sans module élevage, le 5e onglet est Travaux', () => {
-  const tabs = primaryTabs({livestock: false});
-  assert.deepEqual(tabs.map(t => t.view || t.action), ['today', 'map', 'new-work', 'parcels', 'work']);
-  assert.equal(tabs[4].label, 'Travaux');
+test('sans module élevage, Troupeau disparaît et renvoie au Planning', () => {
   assert.equal(activeNavView('work', {livestock: false}), 'work');
   assert.equal(resolveView('herd', {livestock: false}), 'work');
   assert.deepEqual(sidebarViews({livestock: false}), ['today', 'map', 'parcels', 'work', 'more']);
 });
 
-test('onglet actif : fiche → Parcelles, Planning → Accueil, modules → aucun', () => {
+test('onglet actif : fiche → Parcelles, Planning → Planning (il a son onglet), modules → aucun', () => {
   assert.equal(activeNavView('parcel'), 'parcels');
-  assert.equal(activeNavView('work'), 'today');
+  assert.equal(activeNavView('work'), 'work');
   assert.equal(activeNavView('herd'), 'herd');
   assert.equal(activeNavView('more'), '');
   assert.equal(activeNavView('more-category'), 'more');
