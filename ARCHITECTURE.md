@@ -166,7 +166,8 @@ Outils de développement uniquement (devDependencies) : rien n'est chargé par l
 - Un écran change exprès : reprendre ses photos dans la même modification, avec Docker (`npm run visual:linux -- --update-snapshots`) ou, sans Docker, en copiant l'artefact `nouvelles-photos-<projet>` du contrôle en échec dans `tests-visual/__screenshots__/`. Regarder chaque photo modifiée avant de l'adopter. Un écart non voulu se corrige dans l'appli.
 - Les données d'essai s'écrivent depuis `cgu.html` (même origine, aucun script), avant d'ouvrir l'appli : écrites pendant qu'elle tourne, elles se heurtent à ses propres écritures (`StaleStateError`).
 - Le site vitrine (`site-recit.spec.mjs`) a son propre job `visuel-site`, non bloquant : sans carte graphique, sa scène 3D rend environ une image par seconde.
-- Les fichiers `-darwin.png` datent du 7 décembre 2026 et du style précédent ; aucun contrôle ne les lit. `npm run visual` sur un Mac échoue tant qu'ils ne sont pas repris.
+- Aucune photo prise sur Mac ou Windows : le même écran n'y a pas les mêmes polices. Hors Linux, passer par `npm run visual:linux`.
+- Remplir une case juste après un ajout de ligne dans l'éditeur de facture : attendre d'abord que l'appli y ait placé le curseur (`toBeFocused`), sinon le texte peut arriver dans l'autre case sur une machine lente.
 - Refonte CSS (n° 153) : ces captures, claires et sombres, servent de filet ; un écart attendu se régénère, un écart inattendu se corrige. Elles couvrent aussi le menu d'actions et l'édition d'une parcelle, Menu › Compte et Paramètres, Personnaliser, la recherche, la feuille Pourquoi ?, un toast, le panneau Couches de la carte et le mode gants (Aujourd'hui, Travaux).
 
 ### Feuilles de style et couches

@@ -1,4 +1,4 @@
-// Régression visuelle (n° 146) : npm run visual, et npm run visual:update pour régénérer les références.
+// Régression visuelle (n° 146) : npm run visual ; références à régénérer par npm run visual:linux -- --update-snapshots.
 // Références : tests-visual/__screenshots__/<vue>-<projet>-linux.png, prises et comparées dans l'image officielle de Playwright (npm run visual:linux).
 import {fileURLToPath} from 'node:url';
 import {defineConfig, devices} from '@playwright/test';

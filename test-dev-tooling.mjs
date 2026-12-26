@@ -109,7 +109,7 @@ test('n° 146 : photos de référence prises et comparées sur la même machine,
     .flatMap(f => [...read(`tests-visual/${f}`).matchAll(/(?:await capture\(page, |toHaveScreenshot\()'([a-z0-9-]+)/g)].map(m => m[1]));
   assert.ok(ecrans.length > 25);
   const attendues = projets.flatMap(p => ecrans.map(e => `${e}-${p}-linux.png`)).sort();
-  assert.deepEqual(fs.readdirSync(new URL('__screenshots__/', dossier)).filter(f => f.endsWith('-linux.png')).sort(), attendues);
+  assert.deepEqual(fs.readdirSync(new URL('__screenshots__/', dossier)).sort(), attendues);
 });
 
 test('n° 150 : couverture JS inutilisée et résumé de l’Action dans perf-budget.mjs', async () => {
