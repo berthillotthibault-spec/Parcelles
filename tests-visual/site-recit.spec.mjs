@@ -208,6 +208,28 @@ test.describe('site vitrine, douze mois', () => {
     await plain.close();
   });
 
+  // Refaire une capture sans recaler ses découpes soulèverait des morceaux de texte au lieu des cartes.
+  test('blocs soulevés : chaque découpe suit les bords d’une carte de sa capture', async ({page}) => {
+    await page.goto('cgu.html');
+    const ecarts = await page.evaluate(async () => {
+      const {SCREENS} = await import('./site/saisons/mise-en-scene.js'), out = [];
+      for (const {media, cuts} of SCREENS.filter(s => s.cuts.length)) {
+        const image = await createImageBitmap(await (await fetch(`./site/ecrans/${media}.webp`)).blob()), k = image.width / 402;
+        const c = new OffscreenCanvas(image.width, image.height).getContext('2d'); c.drawImage(image, 0, 0);
+        // Un bord : à 1,5 point près, la couleur change, au quart, à la moitié et aux trois quarts du côté.
+        const bord = (x, y, dx, dy) => {
+          const n = Math.round(1.5 * k), vu = Array.from({length: 2 * n + 1}, (_, i) => [...c.getImageData(Math.round(x * k) + (i - n) * dx, Math.round(y * k) + (i - n) * dy, 1, 1).data]);
+          return Math.max(...[0, 1, 2].map(v => Math.max(...vu.map(q => q[v])) - Math.min(...vu.map(q => q[v])))) >= 8;
+        };
+        for (const [i, [x0, y0, x1, y1]] of cuts.entries()) for (const [nom, fixe, dx, dy] of [['haut', y0, 0, 1], ['bas', y1, 0, 1], ['gauche', x0, 1, 0], ['droite', x1, 1, 0]]) {
+          if (![0.25, 0.5, 0.75].every(t => (dy ? bord(x0 + (x1 - x0) * t, fixe, 0, 1) : bord(fixe, y0 + (y1 - y0) * t, 1, 0)))) out.push(`${media}, bloc ${i + 1}, ${nom}`);
+        }
+      }
+      return out;
+    });
+    expect(ecarts).toEqual([]);
+  });
+
   test('capture en échec : redemandée de loin en loin, jamais à chaque image', async ({page}) => {
     let asked = 0;
     await page.route('**/troupeau.webp', route => { asked++; return route.abort(); });
