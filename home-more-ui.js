@@ -3,6 +3,7 @@
 // de index.html (#home-watch, #home-tiles, #home-more). Les cartes secondaires (tâches, vêlages, alertes,
 // activité récente) sont déplacées dans le repli sur une colonne ; wide-layout.js les remet en colonnes au-delà de 1100 px.
 import {html, raw} from './safe-html.js';
+import {icon} from './ui.js';
 import {homeCounts} from './home-model.js';
 import {FOLD_CARD_IDS, foldActive} from './wide-layout.js';
 
@@ -10,6 +11,7 @@ export {FOLD_CARD_IDS};
 export const FOLD_STORAGE_KEY = 'parcelles:home-more';
 const TONES = ['brick', 'amber', 'brand', 'slate', 'prairie', 'track'];
 export const watchTone = value => (TONES.includes(value) ? value : 'track');
+const LEVEL_TONE = {urgent: 'brick', warning: 'amber', info: 'slate'};
 const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
 
 // Cible d’ouverture par compteur : une carte repliée, ou « Ce matin » pour les décisions.
@@ -45,18 +47,15 @@ export function tileRows({decisions = 0, calvings = 0} = {}) {
 }
 
 /**
- * Bloc « À surveiller » (style A) : surtitre et compteur, mini-carte 96 x 104 (quatre tuiles d’état), deux lignes repliées.
+ * Bloc « À surveiller » (style A) : surtitre et compteur, deux lignes avec le pictogramme de leur niveau (comme Notifications).
  * Textes venus des données : échappés par html``.
- * @param {{title?: string, message?: string, tone?: string}[]} alerts
+ * @param {{id?: string, title?: string, message?: string, tone?: string, level?: string}[]} alerts
  */
 export function watchHtml(alerts = []) {
-  const list = alerts.slice(0, 4);
-  const tiles = [0, 1, 2, 3].map(i => `<i class="home-minimap-tile is-${watchTone(list[i]?.tone)}" aria-hidden="true"></i>`).join('');
   return html`<div class="home-watch-head"><h2 id="home-watch-title" class="home-watch-title">À surveiller</h2><span class="home-watch-count">${plural(alerts.length, 'alerte', 'alertes')}</span></div>
-    <div class="home-watch-body"><div class="home-minimap" aria-hidden="true">${raw(tiles)}<i class="home-minimap-route"></i></div>
     <div class="home-watch-lines">${alerts.slice(0, 2).map(a => html`<button type="button" class="home-watch-line" data-action="open-notifications">
-      <span class="home-watch-dot is-${watchTone(a.tone)}" aria-hidden="true"></span>
-      <span class="home-watch-text"><b>${a.title || 'Alerte'}</b>${a.message ? html`<small>${a.message}</small>` : ''}</span><span class="home-chevron" aria-hidden="true">›</span></button>`)}</div></div>`;
+      <span class="home-watch-dot is-${watchTone(a.tone || LEVEL_TONE[a.level])}" aria-hidden="true">${raw(icon(String(a.id || '').startsWith('weather-') ? 'weather' : a.level === 'info' ? 'bell' : 'alert', {size: 20}))}</span>
+      <span class="home-watch-text"><b>${a.title || 'Alerte'}</b>${a.message ? html`<small>${a.message}</small>` : ''}</span><span class="home-chevron" aria-hidden="true">›</span></button>`)}</div>`;
 }
 
 /** Puces du repli (A) : chaque puce ouvre sa carte ou sa section. */

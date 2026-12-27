@@ -19,7 +19,7 @@ export function campaignCardModel(state,{campaign=campaignFor(),role='owner'}={}
   let sold=null;
   try{const c=commercialisation(state,{campaign});sold=c.totals.volume>0?Math.min(1,c.totals.engaged/c.totals.volume):null;}catch{sold=null;}
   let toBill=0,toBillCount=0;
-  try{for(const {client} of clientsToBill(state))for(const item of billableItems(state,client.id)){const v=lineTotal(item.line);if(v!==null){toBill+=v;toBillCount+=1;}}}catch{toBill=0;}
+  try{for(const {client} of clientsToBill(state))for(const item of billableItems(state,client.id)){toBill+=lineTotal(item.line)||0;toBillCount+=1;}}catch{toBill=0;}
   const action=t.unknownRealized?{kind:'costs',text:`${t.unknownRealized} ${t.unknownRealized>1?'travaux réalisés':'travail réalisé'} sans coût : compléter`}
     :t.withoutProduct?{kind:'product',text:`${t.withoutProduct} parcelle${t.withoutProduct>1?'s':''} sans rendement ni prix : renseigner`}
     :toBill>0?{kind:'invoice',text:`${toBillCount} prestation${toBillCount>1?'s':''} à facturer`}

@@ -279,9 +279,6 @@ html.theme-dark .small-button.danger{color:var(--danger);border-color:color-mix(
 .task-date-row .row-check{position:relative;flex:none;width:28px;height:28px;min-height:28px;padding:0;border-radius:14px;border:2px solid var(--field-border);background:var(--surface);cursor:pointer}
 .task-date-row .row-check:hover{border-color:var(--brand)}
 .today-grid [data-home-card="recent"] .stack-list>.activity-row{display:flex;gap:14px;align-items:baseline;width:100%;padding:10px 0;background:none;border:0;border-bottom:1px solid var(--border-subtle);border-radius:0;text-align:left;font:inherit;color:inherit;cursor:pointer}
-.activity-row .activity-when{width:52px;flex:none;font-size:13px;color:var(--text-secondary)}
-.activity-row .activity-what{font-size:14px;text-wrap:pretty}
-.activity-row .activity-what b{font-weight:600}
 .day-review{display:block}
 .day-review .review-head{display:flex;justify-content:space-between;align-items:baseline}
 .day-review .review-head h2{margin:0}
@@ -300,26 +297,11 @@ html.theme-dark .small-button.danger{color:var(--danger);border-color:color-mix(
 .today-summary button.summary-card{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}
 .today-summary button.summary-card:hover{border-color:var(--c-sand)}
 .today-grid [data-home-card="recent"] .stack-list>.activity-row{justify-content:flex-start}
-.activity-row .activity-what{flex:1;min-width:0;text-align:left}
 /* v3.7 — Carte météo verte (maquette) : lieu · ciel, température, faits, créneaux, fenêtre de traitement */
 .today-grid .weather-card>.panel-heading{display:none}
-.weather-card .weather-v3{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;width:100%;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.weather-v3 .weather-left{display:flex;flex-direction:column}
-.weather-v3 .weather-left small{font-size:13px;opacity:.8}
-.weather-v3 .weather-temp{margin-top:4px}
-.weather-v3 .weather-facts{display:grid;grid-template-columns:auto auto;gap:4px 12px;font-size:13px;margin-top:4px}
-.weather-v3 .weather-facts span{opacity:.75}
-.weather-v3 .weather-facts b{font-weight:600;text-align:right;white-space:nowrap}
-.weather-card .weather-hours{display:grid;grid-template-columns:repeat(6,1fr);gap:4px;margin-top:16px}
-.weather-hours>span{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0;border-radius:12px}
-.weather-hours>span.is-now{background:rgba(255,255,255,.14)}
-.weather-hours small{font-size:11px;opacity:.75}
-.weather-hours b{font-size:15px;font-weight:600}
 .weather-card .weather-window{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px;padding-top:12px;border-top:1px solid rgba(255,255,255,.18);font-size:13px}
 .weather-card .weather-window b{font-weight:700;white-space:nowrap}
 .weather-card .weather-window+.form-note{border-top:0;padding-top:0;margin-top:8px}
-.weather-v3 .weather-facts span{white-space:nowrap}
-.weather-v3 .weather-left{min-width:0}
 /* v3.7 — Mode sombre : surfaces codées en blanc dans les sections v3.2–v3.6 */
 .theme-dark .today-primary-action .button.secondary,.theme-dark .today-summary .summary-card,.theme-dark #today-quick-actions .quick-action,.theme-dark .quick-action-strip .quick-action{background:var(--surface);border-color:var(--border-strong);color:var(--text-primary)}
 .theme-dark .today-summary .summary-card strong{color:var(--text-primary)}
@@ -432,8 +414,13 @@ html.theme-dark .small-button.danger{color:var(--danger);border-color:color-mix(
 .detail-body{gap:12px}
 .detail-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 @media(max-width:600px){.detail-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.parcel-situation{padding:0;margin:0;background:var(--warning-soft);border-radius:20px;padding:16px}
-.parcel-situation .eyebrow{font-size:12px;letter-spacing:.05em;color:var(--warning)}
+/* Le fond dit l’état : ambre seulement s’il y a quelque chose à surveiller. */
+.parcel-situation{margin:0;background:var(--surface);border-radius:20px;padding:16px}
+.parcel-situation .eyebrow{font-size:12px;letter-spacing:.05em;color:var(--text-secondary)}
+.parcel-situation[data-etat="soon"]{background:var(--warning-soft)}
+.parcel-situation[data-etat="soon"] .eyebrow{color:var(--warning)}
+.parcel-situation[data-etat="attention"]{background:var(--danger-soft)}
+.parcel-situation[data-etat="attention"] .eyebrow{color:var(--danger)}
 .parcel-situation h2{font-size:17px;font-weight:600;margin:6px 0 0}
 .parcel-situation .list-row{border-bottom:0;padding:8px 0 0}
 /* Alerte dans la carte « Maintenant » : fond distinct du --warning-soft de la carte. */
@@ -526,6 +513,8 @@ html.theme-dark .small-button.danger{color:var(--danger);border-color:color-mix(
 #work-list>.work-row.has-time.is-done>.row-main{border-left-color:var(--c-sand)}
 #work-list>.work-row.has-time.is-done .row-time small{color:var(--text-secondary)}
 #work-list>.work-row.has-time>.row-main small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* Le nom du travail se lit en entier : deux lignes au lieu de « Curage des f… ». */
+#work-list>.work-row.has-time>.row-main strong{white-space:normal;overflow-wrap:break-word;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden}
 /* v3.7 — Mode sombre : pastilles d'échéance */
 .theme-dark .when-pill{background:var(--surface-tertiary);color:var(--text-secondary)}
 .theme-dark .when-pill.is-today{background:var(--brand-soft);color:var(--brand)}
@@ -638,7 +627,7 @@ html.theme-dark .small-button.danger{color:var(--danger);border-color:color-mix(
 .mission-parcels .check-row small{margin-left:auto;color:var(--text-secondary)}
 
 /* ---------- Toasts ---------- */
-.toast-region{bottom:calc(var(--nav-h) + 72px + var(--safe-bottom));width:max-content;max-width:calc(100% - 24px)}
+.toast-region{bottom:calc(var(--nav-h) + 16px + var(--safe-bottom));width:max-content;max-width:calc(100% - 24px)}
 html[data-view="map"] .toast-region,html[data-view="parcel"] .toast-region{bottom:calc(var(--nav-h) + 12px + var(--safe-bottom))}
 @media(min-width:1024px){.toast-region{bottom:24px}}
 .toast{background:var(--ink);color:var(--on-ink);font-size:14px;font-weight:500;padding:12px 18px;border-radius:22px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
@@ -1189,10 +1178,13 @@ button.sales-contract:focus-visible{outline:2px solid var(--brand);outline-offse
 /* n° 8 — Saisie express « J’ai fait… » : bouton flottant au-dessus de l’assistant, feuille du bas à grosses pastilles. */
 @media(max-width:1023px){
   html:is([data-view="today"],[data-view="parcels"],[data-view="work"]):not([data-role="viewer"]) main{padding-bottom:calc(var(--nav-h) + 24px + var(--safe-bottom) + var(--assistant-clearance,64px))}
-  html:is([data-view="today"],[data-view="parcels"],[data-view="work"]):not([data-role="viewer"]) .toast-region{bottom:calc(var(--nav-h) + 136px + var(--safe-bottom))}
   /* Fiche parcelle : le toast passe au-dessus de la barre d’actions fixe. */
   html[data-view="parcel"] .toast-region{bottom:calc(var(--nav-h) + 96px + var(--safe-bottom))}
 }
+/* Boutons Micro et IA affichés (tablette, ou téléphone si on les a demandés) : le toast passe au-dessus d’eux.
+   Sans eux il se pose sur la barre du bas : 136 px plus haut, il couvrait la liste du jour. */
+@media(min-width:721px) and (max-width:1023px){html:where(:not([data-assistant-dock="hidden"]):not([data-view="map"]):not([data-view="parcel"])) .toast-region{bottom:calc(var(--nav-h) + 76px + var(--safe-bottom))}}
+@media(max-width:720px){html:where(:not([data-assistant-dock="hidden"]):not([data-assistant-phone="off"]):not([data-view="map"]):not([data-view="parcel"])) .toast-region{bottom:calc(var(--nav-h) + 76px + var(--safe-bottom))}}
 /* Modale ouverte sur téléphone : le toast se pose en haut de l’écran pour ne masquer aucun pied (une ou deux rangées).
    Sur ordinateur il reste en bas : en haut, il couvrait le « Retour » des feuilles (et le toast persistant se ferme). */
 @media (max-width:1023px){#modal-root.has-modal .toast-region{bottom:auto;top:calc(12px + var(--safe-top))}}
@@ -2997,7 +2989,7 @@ body.gloves .is-holding::before{content:"";position:absolute;inset:0;z-index:-1;
   /* Carte : la fiche du bas, la sélection, la légende et les outils remontent au-dessus de la barre du pouce. */
   html[data-view="map"] body.gloves.has-thumb-bar :is(.map-bottom-sheet,.map-selection,.map-legend,.map-controls){margin-bottom:calc(var(--gloves-bar-h) + var(--gloves-bar-lift) + 8px)}
   /* Carte : les toasts (Annuler après un maintien) passent au-dessus de la barre du pouce. */
-  html[data-view="map"] body.gloves.has-thumb-bar .toast-region{bottom:calc(var(--nav-h) + max(0px,var(--safe-bottom) - 16px) + var(--gloves-bar-h) + var(--gloves-bar-lift) + 20px)}
+  html body.gloves.has-thumb-bar .toast-region{bottom:calc(var(--nav-h) + max(0px,var(--safe-bottom) - 16px) + var(--gloves-bar-h) + var(--gloves-bar-lift) + 20px)}
 }
 :root.theme-dark body.gloves .gloves-thumb-bar{box-shadow:0 8px 28px rgba(0,0,0,.5)}
 }
@@ -3405,23 +3397,13 @@ html[data-style="terroir"] .home-watch{display:grid;gap:6px;padding:10px 0;borde
 html[data-style="terroir"] .home-watch-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-height:20px}
 html[data-style="terroir"] .home-watch-title{margin:0;font:600 13px/20px var(--font-sans);letter-spacing:.06em;color:var(--text-secondary)}
 html[data-style="terroir"] .home-watch-count{font:500 13px/20px var(--font-sans);color:var(--text-secondary)}
-html[data-style="terroir"] .home-watch-body{display:flex;align-items:center;gap:12px}
-html[data-style="terroir"] .home-minimap{position:relative;flex:0 0 96px;width:96px;height:104px;max-width:100%;border-radius:12px;border:1px solid var(--line);background:var(--surface-secondary);overflow:hidden;display:grid;grid-template-columns:1fr 1fr;gap:2px}
-html[data-style="terroir"] .home-minimap-tile{display:block;min-width:0;min-height:0}
-html[data-style="terroir"] .home-minimap-tile.is-brick{background:var(--danger-soft)}
-html[data-style="terroir"] .home-minimap-tile.is-amber{background:var(--warning-soft)}
-html[data-style="terroir"] .home-minimap-tile.is-brand{background:var(--brand-soft)}
-html[data-style="terroir"] .home-minimap-tile.is-slate{background:var(--info-soft)}
-html[data-style="terroir"] .home-minimap-tile.is-prairie{background:var(--success)}
-html[data-style="terroir"] .home-minimap-tile.is-track{background:var(--surface-tertiary)}
-html[data-style="terroir"] .home-minimap-route{position:absolute;left:0;right:0;top:50%;height:3px;transform:translateY(-50%);background:var(--surface)}
 html[data-style="terroir"] .home-watch-lines{flex:1;min-width:0;display:grid}
 html[data-style="terroir"] .home-watch-line{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:4px 0;border:0;background:none;color:inherit;text-align:left;font:inherit;cursor:pointer}
-html[data-style="terroir"] .home-watch-dot{flex:0 0 40px;width:40px;height:40px;border-radius:12px;background:var(--surface-tertiary)}
-html[data-style="terroir"] .home-watch-dot.is-brick{background:var(--danger-soft)}
-html[data-style="terroir"] .home-watch-dot.is-amber{background:var(--warning-soft)}
+html[data-style="terroir"] .home-watch-dot{flex:0 0 40px;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--surface-tertiary);color:var(--text-secondary)}
+html[data-style="terroir"] .home-watch-dot.is-brick{background:var(--danger-soft);color:var(--danger)}
+html[data-style="terroir"] .home-watch-dot.is-amber{background:var(--warning-soft);color:var(--warning)}
 html[data-style="terroir"] .home-watch-dot.is-brand{background:var(--brand-soft)}
-html[data-style="terroir"] .home-watch-dot.is-slate{background:var(--info-soft)}
+html[data-style="terroir"] .home-watch-dot.is-slate{background:var(--info-soft);color:var(--info)}
 html[data-style="terroir"] .home-watch-text{display:grid;min-width:0;flex:1}
 html[data-style="terroir"] .home-watch-text b{font:500 15px/20px var(--font-sans);color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 html[data-style="terroir"] .home-watch-text small{font:400 15px/20px var(--font-sans);color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -3838,6 +3820,12 @@ input[type=file]::file-selector-button:hover{border-color:var(--brand)}
 .modal .stack-list>.why-row{border-bottom:1px solid var(--line)}
 .modal .stack-list>.why-row:last-child{border-bottom:0}
 .modal .stack-list>.why-row>.menu-row{padding-inline:0;border-bottom:0}
+/* « Pas utile » passe sous le texte, aligné sur lui : à côté, il le serrait sur dix lignes. */
+@media(max-width:600px){
+  .modal .stack-list>.why-row:has(>[data-action="advice-dismiss"]){flex-wrap:wrap;padding-bottom:12px}
+  .modal .stack-list>.why-row:has(>[data-action="advice-dismiss"])>.menu-row{flex-basis:calc(100% - 60px)}
+  .why-row>[data-action="advice-dismiss"]{margin-inline-start:50px}
+}
 /* n° 162 : Matériel en fenêtre, la ligne s’aligne sur le titre. */
 .modal-body .stack-list>.equipment-row{padding-inline:0}
 /* n° 162 : Assolement, anneau centré quand la légende passe dessous. */
@@ -4006,6 +3994,8 @@ html[data-style="terroir"] .profile-chip[data-count]:not([data-count="0"])::afte
 @layer theme{
 /* En-tête téléphone, style A « Terroir épuré + » (html[data-style="terroir"]). Sans @layer : à placer dans la couche theme. */
 html[data-style="terroir"] .app-header{height:auto;min-height:calc(56px + var(--safe-top));padding:calc(var(--safe-top) + 4px) max(16px,var(--safe-right)) 6px max(24px,var(--safe-left));display:flex;align-items:flex-end;gap:4px;background:var(--bg);border-bottom:0}
+/* Ordinateur : le nom de la ferme commence après le menu de gauche, il passait dessous. */
+@media(min-width:1024px){html[data-style="terroir"] .app-header{padding-left:calc(var(--sidebar-w) + 24px)}}
 html[data-style="terroir"] .app-header .header-actions{display:contents}
 /* Fiche parcelle sur téléphone : une seule barre (« < Parcelles », recherche, profil, favori, ···). L’en-tête global est masqué ; recherche et profil sont repris dans la barre de la fiche (.detail-global). */
 @media(max-width:1023px){html[data-style="terroir"][data-view="parcel"] .app-header{display:none}}

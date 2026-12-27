@@ -77,7 +77,8 @@ test('câblage : module différé, hors connexion, confirmDelete et jetons CSS',
   assert.match(css, /prefers-reduced-motion:reduce\)\{body\.gloves \.is-holding::before\{animation:none/);
   // La jauge ne doit pas reprendre le disque de chargement de motion.css (.button[aria-busy]::before).
   assert.ok(!read('./gloves-ui.js').includes("setAttribute('aria-busy'"), 'pas d’aria-busy pendant le maintien');
-  assert.match(css, /html\[data-view="map"\] body\.gloves\.has-thumb-bar \.toast-region\{bottom:calc\([^}]*--gloves-bar-h/);
+  // Toutes les vues (10.62.17) : le toast est posé sur la barre du bas partout, celle des gants aussi.
+  assert.match(css, /\n {2}html body\.gloves\.has-thumb-bar \.toast-region\{bottom:calc\([^}]*--gloves-bar-h/);
   for (const part of DESTRUCTIVE_SELECTOR.split(',')) assert.ok(css.includes(part), `${part} stylé dans design-v3.css`);
 });
 

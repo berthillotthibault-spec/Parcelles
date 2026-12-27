@@ -1,5 +1,23 @@
 # Changelog
 
+## 10.62.17 · Le bon blé au bon endroit — 2026-12-27
+
+Treize défauts relevés par l’audit d’interface, chacun avec son essai (`test-defauts-audit.mjs`, `tests-visual/defauts-audit.spec.mjs`).
+
+- « Semis blé » sur une parcelle en soja enregistrait un semis de soja : la culture en place était recopiée. Elle vient maintenant du nom du travail (« Blé tendre » si c’est le seul blé de la ferme), sinon du semis prévu ou de la rotation. Rien n’est supposé pour « Semis » seul ou un couvert. Quatre cultures à toucher évitent de l’écrire. Même correction dans le formulaire complet, les habitudes et la dictée. **Les semis déjà enregistrés ne sont pas modifiés : vérifiez ceux de cette campagne.**
+- Pilotage copiait toute la ferme une fois par parcelle avant de s’ouvrir. Avec 195 parcelles et 3 600 travaux, l’attente passe de 1,9 s à 0,15 s sur ordinateur.
+- L’accueil annonçait des prestations à facturer, la Facturation répondait « Tout est à jour ». Les prestations récentes ont leur section dans « À faire », et les trois écrans comptent la même chose. Seuls les clients au-delà du délai restent signalés comme urgents.
+- Téléphone : le message de confirmation s’affichait au milieu de la liste. Il se pose sur la barre du bas, ou au-dessus des boutons Micro et IA s’ils sont affichés.
+- Notifications, téléphone : « Pas utile » passe sous le texte, qu’il serrait sur dix lignes.
+- Ordinateur : le nom de la ferme et le titre de l’écran étaient cachés sous le menu de gauche.
+- Accueil, « À surveiller » : les carrés gris sans légende sont retirés ; chaque alerte a son pictogramme.
+- Gestion : les interrupteurs étaient étirés comme des boutons.
+- Planning, téléphone : le nom d’un travail se lit sur deux lignes au lieu de « Curage des f… ».
+- Saisie, filtre « Prairies » : un maïs pâturé une fois n’y est plus. La surface fourragère ne change pas.
+- « Ma campagne » : « fin juil. 27 » ne se coupe plus entre deux lignes.
+- Fiche parcelle : le fond n’est ambre ou rouge que s’il y a quelque chose à surveiller.
+- Confirmations : « Enregistré : Récolte soja » au lieu de « Récolte soja enregistré ».
+
 ## 10.62.16 · La barre du bas partout, un menu court, vos parcelles d’abord — 2026-12-27
 
 - Téléphone et tablette : la barre du bas reste là dans les outils. Avant, elle disparaissait dans tous ceux qui s’ouvrent en feuille ou en page, et il fallait fermer pour changer d’écran. L’onglet de l’appli ouverte est marqué. Elle s’efface dans les cinq outils qui sont un formulaire à enregistrer (Nouvelle mission machine, Personnaliser, Paramètres, Verrouillage, Opérateurs et échéances) et sur un téléphone couché, où la place manque.

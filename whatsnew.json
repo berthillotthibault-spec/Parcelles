@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "10.62.17",
+      "date": "2026-12-27",
+      "title": "La bonne culture au semis",
+      "items": [
+        "« Semis blé » sur un soja note bien du blé. Vérifiez vos semis de cette campagne : les anciens ne sont pas modifiés.",
+        "Pilotage s’ouvre bien plus vite sur les grandes fermes.",
+        "Facturation : les prestations récentes sont dans « À faire », avec le même compte qu’à l’accueil.",
+        "Téléphone : les confirmations ne couvrent plus vos listes, et les noms des travaux se lisent en entier."
+      ]
+    },
+    {
       "version": "10.62.16",
       "date": "2026-12-27",
       "title": "La barre du bas partout, un menu court",

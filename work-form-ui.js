@@ -4,7 +4,7 @@
 import {campaignFor, escapeHtml, formatNumber, isoDate, toNullableNumber, toNumber, uid} from './utils.js';
 import {recentWorkSuggestions} from './insights.js';
 import {isGrazingType, workFamily} from './quick-work.js';
-import {normalizeType} from './quick-entry.js';
+import {defaultWorkCrop, normalizeType} from './quick-entry.js';
 import {isTreatment} from './phyto.js';
 import {isPending} from './home-priorities.js';
 import {enhanceWorkForm, validateForm} from './form-chips-ui.js';
@@ -56,7 +56,8 @@ function workItem(source, {duplicate, chosenParcel, data, recentWorks, today}) {
   return {...source, ...reset, id: duplicate ? undefined : source.id, parcelId: chosenParcel.id,
     date: duplicate ? today : (source.date || today), plannedDate: duplicate ? '' : (source.plannedDate || ''),
     startTime: source.startTime || '', endTime: source.endTime || '', type: source.type || '', status: duplicate ? 'À faire' : (source.status || 'Terminé'),
-    product: source.product || '', culture: source.culture || chosenParcel.culture || '', dose: source.dose ?? '', doseUnit: source.doseUnit || '',
+    product: source.product || '', culture: source.culture || defaultWorkCrop(source.type, chosenParcel, data),
+    dose: source.dose ?? '', doseUnit: source.doseUnit || '',
     productUnitPrice: source.productUnitPrice ?? '', surfaceWorked: source.surfaceWorked ?? (source.id ? null : chosenParcel.surfaceHa),
     duration: source.duration ?? '', fuel: source.fuel ?? '',
     operator: source.operator || data.preferences.defaultOperator || recentWorks.find(w => w.operator)?.operator || '',
@@ -222,11 +223,19 @@ export function createWorkFormUI(ctx) {
       for (const key of TEMPLATE_KEYS) if (t[key] !== undefined && form.elements[key]) form.elements[key].value = t[key];
     };
     let autoSurface = form.elements.surfaceWorked.value;
+    // Culture proposée tant qu'elle n'est pas saisie : elle suit la parcelle, et le type d'un semis (« Semis blé »).
+    let autoCulture = source.culture ? null : item.culture;
+    const syncCulture = () => {
+      if (autoCulture === null || form.elements.culture.value !== autoCulture) return;
+      autoCulture = form.elements.culture.value = defaultWorkCrop(form.elements.type.value, ctx.parcelById(form.elements.parcelId.value, data), data);
+    };
+    form.elements.type.addEventListener('change', syncCulture);
     form.elements.parcelId.onchange = () => {
       const p = ctx.parcelById(form.elements.parcelId.value);
       if (p && (!String(form.elements.surfaceWorked.value).trim() || form.elements.surfaceWorked.value === autoSurface)) {
         form.elements.surfaceWorked.value = p.surfaceHa ?? ''; autoSurface = form.elements.surfaceWorked.value;
       }
+      syncCulture();
     };
     form.elements.endTime.onchange = () => recalcDuration(form); form.elements.startTime.onchange = () => recalcDuration(form);
     $('#save-work').onclick = () => save({form, item, source, duplicate, machines, data, draft, onSaved});

@@ -246,6 +246,13 @@ export function isForageParcel(parcel,sessions=[]){
   return FORAGE.test(normalize(parcel?.culture))||sessions.some(s=>s.parcelId===parcel?.id);
 }
 
+const NOT_MEADOW=/\bmais\b|sorgho|betterave|colza|\bchoux?\b/;
+/** Filtre « Prairies » des saisies : la culture décide quand elle est connue (un maïs pâturé une fois reste un maïs) ; sinon, un passage d'animaux suffit. */
+export function isMeadowParcel(parcel,sessions=[]){
+  const crop=normalize(parcel?.culture);
+  return crop?FORAGE.test(crop)&&!NOT_MEADOW.test(crop):sessions.some(s=>s.parcelId===parcel?.id);
+}
+
 const lotKey=session=>normalize(text(session?.note)||`${grazingType(session)} ${session?.animalCategory||''}`);
 /**
  * Début de la présence continue d'un lot sur son pré : remonte les passages du même lot, sur le même pré, clos le jour

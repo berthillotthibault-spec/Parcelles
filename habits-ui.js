@@ -1,6 +1,7 @@
 // n° 102 — Interface des habitudes : proposition de l'étape suivante après un travail terminé et
 // pré-remplissage du formulaire de travail. Toujours une proposition, jamais une écriture automatique.
 import {learnHabits, nextStepSuggestion, habitDefaults} from './habits.js';
+import {defaultWorkCrop} from './quick-entry.js';
 import {escapeHtml} from './utils.js';
 
 export function createHabitsUI({store, state, toast, now = () => Date.now()} = {}) {
@@ -64,7 +65,7 @@ export function createHabitsUI({store, state, toast, now = () => Date.now()} = {
       // La culture pré-remplie vient de la première parcelle : celle de la parcelle choisie prime tant
       // que l'utilisateur n'a pas saisi la culture lui-même.
       const typed = cultureTouched ? String(el('culture')?.value || '').trim() : '';
-      const culture = typed || parcel?.culture || String(el('culture')?.value || '').trim();
+      const culture = typed || defaultWorkCrop(el('type')?.value, parcel, data) || parcel?.culture || String(el('culture')?.value || '').trim();
       const d = habitDefaults(data, {culture, type: String(el('type')?.value || '').trim(), now: now(), habits: habits(data)});
       const parts = [];
       if (d?.product && set('product', d.product.value, d.product.count)) parts.push(escapeHtml(d.product.value));

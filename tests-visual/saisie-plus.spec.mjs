@@ -146,7 +146,7 @@ test('contexte connu : l’étape 2 affiche la parcelle cochée, « Changer » y
   await expect(feuille(page).locator('#qw-date-note')).toContainText('non terminé');
   await suivant(page);
   await expect(feuille(page)).toHaveCount(0);
-  await expect(toasts(page)).toContainText('prévu le 20/05/2026');
+  await expect(toasts(page)).toContainText('Prévu le 20/05/2026 : Semis');
   const neuf = (await lire(page)).works.filter(w => !avant.works.some(x => x.id === w.id));
   expect(neuf.map(w => [w.parcelId, w.type, w.status])).toEqual([['pz', 'Semis', 'À faire']]);
 });

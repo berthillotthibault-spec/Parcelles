@@ -233,14 +233,17 @@ export function appAlerts(id, rows = []) {
 /**
  * Résumé de la facturation à partir de hubTodo (billing-hub.js) : quatre compteurs, chacun ouvrant
  * l'onglet « À faire » de la facturation. Les compteurs à zéro sont omis.
- * @param {{reminders?: any[], quotes?: any[], unbilled?: any[], recurring?: any[], lateTotal?: number}} todo
+ * @param {{reminders?: any[], quotes?: any[], unbilled?: any[], recent?: any[], recurring?: any[], lateTotal?: number}} todo
  * @returns {{key: string, count: number, label: string, tone: string, amount?: number}[]}
  */
 export function billingSummary(todo = {}) {
   const n = list => (Array.isArray(list) ? list.length : 0);
+  // Une ligne de hubTodo par client : on compte les prestations, pas les clients.
+  const works = list => (Array.isArray(list) ? list.reduce((sum, u) => sum + (Number(u?.count) || 1), 0) : 0);
+  const toBill = works(todo.unbilled) + works(todo.recent);
   const rows = [
     {key: 'reminders', count: n(todo.reminders), label: n(todo.reminders) > 1 ? 'clients à relancer' : 'client à relancer', tone: 'bad', amount: Number(todo.lateTotal) || 0},
-    {key: 'unbilled', count: n(todo.unbilled), label: n(todo.unbilled) > 1 ? 'prestations à facturer' : 'prestation à facturer', tone: 'warn'},
+    {key: 'unbilled', count: toBill, label: toBill > 1 ? 'prestations à facturer' : 'prestation à facturer', tone: n(todo.unbilled) ? 'warn' : 'info'},
     {key: 'quotes', count: n(todo.quotes), label: n(todo.quotes) > 1 ? 'devis à suivre' : 'devis à suivre', tone: 'warn'},
     {key: 'recurring', count: n(todo.recurring), label: n(todo.recurring) > 1 ? 'factures récurrentes dues' : 'facture récurrente due', tone: 'warn'}
   ];

@@ -109,11 +109,13 @@ export function unbilledDaysPref(prefs){const n=Number(prefs?.unbilledDays);retu
 export function hubTodo(state,{today=isoDay(),dismissed=[]}={}){
   const skip=new Set(dismissed),reminders=reminderGroups(state,today),follow=quotesToFollow(state,today),expiringIds=new Set(follow.expiring.map(x=>x.quote.id));
   const quotesList=[...follow.expiring.map(x=>({...x,expiring:true})),...follow.toFollow.filter(x=>!expiringIds.has(x.quote.id)).map(x=>({...x,expiring:false}))];
-  const recurring=dueSchedulesList(state,today),unbilled=unbilledAlerts(state,today,{days:unbilledDaysPref(state?.preferences)});
+  const recurring=dueSchedulesList(state,today),unbilledDays=unbilledDaysPref(state?.preferences),late=new Set(unbilledAlerts(state,today,{days:unbilledDays}).map(u=>u.client.id));
+  // Toutes les prestations à facturer, comme l’accueil : `unbilled` a dépassé le seuil, `recent` attend sans presser.
+  const billable=unbilledAlerts(state,today,{days:0}),unbilled=billable.filter(u=>late.has(u.client.id)),recent=billable.filter(u=>!late.has(u.client.id));
   const duplicates=probableDuplicates(state).filter(d=>!skip.has(dupKey(d)));
   const risky=riskyClients(state,today);
   const count=reminders.length+quotesList.length+recurring.length+unbilled.length+duplicates.length;
-  return{today,reminders,quotes:quotesList,recurring,unbilled,duplicates,risky,count,lateTotal:round2(reminders.reduce((s,g)=>s+g.total,0))};
+  return{today,reminders,quotes:quotesList,recurring,unbilled,recent,unbilledDays,duplicates,risky,count,lateTotal:round2(reminders.reduce((s,g)=>s+g.total,0))};
 }
 export const dupKey=d=>[d.a.id,d.b.id].sort().join('|');
 function dueSchedulesList(state,today){

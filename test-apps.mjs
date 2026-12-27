@@ -129,7 +129,7 @@ test('alertes rangées par appli (lignes de computeNotifications)', () => {
 
 test('résumé de la facturation : compteurs non nuls, montant en retard', () => {
   assert.deepEqual(billingSummary({}), []);
-  const rows = billingSummary({reminders: [{}, {}], unbilled: [{}], quotes: [], recurring: [{}], lateTotal: 1080});
+  const rows = billingSummary({reminders: [{}, {}], unbilled: [{count: 1}], recent: [], quotes: [], recurring: [{}], lateTotal: 1080});
   assert.deepEqual(rows.map(r => [r.key, r.count]), [['reminders', 2], ['unbilled', 1], ['recurring', 1]]);
   assert.equal(rows[0].label, 'clients à relancer');
   assert.equal(rows[0].amount, 1080);

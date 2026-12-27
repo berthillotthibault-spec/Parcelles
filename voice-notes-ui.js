@@ -9,6 +9,7 @@ import {locateParcels} from './field-ops.js';
 import {ugbTable} from './grazing.js';
 import {endGrazingSession, grazingReentryAlert, moveGrazingLot, saveGrazingSession} from './grazing-records.js';
 import {isGrazingType} from './quick-work.js';
+import {defaultWorkCrop} from './quick-entry.js'; // « Semis blé » dicté sur un soja : la culture en place n'est jamais recopiée
 import {MEMO_MAX_MS, confirmationSentence, formatClock, grazingTotal, grazingType, loadVoiceGrammar, memoDocument, memoSummaryLabel, parseVoiceEntry, pendingMemos, pickAudioMime, plannedMatchFor, completePlannedWork, voiceGrammarReady, workDraftsFromEntry} from './voice-notes.js';
 
 const HOLD_MS=450,MIN_AUDIO_MS=700;
@@ -318,8 +319,8 @@ export function createVoiceNotesUI(host){
     const previous=[];
     const works=workDraftsFromEntry(entry,{parcelIds:ids,type,status,date}).map(work=>{
       const parcel=parcelById(work.parcelId),planned=status==='Terminé'?plannedMatchFor(store.state,work.parcelId,type,date):null;
-      if(planned){previous.push(structuredClone(planned));const done=completePlannedWork(planned,{...work,dose:toNullableNumber(work.dose)},date);return {...done,culture:done.culture||parcel?.culture||'',surfaceWorked:done.surfaceWorked??toNullableNumber(parcel?.surfaceHa)};}
-      return {...work,id:uid('work'),culture:work.culture||parcel?.culture||'',dose:toNullableNumber(work.dose),surfaceWorked:work.surfaceWorked??toNullableNumber(parcel?.surfaceHa)};
+      if(planned){previous.push(structuredClone(planned));const done=completePlannedWork(planned,{...work,dose:toNullableNumber(work.dose)},date);return {...done,culture:done.culture||defaultWorkCrop(type,parcel,store.state),surfaceWorked:done.surfaceWorked??toNullableNumber(parcel?.surfaceHa)};}
+      return {...work,id:uid('work'),culture:work.culture||defaultWorkCrop(type,parcel,store.state),dose:toNullableNumber(work.dose),surfaceWorked:work.surfaceWorked??toNullableNumber(parcel?.surfaceHa)};
     });
     const reused=new Set(previous.map(w=>w.id));
     button.disabled=true;

@@ -2,7 +2,7 @@
 // Pâturage dans le « + » : logique pure, sans DOM. Trois gestes (Mettre au pré, Rentrer ou retirer du pré, Changer
 // de pré). Un passage par pré et par catégorie : le total est saisi une fois puis réparti, jamais recopié.
 // Écritures dans grazing-records.js ; interface dans quick-grazing-ui.js.
-import {filterGrazingSessions, grazingAnimalList, grazingDate, grazingStatus, grazingTotal, isForageParcel, linkGrazingAnimals, parseGrazingAnimals,
+import {filterGrazingSessions, grazingAnimalList, grazingDate, grazingStatus, grazingTotal, isForageParcel, isMeadowParcel, linkGrazingAnimals, parseGrazingAnimals,
   restLabel, stockingRate, ugbCategory, ugbTable} from './grazing.js';
 import {animalLot, filterAnimals, lotAssignment, lotLabel, normalizeNationalId} from './herd.js';
 import {herdLots, moveDestinations} from './herd-home.js';
@@ -48,7 +48,7 @@ export function grazingParcelRows(data, {type, today, date = today, selected = [
     .map(({i: _i, ...row}) => ({...row, forage: isForageParcel(row.parcel, sessions), occupied: Boolean(status.get(row.parcel.id)?.occupied), status: status.get(row.parcel.id)?.status || ''}));
 }
 /** Filtre de départ de l'étape des prés. @param {any} data */
-export const defaultGrazingFilter = data => live(data?.parcelles).some(p => !p.archived && isForageParcel(p, data?.grazingSessions || [])) ? 'pasture' : 'all';
+export const defaultGrazingFilter = data => live(data?.parcelles).some(p => !p.archived && isMeadowParcel(p, data?.grazingSessions || [])) ? 'pasture' : 'all';
 
 /**
  * Alertes d'une mise au pré à la date choisie. Occupation, repos, parcelle non fourragère et sortie le jour de

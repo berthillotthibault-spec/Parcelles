@@ -5,7 +5,8 @@
 import {html, raw} from './safe-html.js';
 import {icon, emptyState} from './ui.js';
 import {uid, campaignFor as campaignOf} from './utils.js';
-import {rankParcels} from './quick-entry.js';
+import {rankParcels, farmCrops} from './quick-entry.js';
+import {isCoverName} from './crop-colors.js';
 import {GLYPHS} from './quick-entry-ui.js'; // n° 162 : pictogrammes des types au lieu de deux lettres
 import {checkTreatment, limitsSnapshot, registerMissing, productFor, limitsFor} from './phyto.js';
 import {weatherSnapshotOf, workWindow} from './spray-window.js';
@@ -17,7 +18,7 @@ import {orderedWorkTypes, typeBadge, doseConfig, parseDose, formatDose, parcelCh
   draftSummary, draftDate, buildQuickWorks, closingCandidates, fullFormLeftovers, draftFields, defaultsFor, isGrazingType,
   isObservationType, WORK_KINDS, workFamily, addRoutes, doseSuggestion, plannedPrefill, quickWorksProblem, missingDose, hedgeBlock, assignWriteIds, writeQuickWorks, writesStarted, prefillHolds,
   freshDetails, productChoices, entryWorks, quickEffects, coversToDestroy, nitrogenHint, harvestDarWarnings, billingProblem, dropForbidden,
-  isSoilBase, SOIL_TYPES, isMowCut, isForageFollowup, isGrainHarvest, HARVEST_UNITS, nextCut, hoursBetween, dateNotice, plannedToday} from './quick-work.js';
+  isSoilBase, SOIL_TYPES, isMowCut, isForageFollowup, isGrainHarvest, HARVEST_UNITS, nextCut, hoursBetween, dateNotice, plannedToday, sownCropChoice} from './quick-work.js';
 import {createQuickGrazingUI} from './quick-grazing-ui.js';
 import {worksEntryWarnings, warningsSignature} from './entry-guard.js';
 import {templatesForType, templateSummary} from './templates.js';
@@ -286,9 +287,11 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
   // Semis : culture semée avant la variété, ou couvert d'interculture (AT-04).
   function cultureHtml() {
     if (family() !== 'seed') return '';
-    const cultures = parcelFilters(state()).filter(f => f.id.startsWith('culture:')).map(f => f.label);
-    const cover = det().cover;
+    const cultures = farmCrops(state()).filter(c => !isCoverName(c) && workFitsCrop('Semis', c)), cover = det().cover, sown = String(det().culture || '').trim();
+    // Quatre cultures à toucher, les plus courantes ; celle déjà choisie reste visible.
+    const near = cultures.filter((c, i) => i < 4 || c === sown);
     return html`<div class="qw-field qw-group">${field('culture', cover ? 'Espèces du couvert' : 'Culture semée', {placeholder: cover ? 'ex. moutarde, phacélie' : 'ex. Colza', list: 'qw-cultures'})}${options('qw-cultures', cultures)}
+      ${cover || !near.length ? '' : html`<div class="qw-machines" role="group" aria-label="Cultures de l’exploitation">${near.map(c => chip(html`data-qw="sown" data-crop="${c}"`, c, c === sown))}</div>`}
       ${check('cover', 'Couvert d’interculture (la culture de la parcelle ne change pas)')}</div>`;
   }
 
@@ -610,12 +613,12 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     const effectsError = await applyEffects(pending);
     const followUp = followUpOf(pending);
     if (pending.roleNote || effectsError) toast([pending.roleNote, effectsError].filter(Boolean).join(' '), 'error', followUp?.action || undefined);
-    else if (followUp) savedToast(`${type} enregistré · ${followUp.message}`, followUp.action);
+    else if (followUp) savedToast(`Enregistré : ${type} · ${followUp.message}`, followUp.action);
     else if (pending.creates.length && !pending.updates.length && pending.creates.every(w => w.status === 'À faire')) {
       // Date future : le travail est prévu, pas fait ; le message le dit (PF-19).
       const due = String(pending.creates[0].plannedDate || pending.creates[0].date || '').slice(0, 10);
-      savedToast(`${type} prévu le ${due.split('-').reverse().join('/')} · ${where}`);
-    } else savedToast(`${type} enregistré · ${where}`);
+      savedToast(`Prévu le ${due.split('-').reverse().join('/')} : ${type} · ${where}`);
+    } else savedToast(`Enregistré : ${type} · ${where}`);
     // Une seule proposition par saisie, même sur plusieurs parcelles ; jamais par-dessus un rappel à compléter.
     const finished = [...pending.creates, ...pending.updates].find(w => w.status === 'Terminé');
     if (finished && !followUp) afterFinish(finished);
@@ -764,15 +767,13 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     s.parcelIds = plan.parcelIds; s.suggested = plan.source; s.suggestedId = plan.parcelIds[0];
   }
   const afterType = () => { suggestParcel(); go(afterTypeStep(s)); };
-  // Semis : culture de la rotation de la campagne, sinon celle de la parcelle, si toutes les parcelles choisies l'ont.
+  // Semis : culture que nomme le type, sinon celle du prévu ou de la rotation ; jamais celle en place (sownCropChoice).
   function prefillCulture() {
-    if (family() !== 'seed' || det().culture) return;
+    if (family() !== 'seed' || det().cover || det().culture) return;
     const date = draftDate(s.dateChoice, todayIso(), s.customDate), campaign = campaignOf(date), data = state();
-    // Un semis prévu qui sera clôturé garde sa culture (jamais celle de la parcelle à sa place).
+    // Un semis prévu qui sera clôturé garde sa culture.
     const planned = closingCandidates(data, {type: s.type, kind: s.kind, parcelIds: s.parcelIds, date, today: todayIso()}).works;
-    const cultures = new Set(live(data.parcelles).filter(p => s.parcelIds.includes(p.id))
-      .map(p => planned.find(w => w.parcelId === p.id)?.culture || live(data.rotations).find(r => r.parcelId === p.id && r.campaignId === campaign)?.culture || p.culture || ''));
-    if (cultures.size === 1) det().culture = [...cultures][0];
+    det().culture = sownCropChoice(data, {type: s.type, parcelIds: s.parcelIds, campaign, planned});
   }
   function next() {
     if (s.step === 2 && s.parcelIds.length) go(3);
@@ -899,6 +900,7 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     else if (what === 'forage') { det().forageType = det().forageType === el.dataset.key ? '' : el.dataset.key; persist(); render({focus: `.qw-pill[data-key="${CSS.escape(el.dataset.key)}"]`}); }
     else if (what === 'forage-mode') { det().forageMode = el.dataset.mode; persist(); render({focus: `.qw-pill[data-mode="${CSS.escape(el.dataset.mode)}"]`}); }
     else if (what === 'soil') { s.type = s.type === el.dataset.type ? s.soilBase : el.dataset.type; s.skip = []; s.include = []; persist(); render({focus: `.qw-pill[data-type="${CSS.escape(el.dataset.type)}"]`}); }
+    else if (what === 'sown') { det().culture = det().culture === el.dataset.crop ? '' : el.dataset.crop; persist(); render({focus: `.qw-pill[data-crop="${CSS.escape(el.dataset.crop)}"]`}); }
     else if (what === 'details') { event.preventDefault(); s.showDetails = !s.showDetails; render({focus: '[data-qw="details"]'}); }
     else if (what === 'dose' && event.detail === 0) stepDose(Number(el.dataset.dir)); // clavier ; le doigt et la souris passent par pointerdown
     else if (what === 'full') openFull();
@@ -939,6 +941,8 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
       const name = event.target.dataset.qx;
       det()[name] = event.target.type === 'checkbox' ? event.target.checked : event.target.value;
       if (name === 'cover') { det().culture = ''; if (!det().cover) prefillCulture(); render({focus: '#qx-cover'}); persist(); return; }
+      // Culture tapée au clavier : la pastille allumée suit la saisie.
+      if (name === 'culture') root()?.querySelectorAll('[data-qw="sown"]').forEach(b => { const on = b.dataset.crop === det().culture.trim(); b.classList.toggle('is-on', on); b.setAttribute('aria-pressed', String(on)); });
       refreshPhyto();
     }
     else if (id === 'qw-reason') s.reason = event.target.value;
