@@ -9,6 +9,7 @@ import {BUILD_ID} from './utils.js';
 import {art} from './help-art.js';
 import {HELP_CATEGORIES, GUIDES, searchHelp, guideById, SUPPORT_TOPICS, SUPPORT_REQUESTS, validateSupport, supportDoc, SUPPORT_STATUS} from './help-center.js';
 import {cooldownLeft, relativeTime} from './forum.js';
+import {demoReturnLabel} from './getting-started.js';
 
 export function createHelpCenterUI({store, modal, toast, getSync, doc = globalThis.document} = {}) {
   let view = {name: 'home', guide: '', query: ''}, lastSentAt = 0;
@@ -100,7 +101,7 @@ export function createHelpCenterUI({store, modal, toast, getSync, doc = globalTh
         <ul class="hc-cards">${GUIDES.filter(g => g.cat === c.id).map(guideCard)}</ul></section>`)}
       <section class="hc-section" aria-labelledby="hc-faq"><h4 id="hc-faq">Questions fréquentes</h4>${faqHtml(searchHelp('').faq)}</section>
       <section class="hc-section hc-more"><h4>Aller plus loin</h4><div class="hc-actions">
-        ${store?.isDemo ? html`<button type="button" class="button secondary" data-action="exit-demo">Revenir à ma ferme</button>` : html`<button type="button" class="button secondary" data-action="open-demo">Explorer une ferme d’exemple</button>`}
+        ${store?.isDemo ? html`<button type="button" class="button secondary" data-action="exit-demo">${demoReturnLabel(store.state.preferences)}</button>` : html`<button type="button" class="button secondary" data-action="open-demo">Explorer une ferme d’exemple</button>`}
         <button type="button" class="button secondary" data-action="open-whats-new">Nouveautés</button>
         <button type="button" class="button secondary" data-action="open-suggestions">Proposer une idée</button>
         <button type="button" class="button secondary" data-action="open-diagnostic">Santé de l’application</button></div>

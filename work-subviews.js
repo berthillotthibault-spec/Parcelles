@@ -2,6 +2,12 @@
 // #work = liste des travaux ; #work/week (n° 107), #work/calendar, #work/tasks, #work/chantiers = sous-vues intégrées.
 export const WORK_SUBVIEWS = ['list', 'week', 'calendar', 'tasks', 'chantiers'];
 export const WORK_SUBVIEW_LABELS = {list: 'Liste', week: 'Semaine', calendar: 'Calendrier', tasks: 'Tâches', chantiers: 'Chantiers'};
+// 10.62.15 : trois choix dans la barre ; les autres listes derrière l'icône de filtre, leur nom rappelé sous la barre.
+export const WORK_BAR = ['today', 'week', 'calendar'];
+const SCOPE_LABELS = {upcoming: 'Planifiés', overdue: 'En retard', history: 'Historique', team: 'Équipe', tasks: 'Tâches', chantiers: 'Chantiers'};
+/** Liste affichée : la sous-vue, ou la période quand c'est la liste des travaux. */
+export const workScope = (sub, tab) => (normalizeSubview(sub) === 'list' ? tab || 'today' : sub);
+export const scopeLabel = scope => SCOPE_LABELS[scope] || '';
 export const CALENDAR_MODES = ['month', 'week', 'list'];
 
 export const normalizeSubview = value => (WORK_SUBVIEWS.includes(value) ? value : 'list');

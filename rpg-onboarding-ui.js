@@ -1,28 +1,38 @@
 // Premier lancement « carte d’abord » : je retrouve mes parcelles PAC en 3 touches.
 // Commune → carte PAC (RPG IGN) → je touche mes îlots → « Ajouter ces parcelles ».
-import {escapeHtml} from './utils.js';
+import {escapeHtml,formatNumber} from './utils.js';
 import {fetchRpgFeatures,rpgFeatureId} from './rpg.js';
 import {baseLayerDefinition} from './basemaps.js';
 import {rollbackImportSession} from './import-export.js';
+import {DUR,haptic} from './motion.js';
+import {cultureColor} from './crop-colors.js';
 import {
-  ONBOARDING_RPG_RADIUS_KM,BATCH_LIMIT,addRpgParcelsBatch,countLabel,farmSummary,farmSummaryLabel,
+  ONBOARDING_RPG_RADIUS_KM,BATCH_LIMIT,addRpgParcelsBatch,countLabel,cropLegend,farmSummary,farmSummaryLabel,featureCrop,
   geocodeUrl,onboardingRpgYears,parseGeocode,selectionSummary
 } from './rpg-onboarding.js';
 
 const DEFAULT_CENTER=[46.6,2.4];
 const STYLE={color:'#805000',weight:2,opacity:.95,fillColor:'#f6ce59',fillOpacity:.22};
-const SELECTED={color:'#0f5132',weight:3,opacity:1,fillColor:'#2f9e64',fillOpacity:.55};
-const OWNED={color:'#ffffff',weight:2,opacity:.9,fillColor:'#286a4a',fillOpacity:.5,dashArray:'4 3'};
+// 10.62.16 : une parcelle choisie prend la couleur de sa culture (crop-colors.js) ; le liseré blanc la détache de la photo.
+const selectedStyle=color=>({color:'#ffffff',weight:3,opacity:1,fillColor:color,fillOpacity:.78});
+const ownedStyle=color=>({color:'#ffffff',weight:2,opacity:.9,fillColor:color,fillOpacity:.45,dashArray:'4 3'});
+const still=()=>globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches===true;
 
 function bboxSquare(lat,lon,radiusKm){
   const dLat=radiusKm/111.32,dLon=radiusKm/(111.32*Math.max(.2,Math.cos(lat*Math.PI/180)));
   return{type:'Polygon',coordinates:[[[lon-dLon,lat-dLat],[lon+dLon,lat-dLat],[lon+dLon,lat+dLat],[lon-dLon,lat+dLat],[lon-dLon,lat-dLat]]]};
 }
 const offline=()=>typeof navigator!=='undefined'&&navigator.onLine===false;
-const isNetworkError=error=>/réseau|Connexion impossible/i.test(String(error?.message||''));
+// L’IGN ne répond pas (rpg.js) : inutile d’attendre 20 s de plus par millésime.
+const noAnswer=error=>/réseau|Connexion impossible|trop de temps|indisponible|trop de demandes/i.test(String(error?.message||''));
+const GEOCODE_TIMEOUT_MS=10000;
+const FAILURES={
+  offline:['Pas de connexion.','La carte PAC et les contours viennent de l’IGN. Réessayez avec du réseau, ou importez un fichier (telepac, SHP, Excel…).'],
+  silent:['L’IGN ne répond pas.','Son service est occupé ou en panne, ou votre réseau est faible. Réessayez dans un instant, ou importez un fichier (telepac, SHP, Excel…).']
+};
 
-export function createRpgOnboardingUI({store,modal,closeModal,toast,importFile,onChanged,showMap}){
-  let pickMap=null,doneMap=null,controller=null,year=null;
+export function createRpgOnboardingUI({store,modal,closeModal,toast,importFile,otherWays=importFile,onChanged,showMap}){
+  let pickMap=null,doneMap=null,controller=null,year=null,welcome=null,place='',shownHa=0,climbing=0,again=null;
   const selected=new Map();let loaded=new Map(),layer=null;
   const $=selector=>document.querySelector(selector);
   const alive=()=>Boolean(pickMap&&pickMap.getContainer()?.isConnected);
@@ -34,15 +44,38 @@ export function createRpgOnboardingUI({store,modal,closeModal,toast,importFile,o
   }
   function setStatus(text,kind=''){
     const node=$('#rpg-pick-status');if(!node)return;node.textContent=text;node.className=`rpg-pick-status${kind?` is-${kind}`:''}`;
+    $('#rpg-pick-offline').hidden=true;
+  }
+  // `again` = ce que « Réessayer » relance : la même recherche ou le même endroit.
+  function showFailure(kind){
+    const [title,text]=FAILURES[kind];setStatus(title,'error');
+    const box=$('#rpg-pick-offline');if(!box)return;
+    $('#rpg-pick-why').textContent=text;box.hidden=false;box.scrollIntoView({block:'nearest'});
   }
   function updateCount(){
     const summary=selectionSummary([...selected.values()],year||undefined),count=$('#rpg-pick-count'),add=$('#rpg-pick-add'),clear=$('#rpg-pick-clear');
-    if(count)count.textContent=countLabel(summary.count,summary.surfaceHa);
-    if(add){add.disabled=!summary.count;add.textContent=summary.count?`Ajouter ces parcelles (${summary.count})`:'Ajouter ces parcelles';}
+    if(count)climb(count,summary);
+    const legend=$('#rpg-pick-crops');
+    if(legend)legend.innerHTML=cropLegend([...selected.values()],year||undefined).map(row=>`<li><i${row.color?` style="background:${row.color}"`:''}></i>${escapeHtml(row.label)} ${formatNumber(Math.round(row.surfaceHa*10)/10)} ha</li>`).join('');
+    if(add){add.hidden=Boolean(welcome)&&!summary.count;add.disabled=!summary.count;add.textContent=summary.count?`Ajouter ces parcelles (${summary.count})`:'Ajouter ces parcelles';}
     if(clear)clear.hidden=!summary.count;
   }
+  // Le total monte jusqu’à sa valeur ; d’un coup si l’appareil demande moins de mouvement.
+  function climb(node,{count,surfaceHa}){
+    cancelAnimationFrame(climbing);
+    const from=shownHa,start=performance.now();
+    const step=now=>{
+      const k=still()?1:Math.min(1,Math.max(0,now-start)/DUR.slow);
+      shownHa=from+(surfaceHa-from)*(1-(1-k)**3);node.textContent=countLabel(count,shownHa);
+      if(k<1)climbing=requestAnimationFrame(step);
+    };
+    step(start);
+  }
   function ownedIds(){return new Set(store.state.parcelles.filter(parcel=>!parcel.deletedAt).map(parcel=>parcel.sourceId).filter(Boolean));}
-  function styleFor(id,owned){return selected.has(id)?SELECTED:owned.has(id)?OWNED:STYLE;}
+  function styleFor(id,feature,owned){
+    if(!selected.has(id)&&!owned.has(id))return STYLE;
+    return(selected.has(id)?selectedStyle:ownedStyle)(featureCrop(feature,year||undefined).color);
+  }
 
   function render(){
     if(!pickMap||typeof L==='undefined')return;
@@ -50,24 +83,24 @@ export function createRpgOnboardingUI({store,modal,closeModal,toast,importFile,o
     const owned=ownedIds(),features=new Map(loaded);
     for(const [id,feature] of selected)if(!features.has(id))features.set(id,feature);
     layer=L.geoJSON({type:'FeatureCollection',features:[...features.values()]},{
-      style:feature=>styleFor(rpgFeatureId(feature,{year}),owned),
+      style:feature=>styleFor(rpgFeatureId(feature,{year}),feature,owned),
       onEachFeature:(feature,path)=>{
         const id=rpgFeatureId(feature,{year});
         path.on('click',()=>{
           if(owned.has(id)){setStatus('Cette parcelle est déjà dans votre exploitation.','info');return;}
           if(selected.has(id))selected.delete(id);
           else{if(selected.size>=BATCH_LIMIT){setStatus(`Au plus ${BATCH_LIMIT} parcelles par ajout : validez celles-ci, puis continuez.`,'warn');return;}selected.set(id,feature);}
-          path.setStyle(styleFor(id,owned));updateCount();
+          path.setStyle(styleFor(id,feature,owned));updateCount();haptic('tick',{enabled:store.state.preferences?.nativeHaptics!==false}).catch(()=>{});
         });
       }
     }).addTo(pickMap);
   }
 
   async function loadAround(latitude,longitude){
-    if(offline()){showOffline();return;}
+    again=()=>loadAround(latitude,longitude);
+    if(offline()){showFailure('offline');return;}
     controller?.abort();const local=new AbortController();controller=local;
     const geometry=bboxSquare(latitude,longitude,ONBOARDING_RPG_RADIUS_KM),years=onboardingRpgYears();
-    let lastError=null;
     for(const candidate of years){
       setStatus(`Chargement des parcelles PAC ${candidate}…`,'busy');
       try{
@@ -78,73 +111,77 @@ export function createRpgOnboardingUI({store,modal,closeModal,toast,importFile,o
         if(!data.features.length&&candidate!==years[years.length-1])continue;
         if(year!==null&&year!==candidate&&selected.size){selected.clear();}
         year=candidate;loaded=new Map(data.features.map(feature=>[rpgFeatureId(feature,{year}),feature]));
+        $('.rpg-pick')?.classList.replace('is-start','is-loaded');pickMap.invalidateSize();
         render();updateCount();
         const note=$('#rpg-pick-year');if(note)note.textContent=String(year);
-        setStatus(loaded.size?`${loaded.size} parcelle${loaded.size>1?'s':''} PAC ${year} autour de ce point. Touchez les vôtres.`:'Aucune parcelle PAC déclarée autour de ce point. Déplacez la carte puis « Charger ici ».',loaded.size?'ok':'warn');
+        setStatus(loaded.size?`${loaded.size} parcelle${loaded.size>1?'s':''} PAC ${year} : touchez les vôtres.`:'Aucune parcelle PAC déclarée autour de ce point. Déplacez la carte puis « Charger ici ».',loaded.size?'ok':'warn');
         return;
       }catch(error){
         if(error?.name==='AbortError'||controller!==local)return;
-        lastError=error;if(isNetworkError(error))break;
+        if(noAnswer(error))break;
       }
     }
-    if(controller===local&&alive())setStatus(`${lastError?.message||'Le service PAC est indisponible.'} Vous pouvez réessayer ou importer un fichier.`,'error');
+    if(controller===local&&alive())showFailure('silent');
   }
 
   async function searchCommune(commune){
     const url=geocodeUrl(commune);
     if(!url){setStatus('Champ obligatoire : commune (ou touchez « Autour de moi »).','error');$('#rpg-pick-commune')?.focus();return;}
-    if(offline()){showOffline();return;}
+    again=()=>searchCommune(commune);
+    if(offline()){showFailure('offline');return;}
+    controller?.abort();const local=new AbortController(),timer=setTimeout(()=>local.abort(),GEOCODE_TIMEOUT_MS);controller=local;
     setStatus('Recherche de la commune…','busy');
-    let places=[];
+    let places=null;
     try{
-      const response=await fetch(url,{headers:{accept:'application/json'}});
-      if(!response.ok)throw new Error(`Le service de recherche de commune est indisponible (${response.status}).`);
-      places=parseGeocode(await response.json());
-    }catch(error){
-      if(!alive())return;
-      setStatus(error?.name==='TypeError'?'Connexion impossible au service de recherche de commune.':error.message,'error');return;
-    }
-    if(!alive())return;
+      const response=await fetch(url,{headers:{accept:'application/json'},signal:local.signal});
+      if(response.ok)places=parseGeocode(await response.json());
+    }catch{}finally{clearTimeout(timer);}
+    if(controller!==local||!alive())return; // une recherche plus récente a pris la main
+    if(!places){showFailure('silent');return;}
     if(!places.length){setStatus(`Commune introuvable : « ${commune} ». Vérifiez l’orthographe ou touchez « Autour de moi ».`,'error');return;}
-    const place=places[0];
-    pickMap.setView([place.latitude,place.longitude],14);
-    await loadAround(place.latitude,place.longitude);
+    const {name,latitude,longitude}=places[0];place=name;
+    pickMap.setView([latitude,longitude],14);
+    await loadAround(latitude,longitude);
   }
 
   function locate(){
     if(!navigator.geolocation){setStatus('La localisation n’est pas disponible sur cet appareil.','error');return;}
-    setStatus('Localisation en cours…','busy');
+    controller?.abort();controller=null;setStatus('Localisation en cours…','busy');
     navigator.geolocation.getCurrentPosition(position=>{
-      if(!alive())return;const {latitude,longitude}=position.coords;pickMap.setView([latitude,longitude],15);loadAround(latitude,longitude);
+      if(!alive())return;const {latitude,longitude}=position.coords;place='';pickMap.setView([latitude,longitude],15);loadAround(latitude,longitude);
     },()=>setStatus('Position refusée ou introuvable : saisissez plutôt votre commune.','error'),{enableHighAccuracy:false,timeout:15000,maximumAge:300000});
   }
 
-  function showOffline(){
-    const box=$('#rpg-pick-offline');if(!box)return;box.hidden=false;
-    setStatus('Pas de connexion : la carte PAC se charge depuis l’IGN.','error');
-  }
-
-  function open({commune=''}={}){
-    dispose();selected.clear();loaded=new Map();year=null;
-    modal('Retrouver mes parcelles PAC','Touchez vos parcelles sur la carte : elles se colorent. Rien n’est enregistré avant de valider.',
-      `<div class="rpg-pick">
+  /**
+   * `first` : premier écran de l’appli (onboarding-ui.js). `first.links` = liens sous la carte tant qu’aucune parcelle
+   * n’est chargée ; `first.leave(commune)` est attendu avant toute sortie vers la suite.
+   */
+  function open({commune='',welcome:first=null}={}){
+    dispose();selected.clear();loaded=new Map();year=null;welcome=first;place='';shownHa=0;again=null;
+    const leave=async()=>{const name=place||$('#rpg-pick-commune')?.value.trim()||'';dispose();await first?.leave(name);};
+    modal(first?'Bienvenue dans Parcelles':'Retrouver mes parcelles PAC',first?'Donnez votre commune, puis touchez vos parcelles : elles se colorent.':'Touchez vos parcelles sur la carte : elles se colorent. Rien n’est enregistré avant de valider.',
+      `<div class="rpg-pick is-start">
         <form id="rpg-pick-search" class="rpg-pick-search" novalidate>
-          <label class="rpg-pick-field">Commune *<input id="rpg-pick-commune" name="commune" value="${escapeHtml(commune)}" autocomplete="address-level2" placeholder="Ex. : Montrevel-en-Bresse" maxlength="120"></label>
+          <label class="rpg-pick-field field-label"><span>Commune *</span><input id="rpg-pick-commune" name="commune" value="${escapeHtml(commune)}" autocomplete="address-level2" placeholder="Ex. : Louhans" maxlength="120"></label>
           <div class="rpg-pick-search-actions"><button class="button secondary" type="submit">Chercher</button><button class="button secondary" type="button" id="rpg-pick-locate">Autour de moi</button></div>
         </form>
         <p id="rpg-pick-status" class="rpg-pick-status" role="status" aria-live="polite"></p>
-        <div id="rpg-pick-offline" class="rpg-pick-offline" hidden><p><strong>Connexion nécessaire.</strong> La carte PAC et les contours viennent des services de l’IGN. Réessayez avec du réseau, ou importez un fichier (telepac, SHP, Excel…).</p><div class="rpg-pick-offline-actions"><button class="button secondary" type="button" id="rpg-pick-retry">Réessayer</button><button class="button secondary" type="button" data-rpg-import>Importer un fichier</button></div></div>
-        <div class="rpg-pick-bar"><strong id="rpg-pick-count" class="rpg-pick-count">0 parcelle · 0 ha</strong><span class="rpg-pick-bar-actions"><button class="text-button" type="button" id="rpg-pick-here">Charger ici</button><button class="text-button" type="button" id="rpg-pick-clear" hidden>Tout désélectionner</button></span></div>
+        <div id="rpg-pick-offline" class="rpg-pick-offline" hidden><p id="rpg-pick-why"></p><div class="rpg-pick-offline-actions"><button class="button secondary" type="button" id="rpg-pick-retry">Réessayer</button><button class="button secondary" type="button" data-rpg-import>Importer un fichier</button></div></div>
+        <div class="rpg-pick-bar"><strong id="rpg-pick-count" class="rpg-pick-count">0 parcelle · 0 ha</strong><button class="text-button" type="button" id="rpg-pick-here" title="Charger les parcelles PAC de la zone affichée">Charger ici</button></div>
         <div id="rpg-pick-map" class="rpg-pick-map" role="application" aria-label="Carte des parcelles PAC : touchez une parcelle pour la sélectionner"></div>
-        <p class="form-note rpg-pick-note">Registre parcellaire graphique <span id="rpg-pick-year">${onboardingRpgYears()[0]}</span> publié par l’IGN, anonyme : vous choisissez vous-même vos îlots. Surfaces et cultures indicatives, à vérifier avec votre déclaration. Noms provisoires modifiables ensuite.</p>
+        <div class="rpg-pick-legend"><ul id="rpg-pick-crops" class="rpg-pick-crops" aria-label="Cultures choisies"></ul><button class="text-button" type="button" id="rpg-pick-clear" title="Tout désélectionner" hidden>Effacer</button></div>
+        ${first?.links||''}
+        <p class="form-note rpg-pick-note">Registre parcellaire graphique <span id="rpg-pick-year">${onboardingRpgYears()[0]}</span> publié par l’IGN, anonyme. Surfaces et cultures indicatives, à vérifier avec votre déclaration.</p>
       </div>`,
-      `<button class="button primary rpg-pick-add" id="rpg-pick-add" disabled>Ajouter ces parcelles</button><button class="text-button rpg-pick-alt" type="button" data-rpg-import>Importer un fichier à la place</button>`,
+      `<button class="button primary rpg-pick-add" id="rpg-pick-add" disabled${first?' hidden':''}>Ajouter ces parcelles</button><button class="text-button rpg-pick-alt" type="button" data-rpg-other>Autre méthode</button>${first?'<button class="text-button rpg-pick-alt" type="button" id="onboarding-skip">Plus tard</button>':''}`,
       'large rpg-pick-modal');
     const el=$('#rpg-pick-map');
-    for(const button of document.querySelectorAll('[data-rpg-import]'))button.onclick=()=>{dispose();closeModal();importFile?.();};
-    $('#rpg-pick-search').onsubmit=event=>{event.preventDefault();$('#rpg-pick-offline').hidden=true;searchCommune($('#rpg-pick-commune').value);};
-    $('#rpg-pick-locate').onclick=()=>{$('#rpg-pick-offline').hidden=true;locate();};
-    $('#rpg-pick-retry').onclick=()=>{$('#rpg-pick-offline').hidden=true;searchCommune($('#rpg-pick-commune').value);};
+    for(const button of document.querySelectorAll('[data-rpg-import]'))button.onclick=()=>{leave();closeModal();importFile?.();}; // sans attendre : le sélecteur de fichier veut le geste
+    $('[data-rpg-other]').onclick=async()=>{await leave();otherWays?.();};
+    if(first)$('#onboarding-skip').onclick=async()=>{await leave();closeModal();};
+    $('#rpg-pick-search').onsubmit=event=>{event.preventDefault();searchCommune($('#rpg-pick-commune').value);};
+    $('#rpg-pick-locate').onclick=locate;
+    $('#rpg-pick-retry').onclick=()=>(again||(()=>searchCommune($('#rpg-pick-commune').value)))();
     $('#rpg-pick-here').onclick=()=>{if(!pickMap)return;const center=pickMap.getCenter();loadAround(center.lat,center.lng);};
     $('#rpg-pick-clear').onclick=()=>{selected.clear();render();updateCount();setStatus('Sélection vidée.','info');};
     $('#rpg-pick-add').onclick=save;
@@ -154,15 +191,16 @@ export function createRpgOnboardingUI({store,modal,closeModal,toast,importFile,o
     L.tileLayer(base.url,{maxNativeZoom:base.maxNativeZoom,maxZoom:base.maxZoom,attribution:base.attribution}).addTo(pickMap);
     setTimeout(()=>pickMap?.invalidateSize(),60);
     updateCount();
-    if(offline())showOffline();
+    if(offline())showFailure('offline');
     else if(commune.trim())searchCommune(commune);
-    else setStatus('Saisissez votre commune, ou touchez « Autour de moi ».','info');
+    else if(!first)setStatus('Saisissez votre commune, ou touchez « Autour de moi ».','info');
   }
 
   async function save(){
     const button=$('#rpg-pick-add');if(!button||button.disabled)return;
     button.disabled=true;button.textContent='Enregistrement…';
     try{
+      await welcome?.leave(place||$('#rpg-pick-commune')?.value.trim()||'');
       const result=await addRpgParcelsBatch(store,[...selected.values()],{year:year||undefined});
       dispose();selected.clear();
       if(!result.created){closeModal();toast('Ces parcelles sont déjà dans votre exploitation.','success');onChanged?.();return;}
@@ -182,17 +220,19 @@ export function createRpgOnboardingUI({store,modal,closeModal,toast,importFile,o
   }
 
   function showDone(result){
-    const summary=farmSummary(store.state.parcelles);
+    const summary=farmSummary(store.state.parcelles),farm=store.state.exploitation,unnamed=!farm?.nom||farm.nom==='Mon exploitation';
     modal('Votre exploitation est sur la carte',`${result.created} parcelle${result.created>1?'s':''} ajoutée${result.created>1?'s':''} depuis le RPG${result.skipped?` · ${result.skipped} déjà présente${result.skipped>1?'s':''}`:''}.`,
-      `<div class="rpg-done"><p class="rpg-done-title">Votre exploitation : <strong>${escapeHtml(farmSummaryLabel(summary))}</strong></p><div id="rpg-done-map" class="rpg-done-map" role="img" aria-label="Aperçu de vos parcelles sur la carte"></div><p class="form-note">Noms provisoires (« Îlot 3 - P2 », « Parcelle PAC 1 »…) et cultures déduites du code PAC : ouvrez une fiche pour les renommer ou les corriger.</p></div>`,
+      `<div class="rpg-done"><p class="rpg-done-title">Votre exploitation : <strong>${escapeHtml(farmSummaryLabel(summary))}</strong></p><div id="rpg-done-map" class="rpg-done-map" role="img" aria-label="Aperçu de vos parcelles sur la carte"></div>${unnamed?'<label class="field-label">Nom de l’exploitation (facultatif)<input id="rpg-done-nom" name="nom" maxlength="120" placeholder="Mon exploitation" autocomplete="organization"></label>':''}<p class="form-note">Noms provisoires et cultures déduites du code PAC : ouvrez une fiche pour les corriger.</p></div>`,
       `<button class="button primary rpg-pick-add" id="rpg-done-map-button">Voir sur la carte</button><button class="text-button rpg-pick-alt" type="button" id="rpg-done-undo">Annuler cet ajout</button>`,'small rpg-done-modal');
+    const nom=$('#rpg-done-nom');
+    if(nom){nom.onchange=()=>{if(nom.value.trim())store.setExploitation({nom:nom.value.trim()}).catch(error=>toast(error.message,'error'));};nom.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();$('#rpg-done-map-button').focus();}};}
     $('#rpg-done-map-button').onclick=()=>{dispose();closeModal();showMap?.();};
     $('#rpg-done-undo').onclick=()=>undo(result.sessionId);
     const el=$('#rpg-done-map');if(!el||typeof L==='undefined')return;
     try{
       doneMap=L.map(el,{zoomControl:false,attributionControl:false,dragging:false,scrollWheelZoom:false,doubleClickZoom:false,boxZoom:false,keyboard:false,touchZoom:false});
       const base=baseLayerDefinition('ign-photo');L.tileLayer(base.url,{maxNativeZoom:base.maxNativeZoom,maxZoom:base.maxZoom}).addTo(doneMap);
-      const shapes=L.geoJSON({type:'FeatureCollection',features:store.state.parcelles.filter(p=>!p.deletedAt&&p.geometry).map(p=>({type:'Feature',properties:{},geometry:p.geometry}))},{style:SELECTED}).addTo(doneMap);
+      const shapes=L.geoJSON({type:'FeatureCollection',features:store.state.parcelles.filter(p=>!p.deletedAt&&p.geometry).map(p=>({type:'Feature',properties:{culture:p.culture},geometry:p.geometry}))},{style:shape=>selectedStyle(cultureColor(shape.properties.culture))}).addTo(doneMap);
       const bounds=shapes.getBounds();if(bounds.isValid())doneMap.fitBounds(bounds,{padding:[12,12]});else doneMap.setView(DEFAULT_CENTER,6);
       setTimeout(()=>{if(doneMap&&bounds.isValid()){doneMap.invalidateSize();doneMap.fitBounds(bounds,{padding:[12,12]});}},60);
     }catch{}

@@ -1,5 +1,5 @@
 // Phase 3 : « Découverte », présentation en six écrans (discovery.js). Chargée à la demande (lazy-modules.js) :
-// au premier lancement, avant la configuration de l'exploitation (onDone), et depuis Réglages ou l'Aide.
+// depuis le premier écran (onDone y ramène), Réglages ou l'Aide.
 // Suivant / Précédent, balayage horizontal, flèches du clavier ; pastilles de progression ; mouvement réduit respecté.
 import {html, raw} from './safe-html.js';
 import {loadSheet} from './lazy-styles.js';
@@ -13,7 +13,7 @@ export function createDiscoveryUI({store, modal, closeModal, doc = globalThis.do
       aria-label="${i + 1} sur ${DISCOVERY_SLIDES.length} : ${s.title}"${i === index ? '' : raw(' hidden')}>
     <div class="dc-art">${raw(art(s.art))}</div><h3 class="dc-title" tabindex="-1">${s.title}</h3><p class="dc-text">${s.text}</p></section>`;
 
-  /** first : premier lancement (le bouton final enchaîne sur la configuration via onDone). */
+  /** first : ouverte depuis le premier écran (le bouton final y ramène via onDone). */
   async function open({first = false, onDone = null} = {}) {
     index = 0; done = onDone;
     await loadSheet('help-center.css');
@@ -25,7 +25,7 @@ export function createDiscoveryUI({store, modal, closeModal, doc = globalThis.do
       </div>`),
     String(html`<button type="button" class="button secondary" data-dc="skip">${first ? 'Passer' : 'Fermer'}</button>
       <button type="button" class="button secondary" data-dc="prev" hidden>Précédent</button>
-      <button type="button" class="button primary" data-dc="next" data-last-label="${first ? 'Configurer mon exploitation' : 'C’est parti'}">Suivant</button>`), 'small dc-modal');
+      <button type="button" class="button primary" data-dc="next" data-last-label="${first ? 'Trouver mes parcelles' : 'C’est parti'}">Suivant</button>`), 'small dc-modal');
     const dialog = doc.querySelector('[data-dc-root]')?.closest('.modal');
     if (!dialog) return;
     dialog.addEventListener('click', event => {

@@ -140,13 +140,13 @@ const SCENES = {
     await page.waitForFunction(() => { const tiles = [...document.querySelectorAll('#map .leaflet-tile')]; return tiles.length >= 6 && tiles.every(t => t.complete && t.naturalWidth); }, null, {timeout: 20000});
     await wait(500);
   },
-  planning: async page => { await tap(page, 'button.nav-item[data-view="work"]'); await wait(1200); await scrollTo(page, '#work-tabs', 130); },
+  planning: async page => { await tap(page, 'button.nav-item[data-view="work"]'); await wait(1200); await scrollTo(page, '#work-subviews', 130); },
   'planning-equipe': async page => {
     await tap(page, 'button.nav-item[data-view="work"]'); await wait(700);
     await tap(page, '#work-tabs [data-work-tab="team"]');
     await page.waitForSelector('#work-team #plan-body .eq-cal', {state: 'attached', timeout: 8000});
     await wait(700);
-    await scrollTo(page, '#work-tabs', 130);
+    await scrollTo(page, '#work-subviews', 130);
   },
   fiche: async page => {
     await tap(page, 'button[data-view="parcels"]'); await wait(700);

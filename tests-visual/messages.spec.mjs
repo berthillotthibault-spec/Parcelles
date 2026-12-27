@@ -62,6 +62,7 @@ test('envoyer le planning du jour à un chauffeur par SMS', async ({page}, info)
   await expect(confirmer).toHaveAttribute('aria-pressed', 'true');
   await page.locator('[data-msg="plan-done"]').click();
   await page.locator('.desktop-nav [data-view="more"], .profile-chip').locator('visible=true').first().click(); // n° 160 : pastille de profil sur mobile
+  await page.locator('#modal-root .pm-all > summary').click(); // 10.62.16 : menu court, le reste est replié
   await page.locator('#modal-root .profile-menu [data-action="open-messages"]').locator('visible=true').first().click();
   const journal = page.locator('.msg-log-row').first();
   await expect(journal).toContainText('Envoyé');

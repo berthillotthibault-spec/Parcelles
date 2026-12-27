@@ -240,7 +240,7 @@ export function draftSummary(data, {type, parcelIds = [], date = '', today = ''}
   const parcels = live(data?.parcelles).filter(p => parcelIds.includes(p.id));
   const area = parcels.reduce((sum, p) => sum + (Number(p.surfaceHa) || 0), 0);
   const parts = [type || ''];
-  if (parcels.length) parts.push(`${parcels.length} parcelle${parcels.length > 1 ? 's' : ''} · ${area.toLocaleString('fr-FR', {maximumFractionDigits: 1})} ha`);
+  if (parcels.length) parts.push(`${parcels.length === 1 && parcels[0].nom ? parcels[0].nom : `${parcels.length} parcelle${parcels.length > 1 ? 's' : ''}`} · ${area.toLocaleString('fr-FR', {maximumFractionDigits: 1})} ha`);
   if (date && today && date !== today) parts.push(date === shiftIso(today, -1) ? 'hier' : `le ${frDate(date)}`);
   return parts.filter(Boolean).join(' · ');
 }

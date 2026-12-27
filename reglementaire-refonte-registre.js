@@ -57,6 +57,7 @@ export function registerBodyHtml({campaigns = [], current = '', rows = [], discl
   const list = models.map(registerRowHtml).join('') || '<li class="empty-state">Aucun traitement terminé pour cette campagne.</li>';
   return `<div class="phyto-register-view reg-register-view">`
     + `<div class="chip-choices phyto-campaigns reg-campaigns" role="group" aria-label="Campagne">${pills}</div>`
+    + `<div class="reg-exports" role="group" aria-label="Autres formats de la campagne"><button type="button" class="button secondary" id="phyto-register-pdf">PDF imprimable</button><button type="button" class="button secondary" id="phyto-register-csv">CSV</button></div>`
     + `<p class="phyto-disclaimer reg-warning"><strong>Indicatif.</strong> ${e(disclaimer)}</p>`
     + `<ul class="phyto-register-list reg-register-list">${list}</ul>`
     + registerRulesRowHtml()

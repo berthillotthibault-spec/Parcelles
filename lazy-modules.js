@@ -99,7 +99,8 @@ export const LAZY_MODULES = Object.freeze({
   markets: () => import('./markets-ui.js'), // 10.44 : appli Marchés (cours, actus, calendrier, forum)
   pricing: () => import('./pricing-ui.js'), // 10.46 : offres et tarifs (Plus › Compte & application)
   helpCenter: () => import('./help-center-ui.js'), // phase 3 : centre d’aide (guides, FAQ, communauté, support)
-  discovery: () => import('./discovery-ui.js'), // phase 3 : Découverte (premier lancement, Réglages, Aide)
+  discovery: () => import('./discovery-ui.js'), // phase 3 : Découverte (arrivée, Réglages, Aide)
+  onboarding: () => import('./onboarding-ui.js'), // 10.62.15 : arrivée, autres façons d'ajouter ses parcelles, activités
   integrations: () => import('./integrations.js'),
   measureLib: () => import('./walk-measure.js'), // périmètre de l’outil Mesurer de la carte
   treasuryLogic: () => import('./treasury.js'), // n° 88 : point bas de trésorerie de la carte « Ma campagne »
@@ -149,6 +150,7 @@ export const LAZY_ACTIONS = Object.freeze(Object.fromEntries([
   ...actions('regulatedOps', 'open-regulated-ops'),
   ...actions('greenIndicators', 'open-green-indicators'),
   ...actions('rpgOnboarding', 'rpg-onboarding'),
+  ...actions('onboarding', 'choose-activities'),
   ...actions('seeds', 'open-seeds'),
   ...actions('settings', 'open-settings'),
   ...actions('techCenters', 'open-native', 'open-platform', 'platform-run-job', 'open-security', 'repair-text', 'open-integrations', 'open-integration-track'),

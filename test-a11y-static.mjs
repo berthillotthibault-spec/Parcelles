@@ -54,7 +54,7 @@ test('le mode terrain est une fenêtre modale nommée, fermée par Échap, avec 
   assert.match(app, /if\(event\.key==='Escape'\)\{[^\n]*if\(fieldModeOpen\)\{?closeFieldMode\(\)/, 'Échap ferme le mode terrain');
   assert.match(app, /fieldReturnFocus\.focus/);
   assert.match(app, /const trapRoot=modalOpen\?null:fieldModeOpen\?\$\('#field-mode'\):dayRouteUIInstance\?\.isOpen\(\)\?\$\('#day-route'\):null;/, 'piège du focus du mode terrain (la fenêtre <dialog> contient le focus d’elle-même)');
-  assert.match(app, /function closeModal\(options\)\{[^\n]*lendModalGuests\(root,false\);root\.innerHTML='';[^\n]*if\(root\.open\)root\.close\(\)/, 'fermeture : toasts rendus à la page, <dialog> refermé');
+  assert.match(app, /function closeModal\(options\)\{[^\n]*lendModalGuests\(root,false\);appsUI\?\.dock\(\);root\.innerHTML='';[^\n]*if\(root\.open\)root\.close\(\)/, 'fermeture : toasts et barre du bas rendus à la page avant de vider la fenêtre, <dialog> refermé');
 });
 
 test('annonces VoiceOver : une seule région vivante pour les messages, fenêtres non « live »', () => {
@@ -68,8 +68,10 @@ test('annonces VoiceOver : une seule région vivante pour les messages, fenêtre
 
 test('onglets : role tab et aria-selected, pastilles : groupe nommé et aria-pressed', () => {
   assert.match(app, /function syncTabSemantics\(list\)\{[^\n]*setAttribute\('role','tablist'\)[^\n]*setAttribute\('role','tab'\)[^\n]*aria-selected/);
-  assert.match(app, /watchTabSemantics\(\$\('#parcel-detail-tabs'\)\);watchTabSemantics\(\$\('#work-tabs'\)\)/);
-  assert.doesNotMatch(app, /\[data-work-tab\]'\)\.forEach\(button=>\{[^}]*aria-pressed/);
+  assert.match(app, /watchTabSemantics\(\$\('#parcel-detail-tabs'\)\)/);
+  // Planning (10.62.15) : trois onglets dans la barre, les autres listes sont des boutons d'un groupe nommé.
+  assert.equal((html.match(/id="work-subviews"[\s\S]*?<\/div>/)[0].match(/role="tab"/g) || []).length, 3);
+  assert.match(html, /id="work-tabs"[^>]*role="group"[^>]*aria-label=/);
   const chips = app.slice(app.indexOf('function bindChipChoices('), app.indexOf('function bindChipChoices(') + 900);
   assert.match(chips, /setAttribute\('role','group'\)/);
   assert.match(chips, /aria-labelledby/);

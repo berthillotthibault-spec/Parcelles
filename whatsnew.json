@@ -1,6 +1,28 @@
 {
   "versions": [
     {
+      "version": "10.62.16",
+      "date": "2026-12-27",
+      "title": "La barre du bas partout, un menu court",
+      "items": [
+        "Téléphone : la barre du bas reste là dans les outils. Changez d’écran sans fermer d’abord.",
+        "Menu profil : vos trois derniers outils, vos applis et votre compte. Le reste est dans « Tous les outils ».",
+        "Carte PAC : chaque parcelle touchée prend la couleur de sa culture, et le total d’hectares monte à côté.",
+        "Nouvelle ferme : le premier écran est la carte de votre commune."
+      ]
+    },
+    {
+      "version": "10.62.15",
+      "date": "2026-12-27",
+      "title": "Planning allégé, premiers pas plus simples",
+      "items": [
+        "Planning : une seule barre, et trois travaux visibles d’un coup sur téléphone. Le reste est derrière l’icône de filtre.",
+        "Nouveau travail : la parcelle proposée correspond au travail, et son nom est écrit avant d’enregistrer.",
+        "Matériel s’ouvre de nouveau depuis le menu profil.",
+        "Registre phytosanitaire : un seul bouton pour l’export officiel, lisible sur téléphone."
+      ]
+    },
+    {
       "version": "10.62.14",
       "date": "2026-12-26",
       "title": "Des écrans plus lisibles",

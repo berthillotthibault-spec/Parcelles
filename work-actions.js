@@ -180,8 +180,12 @@ export const workActions = {
   'calendar-today'() { ctx.workSubviews().setCalendar({date: new Date()}); },
   'calendar-day'({control}) { ctx.workSubviews().selectDay(control.dataset.date); },
   // Filtres de l'écran Travaux
-  'work-filters'() { ctx.openWorkFilters(); },
-  'clear-work-filter'({control}) { ctx.workFilters = {...ctx.workFilters, [control.dataset.filter]: ''}; ctx.renderWork(ctx.state()); },
+  'work-filters'() { ctx.workSubviews().toggle(); },
+  'clear-work-filter'({control}) {
+    if (control.dataset.filter === 'query') ctx.$('#work-search').value = '';
+    else ctx.workFilters = {...ctx.workFilters, [control.dataset.filter]: ''};
+    ctx.renderWork(ctx.state());
+  },
   'clear-work-filters'() {
     ctx.workFilters = {parcel: '', type: ''};
     if (ctx.$('#work-search')) ctx.$('#work-search').value = '';

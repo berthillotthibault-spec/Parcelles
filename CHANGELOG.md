@@ -1,5 +1,25 @@
 # Changelog
 
+## 10.62.16 · La barre du bas partout, un menu court, vos parcelles d’abord — 2026-12-27
+
+- Téléphone et tablette : la barre du bas reste là dans les outils. Avant, elle disparaissait dans tous ceux qui s’ouvrent en feuille ou en page, et il fallait fermer pour changer d’écran. L’onglet de l’appli ouverte est marqué. Elle s’efface dans les cinq outils qui sont un formulaire à enregistrer (Nouvelle mission machine, Personnaliser, Paramètres, Verrouillage, Opérateurs et échéances) et sur un téléphone couché, où la place manque.
+- Menu profil : douze lignes au plus au lieu de 66. Les trois derniers outils ouverts sur cet appareil, Mes applis, Notifications avec leur nombre, l’équipe, le compte, les données, les réglages, le forfait et l’aide. Tous les autres outils sont dans « Tous les outils », dessous ; la recherche les trouve sans l’ouvrir.
+- Première ouverture : le premier écran est la carte. On donne sa commune (ou « Autour de moi »), on touche ses parcelles PAC : chacune prend la couleur de sa culture, celle de la carte et de l’assolement, et le nombre d’hectares monte à côté. Le nom de l’exploitation se demande après, il est facultatif.
+- Carte PAC : le total est au-dessus de la carte et les cultures choisies dessous, avec leurs hectares. Avant, il fallait défiler pour les voir sur un téléphone. Une légère vibration confirme chaque parcelle touchée, si les vibrations sont activées.
+- Carte PAC, quand l’IGN ne répond pas : la recherche de commune attendait sans fin, et la carte jusqu’à une minute (20 s par millésime). Elles s’arrêtent après 10 et 20 secondes. Une phrase simple remplace le message technique, avec « Réessayer » et « Importer un fichier » ; la ferme d’exemple reste à portée. « Réessayer » reprend la même recherche ou le même endroit (après « Autour de moi », il réclamait une commune). Une recherche en retard n’efface plus la suivante.
+
+## 10.62.15 · Les premiers pas, et un Planning qui va droit au but — 2026-12-27
+
+- Matériel, première ligne du menu profil, ne s’ouvrait plus : `materiel-refonte.js` demandait à `fuel-ui.js` une fonction qu’il ne donnait pas. Un essai ouvre maintenant les 82 entrées du menu profil et les outils de chaque appli, sur téléphone et ordinateur (`tests-visual/outils-menu.spec.mjs`).
+- Première ouverture : un écran (nom de la ferme et commune), puis la carte PAC. Avant, quatre fenêtres s’enchaînaient et la dernière laissait un écran vide. Le reste (activités, sauvegarde, installation) attend dans « Bien démarrer », et la carte sans parcelle dit quoi faire.
+- « Vos données ne sont pas protégées… » s’affichait dès l’ouverture, ferme vide comprise. L’appli demande la protection au navigateur au premier travail ou à la première parcelle, sans message ; elle prévient une seule fois si le navigateur refuse. La fenêtre des forfaits ne s’ouvre plus d’elle-même avant cinq travaux, ni tant que le paiement n’est pas ouvert.
+- Ferme d’exemple : une météo d’exemple datée du jour et de saison, calculée sans réseau et jamais mélangée à la vôtre ; montants de « Ma campagne » lisibles ; « Créer ma ferme » pour qui n’en a pas encore, « Revenir à ma ferme » sinon.
+- Facturation et Travaux publics : le nom de votre exploitation remplace « mon exploitation ».
+- Registre phytosanitaire, téléphone : trois boutons aux textes coupés en bas de l’écran. Il n’en reste qu’un, « Exporter le registre officiel » ; le PDF et le CSV sont en haut de la page.
+- Nouveau travail : l’appli proposait de labourer une prairie permanente parce que c’était la dernière parcelle utilisée. Elle écarte les parcelles dont la culture ne va pas avec le travail (la liste les montre toujours toutes). Le nom de la parcelle est écrit à la dernière étape et dans le message d’enregistrement ; il n’y avait que « 1 parcelle ».
+- Planning : une seule barre, Aujourd’hui, Semaine, Calendrier. Planifiés, retards, historique, équipe, tâches, chantiers, recherche et filtres sont derrière l’icône à côté, et le nom de la liste ouverte s’écrit sous la barre. Sur un iPhone 14, trois travaux tiennent à l’écran au lieu d’un.
+- L’accueil initial est passé dans un module chargé à la demande (`onboarding-ui.js`).
+
 ## 10.62.14 · Des écrans vérifiés un par un — 2026-12-26
 
 - Chaque écran a maintenant sa photo de référence : 31 écrans, sur téléphone et ordinateur, en clair et en sombre. GitHub les compare à chaque modification et refuse un écran qui change sans qu’on l’ait voulu. Les défauts ci-dessous ont été trouvés en regardant ces photos.

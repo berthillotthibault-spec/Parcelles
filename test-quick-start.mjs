@@ -2,7 +2,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {quickStartPlan, afterTypeStep, foldMustOpen, isSuggested} from './quick-start.js';
+import {quickStartPlan, afterTypeStep, foldMustOpen, isSuggested, workFitsCrop, savedWhere} from './quick-start.js';
 
 test('parcelle proposée : contexte, puis GPS, prévu du jour, dernière utilisée', () => {
   const live = ['p1', 'p2', 'p3'];
@@ -16,6 +16,25 @@ test('parcelle proposée : une parcelle archivée ou supprimée n’est jamais p
   assert.deepEqual(quickStartPlan({gpsId: 'gone', plannedIds: ['gone', 'p2'], recentId: 'gone', liveIds: ['p2']}), {parcelIds: ['p2'], source: 'planned'});
   assert.deepEqual(quickStartPlan({recentId: 'gone', liveIds: ['p2']}), {parcelIds: [], source: 'none'});
   assert.deepEqual(quickStartPlan({}), {parcelIds: [], source: 'none'});
+});
+
+test('travail et culture : on ne propose pas de labourer une prairie permanente ni de faucher un blé', () => {
+  for (const type of ['Labour', 'Déchaumage', 'Binage', 'Travail du sol', 'Semis', 'Récolte', 'Moisson'])
+    assert.equal(workFitsCrop(type, 'Prairie permanente'), false, `${type} sur prairie permanente`);
+  for (const type of ['Labour', 'Déchaumage', 'Semis', 'Moisson']) assert.equal(workFitsCrop(type, 'Vigne'), false, `${type} sur vigne`);
+  for (const type of ['Fauche', 'Fanage', 'Foin']) assert.equal(workFitsCrop(type, 'Blé tendre'), false, `${type} sur blé`);
+  // Ce qui se fait vraiment reste proposé.
+  for (const [type, crop] of [['Fauche', 'Prairie permanente'], ['Hersage', 'Prairie permanente'], ['Roulage', 'Prairie permanente'], ['Sursemis', 'Prairie permanente'], ['Fertilisation', 'Prairie permanente'],
+    ['Traitement', 'Prairie permanente'], ['Ensilage herbe', 'Prairie permanente'], ['Labour', 'Prairie temporaire'], ['Labour', 'Blé tendre'], ['Fauche', 'Luzerne'], ['Fauche', 'Ray-grass'],
+    ['Pressage', 'Blé tendre'], ['Broyage', 'Maïs grain'], ['Récolte', 'Blé tendre'], ['Labour', ''], ['Labour', undefined], ['', 'Prairie permanente']])
+    assert.equal(workFitsCrop(type, crop), true, `${type} sur ${crop}`);
+});
+
+test('message après enregistrement : le nom de la parcelle, ou leur nombre', () => {
+  const parcels = [{id: 'p1', nom: 'Le Grand Pré'}, {id: 'p2', nom: 'La Côte'}];
+  assert.equal(savedWhere(parcels, ['p2']), 'La Côte');
+  assert.equal(savedWhere(parcels, ['p1', 'p2']), '2 parcelles');
+  assert.equal(savedWhere(parcels, ['inconnue']), '1 parcelle');
 });
 
 test('après le choix du type : dernier écran dès qu’il y a une parcelle, liste sinon', () => {
@@ -48,5 +67,5 @@ test('quick-work-ui : la feuille est « Nouveau travail », passe au dernier éc
   assert.match(src, /data-action="open-assistant"[^`]*aria-label="Assistant"/);
   assert.match(src, /\(s\.fixed \|\| s\.parcelIds\.length\) return;/);
   // Dernière utilisée : seulement les travaux clos (un prévu futur n'est pas « utilisé »).
-  assert.match(src, /filter\(w => w\.parcelId && !isPending\(w\)\)/);
+  assert.match(src, /filter\(w => w\.parcelId && !isPending\(w\) && fits\(w\.parcelId\)\)/);
 });

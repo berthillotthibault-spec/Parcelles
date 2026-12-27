@@ -81,6 +81,7 @@ test.describe('parcours', () => {
     await page.route(/^(mailto|sms):/, route => route.abort()); // aucun envoi réel
     // Point d'entrée : menu profil › Gestion › Facturation (n° 160).
     await page.locator('.desktop-nav [data-view="more"], .profile-chip').locator('visible=true').first().click(); // n° 160 : pastille de profil sur mobile
+    await page.locator('#modal-root .pm-all > summary').click(); // 10.62.16 : menu court, le reste est replié
     await page.locator('#modal-root .profile-menu [data-action="open-invoices"]').locator('visible=true').first().click();
     await expect(page.locator('#modal-root .bh')).toBeVisible();
 

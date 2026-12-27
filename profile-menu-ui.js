@@ -4,13 +4,12 @@
 // de clics d'app.js les traite. Module différé (clé profileMenu de lazy-modules.js).
 import {html, raw} from './safe-html.js';
 import {icon} from './ui.js';
-import {buildProfileMenu, farmSummary} from './profile-menu.js';
-import {settingsHubModel, settingsHubHtml, themeOptions} from './reglages-refonte-model.js';
+import {buildProfileMenu, compactMenu, farmSummary} from './profile-menu.js';
 import {herdLots, animalsInside} from './herd-home.js';
 import {grazingDate} from './grazing.js';
 import {profileInitials} from './nav-model.js';
 
-export function createProfileMenuUI({state, modal, catalog, visible, footerHtml, livestock, isDark, setDark, doc = document}) {
+export function createProfileMenuUI({state, modal, catalog, visible, footerHtml, recent = () => [], livestock, isDark, setDark, doc = document}) {
   let query = '';
   const root = () => doc.querySelector('#modal-root .profile-menu');
 
@@ -32,12 +31,24 @@ export function createProfileMenuUI({state, modal, catalog, visible, footerHtml,
     return html`<button class="menu-row" ${target}><span>${raw(icon(item.icon, {size: 19}))}</span><span><strong>${item.title}</strong><small>${desc}</small></span><b aria-hidden="true">›</b></button>`;
   }
 
+  /** Ligne courte du menu ouvert : le nom suffit. Notifications porte le nombre de la pastille de profil. */
+  function shortRowHtml(item) {
+    const count = item.id === 'notifications' ? Number(doc.querySelector('.profile-chip')?.dataset.count) || 0 : 0;
+    return html`<button class="menu-row" data-action="${item.action}"><span>${raw(icon(item.icon, {size: 19}))}</span><span class="pm-name"><strong>${item.title}</strong>${count ? html`<em class="pm-count">${count}</em>` : ''}</span><b aria-hidden="true">›</b></button>`;
+  }
+
+  const groupHtml = (id, title, rows, cls = '') => html`<section class="pm-group" aria-labelledby="pm-group-${id}"><h3 id="pm-group-${id}" class="pm-group-title">${title}</h3><div class="menu-list${cls}">${rows}</div></section>`;
+
   function groupsHtml() {
     const first = counts(state()).first;
     const groups = buildProfileMenu(catalog(), {visible, query});
     if (!groups.length) return html`<p class="pm-empty">Aucun outil ne correspond à « ${query} ».</p>`;
-    const prefs = state().preferences || {};
-    return groups.map(group => group.id === 'settings' && !query ? html`<section class="pm-group pm-group-settings" aria-labelledby="pm-group-${group.id}"><h3 id="pm-group-${group.id}" class="pm-group-title">${group.title}</h3>${raw(settingsHubHtml(settingsHubModel(group.items, {values: {'open-settings': (themeOptions('epure', prefs.theme).find(option => option.selected) || {label: 'Auto'}).label}})))}</section>` : html`<section class="pm-group" aria-labelledby="pm-group-${group.id}"><h3 id="pm-group-${group.id}" class="pm-group-title">${group.title}</h3><div class="menu-list">${group.items.map(item => rowHtml(item, first))}</div></section>`);
+    const full = groups.map(group => groupHtml(group.id, group.title, group.items.map(item => rowHtml(item, first))));
+    if (query) return full;
+    const menu = compactMenu(groups, recent());
+    return html`${groupHtml('recent', menu.tools.length > 1 ? 'Derniers outils' : 'Outils', menu.tools.map(shortRowHtml), ' is-short')}
+      ${groupHtml('account', 'Compte et réglages', menu.account.map(shortRowHtml), ' is-short')}
+      <details class="app-more-tools pm-all"><summary>Tous les outils · ${menu.total}</summary>${full}</details>`;
   }
 
   function switchHtml() {

@@ -1,6 +1,7 @@
 // n° 125 : bouton « ? » des fenêtres et des écrans, astuces au premier usage et aide générale.
 import {HELP, FAQ, helpKeyFor, helpEntry, tipToShow, markTipSeen} from './help.js';
 import {escapeHtml as e} from './utils.js';
+import {demoReturnLabel} from './getting-started.js';
 
 function entryHtml(entry) {
   return `<ul class="help-points">${entry.points.map(point => `<li>${e(point)}</li>`).join('')}</ul>${entry.link ? `<button type="button" class="text-button help-link" data-action="${e(entry.link.action)}">${e(entry.link.label)} ›</button>` : ''}`;
@@ -55,7 +56,7 @@ export function createHelpUI({store, modal, doc = globalThis.document}) {
   }
   function viewKey(key) {
     if (key !== 'work') return key;
-    const tab = doc.querySelector('#work-subviews [aria-selected="true"]')?.dataset.tab || 'list';
+    const sub = doc.querySelector('#work-panel-sub'), tab = sub && !sub.hidden ? sub.dataset.subview : 'list';
     return HELP[`work-${tab}`] ? `work-${tab}` : 'work-list';
   }
   function openTopic(key) {
@@ -74,7 +75,7 @@ export function createHelpUI({store, modal, doc = globalThis.document}) {
     modal('Aide', 'Les réponses aux questions courantes.', `<div class="help-general">${sections.map(([title, points]) => `<section><h3>${e(title)}</h3><ul class="help-points">${points.map(point => `<li>${e(point)}</li>`).join('')}</ul></section>`).join('')}
       <section><h3>Questions fréquentes</h3>${FAQ.map(item => `<details class="help-faq"><summary>${e(item.q)}</summary><p>${e(item.a)}</p></details>`).join('')}</section>
       <p class="form-note">Le bouton « ? » en haut d’une fenêtre explique l’écran ouvert.</p>
-      <div class="help-actions">${store.isDemo ? '<button type="button" class="button secondary" data-action="exit-demo">Revenir à ma ferme</button>' : '<button type="button" class="button secondary" data-action="open-demo">Explorer une ferme d’exemple</button>'}<button type="button" class="button secondary" data-action="open-whats-new">Nouveautés</button><button type="button" class="button secondary" data-action="open-diagnostic">Un problème ?</button></div></div>`,
+      <div class="help-actions">${store.isDemo ? '<button type="button" class="button secondary" data-action="exit-demo">' + demoReturnLabel(store.state.preferences) + '</button>' : '<button type="button" class="button secondary" data-action="open-demo">Explorer une ferme d’exemple</button>'}<button type="button" class="button secondary" data-action="open-whats-new">Nouveautés</button><button type="button" class="button secondary" data-action="open-diagnostic">Un problème ?</button></div></div>`,
     '<button class="button primary" data-action="close-modal">Compris</button>');
   }
   return {keyFor, headerButtonHtml, decorateModal, mountViewHelp, openTopic, openHelp};

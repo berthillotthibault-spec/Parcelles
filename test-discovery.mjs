@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import fs from 'node:fs';
-import {DISCOVERY_SLIDES, shouldShowDiscovery, stepTo, swipeDirection} from './discovery.js';
+import {DISCOVERY_SLIDES, stepTo, swipeDirection} from './discovery.js';
 import {ART} from './help-art.js';
 
 const read = file => fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
@@ -17,15 +17,9 @@ test('diapositives : six, textes courts, infographie existante', () => {
   }
 });
 
-test('premier lancement seulement', () => {
-  assert.equal(shouldShowDiscovery({}, {parcelCount: 0}), true);
-  assert.equal(shouldShowDiscovery({discoverySeenAt: '2026-12-08T10:00:00Z'}), false);
-  assert.equal(shouldShowDiscovery({onboardingComplete: true}), false);
-  assert.equal(shouldShowDiscovery({}, {parcelCount: 3}), false);
-  assert.equal(shouldShowDiscovery({}, {readOnly: true}), false);
-  assert.equal(shouldShowDiscovery({}, {demo: true}), false);
-  // app.js applique la même règle avant la configuration de l'exploitation.
-  assert.match(read('app.js'), /function maybeOnboarding\(\)\{if\(state\(\)\.preferences\.onboardingComplete\|\|active\('parcelles'\)\.length\)return;if\(!state\(\)\.preferences\.discoverySeenAt&&!store\.isDemo&&!store\.tabReadOnly\)\{openDiscovery\(\{first:true,onDone:openOnboardingWelcome\}\)/);
+test('arrivée : la présentation est proposée, jamais imposée avant le premier écran', () => {
+  assert.doesNotMatch(read('app.js'), /openDiscovery\(\{first:true/);
+  assert.match(read('onboarding-ui.js'), /data-onboarding="discovery"/);
 });
 
 test('navigation : bornes, balayage horizontal franc seulement', () => {

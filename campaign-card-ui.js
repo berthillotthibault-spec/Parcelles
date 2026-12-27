@@ -7,8 +7,9 @@ const KEY='parcelles:campaign-card';
 const readPref=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'{}')||{};}catch{return{};}};
 const writePref=v=>{try{localStorage.setItem(KEY,JSON.stringify(v));}catch{}};
 
-export function createCampaignCardUI({role,today=()=>new Date(),onHideBilling=null,treasuryLow=null}={}){
-  let revealed=false,lowFor=null,low=null;
+// open : montants lisibles d'emblée (ferme d'exemple : rien à cacher).
+export function createCampaignCardUI({role,today=()=>new Date(),onHideBilling=null,treasuryLow=null,open=false}={}){
+  let revealed=open,lowFor=null,low=null;
   // n° 88 : point bas calculé à la demande (treasury.js n'est pas dans le graphe de démarrage), une fois par état.
   function refreshLow(data){
     if(!treasuryLow||data===lowFor)return;lowFor=data;low=null;
