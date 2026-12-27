@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {buildProfileMenu, unassignedActions, farmSummary, normalizeQuery, PROFILE_GROUPS} from './profile-menu.js';
+import {buildProfileMenu, compactMenu, unassignedActions, farmSummary, normalizeQuery, PROFILE_GROUPS} from './profile-menu.js';
 
 // Actions de MORE_CATEGORIES (app.js), y compris celles ajoutées par splice/push après la définition.
 const app = fs.readFileSync(new URL('./app.js', import.meta.url), 'utf8');
@@ -52,4 +52,23 @@ test('sous-ligne de l’en-tête', () => {
   assert.equal(farmSummary({area: 60.46, parcels: 8, animals: 55}), '60,5 ha · 8 parcelles · 55 animaux');
   assert.equal(farmSummary({area: 4, parcels: 1}), '4 ha · 1 parcelle');
   assert.equal(farmSummary({area: 4, parcels: 2, animals: 1}), '4 ha · 2 parcelles · 1 animal');
+});
+
+// 10.62.16 : le menu ouvrait sur 66 lignes. Il montre une douzaine de lignes ; tout le reste est derrière « Tous les outils » et la recherche.
+test('menu court : une douzaine de lignes, l’essentiel du compte toujours là', () => {
+  const groups = buildProfileMenu(catalog);
+  const menu = compactMenu(groups, ['open-stock', 'open-fuel', 'open-treasury', 'open-pac']);
+  assert.deepEqual(menu.tools.map(i => i.id), ['open-stock', 'open-fuel', 'open-treasury', 'apps'], 'trois derniers outils, puis les applis');
+  assert.deepEqual(menu.account.map(i => i.title), ['Notifications', 'Équipe et autorisations', 'Compte et synchronisation', 'Mes données', 'Paramètres', 'Personnaliser', 'Mon forfait', 'Aide']);
+  assert.ok(menu.tools.length + menu.account.length <= 12);
+  assert.equal(menu.total, groups.flatMap(g => g.items).length, 'le compteur de « Tous les outils » dit vrai');
+});
+
+test('menu court : récents filtrés comme le menu, sans doublon avec l’essentiel', () => {
+  const hidden = new Set(['open-stock', 'open-pricing']);
+  const groups = buildProfileMenu(catalog, {visible: items => items.filter(i => !hidden.has(i[2]))});
+  const menu = compactMenu(groups, ['open-stock', 'open-help', 'inconnu', 'materiel-engins', 'open-notifications', 'open-fuel']);
+  assert.deepEqual(menu.tools.map(i => i.id), ['open-fuel', 'apps'], 'masqué pour ce rôle, déjà dans l’essentiel ou inconnu : pas dans les récents');
+  assert.ok(!menu.account.some(i => i.id === 'open-pricing'));
+  assert.deepEqual(compactMenu(groups).tools.map(i => i.id), ['apps'], 'première ouverture : rien de récent');
 });

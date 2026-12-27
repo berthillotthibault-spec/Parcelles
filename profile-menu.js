@@ -2,6 +2,7 @@
 // Menu profil (n° 160) : logique pure, sans DOM. Il remplace l'onglet « Plus » : les outils de
 // MORE_CATEGORIES (app.js) y sont rangés en quatre groupes, filtrés par rôle et par activité comme avant,
 // avec une recherche. Chaque ligne déclenche la même action qu'aujourd'hui.
+// 10.62.16 : le menu s'ouvre sur une douzaine de lignes (compactMenu) ; les groupes complets sont repliés dessous.
 
 /** @typedef {[string, string, string, string]} CatalogItem  libellé, sous-titre, data-action, icône */
 /** @typedef {{id: string, title: string, desc: string, action?: string, view?: string, icon: string}} MenuItem */
@@ -76,6 +77,24 @@ export function buildProfileMenu(catalog, {visible = items => items, query = ''}
   const result = q ? groups.map(group => ({...group, items: group.items.filter(item =>
     q.split(' ').every(word => normalizeQuery(`${item.title} ${item.desc} ${group.title}`).includes(word)))})) : groups;
   return result.filter(group => group.items.length);
+}
+
+/** Toujours là, sous les outils récents : ce qui concerne le compte et l'appareil, pas la ferme. */
+const ACCOUNT_IDS = ['notifications', 'open-team-roles', 'open-account', 'open-data-center', 'open-settings', 'personalize', 'open-pricing', 'open-help'];
+/** @type {MenuItem} */
+const APPS_ITEM = {id: 'apps', title: 'Mes applis', desc: 'Champs, Troupeau, Facturation, Gestion…', action: 'open-apps', icon: 'more'};
+
+/**
+ * Menu court : trois derniers outils ouverts, les applis, puis le compte. `total` compte les outils des groupes complets.
+ * @param {MenuGroup[]} groups groupes de buildProfileMenu, déjà filtrés par rôle et activité
+ * @param {string[]} [recent] dernières actions ouvertes sur cet appareil, la plus récente d'abord
+ */
+export function compactMenu(groups, recent = []) {
+  const all = groups.flatMap(group => group.items);
+  const account = ACCOUNT_IDS.map(id => all.find(item => item.id === id)).filter(item => item !== undefined);
+  const taken = new Set(account.map(item => item.action));
+  const last = recent.filter(action => !taken.has(action)).map(action => all.find(item => item.action === action)).filter(item => item !== undefined);
+  return {tools: [...last.slice(0, 3), APPS_ITEM], account, total: all.length};
 }
 
 /**

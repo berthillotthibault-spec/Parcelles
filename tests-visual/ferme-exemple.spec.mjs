@@ -31,7 +31,7 @@ test.describe('ferme d’exemple', () => {
   test('« Créer ma ferme » mène au premier écran', async ({page}) => {
     await expect(page.locator('#demo-banner [data-action="exit-demo"]')).toHaveText('Créer ma ferme');
     await page.click('#demo-banner [data-action="exit-demo"]');
-    await expect(page.locator('#onboarding-farm')).toBeVisible({timeout: 20000});
+    await expect(page.locator('#modal-title')).toHaveText('Bienvenue dans Parcelles', {timeout: 20000});
     await expect(page.locator('#demo-banner')).toBeHidden();
   });
 });

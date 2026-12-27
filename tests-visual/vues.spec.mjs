@@ -215,6 +215,7 @@ test('Recherche', async ({page}) => {
 // La refonte a retiré les boutons (i) de l’accueil : la feuille s’ouvre depuis le Pilotage (Gestion), où ils restent.
 test('Feuille Pourquoi ?', async ({page}) => {
   await aller(page, 'more');
+  await page.locator('#pm-search').fill('pilotage'); // 10.62.16 : le menu s'ouvre court, la recherche couvre tous les outils
   await page.locator('#modal-root [data-action="open-statistics"]').locator('visible=true').first().click();
   await expect(page.locator('#modal-root [data-explain]').first()).toBeAttached();
   await page.locator('#modal-root [data-explain]').locator('visible=true').first().click();
@@ -336,5 +337,6 @@ test('Cibles de 48 px (n° 160)', async ({page}) => {
   expect(await petites('.qw-dates .qw-pill, #qw-time, .qw-machines .qw-pill, .qw-next, .qw-summary .qw-change')).toEqual([]);
   await page.keyboard.press('Escape');
   await aller(page, 'more');
-  expect(await petites('#modal-root .pm-dark, #modal-root .menu-row, #modal-root .modal-close')).toEqual([]);
+  await page.locator('#modal-root .pm-all > summary').click();
+  expect(await petites('#modal-root .pm-dark, #modal-root .pm-all > summary, #modal-root .menu-row, #modal-root .modal-close')).toEqual([]);
 });

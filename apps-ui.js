@@ -6,7 +6,7 @@ import {html, raw} from './safe-html.js';
 import {icon} from './ui.js';
 import {regulatoryToolsHtml} from './reglementaire-refonte-space.js';
 import {formatEuro} from './utils.js';
-import {APPS, DEFAULT_APP, LAST_APP_KEY, ALERT_RULES, appAlerts, appById, appTools, billingSummary, tpSummary, normalizeAppId, returnChip, startScreen, switchTarget, visibleApps} from './apps.js';
+import {APPS, DEFAULT_APP, LAST_APP_KEY, ALERT_RULES, RECENT_KEY, addRecent, keepsNav, appAlerts, appById, appTools, billingSummary, tpSummary, normalizeAppId, returnChip, startScreen, switchTarget, visibleApps} from './apps.js';
 import {gestionHomeModel} from './gestion-refonte-model.js';
 
 export function createAppsUI({doc = document, refonte = null, catalog, isVisible, livestock, switchView, currentView, modal, closeModal, readLocal, writeLocal, routeHash, goRoute, alerts = () => [], billingTodo = async () => null, tpProjects = () => [], gestionLowPoint = () => null, gestionStockWithoutPrice = () => 0}) {
@@ -67,10 +67,45 @@ export function createAppsUI({doc = document, refonte = null, catalog, isVisible
     if (currentView() === 'space') renderSpace();
   }
 
-  /** Onglet actif de la barre de l'appli (les onglets qui ouvrent un outil ne le sont jamais). */
+  // 10.62.16 : un outil ouvert en fenêtre garde la barre du bas. La fenêtre rend le reste de la page inerte : les barres
+  // y sont donc prêtées, puis rendues à leur place. `asked` : outil touché, en attente de sa fenêtre (module à la demande) ;
+  // `titles` : titres de ces fenêtres, pour garder la barre quand l'outil se redessine ou qu'on y revient.
+  const bars = [...doc.querySelectorAll('.primary-nav')], barsHome = bars[0]?.parentNode, barsNext = bars.at(-1)?.nextSibling || null;
+  const titles = new Map();
+  let asked = null, tool = null;
+  const MARKET_TABS = {cours: 'open-markets', actus: 'open-market-news', forum: 'open-forum'};
+  doc.addEventListener('click', event => {
+    // Onglet intérieur de Facturation ou de Marchés : la barre suit.
+    const inner = tool && event.target.closest?.('[data-bh="tab"],[data-mk="tab"]')?.dataset;
+    if (inner) { tool = inner.bh ? {...tool, tab: inner.value} : {action: MARKET_TABS[inner.value], tab: ''}; markActive(currentView()); return; }
+    const {action = '', tab = ''} = event.target.closest?.('[data-action]')?.dataset || {};
+    if (!action) return;
+    asked = keepsNav(action) ? {action, tab} : null;
+    if (asked) writeLocal(RECENT_KEY, JSON.stringify(addRecent(recent(), action)));
+  }, true);
+
+  /** Derniers outils ouverts sur cet appareil, le plus récent d'abord. */
+  function recent() {
+    try { const list = JSON.parse(readLocal(RECENT_KEY) || '[]'); return Array.isArray(list) ? list : []; } catch { return []; }
+  }
+
+  /** Fenêtre affichée (`root`) ou fermée (sans argument) : prête la barre à un outil, la rend sinon. */
+  function dock(root = null) {
+    const title = root?.querySelector('#modal-title')?.textContent;
+    if (root && asked) { titles.set(title, asked); asked = null; }
+    tool = titles.get(title) || null;
+    const host = tool ? root : barsHome;
+    root?.toggleAttribute('data-nav', Boolean(tool));
+    if (bars.some(bar => bar.parentNode !== host)) bars.forEach(bar => host.insertBefore(bar, tool ? null : barsNext));
+    markActive(currentView());
+  }
+
+  /** Onglet actif de la barre de l'appli : celui de l'outil ouvert en fenêtre s'il en a un, sinon celui de la vue. */
   function markActive(view) {
-    doc.querySelectorAll('#app-nav .nav-item, #sidebar-app-nav .nav-item').forEach(el => {
-      const on = Boolean(el.dataset.view) && el.dataset.view === view;
+    const items = [...doc.querySelectorAll('#app-nav .nav-item, #sidebar-app-nav .nav-item')];
+    const own = tool ? items.filter(el => el.dataset.action === tool.action && (!tool.tab || el.dataset.tab === tool.tab)) : [];
+    items.forEach(el => {
+      const on = own.length ? own.includes(el) && el.dataset.tab === own[0].dataset.tab : Boolean(el.dataset.view) && el.dataset.view === view;
       el.classList.toggle('is-active', on);
       if (on) el.setAttribute('aria-current', 'page'); else el.removeAttribute('aria-current');
     });
@@ -248,6 +283,6 @@ export function createAppsUI({doc = document, refonte = null, catalog, isVisible
     if (currentView() === 'space') renderSpace();
   }
 
-  return {apply, open, follow, visibleIds, syncView, goBack, renderSpace, openLauncher, start, refresh,
+  return {apply, open, follow, dock, recent, visibleIds, syncView, goBack, renderSpace, openLauncher, start, refresh,
     setApp: id => setApp(id), current: () => current, hasReturn: () => Boolean(back)};
 }

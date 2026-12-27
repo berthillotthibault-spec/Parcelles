@@ -54,6 +54,8 @@ const nav = async (page, vue) => {
   if (await bouton.count()) return bouton.click();
   await page.evaluate(v => { location.hash = `#${v}`; }, vue);
 };
+// 10.62.16 : le menu s'ouvre court. Un outil absent se vérifie bloc ouvert : replié, il serait invisible de toute façon.
+const deplier = async page => { await page.locator('#modal-root .pm-all > summary').click(); await expect(page.locator('#modal-root .pm-all[open]')).toBeVisible(); };
 // L'éditeur place le curseur 30 ms après un ajout de ligne. L'attendre avant de remplir une case : sinon, sur une machine lente,
 // il part entre le clic et la frappe, et le texte arrive dans l'autre case (« Plantationplants »).
 const curseurDans = champ => expect(champ).toBeFocused();
@@ -78,6 +80,7 @@ async function ouvrirFacturation(page) {
   if (await croix.count()) { await croix.first().click(); await expect(page.locator('#modal-root.has-modal')).toHaveCount(0); }
   await nav(page, 'more');
   await expect(page.locator('#modal-root .profile-menu')).toBeVisible();
+  await deplier(page);
   await page.locator('#modal-root .profile-menu [data-action="open-invoices"]').locator('visible=true').first().click();
   await expect(page.locator('#modal-root .bh')).toBeVisible();
 }
@@ -420,6 +423,7 @@ test('équipe : contact chauffeur avec accord SMS, travaux et tâche confiés, p
     await fermer();
     await nav(page, 'more');
     await expect(page.locator('#modal-root .profile-menu')).toBeVisible();
+    await deplier(page);
     await page.locator(`#modal-root .profile-menu ${selecteur}`).locator('visible=true').first().click();
   };
   const confier = async ({cible = '', titre = '', echeance = '', consigne = ''}) => {
@@ -533,6 +537,7 @@ test.describe('rôles', () => {
     await ouvrirEnRole(page, 'operator');
     await nav(page, 'more');
     await expect(page.locator('#modal-root .profile-menu')).toBeVisible();
+    await deplier(page);
     await expect(page.locator('#modal-root .profile-menu [data-action="open-invoices"]').locator('visible=true')).toHaveCount(0);
     await nav(page, 'work');
     await page.locator('#view-work [data-msg="plan"]').click();
@@ -542,6 +547,7 @@ test.describe('rôles', () => {
     await page.locator('[data-msg="plan-done"]').click();
     await nav(page, 'more');
     await expect(page.locator('#modal-root .profile-menu')).toBeVisible();
+    await deplier(page);
     await page.locator('#modal-root .profile-menu [data-action="open-messages"]').locator('visible=true').first().click();
     const journal = page.locator('#msg-log-list');
     await expect(journal.locator('.msg-log-row')).toHaveCount(1);
@@ -562,10 +568,12 @@ test.describe('rôles', () => {
     await expect(page.locator('#view-work [data-msg="plan"]').locator('visible=true')).toHaveCount(0);
     await nav(page, 'more');
     await expect(page.locator('#modal-root .profile-menu')).toBeVisible();
+    await deplier(page);
     await expect(page.locator('#modal-root .profile-menu [data-action="open-invoices"]').locator('visible=true')).toHaveCount(0);
     await page.locator('#modal-root .modal-close').click().catch(() => {});
     await nav(page, 'more');
     await expect(page.locator('#modal-root .profile-menu')).toBeVisible();
+    await deplier(page);
     await page.locator('#modal-root .profile-menu [data-action="open-messages"]').locator('visible=true').first().click();
     await expect(page.locator('#msg-center')).toContainText('Lecture seule');
     await expect(page.locator('#msg-center [data-msg="plan"], #msg-center [data-msg="compose"]')).toHaveCount(0);
@@ -590,6 +598,7 @@ test.describe('rôles', () => {
     await fermerModale(page);
     await nav(page, 'more');
     await expect(page.locator('#modal-root .profile-menu')).toBeVisible();
+    await deplier(page);
     await page.locator('#modal-root .profile-menu [data-action="open-messages"]').locator('visible=true').first().click();
     await expect(page.locator('#msg-log-list')).toContainText('F2026-0001');
     expect(erreurs).toEqual([]);

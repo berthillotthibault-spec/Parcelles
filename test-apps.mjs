@@ -5,7 +5,8 @@ import {readFileSync, readdirSync} from 'node:fs';
 // Sources des applis de la refonte : les actions de l'accueil et des onglets y sont déclarées (table `actions`).
 const refonteSource = () => readdirSync(new URL('.', import.meta.url)).filter(f => /^app-refonte-[a-z]+\.js$/.test(f)).map(f => readFileSync(new URL(`./${f}`, import.meta.url), 'utf8')).join('\n');
 import {appAlerts, billingSummary, tpSummary} from './apps.js';
-import {APPS, APP_IDS, DEFAULT_APP, appById, appForAction, appForView, appRoute, appTools, normalizeAppId, parseAppRoute, returnChip, startScreen, switchTarget, visibleApps} from './apps.js';
+import {APPS, APP_IDS, DEFAULT_APP, addRecent, keepsNav, appById, appForAction, appForView, appRoute, appTools, normalizeAppId, parseAppRoute, returnChip, startScreen, switchTarget, visibleApps} from './apps.js';
+import {EXTRA_ITEMS, PROFILE_GROUPS} from './profile-menu.js';
 import {TOOL_MODULES} from './activity-modules.js';
 
 test('les neuf applis du découpage validé (Marchés ajoutée en 10.44), Champs en premier', () => {
@@ -142,4 +143,20 @@ test('chantiers TP : en cours, planifiés, en pause ; les chantiers agricoles et
     {kind: 'tp', status: 'En pause', deletedAt: '2026-01-01'}, {status: 'En cours'}
   ]);
   assert.deepEqual(rows, [{key: 'running', count: 2, label: 'chantiers en cours'}, {key: 'planned', count: 1, label: 'chantier planifié'}]);
+});
+
+// 10.62.16 : un outil ouvert en fenêtre garde la barre du bas ; un formulaire à enregistrer la couvre,
+// pour qu'un toucher à côté ne fasse pas perdre la saisie.
+test('barre du bas : gardée par tous les outils du menu, sauf les formulaires à enregistrer', () => {
+  const actions = [...new Set(PROFILE_GROUPS.flatMap(g => g.ids).map(id => EXTRA_ITEMS[id] ? EXTRA_ITEMS[id].action : id).filter(Boolean))];
+  assert.deepEqual(actions.filter(a => !keepsNav(a)).sort(), ['new-machine-mission', 'open-app-lock', 'open-regulated-ops', 'open-settings', 'personalize']);
+  for (const app of APPS) for (const tab of app.tabs) if (tab.action && tab.action !== 'open-settings') assert.ok(keepsNav(tab.action), tab.action);
+  for (const action of ['', 'new-work', 'new-invoice', 'close-modal', 'open-apps', 'open-profile-menu']) assert.equal(keepsNav(action), false, action);
+});
+
+test('outils récents : le dernier touché d’abord, sans doublon, trois gardés', () => {
+  assert.deepEqual(addRecent([], 'open-stock'), ['open-stock']);
+  assert.deepEqual(addRecent(['open-stock', 'open-fuel', 'open-pac'], 'open-fuel'), ['open-fuel', 'open-stock', 'open-pac']);
+  assert.equal(addRecent(['a', 'b', 'c', 'd', 'e', 'f'], 'g').length, 6, 'six retenus : le menu en montre trois parmi ceux que le rôle laisse voir');
+  assert.deepEqual(addRecent('abîmé', 'open-stock'), ['open-stock']);
 });

@@ -54,7 +54,7 @@ test('le mode terrain est une fenêtre modale nommée, fermée par Échap, avec 
   assert.match(app, /if\(event\.key==='Escape'\)\{[^\n]*if\(fieldModeOpen\)\{?closeFieldMode\(\)/, 'Échap ferme le mode terrain');
   assert.match(app, /fieldReturnFocus\.focus/);
   assert.match(app, /const trapRoot=modalOpen\?null:fieldModeOpen\?\$\('#field-mode'\):dayRouteUIInstance\?\.isOpen\(\)\?\$\('#day-route'\):null;/, 'piège du focus du mode terrain (la fenêtre <dialog> contient le focus d’elle-même)');
-  assert.match(app, /function closeModal\(options\)\{[^\n]*lendModalGuests\(root,false\);root\.innerHTML='';[^\n]*if\(root\.open\)root\.close\(\)/, 'fermeture : toasts rendus à la page, <dialog> refermé');
+  assert.match(app, /function closeModal\(options\)\{[^\n]*lendModalGuests\(root,false\);appsUI\?\.dock\(\);root\.innerHTML='';[^\n]*if\(root\.open\)root\.close\(\)/, 'fermeture : toasts et barre du bas rendus à la page avant de vider la fenêtre, <dialog> refermé');
 });
 
 test('annonces VoiceOver : une seule région vivante pour les messages, fenêtres non « live »', () => {

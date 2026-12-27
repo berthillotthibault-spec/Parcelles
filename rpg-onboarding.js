@@ -1,7 +1,8 @@
 // Premier lancement « carte d’abord » : logique pure (testable sous Node) et écriture
 // groupée des parcelles choisies sur la couche PAC/RPG. Aucune donnée nominative :
 // le RPG publié par l’IGN est anonyme, c’est l’utilisateur qui désigne ses îlots.
-import {clone,formatNumber,uid,validateParcel} from './utils.js';
+import {clone,formatNumber,normalize,uid,validateParcel} from './utils.js';
+import {CROP_COLORS,cultureColor} from './crop-colors.js';
 import {normalizeEntity} from './state.js';
 import {rpgFeatureId,rpgFeatureToParcel,rpgCultureLabel,isRpgYearUnavailable,getRpgLatestYear,RPG_OLDEST_YEAR} from './rpg.js';
 
@@ -46,8 +47,26 @@ export function parseGeocode(data){
   }).filter(Boolean);
 }
 
-export function featureSurfaceHa(feature,year=RPG_FALLBACK_YEAR){
-  try{return rpgFeatureToParcel(feature,{year}).surfaceHa||0;}catch{return 0;}
+/** Ce que la carte montre d’une parcelle PAC touchée : sa culture, la couleur de celle-ci et sa surface. */
+export function featureCrop(feature,year=RPG_FALLBACK_YEAR){
+  try{
+    const {surfaceHa,rpgCodeCulture,culture:source}=rpgFeatureToParcel(feature,{year}),culture=rpgCultureLabel(rpgCodeCulture,source);
+    return{culture,color:cultureColor(culture),surfaceHa:surfaceHa||0};
+  }catch{return{culture:'',color:cultureColor(),surfaceHa:0};}
+}
+export const featureSurfaceHa=(feature,year=RPG_FALLBACK_YEAR)=>featureCrop(feature,year).surfaceHa;
+
+// Légende de la sélection : une entrée par couleur, la plus grande surface d’abord. Au-delà de quatre, trois et « Autres ».
+export function cropLegend(features,year=RPG_FALLBACK_YEAR){
+  const byColor=new Map();
+  for(const feature of features||[]){
+    const {culture,color,surfaceHa}=featureCrop(feature,year),key=normalize(culture);
+    const row=byColor.get(color)||{label:CROP_COLORS.find(([,rule])=>rule.test(key))?.[0]||culture||'Culture inconnue',color,surfaceHa:0};
+    row.surfaceHa+=surfaceHa;byColor.set(color,row);
+  }
+  const rows=[...byColor.values()].sort((a,b)=>b.surfaceHa-a.surfaceHa),rest=rows.length>4?rows.splice(3):[];
+  if(rest.length)rows.push({label:'Autres',color:'',surfaceHa:rest.reduce((sum,row)=>sum+row.surfaceHa,0)});
+  return rows.map(row=>({...row,surfaceHa:Math.round(row.surfaceHa*100)/100}));
 }
 
 export function selectionSummary(features,year=RPG_FALLBACK_YEAR){

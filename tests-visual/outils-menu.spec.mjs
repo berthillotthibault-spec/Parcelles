@@ -4,7 +4,7 @@
 // Origine : « Matériel », première ligne du menu, plantait depuis la 10.56 sans qu'aucun test ne l'ouvre.
 import {test, expect} from '@playwright/test';
 import {EXTRA_ITEMS, PROFILE_GROUPS} from '../profile-menu.js';
-import {APPS} from '../apps.js';
+import {APPS, keepsNav} from '../apps.js';
 
 const menu = PROFILE_GROUPS.map(g => ({title: g.title, ids: [...new Set(g.ids)]}));
 const vus = new Set(menu.flatMap(g => g.ids));
@@ -61,7 +61,15 @@ const releve = page => page.evaluate(() => {
     retour: modale || pleinEcran ? Boolean([...racine.querySelectorAll('[data-action="close-modal"], .modal-close, #close-field, [data-dr="close"]')].some(vu)) : true,
     deborde: pied.filter(deborde).map(net),
     piedHaut: pied.filter(b => b.getBoundingClientRect().height > 64).map(net),
-    large: document.documentElement.scrollWidth - innerWidth
+    large: document.documentElement.scrollWidth - innerWidth,
+    fenetre: Boolean(modale),
+    // Barre du bas : touchable sur ses deux premiers onglets, et rien de la fenêtre ne passe dessous.
+    barre: (() => {
+      const nav = [...document.querySelectorAll('.primary-nav')].find(vu);
+      if (!nav) return false;
+      const touche = b => { const r = b.getBoundingClientRect(); return b.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); };
+      return [...nav.querySelectorAll('.nav-item')].filter(vu).every(touche) && (!modale || modale.getBoundingClientRect().bottom <= nav.getBoundingClientRect().top + 1);
+    })()
   };
 });
 
@@ -79,6 +87,7 @@ for (const {title, ids} of GROUPES) {
       // Un message qui explique l'absence de réseau est la bonne réponse ici (voir releve) ; tout autre est un défaut.
       if (r.erreurs.length) defauts.push(`${id} : message d'erreur « ${r.erreurs.join(' ; ')} »`);
       if (!r.ouvert && !r.erreurs.length && !r.messages) defauts.push(`${id} : rien ne s'ouvre`);
+      if (telephone && r.fenetre && r.barre !== keepsNav((EXTRA_ITEMS[id] || {action: id}).action)) defauts.push(`${id} : barre du bas ${r.barre ? 'visible sur un formulaire' : 'cachée'}`);
       if (!r.retour) defauts.push(`${id} : aucun moyen de revenir`);
       if (/\bundefined\b|\bNaN\b|\[object /.test(r.texte)) defauts.push(`${id} : valeur technique affichée`);
       if (r.deborde.length) defauts.push(`${id} : texte qui déborde du bouton « ${r.deborde.join(' », « ')} »`);
@@ -88,3 +97,34 @@ for (const {title, ids} of GROUPES) {
     expect(defauts).toEqual([]);
   });
 }
+
+test('barre du bas dans un outil : on change d’écran d’un toucher, et elle revient à sa place', async ({page}, info) => {
+  test.skip(!info.project.name.startsWith('iphone'), 'barre du bas : téléphone');
+  const barre = page.locator('.primary-nav').locator('visible=true');
+  await ouvrir(page, 'open-rotations');
+  await expect(page.locator('#modal-title')).toHaveText('Assolement');
+  await barre.getByRole('button', {name: 'Carte'}).click();
+  await expect(page.locator('#view-map')).toBeVisible();
+  await expect(page.locator('#modal-root .modal')).toHaveCount(0);
+  await expect(barre.locator('[aria-current="page"]')).toHaveText('Carte');
+  expect(await page.evaluate(() => document.querySelector('.primary-nav').parentElement.id !== 'modal-root')).toBe(true);
+  // Dans une autre appli, l'onglet de l'outil ouvert est marqué, et l'on passe à un autre outil sans repasser par l'accueil.
+  await ouvrir(page, 'open-treasury');
+  await expect(barre.locator('[aria-current="page"]')).toHaveText('Trésorerie');
+  await barre.getByRole('button', {name: 'Stocks'}).click();
+  await expect(page.locator('#modal-title')).toHaveText('Stocks');
+  await expect(barre.locator('[aria-current="page"]')).toHaveText('Stocks');
+  await page.locator('#modal-root .modal-close').click();
+  await expect(barre.locator('[aria-current="page"]')).toHaveText('Accueil');
+  // Les onglets intérieurs de Facturation et ceux de la barre restent d'accord.
+  await ouvrir(page, 'open-invoices');
+  await expect(barre.locator('[aria-current="page"]')).toHaveText('Suivi');
+  await page.locator('#bh-tab-clients').click();
+  await expect(barre.locator('[aria-current="page"]')).toHaveText('Clients');
+  // Un formulaire ouvert depuis un outil couvre la barre ; elle revient avec l'outil.
+  await page.keyboard.press('Escape');
+  await ouvrir(page, 'open-equipment');
+  await page.locator('#modal-root [data-action="new-equipment"]').first().click();
+  await expect(page.locator('#modal-title')).toHaveText('Nouveau matériel');
+  await expect(page.locator('#modal-root .primary-nav')).toHaveCount(0);
+});

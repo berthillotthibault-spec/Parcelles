@@ -4,9 +4,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {Store} from './state.js';
 import {rollbackImportSession} from './import-export.js';
+import {cultureColor} from './crop-colors.js';
 import {
   rpgCultureLabel,onboardingRpgYears,geocodeUrl,parseGeocode,countLabel,selectionSummary,
-  rpgBatchParcels,farmSummary,farmSummaryLabel,addRpgParcelsBatch,BATCH_LIMIT
+  rpgBatchParcels,farmSummary,farmSummaryLabel,addRpgParcelsBatch,BATCH_LIMIT,featureCrop,cropLegend
 } from './rpg-onboarding.js';
 
 class MemoryStorage{
@@ -67,6 +68,21 @@ test('compteur : 0 et 1 au singulier, pluriel au-delà', ()=>{
   assert.equal(farmSummaryLabel(farmSummary([{surfaceHa:2},{surfaceHa:3.04},{surfaceHa:9,deletedAt:1}])),'2 parcelles, 5 ha');
 });
 
+test('couleur (10.62.16) : une parcelle touchée prend celle de sa culture, la même que sur la carte et dans l’assolement', ()=>{
+  assert.deepEqual(featureCrop(feature(1),2024),{culture:'Blé tendre d’hiver',color:cultureColor('Blé tendre d’hiver'),surfaceHa:4.2});
+  assert.equal(featureCrop(feature(2,{code:'PPH'}),2024).color,cultureColor('Prairie permanente'));
+  assert.notEqual(featureCrop(feature(1),2024).color,featureCrop(feature(2,{code:'PPH'}),2024).color);
+  assert.equal(featureCrop({type:'Feature',geometry:null,properties:{}},2024).surfaceHa,0,'contour illisible : pas d’erreur sur la carte');
+});
+
+test('légende : une entrée par couleur, la plus grande surface d’abord, le reste regroupé', ()=>{
+  assert.deepEqual(cropLegend([]),[]);
+  const list=[feature(1,{surf:2}),feature(2,{code:'PPH',surf:9}),feature(3,{surf:4}),feature(4,{code:'MIS',surf:1}),feature(5,{code:'CZH',surf:.5}),feature(6,{code:'ORH',surf:.4})];
+  const legend=cropLegend(list,2024);
+  assert.deepEqual(legend.map(row=>[row.label,row.surfaceHa]),[['Prairie',9],['Blé',6],['Maïs',1],['Autres',.9]]);
+  assert.equal(legend[1].color,cultureColor('Blé tendre d’hiver'));assert.equal(legend[3].color,'');
+});
+
 test('lot : noms provisoires par îlot, doublons et contours invalides écartés', ()=>{
   const existing=[{nom:'Îlot 3 - P1',sourceId:'rpg:2024:parcel:99'},{nom:'Parcelle PAC 2',sourceId:'x'}];
   const bad={type:'Feature',id:'bad',geometry:{type:'Polygon',coordinates:[]},properties:{id_parcel:'7'}};
@@ -107,7 +123,7 @@ test('accroches : accueil, liste vide, cache hors connexion', ()=>{
   // Écran chargé à l'ouverture (n° 144) : import() dans lazy-modules.js, création à l'arrivée du module.
   assert.match(fs.readFileSync(new URL('./lazy-modules.js',import.meta.url),'utf8'),/rpgOnboarding: \(\) => import\('\.\/rpg-onboarding-ui\.js'\)/);
   assert.match(app,/lazy\.onLoad\('rpgOnboarding',m=>rpgOnboardingUI=m\.createRpgOnboardingUI\(/);
-  assert.match(fs.readFileSync(new URL('./onboarding-ui.js',import.meta.url),'utf8'),/id="onboarding-next">Retrouver mes parcelles</); // 10.62.15 : premier écran
+  assert.match(fs.readFileSync(new URL('./onboarding-ui.js',import.meta.url),'utf8'),/rpgOnboardingUI\.open\(\{[^}]*welcome:/); // 10.62.16 : la carte PAC est le premier écran
   assert.match(fs.readFileSync(new URL('./modules-actions.js',import.meta.url),'utf8'),/'rpg-onboarding'\(\) \{ ctx\.rpgOnboardingUI\?\.open\(/); // n° 147
   assert.doesNotMatch(app,/export Geofolia/);
   const sw=fs.readFileSync(new URL('./sw.js',import.meta.url),'utf8');

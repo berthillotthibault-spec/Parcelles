@@ -128,11 +128,15 @@ await page.click('#work-more');
 // Menu profil (il a remplacé l'onglet « Plus » en 10.25)
 await go('today'); await page.click('header .profile-chip'); await page.waitForTimeout(500); await shot('07-menu-profil');
 await check('Menu profil', 'recherche d’un outil', () => !!affiche('#pm-search'));
+await check('Menu profil', 'une douzaine de lignes à l’ouverture', () => { const n = [...document.querySelectorAll('#pm-groups .menu-row')].filter(b => b.checkVisibility()).length; return n >= 9 && n <= 12; });
+for (const title of ['Mes applis', 'Notifications', 'Équipe et autorisations', 'Compte et synchronisation', 'Mes données', 'Paramètres', 'Personnaliser', 'Aide'])
+  await check('Menu profil', `sans déplier : ${title}`, async p => p.locator('#pm-groups button', {has: p.locator(`strong:text-is("${title}")`)}).locator('visible=true').first().isVisible());
+await page.click('#pm-groups .pm-all > summary');
 for (const title of ['Exploitation', 'Gestion', 'Réglementaire', 'Réglages'])
   await check('Menu profil', `groupe ${title}`, async p => p.getByRole('heading', {name: title, exact: true}).isVisible());
 for (const title of ['Pâturage', 'Stocks', 'Météo', 'Planning', 'Compte et synchronisation', 'Personnaliser'])
-  await check('Menu profil', title, async p => p.locator('#pm-groups button', {has: p.locator(`strong:text-is("${title}")`)}).isVisible());
-await check('Menu profil', 'toutes les fonctions (59 ou plus), aucune hors groupe', () => document.querySelectorAll('#pm-groups button:is([data-action],[data-view])').length >= 59 && !document.querySelector('#pm-group-others'));
+  await check('Menu profil', title, async p => p.locator('#pm-groups button', {has: p.locator(`strong:text-is("${title}")`)}).locator('visible=true').first().isVisible());
+await check('Menu profil', 'toutes les fonctions (59 ou plus), aucune hors groupe', () => document.querySelectorAll('#pm-groups .pm-all button:is([data-action],[data-view])').length >= 59 && !document.querySelector('#pm-group-others'));
 await check('Menu profil', 'build affiché', () => /build/i.test(affiche('.pm-build')?.innerText || ''));
 await check('A11y', 'boutons-icônes avec aria-label', () => [...document.querySelectorAll('button')].filter(b => !b.textContent.trim() && !b.getAttribute('aria-label') && b.offsetParent).length === 0);
 await page.fill('#pm-search', 'assistant');

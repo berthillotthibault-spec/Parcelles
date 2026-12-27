@@ -66,6 +66,27 @@ export const APP_IDS = APPS.map(app => app.id);
 /** Clé du stockage local de l'appareil (pas de synchro : chaque appareil rouvre sa dernière appli). */
 export const LAST_APP_KEY = 'parcelles:last-app';
 
+/** Outils du menu qu'aucune appli ne liste (profile-menu.js), et formulaires qui s'enregistrent en un bloc. */
+const MENU_ONLY = ['open-materiel-hub', 'open-live-sites', 'open-providers', 'open-mcp', 'open-pricing', 'open-notifications', 'network-details'];
+const SAVED_FORMS = ['new-machine-mission', 'personalize', 'open-settings', 'open-app-lock', 'open-regulated-ops'];
+const NAV_KEPT = new Set([...APPS.flatMap(app => [...app.tools, ...app.tabs.map(t => t.action || '')]), ...MENU_ONLY].filter(a => a && !SAVED_FORMS.includes(a)));
+
+/**
+ * L'outil ouvert en fenêtre garde-t-il la barre du bas ? Oui, sauf un formulaire à enregistrer : un toucher à côté
+ * ferait perdre la saisie.
+ * @param {string} action
+ */
+export function keepsNav(action) {
+  return NAV_KEPT.has(action);
+}
+
+/** Clé locale des derniers outils ouverts sur cet appareil. */
+export const RECENT_KEY = 'parcelles:recent-tools';
+/** Outil ouvert remis en tête, sans doublon ; six retenus, le menu en montre trois. @param {unknown} list @param {string} action */
+export function addRecent(list, action) {
+  return [action, ...(Array.isArray(list) ? list : []).filter(a => a !== action)].slice(0, 6);
+}
+
 /** @param {string} id */
 export function appById(id) {
   return APPS.find(app => app.id === id) || APPS[0];

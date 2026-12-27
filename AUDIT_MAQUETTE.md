@@ -16,9 +16,9 @@ La maquette v3 (`Parcelles v3.dc.html`) date d’octobre 2026. Des refontes l’
 | Raccourcis en pastilles de 40 px | Tuiles de 64 px, sur ordinateur | avant 10.47 | Hauteur des tuiles |
 | Case ronde de 32 px | Cible de 48 px, rond de 26 px | refonte Figma, avant 10.47 | Les deux tailles, à gauche du texte |
 | « Les outils utiles, rangés par usage. » | Recherche d’un outil | 10.25 | Champ de recherche |
-| Carte Assistant IA | Ligne du menu, sous « Autres réglages » | 10.41 | Trouvée par la recherche ; bouton sur ordinateur |
+| Carte Assistant IA | Ligne du menu, dans « Tous les outils » | 10.62.16 | Trouvée par la recherche ; bouton sur ordinateur |
 | Favoris | « Personnaliser l’accueil » | avant 10.47 | Accueil et menu |
-| Toutes les fonctions | Tout le catalogue dans le menu | 10.25 | 59 lignes ou plus, aucune hors groupe |
+| Toutes les fonctions | Une douzaine de lignes à l’ouverture ; tout le catalogue dans « Tous les outils » | 10.62.16 | De 9 à 12 lignes visibles, puis 59 lignes ou plus, aucune hors groupe |
 | Production | Groupe Exploitation | 10.25 | Titre du groupe |
 | Gestion | Groupe Gestion | 10.25 | Titre du groupe |
 | Outils | Groupes Réglementaire et Réglages | 10.25 | Titres des groupes |

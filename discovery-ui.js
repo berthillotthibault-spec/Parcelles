@@ -25,7 +25,7 @@ export function createDiscoveryUI({store, modal, closeModal, doc = globalThis.do
       </div>`),
     String(html`<button type="button" class="button secondary" data-dc="skip">${first ? 'Passer' : 'Fermer'}</button>
       <button type="button" class="button secondary" data-dc="prev" hidden>Précédent</button>
-      <button type="button" class="button primary" data-dc="next" data-last-label="${first ? 'Configurer mon exploitation' : 'C’est parti'}">Suivant</button>`), 'small dc-modal');
+      <button type="button" class="button primary" data-dc="next" data-last-label="${first ? 'Trouver mes parcelles' : 'C’est parti'}">Suivant</button>`), 'small dc-modal');
     const dialog = doc.querySelector('[data-dc-root]')?.closest('.modal');
     if (!dialog) return;
     dialog.addEventListener('click', event => {
