@@ -23,10 +23,16 @@ function bboxSquare(lat,lon,radiusKm){
   return{type:'Polygon',coordinates:[[[lon-dLon,lat-dLat],[lon+dLon,lat-dLat],[lon+dLon,lat+dLat],[lon-dLon,lat+dLat],[lon-dLon,lat-dLat]]]};
 }
 const offline=()=>typeof navigator!=='undefined'&&navigator.onLine===false;
-const isNetworkError=error=>/réseau|Connexion impossible/i.test(String(error?.message||''));
+// L’IGN ne répond pas (rpg.js) : inutile d’attendre 20 s de plus par millésime.
+const noAnswer=error=>/réseau|Connexion impossible|trop de temps|indisponible|trop de demandes/i.test(String(error?.message||''));
+const GEOCODE_TIMEOUT_MS=10000;
+const FAILURES={
+  offline:['Pas de connexion.','La carte PAC et les contours viennent de l’IGN. Réessayez avec du réseau, ou importez un fichier (telepac, SHP, Excel…).'],
+  silent:['L’IGN ne répond pas.','Son service est occupé ou en panne, ou votre réseau est faible. Réessayez dans un instant, ou importez un fichier (telepac, SHP, Excel…).']
+};
 
 export function createRpgOnboardingUI({store,modal,closeModal,toast,importFile,otherWays=importFile,onChanged,showMap}){
-  let pickMap=null,doneMap=null,controller=null,year=null,welcome=null,place='',shownHa=0,climbing=0;
+  let pickMap=null,doneMap=null,controller=null,year=null,welcome=null,place='',shownHa=0,climbing=0,again=null;
   const selected=new Map();let loaded=new Map(),layer=null;
   const $=selector=>document.querySelector(selector);
   const alive=()=>Boolean(pickMap&&pickMap.getContainer()?.isConnected);
@@ -38,6 +44,13 @@ export function createRpgOnboardingUI({store,modal,closeModal,toast,importFile,o
   }
   function setStatus(text,kind=''){
     const node=$('#rpg-pick-status');if(!node)return;node.textContent=text;node.className=`rpg-pick-status${kind?` is-${kind}`:''}`;
+    $('#rpg-pick-offline').hidden=true;
+  }
+  // `again` = ce que « Réessayer » relance : la même recherche ou le même endroit.
+  function showFailure(kind){
+    const [title,text]=FAILURES[kind];setStatus(title,'error');
+    const box=$('#rpg-pick-offline');if(!box)return;
+    $('#rpg-pick-why').textContent=text;box.hidden=false;box.scrollIntoView({block:'nearest'});
   }
   function updateCount(){
     const summary=selectionSummary([...selected.values()],year||undefined),count=$('#rpg-pick-count'),add=$('#rpg-pick-add'),clear=$('#rpg-pick-clear');
@@ -84,10 +97,10 @@ export function createRpgOnboardingUI({store,modal,closeModal,toast,importFile,o
   }
 
   async function loadAround(latitude,longitude){
-    if(offline()){showOffline();return;}
+    again=()=>loadAround(latitude,longitude);
+    if(offline()){showFailure('offline');return;}
     controller?.abort();const local=new AbortController();controller=local;
     const geometry=bboxSquare(latitude,longitude,ONBOARDING_RPG_RADIUS_KM),years=onboardingRpgYears();
-    let lastError=null;
     for(const candidate of years){
       setStatus(`Chargement des parcelles PAC ${candidate}…`,'busy');
       try{
@@ -105,27 +118,26 @@ export function createRpgOnboardingUI({store,modal,closeModal,toast,importFile,o
         return;
       }catch(error){
         if(error?.name==='AbortError'||controller!==local)return;
-        lastError=error;if(isNetworkError(error))break;
+        if(noAnswer(error))break;
       }
     }
-    if(controller===local&&alive())setStatus(`${lastError?.message||'Le service PAC est indisponible.'} Vous pouvez réessayer ou importer un fichier.`,'error');
+    if(controller===local&&alive())showFailure('silent');
   }
 
   async function searchCommune(commune){
     const url=geocodeUrl(commune);
     if(!url){setStatus('Champ obligatoire : commune (ou touchez « Autour de moi »).','error');$('#rpg-pick-commune')?.focus();return;}
-    if(offline()){showOffline();return;}
+    again=()=>searchCommune(commune);
+    if(offline()){showFailure('offline');return;}
+    controller?.abort();const local=new AbortController(),timer=setTimeout(()=>local.abort(),GEOCODE_TIMEOUT_MS);controller=local;
     setStatus('Recherche de la commune…','busy');
-    let places=[];
+    let places=null;
     try{
-      const response=await fetch(url,{headers:{accept:'application/json'}});
-      if(!response.ok)throw new Error(`Le service de recherche de commune est indisponible (${response.status}).`);
-      places=parseGeocode(await response.json());
-    }catch(error){
-      if(!alive())return;
-      setStatus(error?.name==='TypeError'?'Connexion impossible au service de recherche de commune.':error.message,'error');return;
-    }
-    if(!alive())return;
+      const response=await fetch(url,{headers:{accept:'application/json'},signal:local.signal});
+      if(response.ok)places=parseGeocode(await response.json());
+    }catch{}finally{clearTimeout(timer);}
+    if(controller!==local||!alive())return; // une recherche plus récente a pris la main
+    if(!places){showFailure('silent');return;}
     if(!places.length){setStatus(`Commune introuvable : « ${commune} ». Vérifiez l’orthographe ou touchez « Autour de moi ».`,'error');return;}
     const {name,latitude,longitude}=places[0];place=name;
     pickMap.setView([latitude,longitude],14);
@@ -134,15 +146,10 @@ export function createRpgOnboardingUI({store,modal,closeModal,toast,importFile,o
 
   function locate(){
     if(!navigator.geolocation){setStatus('La localisation n’est pas disponible sur cet appareil.','error');return;}
-    setStatus('Localisation en cours…','busy');
+    controller?.abort();controller=null;setStatus('Localisation en cours…','busy');
     navigator.geolocation.getCurrentPosition(position=>{
       if(!alive())return;const {latitude,longitude}=position.coords;place='';pickMap.setView([latitude,longitude],15);loadAround(latitude,longitude);
     },()=>setStatus('Position refusée ou introuvable : saisissez plutôt votre commune.','error'),{enableHighAccuracy:false,timeout:15000,maximumAge:300000});
-  }
-
-  function showOffline(){
-    const box=$('#rpg-pick-offline');if(!box)return;box.hidden=false;
-    setStatus('Pas de connexion : la carte PAC se charge depuis l’IGN.','error');
   }
 
   /**
@@ -150,7 +157,7 @@ export function createRpgOnboardingUI({store,modal,closeModal,toast,importFile,o
    * n’est chargée ; `first.leave(commune)` est attendu avant toute sortie vers la suite.
    */
   function open({commune='',welcome:first=null}={}){
-    dispose();selected.clear();loaded=new Map();year=null;welcome=first;place='';shownHa=0;
+    dispose();selected.clear();loaded=new Map();year=null;welcome=first;place='';shownHa=0;again=null;
     const leave=async()=>{const name=place||$('#rpg-pick-commune')?.value.trim()||'';dispose();await first?.leave(name);};
     modal(first?'Bienvenue dans Parcelles':'Retrouver mes parcelles PAC',first?'Donnez votre commune, puis touchez vos parcelles : elles se colorent.':'Touchez vos parcelles sur la carte : elles se colorent. Rien n’est enregistré avant de valider.',
       `<div class="rpg-pick is-start">
@@ -159,7 +166,7 @@ export function createRpgOnboardingUI({store,modal,closeModal,toast,importFile,o
           <div class="rpg-pick-search-actions"><button class="button secondary" type="submit">Chercher</button><button class="button secondary" type="button" id="rpg-pick-locate">Autour de moi</button></div>
         </form>
         <p id="rpg-pick-status" class="rpg-pick-status" role="status" aria-live="polite"></p>
-        <div id="rpg-pick-offline" class="rpg-pick-offline" hidden><p><strong>Connexion nécessaire.</strong> La carte PAC et les contours viennent des services de l’IGN. Réessayez avec du réseau, ou importez un fichier (telepac, SHP, Excel…).</p><div class="rpg-pick-offline-actions"><button class="button secondary" type="button" id="rpg-pick-retry">Réessayer</button><button class="button secondary" type="button" data-rpg-import>Importer un fichier</button></div></div>
+        <div id="rpg-pick-offline" class="rpg-pick-offline" hidden><p id="rpg-pick-why"></p><div class="rpg-pick-offline-actions"><button class="button secondary" type="button" id="rpg-pick-retry">Réessayer</button><button class="button secondary" type="button" data-rpg-import>Importer un fichier</button></div></div>
         <div class="rpg-pick-bar"><strong id="rpg-pick-count" class="rpg-pick-count">0 parcelle · 0 ha</strong><button class="text-button" type="button" id="rpg-pick-here" title="Charger les parcelles PAC de la zone affichée">Charger ici</button></div>
         <div id="rpg-pick-map" class="rpg-pick-map" role="application" aria-label="Carte des parcelles PAC : touchez une parcelle pour la sélectionner"></div>
         <div class="rpg-pick-legend"><ul id="rpg-pick-crops" class="rpg-pick-crops" aria-label="Cultures choisies"></ul><button class="text-button" type="button" id="rpg-pick-clear" title="Tout désélectionner" hidden>Effacer</button></div>
@@ -172,9 +179,9 @@ export function createRpgOnboardingUI({store,modal,closeModal,toast,importFile,o
     for(const button of document.querySelectorAll('[data-rpg-import]'))button.onclick=()=>{leave();closeModal();importFile?.();}; // sans attendre : le sélecteur de fichier veut le geste
     $('[data-rpg-other]').onclick=async()=>{await leave();otherWays?.();};
     if(first)$('#onboarding-skip').onclick=async()=>{await leave();closeModal();};
-    $('#rpg-pick-search').onsubmit=event=>{event.preventDefault();$('#rpg-pick-offline').hidden=true;searchCommune($('#rpg-pick-commune').value);};
-    $('#rpg-pick-locate').onclick=()=>{$('#rpg-pick-offline').hidden=true;locate();};
-    $('#rpg-pick-retry').onclick=()=>{$('#rpg-pick-offline').hidden=true;searchCommune($('#rpg-pick-commune').value);};
+    $('#rpg-pick-search').onsubmit=event=>{event.preventDefault();searchCommune($('#rpg-pick-commune').value);};
+    $('#rpg-pick-locate').onclick=locate;
+    $('#rpg-pick-retry').onclick=()=>(again||(()=>searchCommune($('#rpg-pick-commune').value)))();
     $('#rpg-pick-here').onclick=()=>{if(!pickMap)return;const center=pickMap.getCenter();loadAround(center.lat,center.lng);};
     $('#rpg-pick-clear').onclick=()=>{selected.clear();render();updateCount();setStatus('Sélection vidée.','info');};
     $('#rpg-pick-add').onclick=save;
@@ -184,7 +191,7 @@ export function createRpgOnboardingUI({store,modal,closeModal,toast,importFile,o
     L.tileLayer(base.url,{maxNativeZoom:base.maxNativeZoom,maxZoom:base.maxZoom,attribution:base.attribution}).addTo(pickMap);
     setTimeout(()=>pickMap?.invalidateSize(),60);
     updateCount();
-    if(offline())showOffline();
+    if(offline())showFailure('offline');
     else if(commune.trim())searchCommune(commune);
     else if(!first)setStatus('Saisissez votre commune, ou touchez « Autour de moi ».','info');
   }

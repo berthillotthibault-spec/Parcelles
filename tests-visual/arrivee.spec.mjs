@@ -81,6 +81,79 @@ test.describe('première ouverture', () => {
     await context.setOffline(false);
   });
 
+  // 10.62.16 : la carte PAC est le premier écran ; une panne de l'IGN ne doit ni faire attendre sans fin ni laisser sans issue.
+  const panne = async page => {
+    await expect(page.locator('#rpg-pick-status')).toHaveText('L’IGN ne répond pas.');
+    for (const sortie of ['#rpg-pick-retry', '#rpg-pick-offline [data-rpg-import]', '#modal-root [data-action="open-demo"]', '#onboarding-skip']) await expect(page.locator(sortie)).toBeInViewport({ratio: .98});
+    await expect(page.locator('#modal-root .modal')).not.toContainText(/RPG est|couche|validée/);
+    expect(await page.locator('#modal-root .modal-body').evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  };
+
+  test('IGN muet : la recherche de commune puis la carte abandonnent, « Réessayer » reprend où l’on en était', async ({page, context}) => {
+    await page.clock.install();
+    let muet = true;
+    await context.route('https://data.geopf.fr/geocodage/**', () => {});
+    await page.fill('#rpg-pick-commune', 'Villefictive');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#rpg-pick-status')).toHaveText('Recherche de la commune…');
+    await page.clock.runFor(10500);
+    await panne(page);
+    // La commune répond, la carte PAC non : une seule attente de 20 s, pas une par millésime.
+    await ign(context);
+    await context.route('https://data.geopf.fr/wfs/**', route => (muet ? undefined : route.fallback()));
+    await page.click('#rpg-pick-retry');
+    await expect(page.locator('#rpg-pick-status')).toContainText('Chargement des parcelles PAC');
+    await expect(page.locator('#rpg-pick-offline')).toBeHidden();
+    await page.clock.runFor(20500);
+    await panne(page);
+    muet = false;
+    await page.click('#rpg-pick-retry');
+    await expect(page.locator('#rpg-pick-status')).toHaveText(/^4 parcelles PAC \d{4} : touchez les vôtres\.$/);
+    await expect(page.locator('#rpg-pick-offline')).toBeHidden();
+  });
+
+  test('IGN en panne : réponse d’erreur dite simplement, avec les sorties', async ({page, context}) => {
+    await ign(context);
+    await context.route('https://data.geopf.fr/wfs/**', route => route.fulfill({status: 503, headers: {'access-control-allow-origin': '*'}, body: ''}));
+    await page.fill('#rpg-pick-commune', 'Villefictive');
+    await page.keyboard.press('Enter');
+    await panne(page);
+    // Très petit téléphone : l'encadré vient à l'écran tout seul.
+    await page.setViewportSize({width: 320, height: 568});
+    await page.click('#rpg-pick-retry');
+    await page.locator('#modal-root .modal-body').evaluate(el => { el.scrollTop = 0; });
+    await page.press('#rpg-pick-commune', 'Enter');
+    await expect(page.locator('#rpg-pick-status')).toHaveText('L’IGN ne répond pas.');
+    await expect(page.locator('#rpg-pick-retry')).toBeInViewport({ratio: .98});
+  });
+
+  test('sans réseau après « Autour de moi » : « Réessayer » recharge le même endroit, sans réclamer la commune', async ({page, context}) => {
+    await context.grantPermissions(['geolocation']);
+    await context.setGeolocation({longitude: CENTRE[0], latitude: CENTRE[1]});
+    await ign(context);
+    await context.setOffline(true);
+    await page.click('#rpg-pick-locate');
+    await expect(page.locator('#rpg-pick-offline')).toBeVisible();
+    await context.setOffline(false);
+    await page.click('#rpg-pick-retry');
+    await expect(page.locator('#rpg-pick-status')).toHaveText(/^4 parcelles PAC \d{4} : touchez les vôtres\.$/);
+  });
+
+  test('deux recherches de suite : la première, en retard, ne remplace pas la seconde', async ({page, context}) => {
+    await ign(context);
+    let lente;
+    await context.route(/geocodage\/search\?q=Lente/, route => { lente = route; });
+    await page.fill('#rpg-pick-commune', 'Lente');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => Boolean(lente)).toBe(true);
+    await page.fill('#rpg-pick-commune', 'Villefictive');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#rpg-pick-status')).toHaveText(/^4 parcelles PAC/);
+    await json(lente, {type: 'FeatureCollection', features: []}).catch(() => {}); // requête abandonnée : plus personne n'écoute
+    await page.waitForTimeout(300);
+    await expect(page.locator('#rpg-pick-status')).toHaveText(/^4 parcelles PAC/);
+  });
+
   test('« Plus tard » : l’accueil se résume à « Bien démarrer », sans alarme ni forfait', async ({page}) => {
     await page.click('#onboarding-skip');
     await expect(page.locator('#modal-root .modal')).toHaveCount(0);

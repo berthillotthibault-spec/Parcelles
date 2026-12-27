@@ -6,6 +6,7 @@
 - Menu profil : douze lignes au plus au lieu de 66. Les trois derniers outils ouverts sur cet appareil, Mes applis, Notifications avec leur nombre, l’équipe, le compte, les données, les réglages, le forfait et l’aide. Tous les autres outils sont dans « Tous les outils », dessous ; la recherche les trouve sans l’ouvrir.
 - Première ouverture : le premier écran est la carte. On donne sa commune (ou « Autour de moi »), on touche ses parcelles PAC : chacune prend la couleur de sa culture, celle de la carte et de l’assolement, et le nombre d’hectares monte à côté. Le nom de l’exploitation se demande après, il est facultatif.
 - Carte PAC : le total est au-dessus de la carte et les cultures choisies dessous, avec leurs hectares. Avant, il fallait défiler pour les voir sur un téléphone. Une légère vibration confirme chaque parcelle touchée, si les vibrations sont activées.
+- Carte PAC, quand l’IGN ne répond pas : la recherche de commune attendait sans fin, et la carte jusqu’à une minute (20 s par millésime). Elles s’arrêtent après 10 et 20 secondes. Une phrase simple remplace le message technique, avec « Réessayer » et « Importer un fichier » ; la ferme d’exemple reste à portée. « Réessayer » reprend la même recherche ou le même endroit (après « Autour de moi », il réclamait une commune). Une recherche en retard n’efface plus la suivante.
 
 ## 10.62.15 · Les premiers pas, et un Planning qui va droit au but — 2026-12-27
 

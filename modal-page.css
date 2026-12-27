@@ -65,6 +65,7 @@ html .modal.page .modal-footer>.app-nav .nav-item.is-active small{font-weight:70
 .rpg-pick .rpg-pick-map{flex:1 1 180px;height:auto;min-height:180px}
 .rpg-pick.is-start :is(.rpg-pick-bar,.rpg-pick-legend,.rpg-pick-note),.rpg-pick.is-loaded .onboarding-links,.modal-footer .rpg-pick-add[hidden]{display:none}
 .rpg-pick-status:empty{min-height:0}
+.rpg-pick.is-start:has(.rpg-pick-offline:not([hidden])) .rpg-pick-map{display:none}
 .rpg-pick .onboarding-links{margin-top:0}
 .rpg-pick-map path{transition:fill var(--motion-base) var(--motion-ease),fill-opacity var(--motion-base) var(--motion-ease)}
 .rpg-pick-map .leaflet-control-attribution a{text-decoration:underline}
