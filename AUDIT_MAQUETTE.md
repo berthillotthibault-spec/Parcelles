@@ -1,6 +1,6 @@
 # Audit de conformité à la maquette
 
-## État actuel (10.62.13)
+## État actuel (10.62.15)
 
 La maquette v3 (`Parcelles v3.dc.html`) date d’octobre 2026. Des refontes l’ont remplacée en partie : menu profil (10.25), accueil sans salutation (10.41), style Épuré (10.48), style unique (10.49). `npm run audit` suit l’appli d’aujourd’hui ; les 16 points qui attendaient encore l’ancienne maquette ont été revus ainsi :
 
@@ -22,6 +22,7 @@ La maquette v3 (`Parcelles v3.dc.html`) date d’octobre 2026. Des refontes l’
 | Production | Groupe Exploitation | 10.25 | Titre du groupe |
 | Gestion | Groupe Gestion | 10.25 | Titre du groupe |
 | Outils | Groupes Réglementaire et Réglages | 10.25 | Titres des groupes |
+| Planning : sous-ligne, cinq sous-vues, puis cinq périodes | Une barre (Aujourd’hui, Semaine, Calendrier) ; le reste derrière l’icône de filtre | 10.62.15 | Les trois onglets, et le contenu du panneau |
 
 Un écart à venir se règle dans l’appli, ou ici si la refonte est voulue : ajouter la ligne au tableau avec la version qui l’a décidée.
 
@@ -101,7 +102,7 @@ Un écart à venir se règle dans l’appli, ou ici si la refonte est voulue : a
 ### Travaux
 | Point | État |
 |---|---|
-| Titre, sous-ligne, sous-vues, filtres, bandeau de retard | ✅ |
+| Titre, sous-ligne, sous-vues, filtres, bandeau de retard | ✅ (haut de l’écran refait en 10.62.15, voir le tableau du début) |
 | Ligne : heure et échéance à gauche, bordure colorée (vert / rouge / gris si fait), case à droite sur une ligne | 🔧 Une règle `#work-list` de `personalization.css` empilait les boutons. |
 | Fait aujourd'hui : reste dans « Aujourd'hui » et ne passe dans « Historique » que le lendemain | 🔧 `matchesWorkTab` dans `home-priorities.js` (le test existant reste vrai). |
 | Matériel : toucher un engin ouvre « Nouvel entretien » ; pastille Disponible / Entretien dû ; « Fiche » conservée | 🔧 |

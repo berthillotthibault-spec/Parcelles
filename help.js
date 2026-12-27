@@ -275,7 +275,7 @@ export const HELP = {
     'La météo demande du réseau ; la dernière prévision reste affichée sans réseau.'
   ], tip: 'Astuce : réglez vos seuils de vent et de pluie dans Paramètres.'},
   'work-list': {title: 'Liste des travaux', points: [
-    'Tous les travaux, à faire et faits, avec filtres par parcelle et par type.',
+    'Les travaux du jour. L’icône de filtre mène au reste : planifiés, retards, historique, tâches, recherche.',
     'Cochez un travail pour le marquer fait ; « Annuler » reste possible.',
     '« Refaire ce travail » crée une copie préremplie.'
   ], link: {label: 'Ajouter un travail', action: 'new-work'}},

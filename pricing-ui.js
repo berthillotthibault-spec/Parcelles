@@ -25,6 +25,8 @@ function priceHtml(plan, cycle) {
   return `<span class="pricing-amount">${e(formatPrice(p.perMonth))}</span><span class="pricing-period">/ mois</span>`;
 }
 
+/** L'offre de forfait n'arrive d'elle-même qu'après ce nombre de travaux notés. */
+const OFFER_AFTER_WORKS = 5;
 const sameChoice = (plan, cycle, current) => Boolean(current && plan.id === current.plan && cycle === current.cycle);
 
 /** Bouton d'une carte : forfait actuel (désactivé), changement de périodicité, changement de forfait ou essai. */
@@ -285,7 +287,7 @@ export function createPricingUI({modal, closeModal = () => {}, toast = () => {},
 
   /**
    * Au lancement et après la création ou l'adhésion d'une exploitation : recopie le forfait cloud, propose une fois le choix
-   * du forfait (toujours après une création ou une adhésion), rappelle la fin de l'essai, place la bulle.
+   * du forfait quand l'appli a servi (toujours après une création ou une adhésion), si le paiement est ouvert, rappelle la fin de l'essai, place la bulle.
    */
   async function check({reason = ''} = {}) {
     if (blocked()) return;
@@ -301,8 +303,10 @@ export function createPricingUI({modal, closeModal = () => {}, toast = () => {},
     if (fresh.cloud && fresh.owner && fresh.sub && fresh.sub.plan !== 'pro') await countMembers(fresh);
     const modalOpen = Boolean(doc.querySelector('#modal-root .modal'));
     const prefs = state().preferences || {};
-    const firstOffer = !fresh.sub && !prefs.subscriptionOfferAt && prefs.onboardingComplete;
-    if (!fresh.sub && (reason === 'created' || reason === 'joined' || (firstOffer && !modalOpen))) {
+    // Une offre arrive quand l'appli a rendu service (premiers travaux notés), et seulement si l'on peut y souscrire.
+    const works = (state().interventions || []).filter(w => w && !w.deletedAt).length;
+    const firstOffer = !fresh.sub && !prefs.subscriptionOfferAt && prefs.onboardingComplete && works >= OFFER_AFTER_WORKS;
+    if (paymentReady && !fresh.sub && (reason === 'created' || reason === 'joined' || (firstOffer && !modalOpen))) {
       await store?.setPreferences({subscriptionOfferAt: now()});
       if (reason !== 'joined' || !fresh.owner) await open({reason: reason || 'start'});
     } else if (fresh.owner && fresh.sub && needsTrialReminder(fresh.sub, prefs.trialRemindedFor, {now: now()})) {

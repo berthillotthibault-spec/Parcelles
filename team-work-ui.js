@@ -103,9 +103,8 @@ export function createTeamWorkUI({store, state, modal, closeModal, toast, bindCh
     return first;
   }
   function renderWorkBar() {
-    const bar = doc?.querySelector('#view-work .context-tools');
+    const bar = doc?.querySelector('#work-send'); // sous la barre, seulement quand un travail est confié
     if (!bar) return;
-    bar.querySelector('[data-team="planning"]')?.remove(); // 10.60.2 : remplacé par l’onglet « Équipe »
     let button = bar.querySelector('[data-msg="plan"]');
     const day = canWrite() ? assignedDay() : '';
     if (!day) { button?.remove(); return; }
@@ -329,7 +328,7 @@ export function createTeamWorkUI({store, state, modal, closeModal, toast, bindCh
   function workTab(active) {
     const q = sel => doc?.querySelector(sel);
     const list = q('#work-list');
-    for (const el of [q('#view-work .compact-toolbar'), q('#work-filter-summary'), list?.closest('.wide-work') || list]) if (el) el.style.display = active ? 'none' : '';
+    for (const el of [q('#work-filter-summary'), list?.closest('.wide-work') || list]) if (el) el.style.display = active ? 'none' : '';
     const root = q('#work-team');
     if (!root) return false;
     root.hidden = !active;

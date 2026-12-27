@@ -162,6 +162,7 @@ export const todayActions = {
   'open-help'() { ctx.openHelp(); },
   'open-support'() { ctx.openHelp('support'); }, // phase 3 : bulle Support du centre d’aide
   'open-discovery'() { ctx.openDiscovery(); }, // phase 3 : Découverte
+  'choose-activities'() { ctx.lazy.get('onboarding').openActivities(); }, // étape de « Bien démarrer »
   'search-hint'({control}) {
     const input=ctx.$('#global-search-input');
     if(input){input.value=control.dataset.query||'';ctx.renderGlobalSearch(input.value);input.focus();}

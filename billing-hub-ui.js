@@ -231,7 +231,7 @@ export function createBillingHubUI(host = {}) {
     const creer = canWrite('invoice')
       ? html`<button type="button" class="button primary bh-create" data-bh="new" data-doc="facture">+ Créer la facture</button>`
       : html`<button type="button" class="button secondary bh-create" data-bh="list" data-doc="all">Toutes les pièces</button>`;
-    box.innerHTML = String(html`<div class="bh-suivi-head"><div><p class="bh-eyebrow">Facturation · mon exploitation</p><p class="bh-lead">À encaisser <strong>${kpi('receivable')?.value ?? '—'}</strong></p></div>${creer}</div>
+    box.innerHTML = String(html`<div class="bh-suivi-head"><div><p class="bh-eyebrow">Facturation · ${data().exploitation?.nom || 'Mon exploitation'}</p><p class="bh-lead">À encaisser <strong>${kpi('receivable')?.value ?? '—'}</strong></p></div>${creer}</div>
       <div class="bh-kpis bh-kpis-3">${indicateurs.map(k => html`<button type="button" class="bh-kpi${k.tone ? ` is-${k.tone}` : ''}" data-bh="list" data-doc="${k.link[0]}" data-filter="${filterAttr(k.link[1])}" data-kpi="${k.key}"><span class="bh-kpi-label">${k.label}</span><strong class="bh-kpi-value">${k.value}</strong><small>${k.hint}</small></button>`)}</div>
       ${todoBlock(t)}
       <section class="bh-rubrics" aria-labelledby="bh-rubrics-title"><h3 class="bh-rubrics-title" id="bh-rubrics-title">Tout le reste <span>${rubriquesLabel(rubriquesRepliees({chiffres: d.aged.length, exports: 2, controles: t.duplicates.length + t.risky.length}))}</span></h3>

@@ -1,5 +1,5 @@
-// Phase 3 : « Découverte », présentation de Parcelles au premier lancement (avant la configuration de
-// l'exploitation), à revoir depuis Réglages ou l'Aide. Logique pure, testée par test-discovery.mjs.
+// Phase 3 : « Découverte », présentation de Parcelles, proposée au premier écran, à revoir depuis Réglages
+// ou l'Aide. Logique pure, testée par test-discovery.mjs.
 // Infographies : help-art.js. Préférence : preferences.discoverySeenAt (date ISO de la dernière présentation vue).
 
 export const DISCOVERY_SLIDES = Object.freeze([
@@ -16,13 +16,6 @@ export const DISCOVERY_SLIDES = Object.freeze([
   {id: 'aide', art: 'entraide', title: 'Jamais seul',
     text: 'L’aide explique chaque écran, la communauté répond aux questions et le support règle les problèmes. Vos idées se proposent dans Suggestions.'}
 ]);
-
-/** Au premier lancement seulement : ni présentation déjà vue, ni configuration faite, ni parcelle. */
-export function shouldShowDiscovery(preferences = {}, {parcelCount = 0, readOnly = false, demo = false} = {}) {
-  if (readOnly || demo) return false;
-  if (preferences.discoverySeenAt || preferences.onboardingComplete) return false;
-  return !(Number(parcelCount) > 0);
-}
 
 /** Index suivant ou précédent, borné aux diapositives. */
 export function stepTo(index, delta, count = DISCOVERY_SLIDES.length) {

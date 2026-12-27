@@ -1,12 +1,13 @@
 // n° 36 — Calendrier, Tâches et Chantiers intégrés à l’écran Travaux (contrôle segmenté).
 // Les rendus restent ceux d’app.js (calendarView, tasksView, chantiersView) : ce module les place
 // dans #work-panel-sub au lieu d’une feuille modale et garde l’état du calendrier (date, mode, jour).
-import {WORK_SUBVIEWS, WORK_SUBVIEW_LABELS, normalizeSubview, normalizeCalendarMode, workSubviewHash, nextTabIndex} from './work-subviews.js';
+import {WORK_BAR, WORK_SUBVIEWS, WORK_SUBVIEW_LABELS, normalizeSubview, normalizeCalendarMode, workSubviewHash, nextTabIndex, workScope, scopeLabel} from './work-subviews.js';
+import {html} from './safe-html.js';
 
-export function createWorkSubviewsUI({doc = globalThis.document, views = {}, dayDetail = () => {}, navigate = () => {}} = {}) {
+export function createWorkSubviewsUI({doc = globalThis.document, views = {}, dayDetail = () => {}, navigate = () => {}, period = () => 'today', filters = () => ({}), choices = () => ({parcels: [], types: []})} = {}) {
   let current = 'list';
   const calendar = {date: new Date(), mode: 'month', day: ''};
-  let bound = false, focusTab = '', focusTimer = 0;
+  let bound = false, focusId = '', focusTimer = 0;
   const $ = selector => doc?.querySelector(selector);
   const tabs = () => [...(doc?.querySelectorAll('#work-subviews [role="tab"]') || [])];
 
@@ -16,10 +17,7 @@ export function createWorkSubviewsUI({doc = globalThis.document, views = {}, day
     bound = true;
     list.addEventListener('click', event => {
       const tab = event.target.closest('[role="tab"][data-tab]');
-      if (!tab) return;
-      // Le changement de route replace le focus sur #main : on le rend à l’onglet ensuite.
-      if (list.contains(doc.activeElement)) focusTab = normalizeSubview(tab.dataset.tab);
-      navigate(normalizeSubview(tab.dataset.tab));
+      if (tab && !tab.dataset.workTab) navigate(normalizeSubview(tab.dataset.tab)); // « Aujourd'hui » : pick()
     });
     // Flèches gauche/droite : gestionnaire commun d’app.js ; Début/Fin ici.
     list.addEventListener('keydown', event => {
@@ -32,13 +30,62 @@ export function createWorkSubviewsUI({doc = globalThis.document, views = {}, day
     });
   }
 
+  // Panneau de l'icône : recherche, filtres, autres listes, matériel et travail groupé.
+  function toggle(open = $('#work-options')?.hidden) {
+    const panel = $('#work-options');
+    if (!panel) return;
+    panel.hidden = !open;
+    $('#work-more')?.setAttribute('aria-expanded', String(open));
+    if (open) syncFilters();
+  }
+  function syncFilters() {
+    const {parcels, types} = choices(), {parcel = '', type = ''} = filters();
+    const fill = (select, all, rows, value) => {
+      if (!select) return;
+      const options = String(html`<option value="">${all}</option>${rows.map(([id, name]) => html`<option value="${id}">${name}</option>`)}`);
+      if (select.dataset.key !== options) { select.innerHTML = options; select.dataset.key = options; } // une liste ouverte ne se referme pas
+      select.value = value;
+    };
+    fill($('#work-filter-parcel'), 'Toutes', parcels, parcel);
+    fill($('#work-filter-type'), 'Tous', types.map(t => [t, t]), type);
+  }
+  // Avant de changer de liste : panneau refermé, focus gardé (le changement de route le place sur #main).
+  function leave() {
+    const el = doc?.activeElement, has = selector => $(selector)?.contains(el);
+    focusId = (has('#work-options') ? 'work-more' : has('#work-scope') ? 'work-subview-tab-list' : has('#work-subviews') ? el.id : '') || focusId;
+    toggle(false);
+  }
+  // Une liste de travaux choisie (barre, panneau, rappel, bandeau de retard).
+  function pick() {
+    leave();
+    if (current === 'list') { syncTabs(); giveFocus(); } else navigate('list');
+  }
+  // hashchange et popstate rappellent tous deux la route : focus rendu à chaque fois.
+  function giveFocus() {
+    if (!focusId) return;
+    doc.getElementById(focusId)?.focus({preventScroll: true});
+    clearTimeout(focusTimer);
+    focusTimer = setTimeout(() => {focusId = '';}, 200);
+  }
+
   function syncTabs() {
-    for (const tab of tabs()) {
-      const on = tab.dataset.tab === current;
+    const scope = workScope(current, period()), inBar = WORK_BAR.includes(scope), all = tabs();
+    all.forEach((tab, i) => {
+      const on = WORK_BAR[i] === scope;
       tab.classList.toggle('is-active', on);
       tab.setAttribute('aria-selected', String(on));
-      tab.tabIndex = on ? 0 : -1;
+      tab.tabIndex = on || (!inBar && i === 0) ? 0 : -1; // la barre reste atteignable au clavier
+    });
+    for (const button of doc?.querySelectorAll('#work-tabs button') || []) {
+      const on = (button.dataset.workTab || button.dataset.tab) === scope;
+      button.classList.toggle('is-active', on);
+      button.setAttribute('aria-pressed', String(on));
     }
+    const label = scopeLabel(scope), line = $('#work-scope');
+    if (line) line.innerHTML = label ? String(html`<button class="filter-chip is-active" data-work-tab="today" aria-label="${label} : revenir à aujourd’hui">${label} ×</button>`) : '';
+    const find = $('#work-find');
+    if (find) find.hidden = current !== 'list' || scope === 'team';
+    if ($('#work-options')?.hidden === false) syncFilters();
     const listPanel = $('#work-panel-list'), sub = $('#work-panel-sub');
     if (listPanel) listPanel.hidden = current !== 'list';
     if (sub) {
@@ -94,12 +141,7 @@ export function createWorkSubviewsUI({doc = globalThis.document, views = {}, day
     if (current === 'calendar') configureCalendar(opts);
     syncTabs();
     render();
-    // hashchange et popstate rappellent tous deux la route : le focus est rendu à l’onglet à chaque fois.
-    if (focusTab) {
-      if (focusTab === current) doc.getElementById(`work-subview-tab-${current}`)?.focus({preventScroll: true});
-      clearTimeout(focusTimer);
-      focusTimer = setTimeout(() => {focusTab = '';}, 200);
-    }
+    giveFocus();
   }
 
   function configureCalendar({date, mode} = {}) {
@@ -128,9 +170,10 @@ export function createWorkSubviewsUI({doc = globalThis.document, views = {}, day
   }
 
   return {
-    show,
+    show, toggle, pick,
+    sync: syncTabs,
     // Prépare la sous-vue avant une navigation (#work/calendar…) ; show() l’affichera.
-    configure(sub, opts = {}) {if (normalizeSubview(sub) === 'calendar') configureCalendar(opts);},
+    configure(sub, opts = {}) {leave(); if (normalizeSubview(sub) === 'calendar') configureCalendar(opts);},
     refresh() {if (current !== 'list' && !$('#work-panel-sub')?.hidden) render();},
     setCalendar,
     selectDay,

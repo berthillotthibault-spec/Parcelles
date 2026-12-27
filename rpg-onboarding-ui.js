@@ -21,7 +21,7 @@ function bboxSquare(lat,lon,radiusKm){
 const offline=()=>typeof navigator!=='undefined'&&navigator.onLine===false;
 const isNetworkError=error=>/réseau|Connexion impossible/i.test(String(error?.message||''));
 
-export function createRpgOnboardingUI({store,modal,closeModal,toast,importFile,onChanged,showMap}){
+export function createRpgOnboardingUI({store,modal,closeModal,toast,importFile,otherWays=importFile,onChanged,showMap}){
   let pickMap=null,doneMap=null,controller=null,year=null;
   const selected=new Map();let loaded=new Map(),layer=null;
   const $=selector=>document.querySelector(selector);
@@ -129,19 +129,20 @@ export function createRpgOnboardingUI({store,modal,closeModal,toast,importFile,o
     modal('Retrouver mes parcelles PAC','Touchez vos parcelles sur la carte : elles se colorent. Rien n’est enregistré avant de valider.',
       `<div class="rpg-pick">
         <form id="rpg-pick-search" class="rpg-pick-search" novalidate>
-          <label class="rpg-pick-field">Commune *<input id="rpg-pick-commune" name="commune" value="${escapeHtml(commune)}" autocomplete="address-level2" placeholder="Ex. : Montrevel-en-Bresse" maxlength="120"></label>
+          <label class="rpg-pick-field field-label">Commune *<input id="rpg-pick-commune" name="commune" value="${escapeHtml(commune)}" autocomplete="address-level2" placeholder="Ex. : Montrevel-en-Bresse" maxlength="120"></label>
           <div class="rpg-pick-search-actions"><button class="button secondary" type="submit">Chercher</button><button class="button secondary" type="button" id="rpg-pick-locate">Autour de moi</button></div>
         </form>
         <p id="rpg-pick-status" class="rpg-pick-status" role="status" aria-live="polite"></p>
         <div id="rpg-pick-offline" class="rpg-pick-offline" hidden><p><strong>Connexion nécessaire.</strong> La carte PAC et les contours viennent des services de l’IGN. Réessayez avec du réseau, ou importez un fichier (telepac, SHP, Excel…).</p><div class="rpg-pick-offline-actions"><button class="button secondary" type="button" id="rpg-pick-retry">Réessayer</button><button class="button secondary" type="button" data-rpg-import>Importer un fichier</button></div></div>
-        <div class="rpg-pick-bar"><strong id="rpg-pick-count" class="rpg-pick-count">0 parcelle · 0 ha</strong><span class="rpg-pick-bar-actions"><button class="text-button" type="button" id="rpg-pick-here">Charger ici</button><button class="text-button" type="button" id="rpg-pick-clear" hidden>Tout désélectionner</button></span></div>
         <div id="rpg-pick-map" class="rpg-pick-map" role="application" aria-label="Carte des parcelles PAC : touchez une parcelle pour la sélectionner"></div>
+        <div class="rpg-pick-bar"><strong id="rpg-pick-count" class="rpg-pick-count">0 parcelle · 0 ha</strong><span class="rpg-pick-bar-actions"><button class="text-button" type="button" id="rpg-pick-here">Charger ici</button><button class="text-button" type="button" id="rpg-pick-clear" hidden>Tout désélectionner</button></span></div>
         <p class="form-note rpg-pick-note">Registre parcellaire graphique <span id="rpg-pick-year">${onboardingRpgYears()[0]}</span> publié par l’IGN, anonyme : vous choisissez vous-même vos îlots. Surfaces et cultures indicatives, à vérifier avec votre déclaration. Noms provisoires modifiables ensuite.</p>
       </div>`,
-      `<button class="button primary rpg-pick-add" id="rpg-pick-add" disabled>Ajouter ces parcelles</button><button class="text-button rpg-pick-alt" type="button" data-rpg-import>Importer un fichier à la place</button>`,
+      `<button class="button primary rpg-pick-add" id="rpg-pick-add" disabled>Ajouter ces parcelles</button><button class="text-button rpg-pick-alt" type="button" data-rpg-other>Autre méthode</button>`,
       'large rpg-pick-modal');
     const el=$('#rpg-pick-map');
     for(const button of document.querySelectorAll('[data-rpg-import]'))button.onclick=()=>{dispose();closeModal();importFile?.();};
+    $('[data-rpg-other]').onclick=()=>{dispose();otherWays?.();};
     $('#rpg-pick-search').onsubmit=event=>{event.preventDefault();$('#rpg-pick-offline').hidden=true;searchCommune($('#rpg-pick-commune').value);};
     $('#rpg-pick-locate').onclick=()=>{$('#rpg-pick-offline').hidden=true;locate();};
     $('#rpg-pick-retry').onclick=()=>{$('#rpg-pick-offline').hidden=true;searchCommune($('#rpg-pick-commune').value);};

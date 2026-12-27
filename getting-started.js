@@ -3,14 +3,26 @@ import {isModuleActive} from './activity-modules.js';
 
 const alive = list => (Array.isArray(list) ? list : []).filter(item => item && !item.deletedAt);
 
-// Chaque étape ouvre une action existante (data-action) de l'application.
+// Rien d'enregistré : l'accueil n'a rien à montrer, il se résume à la liste (getting-started-ui.js).
+const CONTENT = ['parcelles', 'interventions', 'tasks', 'grazingSessions', 'animals', 'clients', 'materiels', 'chantiers', 'points', 'observations', 'stockItems', 'integrationImports'];
+export const isEmptyFarm = (data = {}) => !CONTENT.some(type => alive(data[type]).length);
+
+/** Sortie de la ferme d'exemple : demoReturn vient de buildDemoFarm (demo-farm.js). */
+export const demoReturnLabel = preferences => preferences?.demoReturn === 'create' ? 'Créer ma ferme' : 'Revenir à ma ferme';
+
+// Chaque étape ouvre une action existante (data-action) de l'application. Trois étapes d'abord ; la suite
+// (troupeau, installation, sauvegarde, équipe) arrive avec la première parcelle et le premier travail.
 export function gettingStartedSteps(data = {}, {installed = false} = {}) {
   const prefs = data.preferences || {}, meta = data.metadata || {};
-  const modules = prefs.activeModules;
+  const modules = prefs.activeModules, parcels = alive(data.parcelles).length > 0, work = alive(data.interventions).length > 0;
   const steps = [
-    {id: 'parcels', label: 'Importer vos parcelles', detail: 'Fichier PAC, SHP, Excel ou carte', action: 'choose-import', done: alive(data.parcelles).length > 0},
-    {id: 'work', label: 'Saisir un premier travail', detail: 'Semis, traitement, récolte…', action: 'new-work', done: alive(data.interventions).length > 0}
+    {id: 'parcels', label: 'Retrouver vos parcelles', detail: 'Touchez-les sur la carte PAC, ou importez un fichier', action: 'rpg-onboarding', done: parcels},
+    {id: 'work', label: 'Saisir un premier travail', detail: 'Semis, traitement, récolte…', action: 'new-work', done: work}
   ];
+  if (!parcels || !work) {
+    steps.push({id: 'activities', label: 'Choisir vos activités', detail: 'Pour n’afficher que vos outils', action: 'choose-activities', done: Array.isArray(modules) || Number(prefs.activitiesChosenAt) > 0});
+    return steps;
+  }
   if (isModuleActive('livestock', modules))
     steps.push({id: 'grazing', label: 'Mettre un premier lot au pré', detail: 'Animaux, parcelle et date d’entrée', action: 'new-grazing', done: alive(data.grazingSessions).length > 0});
   steps.push({id: 'install', label: 'Installer l’application', detail: 'Une icône sur l’écran d’accueil, même sans réseau', action: 'open-install', done: Boolean(installed)});

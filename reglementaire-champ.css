@@ -6,6 +6,8 @@ html[data-style="champ"] .modal.nitrogen-modal .choice-chip,html[data-style="cha
 html[data-style="champ"] .modal.page:has(.reg-register-view) .modal-footer .button{min-height:56px;border-radius:18px;border:2px solid var(--border-strong);font:600 15px/20px var(--font-display);flex:1 1 0;min-width:0}
 html[data-style="champ"] .modal.page:has(.reg-register-view) .modal-footer .button.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 html[data-style="champ"] .reg-campaigns{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+html[data-style="champ"] .reg-exports{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+html[data-style="champ"] .reg-exports .button{min-height:44px}
 html[data-style="champ"] .reg-campaign-pill{min-height:56px;padding:0 20px;border-radius:999px;border:2px solid var(--border-strong);background:transparent;color:var(--text-primary);font:700 15px/1 var(--font-mono)}
 html[data-style="champ"] .reg-campaign-pill.is-on{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
 html[data-style="champ"] .reg-warning{margin:0;padding:12px 14px;border-radius:14px;border:1px solid var(--warning-line);background:var(--warning-soft);color:var(--warning);font:500 14px/1.4 var(--font-display)}

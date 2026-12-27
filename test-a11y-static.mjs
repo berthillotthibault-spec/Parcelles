@@ -68,8 +68,10 @@ test('annonces VoiceOver : une seule région vivante pour les messages, fenêtre
 
 test('onglets : role tab et aria-selected, pastilles : groupe nommé et aria-pressed', () => {
   assert.match(app, /function syncTabSemantics\(list\)\{[^\n]*setAttribute\('role','tablist'\)[^\n]*setAttribute\('role','tab'\)[^\n]*aria-selected/);
-  assert.match(app, /watchTabSemantics\(\$\('#parcel-detail-tabs'\)\);watchTabSemantics\(\$\('#work-tabs'\)\)/);
-  assert.doesNotMatch(app, /\[data-work-tab\]'\)\.forEach\(button=>\{[^}]*aria-pressed/);
+  assert.match(app, /watchTabSemantics\(\$\('#parcel-detail-tabs'\)\)/);
+  // Planning (10.62.15) : trois onglets dans la barre, les autres listes sont des boutons d'un groupe nommé.
+  assert.equal((html.match(/id="work-subviews"[\s\S]*?<\/div>/)[0].match(/role="tab"/g) || []).length, 3);
+  assert.match(html, /id="work-tabs"[^>]*role="group"[^>]*aria-label=/);
   const chips = app.slice(app.indexOf('function bindChipChoices('), app.indexOf('function bindChipChoices(') + 900);
   assert.match(chips, /setAttribute\('role','group'\)/);
   assert.match(chips, /aria-labelledby/);

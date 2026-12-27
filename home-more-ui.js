@@ -104,7 +104,7 @@ export function createHomeMoreUI({doc = globalThis.document, win = globalThis.wi
   }
   function syncExtras(style, body) {
     for (const id of [...PARK_IDS, ...A_ONLY]) {
-      const want = body && (A_ONLY.includes(id) ? style === 'terroir' : PARK_IDS.includes(id));
+      const want = body && (A_ONLY.includes(id) ? style === 'terroir' : id !== 'getting-started' || !$(id)?.dataset.lead);
       if (want) park(id, body); else unpark(id);
     }
   }

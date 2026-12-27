@@ -193,7 +193,7 @@ test('terminer un Pâturage prévu ouvre la saisie préremplie ; « Terminer san
   });
   await clic();
   await expect(feuille(page).locator('.qw-title')).toHaveText('Mettre au pré');
-  await expect(feuille(page).locator('.qw-summary')).toContainText('1 parcelle');
+  await expect(feuille(page).locator('.qw-summary')).toContainText('Pré Neuf');
   await compte(page).fill('3');
   await suivant(page);
   await expect(page.locator('#modal-root .qw')).toHaveCount(0);

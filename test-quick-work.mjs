@@ -767,8 +767,8 @@ test('lot 4 : ordre figé de l’étape 2, cochée hors filtre signalée (PF-16)
 });
 
 test('lot 4 : date dans le résumé, date future, lointaine ou d’une autre campagne (PF-19)', () => {
-  assert.equal(draftSummary(data(), {type: 'Semis', parcelIds: ['p1'], date: TODAY, today: TODAY}), 'Semis · 1 parcelle · 12,4 ha');
-  assert.equal(draftSummary(data(), {type: 'Semis', parcelIds: ['p1'], date: '2026-10-27', today: TODAY}), 'Semis · 1 parcelle · 12,4 ha · hier');
+  assert.equal(draftSummary(data(), {type: 'Semis', parcelIds: ['p1'], date: TODAY, today: TODAY}), 'Semis · Les Grands Champs · 12,4 ha');
+  assert.equal(draftSummary(data(), {type: 'Semis', parcelIds: ['p1'], date: '2026-10-27', today: TODAY}), 'Semis · Les Grands Champs · 12,4 ha · hier');
   assert.equal(draftSummary(data(), {type: 'Semis', parcelIds: [], date: '2026-11-03', today: TODAY}), 'Semis · le 03/11/2026');
   assert.deepEqual(dateNotice(TODAY, TODAY), {future: false, far: false, messages: []});
   const soon = dateNotice('2026-11-03', TODAY);

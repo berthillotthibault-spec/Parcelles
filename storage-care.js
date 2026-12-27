@@ -25,6 +25,14 @@ export function formatSize(bytes) {
   return `${(n / 1024 ** 3).toLocaleString('fr-FR', {maximumFractionDigits: 1})} Go`;
 }
 
+// Que faire pour protéger le stockage : rien tant qu'il n'y a rien à perdre (ferme vide ou d'exemple), une demande
+// silencieuse dès la première parcelle, une alerte en cas de refus seulement après un premier travail.
+export function protectionStep(data = {}, {demo = false} = {}) {
+  const has = type => (data[type] || []).some(item => item && !item.deletedAt);
+  if (demo) return 'none';
+  return has('interventions') ? 'warn' : has('parcelles') ? 'ask' : 'none';
+}
+
 // Niveau de remplissage : 'unknown' si le navigateur ne donne pas de quota.
 export function quotaLevel(usage, quota) {
   const u = Number(usage) || 0, q = Number(quota) || 0;

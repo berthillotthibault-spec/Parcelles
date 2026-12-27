@@ -73,8 +73,8 @@ test('tarifs = pricing.js, prix annoncés comme provisoires', () => {
 });
 
 test('démarrer, questions : ce que la page promet existe dans l’appli', () => {
-  const app = read('app.js'), help = read('help-center.js'), privacy = read('confidentialite.html');
-  for (const label of ['Retrouver mes parcelles sur la carte PAC', 'Depuis telepac', 'Mes Parcelles, Smag, Geofolia', 'Excel, SHP, GeoJSON, CSV ou XML', 'Explorer une ferme d’exemple']) assert.ok(app.includes(label), label);
+  const first = read('onboarding-ui.js'), help = read('help-center.js'), privacy = read('confidentialite.html');
+  for (const label of ['Retrouver mes parcelles', 'Carte PAC', 'Depuis telepac', 'Mes Parcelles, Smag, Geofolia', 'Excel, SHP, GeoJSON, CSV ou XML', 'Explorer une ferme d’exemple']) assert.ok(first.includes(label), label);
   assert.match(help, /Météo, carte PAC et images satellite attendent le réseau/); assert.match(help, /téléchargez les fonds de vos parcelles avant de partir/);
   assert.match(privacy, /« Exporter toutes mes données »/); assert.match(privacy, /« Tout effacer de cet appareil »/);
   assert.match(read('install-ui.js'), /Sur l’écran d’accueil/);

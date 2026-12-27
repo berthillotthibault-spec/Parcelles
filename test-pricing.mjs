@@ -145,15 +145,15 @@ test('boutons explicites : jamais « Valider » ni « Choisir » seul', () => {
 
 // Faux DOM minimal : seulement ce que check() lit (modale ouverte ? en-tête ?).
 const fakeDoc = () => ({querySelector: () => null, querySelectorAll: () => []});
-function harness(prefs, {cloud = null} = {}) {
+function harness(prefs, {cloud = null, paymentReady = true, works = 5} = {}) {
   const calls = {opened: [], toasts: [], saved: []};
   const store = {preferences: {...prefs}, async setPreferences(patch) { Object.assign(this.preferences, patch); calls.saved.push(patch); }};
   const ui = createPricingUI({modal: (title, desc) => calls.opened.push(title), toast: (msg) => calls.toasts.push(msg), store,
-    state: () => ({preferences: store.preferences}), getSync: () => cloud, doc: fakeDoc(), now: () => at(2027, 3, 3)});
+    state: () => ({preferences: store.preferences, interventions: Array.from({length: works}, (_, i) => ({id: `w${i}`}))}), paymentReady, getSync: () => cloud, doc: fakeDoc(), now: () => at(2027, 3, 3)});
   return {ui, store, calls};
 }
 
-test('check : propose le forfait une fois après l’accueil, toujours après une création', async () => {
+test('check : propose le forfait une fois l’appli utilisée, toujours après une création', async () => {
   const {ui, store, calls} = harness({onboardingComplete: true});
   await ui.check();
   assert.ok(store.preferences.subscriptionOfferAt);
@@ -165,6 +165,18 @@ test('check : propose le forfait une fois après l’accueil, toujours après un
   const fresh = harness({onboardingComplete: false});
   await fresh.ui.check();
   assert.equal(fresh.calls.opened.length, 0);
+});
+
+test('check : aucune offre avant d’avoir rendu service, ni tant que rien ne peut être souscrit', async () => {
+  const settle = () => new Promise(resolve => setTimeout(resolve, 0));
+  const early = harness({onboardingComplete: true}, {works: 4});
+  await early.ui.check(); await settle();
+  assert.deepEqual(early.calls.opened, [], 'quatre travaux : trop tôt');
+  assert.equal(early.store.preferences.subscriptionOfferAt, undefined, 'l’offre reste à faire');
+  const closed = harness({onboardingComplete: true}, {paymentReady: false});
+  await closed.ui.check(); await closed.ui.check({reason: 'created'}); await closed.ui.check({reason: 'joined'}); await settle();
+  assert.deepEqual(closed.calls.opened, [], 'paiement pas encore ouvert');
+  assert.equal(closed.store.preferences.subscriptionOfferAt, undefined);
 });
 
 test('check : rappel de fin d’essai une seule fois, recopie du forfait cloud', async () => {

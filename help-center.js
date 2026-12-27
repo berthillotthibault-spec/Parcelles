@@ -28,7 +28,7 @@ export const GUIDES = Object.freeze([
     action: ['Saisir un travail', 'new-work'], keywords: 'travail intervention semis traitement récolte ajouter saisie dictée voix'},
   {id: 'planning', cat: 'jour', title: 'Planifier et suivre les travaux', art: 'planning',
     summary: 'Le Planning réunit ce qui est à faire, en retard et fait.',
-    steps: ['Un travail prévu garde sa date d’échéance ; terminé, il prend la date du jour.', 'Glissez une ligne pour la marquer faite ou la reporter.', 'Appui long sur une ligne : plusieurs travaux se terminent ou se reportent en une fois.'],
+    steps: ['La barre du haut montre aujourd’hui, la semaine ou le calendrier ; l’icône de filtre ouvre l’historique, les retards, les tâches et la recherche.', 'Un travail prévu garde sa date d’échéance ; terminé, il prend la date du jour.', 'Glissez une ligne pour la marquer faite ou la reporter ; appui long pour en traiter plusieurs en une fois.'],
     action: ['Ouvrir le Planning', 'open-planning'], keywords: 'planning à faire retard reporter terminer calendrier semaine tâche'},
   {id: 'hors-ligne', cat: 'jour', title: 'Travailler sans réseau', art: 'offline',
     summary: 'Tout est gardé dans le téléphone ; l’envoi part seul au retour du réseau.',

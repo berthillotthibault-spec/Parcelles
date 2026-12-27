@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {quotaLevel, breakdownSegments, evictableAttachments, backupsToPurge, cloudCopyVerified, addEvicted, removeEvicted, protectionAdvice, formatSize, attachmentBlob} from './storage-care.js';
+import {quotaLevel, breakdownSegments, evictableAttachments, backupsToPurge, cloudCopyVerified, addEvicted, removeEvicted, protectionAdvice, formatSize, attachmentBlob, protectionStep} from './storage-care.js';
 import {readFileSync} from 'node:fs';
 
 test('niveau de quota : ok, alerte, critique, inconnu', () => {
@@ -48,6 +48,16 @@ test('guide de protection selon la plateforme', () => {
   assert.match(protectionAdvice({installState: 'ios-safari'}).steps.join(' '), /écran d’accueil/);
   assert.equal(protectionAdvice({supported: false}).steps.length, 0);
   assert.match(formatSize(5 * 1024 * 1024), /Mo/);
+});
+
+test('protection : rien sur une ferme vide ou d’exemple, demande silencieuse dès qu’il y a des données, alerte après un travail', () => {
+  assert.equal(protectionStep({}), 'none');
+  assert.equal(protectionStep({parcelles: [{id: 'p', deletedAt: 1}], interventions: []}), 'none');
+  assert.equal(protectionStep({parcelles: [{id: 'p'}]}), 'ask');
+  assert.equal(protectionStep({parcelles: [{id: 'p'}], interventions: [{id: 'w'}]}), 'warn');
+  assert.equal(protectionStep({interventions: [{id: 'w'}]}, {demo: true}), 'none');
+  // La demande n'est plus faite d'office à l'ouverture (Firefox affiche alors une question sans contexte).
+  assert.doesNotMatch(readFileSync(new URL('./app.js', import.meta.url), 'utf8'), /requestPersistentStorage/);
 });
 
 test('la synchronisation ne retélécharge pas les pièces libérées', () => {

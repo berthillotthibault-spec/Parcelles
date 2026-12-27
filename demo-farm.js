@@ -31,6 +31,34 @@ const previousCampaignId = id => { const y = Number(String(id).slice(0, 4)) - 1;
 // Visite ouverte un autre jour : ses travaux du jour sont devenus des retards, app.js repart alors d'une ferme neuve.
 export const isStaleVisit = (state, ref = Date.now()) => state?.metadata?.demoReferenceDate !== isoOf(referenceDay(ref));
 
+/**
+ * Prévisions d'exemple au format d'Open-Meteo, datées du jour et de saison (températures de l'Ain) : la visite montre
+ * une météo sans réseau, et sans toucher à celle de la vraie ferme. Une averse au quatrième jour.
+ */
+export function demoWeather(ref = new Date()) {
+  const base = referenceDay(ref), hour = ref.getHours();
+  const yearDay = (base - Date.UTC(new Date(base).getUTCFullYear(), 0, 1)) / DAY;
+  const mean = 12.5 - 9.5 * Math.cos(2 * Math.PI * (yearDay - 15) / 365), r1 = n => Math.round(n * 10) / 10;
+  const daily = {time: [], weather_code: [], temperature_2m_max: [], temperature_2m_min: [], precipitation_sum: [], precipitation_probability_max: [], wind_speed_10m_max: [], wind_gusts_10m_max: []};
+  const hourly = {time: [], temperature_2m: [], relative_humidity_2m: [], precipitation_probability: [], precipitation: [], wind_speed_10m: [], wind_gusts_10m: [], wind_direction_10m: [], cloud_cover: [], dew_point_2m: [], soil_temperature_0cm: []};
+  const add = (target, row) => { for (const key of Object.keys(target)) target[key].push(row[key]); };
+  for (let d = 0; d < 7; d++) {
+    const day = isoOf(base + d * DAY), wet = d === 3, min = r1(mean - 4.5 + d % 3), max = r1(mean + 4.5 - d % 2);
+    add(daily, {time: day, weather_code: wet ? 61 : [1, 2, 3, 61, 2, 1, 0][d], temperature_2m_max: max, temperature_2m_min: min, precipitation_sum: wet ? 6.4 : 0,
+      precipitation_probability_max: wet ? 75 : 5, wind_speed_10m_max: wet ? 22 : 11 + d, wind_gusts_10m_max: wet ? 38 : 20 + d});
+    for (let h = 0; h < 24; h++) {
+      const temperature = r1(min + (max - min) * Math.max(0, Math.sin((h - 6) / 14 * Math.PI)));
+      add(hourly, {time: `${day}T${pad(h)}:00`, temperature_2m: temperature, relative_humidity_2m: wet ? 88 : h < 9 ? 78 : 62, precipitation_probability: wet ? 75 : 5,
+        precipitation: wet && h > 8 && h < 17 ? 0.8 : 0, wind_speed_10m: wet ? 20 : 8 + h % 5, wind_gusts_10m: wet ? 36 : 18, wind_direction_10m: 240,
+        cloud_cover: wet ? 92 : 25 + h % 4 * 5, dew_point_2m: r1(min - 2), soil_temperature_0cm: r1(mean)});
+    }
+  }
+  const at = key => hourly[key][hour];
+  return {latitude: 46.33, longitude: 5.13, timezone: 'Europe/Paris', place: 'Montrevel-en-Bresse (exemple)', loadedAt: ref.getTime(), daily, hourly,
+    current: {time: at('time'), temperature_2m: at('temperature_2m'), relative_humidity_2m: at('relative_humidity_2m'), precipitation: at('precipitation'), cloud_cover: at('cloud_cover'),
+      weather_code: daily.weather_code[0], wind_speed_10m: at('wind_speed_10m'), wind_direction_10m: 240, wind_gusts_10m: at('wind_gusts_10m')}};
+}
+
 // Petit générateur pseudo-aléatoire déterministe (contours légèrement irréguliers).
 function random(seed) {
   let x = seed >>> 0 || 1;
@@ -188,7 +216,8 @@ function cashPlan(today, startYear, updatedAt) {
 }
 
 // Construit l'état complet de la démonstration. ref : date de référence (Date, ms ou AAAA-MM-JJ).
-export function buildDemoFarm(ref = Date.now(), {preferences = {}} = {}) {
+/** firstFarm : ouverte sans ferme à soi ; la sortie propose alors de la créer (bandeau, app.js). */
+export function buildDemoFarm(ref = Date.now(), {preferences = {}, firstFarm = false} = {}) {
   const day0 = referenceDay(ref), today = isoOf(day0), D = n => isoOf(day0 + n * DAY), at = n => day0 + n * DAY;
   const current = campaignOfIso(today), previous = previousCampaignId(current), older = previousCampaignId(previous);
   const campaigns = [older, previous, current];
@@ -308,7 +337,7 @@ export function buildDemoFarm(ref = Date.now(), {preferences = {}} = {}) {
       syncEnabled: false, autoSync: false, autoBackup: false, platformBackendEnabled: false, remoteAiEnabled: false, notificationsEnabled: false,
       pacAidsHa: {...PAC_AIDS_HA, updatedAt: at(-2)}, treasury: cashPlan(today, Number(current.slice(0, 4)), at(-2)),
       // La carte « Bien démarrer » concerne la vraie ferme : masquée pendant la visite.
-      gettingStartedHidden: true
+      gettingStartedHidden: true, demoReturn: firstFarm ? 'create' : 'back'
     },
     metadata: {...base.metadata, createdAt: at(-400), updatedAt: day0, demo: true, demoReferenceDate: today, lastExternalBackupAt: day0},
     queue: [], journal: [], syncConflicts: []

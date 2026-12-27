@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "10.62.15",
+      "date": "2026-12-27",
+      "title": "Planning allégé, premiers pas plus simples",
+      "items": [
+        "Planning : une seule barre, et trois travaux visibles d’un coup sur téléphone. Le reste est derrière l’icône de filtre.",
+        "Nouveau travail : la parcelle proposée correspond au travail, et son nom est écrit avant d’enregistrer.",
+        "Matériel s’ouvre de nouveau depuis le menu profil.",
+        "Registre phytosanitaire : un seul bouton pour l’export officiel, lisible sur téléphone."
+      ]
+    },
+    {
       "version": "10.62.14",
       "date": "2026-12-26",
       "title": "Des écrans plus lisibles",

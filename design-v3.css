@@ -134,8 +134,6 @@ html.theme-dark .small-button.danger{color:var(--danger);border-color:color-mix(
 .segmented{display:grid;padding:4px;border-radius:16px;background:var(--surface-tertiary);margin:14px 0 0}
 .segmented button{min-height:36px;height:36px;border-radius:12px;font-size:12px;font-weight:600;color:var(--text-primary);padding:0 2px}
 .segmented button.is-active{background:var(--surface);box-shadow:0 1px 3px rgba(0,0,0,.08)}
-#work-tabs{max-width:none}
-#work-tabs button{font-size:12px}
 .work-tab-count{background:var(--danger-soft);color:var(--danger);border-radius:6px}
 
 /* ---------- Aujourd'hui ---------- */
@@ -335,10 +333,9 @@ html.theme-dark .small-button.danger{color:var(--danger);border-color:color-mix(
 .context-tools .small-button .ui-icon{width:20px;height:20px;color:var(--brand)}
 .context-tools .small-button>span{min-width:0;max-width:100%;overflow-wrap:anywhere;hyphens:auto}
 #view-parcels .context-tools{margin-top:12px}
-#view-work .context-tools,.view:not(.map-view)#view-work .context-tools{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;margin:16px -20px 0;padding:0 20px 4px;scrollbar-width:none}
-#view-work .context-tools .small-button{flex:none;flex-direction:row;height:36px;min-height:36px;padding:0 14px;border-radius:18px;background:var(--tile);font-size:13px;white-space:nowrap}
+#view-work .context-tools,.view:not(.map-view)#view-work .context-tools{display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0}
+#view-work :is(.context-tools,#work-send) .small-button{flex:none;flex-direction:row;height:36px;min-height:36px;padding:0 14px;border-radius:18px;background:var(--tile);font-size:13px;white-space:nowrap}
 #view-work .context-tools .small-button .ui-icon{width:16px;height:16px}
-@media(min-width:1024px){#view-work .context-tools{margin-left:0;margin-right:0;padding:0 0 4px}}
 
 .recent-strip{gap:8px;margin:16px 0 4px}
 .recent-strip:empty{display:none}
@@ -481,7 +478,7 @@ html.theme-dark .small-button.danger{color:var(--danger);border-color:color-mix(
 .theme-dark .detail-top-actions .icon-button,.theme-dark .detail-top-actions .small-button,.theme-dark .detail-top-actions .button{background:rgba(0,0,0,.25);color:var(--text-primary)}
 
 /* ---------- Travaux ---------- */
-.work-priority-notice{margin:14px 0 0;padding:12px 16px;border-radius:16px;border:0;background:var(--danger-soft)}
+.work-priority-notice{margin:0 0 12px;padding:0 16px;border-radius:16px;border:0;background:var(--danger-soft)}
 .work-priority-notice .text-button{color:var(--danger)}
 .compact-toolbar{margin-top:10px}
 .compact-toolbar .search-field{height:42px;min-height:42px;border-radius:21px}
@@ -1655,8 +1652,7 @@ html body :is(.search-field,.map-search) input:focus-visible{outline:none}
   /* Les bandeaux défilants rognent ce qui dépasse : on leur donne la marge nécessaire sans déplacer les pastilles. */
   .filter-row{padding-top:6px;padding-bottom:6px;margin-top:8px;margin-bottom:-2px}
   :is(#today-quick-actions,.quick-action-strip).quick-action-strip.quick-action-strip{padding-top:3px;margin-top:13px}
-  /* Outils de Travaux (bandeau défilant) : place pour la zone tactile, rond « terminé » et « … » écartés. */
-  #view-work.view:not(.map-view) .context-tools.context-tools{padding-top:4px;padding-bottom:4px;margin-top:12px}
+  /* Travaux : rond « terminé » et « … » écartés. */
   #work-list .row-check+.row-more{margin-left:16px}
 
   /* Vraies tailles quand l’agrandissement invisible ne suffit pas. */
@@ -1823,10 +1819,9 @@ html body :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not
 
 /* n° 36 — Calendrier, Tâches et Chantiers en sous-vues intégrées de Travaux (#work/calendar, #work/tasks, #work/chantiers).
    La liste garde la disposition en colonnes du n° 22 (semaine à droite) ; les sous-vues prennent toute la largeur. */
-.segmented.work-subviews{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;margin:16px 0 0}
-.segmented.work-subviews>button{height:auto;min-height:44px;font-size:14px;padding:0 4px}
+.segmented.work-subviews{display:grid;grid-template-columns:repeat(3,auto);width:100%;margin:0}
+.segmented.work-subviews>button{height:auto;min-height:44px;font-size:min(14px,3.5vw);padding:0 2px}
 .segmented.work-subviews>button:focus-visible,.work-subview .calendar-modes>button:focus-visible{outline:3px solid var(--brand);outline-offset:1px}
-#view-work .work-subviews+.context-tools{margin-top:10px}
 .work-subview{margin-top:16px}
 .work-subview:focus{outline:none}
 .work-subview[hidden],#work-panel-list[hidden]{display:none}
@@ -1995,8 +1990,6 @@ html.theme-dark .work-subview .calendar-dot.task{background:var(--warning-soft);
 .query-suggestions .filter-row button{white-space:normal;text-align:left}
 
 /* v5c n° 107 · Planificateur « Organise ma semaine » : 7 colonnes, bande météo, charge, cartes déplaçables */
-.segmented.work-subviews{grid-template-columns:repeat(5,minmax(0,1fr))}
-@media (max-width:420px){.segmented.work-subviews>button{font-size:13px;padding:0 2px}}
 .work-subview-week .week-grid{display:grid;grid-template-columns:repeat(7,minmax(150px,1fr));gap:8px;overflow-x:auto;scroll-snap-type:x proximity;padding-bottom:6px;max-width:100%}
 @media (min-width:1024px){.work-subview-week .week-grid{grid-template-columns:repeat(7,minmax(124px,1fr))}}
 .week-toolbar{display:flex;align-items:center;gap:8px}
@@ -2268,6 +2261,16 @@ button.gs-row{cursor:pointer}button.gs-row:hover{background:var(--surface-second
 .gs-steps .is-done .gs-check{background:var(--brand);border-color:var(--brand)}
 .gs-steps .is-done strong{color:var(--text-secondary);text-decoration:line-through;font-weight:500}
 @media (prefers-reduced-motion:reduce){.gs-bar span{transition:none}}
+/* 10.62.15 : accueil d'une ferme vide, carte vide. */
+#view-today.is-empty-farm .today-page>:not(.today-welcome,#getting-started),#view-today.is-empty-farm .gs-hide{display:none}
+.map-empty{position:absolute;z-index:39;left:10px;right:10px;bottom:10px;max-width:440px;margin:auto;display:grid;gap:12px;padding:16px;border-radius:24px;background:var(--surface);color:var(--text-primary);box-shadow:var(--shadow-pop)}
+.map-empty[hidden],.map-draw-panel:not(.hidden)~.map-empty{display:none}
+.map-empty p{margin:0;display:grid;gap:2px}
+.map-empty strong{font-size:17px}
+.map-empty small{font-size:14px;line-height:1.4;color:var(--text-secondary)}
+.map-legend:has(~.map-empty:not([hidden])){display:none}
+.onboarding-links{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px}
+.onboarding-links .text-button{min-height:44px;padding:0}
 
 /* v6c n° 128 : Nouveautés et mise à jour sans perte de saisie */
 .whatsnew{display:grid;gap:16px}
@@ -3515,7 +3518,6 @@ body.gloves :is(.herd-action,.herd-lot-button,.herd-dest,.herd-event){min-height
 @layer theme{
 .parcel-bar{display:none}
 .chip-count{font-weight:600;opacity:.8}
-.work-home-back{display:none}
 @media(max-width:1023px){
   #view-parcels .parcel-row{position:relative;gap:14px;min-height:78px;padding:14px;border-radius:18px}
   #view-parcels .parcel-row .crop-dot{display:none}
@@ -3533,7 +3535,6 @@ body.gloves :is(.herd-action,.herd-lot-button,.herd-dest,.herd-event){min-height
   /* Carte : fiche du bas d’une parcelle */
   .map-bottom-sheet .map-sheet-actions{display:grid;grid-template-columns:1fr 1.2fr auto;gap:10px}
   .map-bottom-sheet .map-sheet-actions .button{min-height:52px;border-radius:14px;justify-content:center}
-  .work-home-back{display:inline-flex;min-height:48px;align-items:center;gap:6px;margin-bottom:4px;color:var(--brand);font-weight:700}
   #work-title{font:400 40px/1.05 var(--font-serif)}
 }
 body.gloves #parcel-detail-actions .button,body.gloves .map-bottom-sheet .map-sheet-actions .button{min-height:64px}
@@ -3811,16 +3812,6 @@ input[type=file]::file-selector-button:hover{border-color:var(--brand)}
   .app-header .header-actions{gap:0;min-width:0}
   .app-header .profile-chip{width:44px;height:44px;min-width:44px;font-size:14px}
 }
-/* n° 162 : Planning, les cinq sous-vues deviennent un ruban défilant au lieu de se chevaucher. */
-@media(max-width:420px){
-  .segmented.work-subviews{display:flex;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
-  .segmented.work-subviews::-webkit-scrollbar{display:none}
-  .segmented.work-subviews>button{flex:1 0 auto;padding:0 10px;font-size:13px}
-}
-/* n° 162 : onglets Aujourd’hui / Planifiés / En retard / Historique sur une ligne, compteur en ligne. */
-#work-tabs button{min-width:0;padding:0 2px;letter-spacing:-.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#work-tabs button .work-tab-count:not(:empty){display:inline;margin-left:2px;padding:2px 3px}
-@media(max-width:360px){#work-tabs button{font-size:11.5px}}
 /* n° 162 : la fin de chaque écran reste atteignable sous les boutons flottants Micro et IA (pas seulement Accueil, Parcelles, Planning). */
 @media(max-width:1023px){
   html:not([data-view="map"]):not([data-view="parcel"]):not([data-role="viewer"]) main{padding-bottom:calc(var(--nav-h) + 24px + var(--safe-bottom) + var(--assistant-clearance,64px))}
@@ -3874,7 +3865,6 @@ input[type=file]::file-selector-button:hover{border-color:var(--brand)}
 @media(min-width:1024px){
   /* n° 162 : barre de recherche collée en haut sans bande translucide ; au Planning elle ne recouvre plus la colonne « Cette semaine ». */
   .toolbar-panel{top:0;background:var(--bg)}
-  #view-work .toolbar-panel{position:static}
 }
 }
 @layer theme{
@@ -4164,4 +4154,20 @@ html[data-style="terroir"] .comfort-row strong {font: 500 16px/20px var(--font-s
 .filter-row,.chip-row,#parcel-filters,.pricing-grid{overscroll-behavior-x:contain}
 
 @media (prefers-reduced-motion:reduce){.is-swapping{animation:none}}
+}
+
+/* 10.62.15 : haut du Planning. */
+@layer theme{
+.work-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;margin:12px 0 0}
+.work-options{display:grid;gap:14px;margin:10px 0 0;padding:14px;border:1px solid var(--border-subtle);border-radius:18px;background:var(--surface)}
+.work-options[hidden],.work-find[hidden]{display:none}
+.work-lists{display:flex;flex-wrap:wrap;gap:8px}
+.work-lists .filter-chip{min-height:44px}
+.work-find{display:grid;gap:12px}
+.work-find .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.work-find select{width:100%;min-width:0}
+.work-line{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;min-height:12px}
+.work-line>:not(:empty){margin:12px 0}
+#work-send:empty,#work-scope:empty{display:none}
+@media(min-width:1024px){.work-find{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end}}
 }

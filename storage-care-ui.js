@@ -1,10 +1,11 @@
-// n° 135 : interface « Espace et protection » (Mes données, alerte de quota, rappel unique sur Aujourd'hui).
+// n° 135 : interface « Espace et protection » (Mes données, alerte de quota, demande de protection).
 // Repli silencieux : sans navigator.storage, on affiche seulement ce qui est mesurable.
-import {EVICTED_ATTACHMENTS_KEY, KEEP_BACKUPS, addEvicted, backupsToPurge, breakdownSegments, cloudCopyVerified, evictableAttachments, formatSize, protectionAdvice, quotaLevel, removeEvicted} from './storage-care.js';
+import {EVICTED_ATTACHMENTS_KEY, KEEP_BACKUPS, addEvicted, backupsToPurge, breakdownSegments, cloudCopyVerified, evictableAttachments, formatSize, protectionAdvice, protectionStep, quotaLevel, removeEvicted} from './storage-care.js';
 import {detectInstallState, requestPersistentStorage, storageHealth} from './runtime.js';
 import {escapeHtml} from './utils.js';
 
 const NUDGE_KEY = 'parcelles:storage-protect-nudged';
+const ASK_KEY = 'parcelles:storage-ask-day';
 const PRESSURE_KEY = 'parcelles:storage-pressure-day';
 
 export function createStorageCareUI({store, modal, closeModal, toast, getSync = () => null, offlineMap = () => null, openInstall = () => {}}) {
@@ -130,16 +131,18 @@ export function createStorageCareUI({store, modal, closeModal, toast, getSync = 
     } catch {}
   }
 
-  // Rappel unique (sur Aujourd'hui) si le stockage n'est pas protégé.
-  async function nudgeOnce() {
+  // Demande la protection au navigateur, au plus une fois par jour, quand il y a des données à perdre. Le message
+  // n'apparaît qu'une fois, si le navigateur refuse (protectionStep) ; silent : jamais de message.
+  async function protect({silent = false} = {}) {
     try {
-      if (!supported()) return;
-      const health = await storageHealth();
-      if (health.persisted) return;
-      if (!once(NUDGE_KEY, '1')) return;
-      toast('Vos données ne sont pas protégées contre l’effacement par le navigateur.', 'warning', {label: 'Protéger', run: open}, {persist: true});
+      const step = protectionStep(store.state, {demo: store.isDemo});
+      if (step === 'none' || !supported()) return;
+      if (!once(ASK_KEY, new Date().toISOString().slice(0, 10))) return;
+      if ((await storageHealth()).persisted || await requestPersistentStorage()) return;
+      if (silent || step !== 'warn' || !once(NUDGE_KEY, '1')) return;
+      toast('Le navigateur peut effacer vos données s’il manque de place.', 'warning', {label: 'Protéger', run: open}, {persist: true});
     } catch {}
   }
 
-  return {open, cardHtml, reload, checkPressure, nudgeOnce};
+  return {open, cardHtml, reload, checkPressure, protect};
 }

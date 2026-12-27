@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {buildDemoFarm, isStaleVisit, DEMO_FARM_NAME, DEMO_WORKSPACE_ID} from './demo-farm.js';
+import {buildDemoFarm, demoWeather, isStaleVisit, DEMO_FARM_NAME, DEMO_WORKSPACE_ID} from './demo-farm.js';
 import {Store, migrateData, emptyState, externalBackupStatus, isDemoState} from './state.js';
 import {APP_VERSION, ENTITY_TYPES, campaignFor, validateIntervention, validateParcel} from './utils.js';
 import {parcelMargin} from './pilotage.js';
@@ -164,6 +164,30 @@ test('fiches ajoutées : acceptées par les règles de saisie de l’appli, sans
   for (const m of demo.materiels) assert.ok(m.maintenanceDue > m.currentMeter, m.nom);
   for (const x of demo.integrationImports) assert.ok(x.createdAt <= after, x.id);
   assert.equal(demo.exploitation.invoicing.siret, '0'.repeat(14));
+});
+
+test('météo d’exemple : datée du jour, sept jours complets, de saison, annoncée comme un exemple', () => {
+  for (let d = 0; d < 366; d += 5) {
+    const now = new Date(2026, 0, 1 + d, 15, 20), w = demoWeather(now), iso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    assert.equal(w.daily.time[0], iso);
+    assert.equal(w.daily.time.length, 7);
+    assert.equal(w.hourly.time.length, 7 * 24);
+    assert.equal(w.current.time, `${iso}T15:00`);
+    for (const [key, list] of [...Object.entries(w.hourly), ...Object.entries(w.daily)]) {
+      assert.equal(list.length, key in w.hourly && list === w.hourly[key] ? 168 : 7, key);
+      if (key !== 'time') assert.ok(list.every(Number.isFinite), key);
+    }
+    assert.equal(w.current.temperature_2m, w.hourly.temperature_2m[15]);
+  }
+  const max = month => demoWeather(new Date(2026, month, 15, 12)).daily.temperature_2m_max[0];
+  assert.ok(max(0) < 10 && max(6) > 22, `janvier ${max(0)}, juillet ${max(6)}`);
+  assert.match(demoWeather(new Date(2026, 5, 1)).place, /exemple/);
+  assert.deepEqual(demoWeather(new Date(2026, 5, 1, 9)), demoWeather(new Date(2026, 5, 1, 9)), 'toujours la même');
+});
+
+test('retour de la visite : « Créer ma ferme » quand il n’y en a pas encore', () => {
+  assert.equal(buildDemoFarm(REF).preferences.demoReturn, 'back');
+  assert.equal(buildDemoFarm(REF, {firstFarm: true}).preferences.demoReturn, 'create');
 });
 
 test('contours fictifs plausibles : anneaux fermés, surfaces cohérentes, sans chevauchement', () => {

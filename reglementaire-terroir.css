@@ -6,6 +6,8 @@ html[data-style="terroir"] .modal.nitrogen-modal .choice-chip,html[data-style="t
 html[data-style="terroir"] .modal.page:has(.reg-register-view) .modal-footer{gap:8px}
 html[data-style="terroir"] .modal.page:has(.reg-register-view) .modal-footer .button{min-height:56px;border-radius:16px;flex:1 1 0;min-width:0}
 html[data-style="terroir"] .reg-campaigns{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+html[data-style="terroir"] .reg-exports{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+html[data-style="terroir"] .reg-exports .button{min-height:44px}
 html[data-style="terroir"] .reg-campaign-pill{min-height:48px;padding:0 16px;border-radius:999px;border:1px solid var(--border-strong);background:var(--surface);color:var(--text-primary);font:600 14px/1 var(--font-sans)}
 html[data-style="terroir"] .reg-campaign-pill.is-on{background:var(--brand);border-color:var(--brand);color:var(--on-brand)}
 html[data-style="terroir"] .reg-warning{margin:0;padding:10px 12px;border-radius:12px;background:var(--warning-soft);color:var(--warning);font-size:13px;line-height:1.4}

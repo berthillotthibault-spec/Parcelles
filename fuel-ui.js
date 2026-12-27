@@ -6,6 +6,9 @@ import {active} from './farm-memory.js';
 import {FUEL_KIND,DRIFT_PCT,fuelEntries,tankLevel,consumption,consumptionAlerts,validateFill,ticpeRate,validateRate,ticpeRefund} from './fuel.js';
 import {fuelDefaults,priceWarning} from './smart-defaults.js';
 
+// Le hub « Matériel » du menu (openMaterielHub, app.js) lit la consommation par ce module différé.
+export {consumption};
+
 const n2=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:2}),n0=new Intl.NumberFormat('fr-FR',{maximumFractionDigits:0});
 const eur=v=>v===null||v===undefined?'—':`${n2.format(v)} €`;
 const todayIso=()=>{const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};

@@ -21,7 +21,7 @@ import {orderedWorkTypes, typeBadge, doseConfig, parseDose, formatDose, parcelCh
 import {createQuickGrazingUI} from './quick-grazing-ui.js';
 import {worksEntryWarnings, warningsSignature} from './entry-guard.js';
 import {templatesForType, templateSummary} from './templates.js';
-import {quickStartPlan, afterTypeStep, foldMustOpen, isSuggested} from './quick-start.js';
+import {quickStartPlan, afterTypeStep, foldMustOpen, isSuggested, savedWhere, workFitsCrop} from './quick-start.js';
 import {isPending} from './home-priorities.js';
 
 // Clé calculée à chaque usage : elle dépend de l’exploitation ouverte.
@@ -589,9 +589,9 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     // Une écriture partielle est reprise telle quelle : la reconstruire recréerait ce qui est déjà clôturé.
     const pending = s.pending || prepareWrites();
     if (!pending) return;
-    const n = new Set([...pending.creates, ...pending.updates].map(w => w.parcelId)).size;
+    const where = savedWhere(state().parcelles, [...new Set([...pending.creates, ...pending.updates].map(w => w.parcelId))]);
     const type = pending.type || s.type;
-    const label = `${type} · ${n} parcelle${n > 1 ? 's' : ''}`;
+    const label = `${type} · ${where}`;
     try {
       await writeQuickWorks(store, pending, {creates: `Travail enregistré : ${label}`, updates: `Travail prévu terminé : ${label}`, tasks: `Tâche terminée : ${label}`});
     } catch (error) {
@@ -614,8 +614,8 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     else if (pending.creates.length && !pending.updates.length && pending.creates.every(w => w.status === 'À faire')) {
       // Date future : le travail est prévu, pas fait ; le message le dit (PF-19).
       const due = String(pending.creates[0].plannedDate || pending.creates[0].date || '').slice(0, 10);
-      savedToast(`${type} prévu le ${due.split('-').reverse().join('/')} · ${n} parcelle${n > 1 ? 's' : ''}`);
-    } else savedToast(`${type} enregistré · ${n} parcelle${n > 1 ? 's' : ''}`);
+      savedToast(`${type} prévu le ${due.split('-').reverse().join('/')} · ${where}`);
+    } else savedToast(`${type} enregistré · ${where}`);
     // Une seule proposition par saisie, même sur plusieurs parcelles ; jamais par-dessus un rappel à compléter.
     const finished = [...pending.creates, ...pending.updates].find(w => w.status === 'Terminé');
     if (finished && !followUp) afterFinish(finished);
@@ -755,7 +755,9 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
   function suggestParcel() {
     if (s.fixed || s.parcelIds.length) return;
     const data = state(), today = todayIso();
-    const recent = live(data.interventions).filter(w => w.parcelId && !isPending(w)).sort((a, b) => String(b.date || b.plannedDate || '').localeCompare(String(a.date || a.plannedDate || '')))[0];
+    // Jamais une parcelle dont la culture ne va pas avec le travail (labour sur prairie permanente).
+    const fits = id => workFitsCrop(s.type, live(data.parcelles).find(p => p.id === id)?.culture);
+    const recent = live(data.interventions).filter(w => w.parcelId && !isPending(w) && fits(w.parcelId)).sort((a, b) => String(b.date || b.plannedDate || '').localeCompare(String(a.date || a.plannedDate || '')))[0];
     const plan = quickStartPlan({plannedIds: [...plannedToday(data, {type: s.type, today, date: dateOf()}).parcelIds], recentId: recent?.parcelId || null,
       liveIds: live(data.parcelles).filter(p => !p.archived).map(p => p.id)});
     if (!plan.parcelIds.length) return;

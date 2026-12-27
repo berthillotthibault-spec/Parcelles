@@ -109,12 +109,12 @@ test('import de tableur classique : travaux dédoublonnés sans identifiant de l
 });
 
 test('branchement : module différé, CORE, accueil, Mes données et écran de correspondance', () => {
-  const lazy = read('./lazy-modules.js'), app = read('./app.js'), sw = read('./sw.js'), runtime = read('./runtime.js'), ui = read('./history-import-ui.js');
+  const lazy = read('./lazy-modules.js'), app = read('./app.js'), first = read('./onboarding-ui.js'), sw = read('./sw.js'), runtime = read('./runtime.js'), ui = read('./history-import-ui.js');
   assert.match(lazy, /historyImport: \(\) => import\('\.\/history-import-ui\.js'\)/);
   assert.match(lazy, /actions\('historyImport', 'open-history-import'\)/);
   for (const f of ['./history-import.js', './history-import-ui.js']) {assert.ok(sw.includes(`'${f}'`), f); assert.ok(runtime.includes(`'${f}'`), f);}
   assert.ok(read('./data-actions.js').includes("'open-history-import'() { ctx.historyImportUI?.openGuide(); }")); // n° 147 : registre d'actions
-  assert.equal((app.match(/data-action="open-history-import"/g) || []).length, 2); // accueil + Mes données
+  for (const [name, src] of [['première ouverture', first], ['Mes données', app]]) assert.equal((src.match(/data-action="open-history-import"/g) || []).length, 1, name);
   assert.ok(app.includes("lazy.run('historyImport',()=>historyImportUI.openMapping(preview,files))"));
   assert.ok(app.includes("{label:'Annuler',run:()=>rollbackImport(result.sessionId)}"));
   assert.ok(ui.includes('WORK_MAPPING_FIELDS') && ui.includes('id="mapping-error"') && ui.includes('DAPLOS_NOTE'));

@@ -1,6 +1,6 @@
 // @ts-check
 export const APP_VERSION = 18;
-export const BUILD_ID = '2026.12.26-v10.62.14';
+export const BUILD_ID = '2026.12.27-v10.62.15';
 export const ENTITY_TYPES = [
   'parcelles','interventions','tasks','rotations','grazingSessions','materiels',
   'products','clients','documents','photos','points','templates','importSessions','syncConflicts','notifications','observations','stockItems','stockMovements','maintenanceRecords','routeSessions','fieldSessions','chantiers','members','assistantMessages','devices','automationRules','automationRuns','gpsTracks','integrationImports','weatherStations','platformJobs','platformEvents','vetTreatments','animals','animalEvents','parcelComments'

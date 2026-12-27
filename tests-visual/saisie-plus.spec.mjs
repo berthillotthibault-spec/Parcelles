@@ -134,7 +134,7 @@ test('contexte connu : l’étape 2 affiche la parcelle cochée, « Changer » y
   await expect(feuille(page).locator('.qw-parcel[aria-checked="true"]')).toContainText('Zénith');
   await suivant(page);
   await expect(titre(page)).toHaveText('Les détails');
-  await expect(feuille(page).locator('.qw-summary')).toContainText('1 parcelle');
+  await expect(feuille(page).locator('.qw-summary')).toContainText('Zénith');
   await feuille(page).locator('[data-qw="change-parcels"]').click();
   await expect(titre(page)).toHaveText('Sur quelles parcelles ?');
   await expect(feuille(page).locator('.qw-parcel[aria-checked="true"]')).toContainText('Zénith');

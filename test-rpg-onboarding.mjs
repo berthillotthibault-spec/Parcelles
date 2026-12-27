@@ -107,7 +107,7 @@ test('accroches : accueil, liste vide, cache hors connexion', ()=>{
   // Écran chargé à l'ouverture (n° 144) : import() dans lazy-modules.js, création à l'arrivée du module.
   assert.match(fs.readFileSync(new URL('./lazy-modules.js',import.meta.url),'utf8'),/rpgOnboarding: \(\) => import\('\.\/rpg-onboarding-ui\.js'\)/);
   assert.match(app,/lazy\.onLoad\('rpgOnboarding',m=>rpgOnboardingUI=m\.createRpgOnboardingUI\(/);
-  assert.match(app,/id="onboarding-rpg"/);
+  assert.match(fs.readFileSync(new URL('./onboarding-ui.js',import.meta.url),'utf8'),/id="onboarding-next">Retrouver mes parcelles</); // 10.62.15 : premier écran
   assert.match(fs.readFileSync(new URL('./modules-actions.js',import.meta.url),'utf8'),/'rpg-onboarding'\(\) \{ ctx\.rpgOnboardingUI\?\.open\(/); // n° 147
   assert.doesNotMatch(app,/export Geofolia/);
   const sw=fs.readFileSync(new URL('./sw.js',import.meta.url),'utf8');
