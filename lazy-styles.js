@@ -22,7 +22,8 @@ export const LAZY_SHEETS = Object.freeze({
   'machine-sheets.css': '2',
   'duer.css': '2',
   'live-site.css': '2',
-  'bsv.css': '2'
+  'bsv.css': '2',
+  'campaign-film.css': '1'
 });
 export const LOAD_TIMEOUT = 2500;
 // Feuille chargée au démarrage avant laquelle les feuilles différées s'insèrent (la dernière d'index.html).

@@ -58,7 +58,8 @@ export function createCampaignCardUI({role,today=()=>new Date(),onHideBilling=nu
       :`<p class="campaign-unreliable">Chiffres masqués : fiabilité de ${m.reliability} % (moins de ${MIN_RELIABILITY} %).${m.detail?` ${e(m.detail)}.`:''}</p>`;
     const action=m.action?(m.action.kind==='costs'?`<button type="button" class="campaign-action" data-cost="complete" data-campaign="${e(m.campaign)}">${e(m.action.text)}</button>`
       :`<button type="button" class="campaign-action" data-action="${m.action.kind==='invoice'?'open-invoices':'open-statistics'}">${e(m.action.text)}</button>`):'';
-    card.innerHTML=`<div class="panel-heading"><h2>Ma campagne ${e(m.campaign)}</h2><button type="button" class="text-button campaign-toggle" data-campaign-toggle aria-expanded="${!collapsed}">${collapsed?'Afficher':'Replier'}</button></div><div class="campaign-body" ${collapsed?'hidden':''}>${figures}${treasuryHtml()}${action}</div>`;
+    const film=m.film?`<button type="button" class="campaign-action" data-action="campaign-film" data-campaign="${e(m.film)}">▶\ufe0e Revoir ${m.film===m.campaign?'':`${e(m.film)} `}en trente secondes</button>`:'';
+    card.innerHTML=`<div class="panel-heading"><h2>Ma campagne ${e(m.campaign)}</h2><button type="button" class="text-button campaign-toggle" data-campaign-toggle aria-expanded="${!collapsed}">${collapsed?'Afficher':'Replier'}</button></div><div class="campaign-body" ${collapsed?'hidden':''}>${figures}${treasuryHtml()}${action}${film}</div>`;
     card.querySelector('[data-campaign-toggle]').onclick=()=>{writePref({...readPref(),collapsed:!collapsed});render(data);};
     for(const reveal of card.querySelectorAll('[data-campaign-reveal]'))reveal.onclick=()=>{revealed=!revealed;render(data);};
   }

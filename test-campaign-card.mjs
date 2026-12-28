@@ -65,3 +65,14 @@ test('enregistrer les Paramètres sans toucher aux cartes conserve campaign et c
   // une case décochée reste décochée
   assert.ok(!mergeFormHomeCards(prefs, form, ['today']).includes('weather'));
 });
+
+test('film de la campagne (10.64) : celle en cours dès cinq travaux terminés, sinon la précédente, sinon rien', async () => {
+  const {filmCampaign} = await import('./campaign-card.js'), ids = ['2026/27', '2025/26'];
+  const works = (n, date, extra = {}) => Array.from({length: n}, (_, i) => ({id: `${date}${i}`, parcelId: 'p', type: 'Semis', date, status: 'Terminé', ...extra}));
+  const drawn = (interventions, geometry = {type: 'Polygon', coordinates: []}) => ({parcelles: [{id: 'p', geometry}], interventions});
+  assert.equal(filmCampaign(drawn(works(5, '2026-10-02')), ids), '2026/27');
+  assert.equal(filmCampaign(drawn([...works(2, '2026-10-02'), ...works(6, '2025-10-02')]), ids), '2025/26');
+  assert.equal(filmCampaign(drawn(works(4, '2026-10-02')), ids), null);
+  assert.equal(filmCampaign(drawn(works(9, '2026-10-02', {status: 'À faire'})), ids), null);
+  assert.equal(filmCampaign(drawn(works(9, '2026-10-02'), null), ids), null, 'sans contour, rien à dessiner');
+});

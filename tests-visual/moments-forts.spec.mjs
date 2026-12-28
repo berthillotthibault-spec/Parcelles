@@ -25,8 +25,8 @@ test('le matin : « Écouter ma journée » en tête du téléphone, lit la mét
   const ordinateur = info.project.name.startsWith('bureau'), bouton = ordinateur ? page.locator('#morning-brief [data-story="listen"]') : page.locator('#home-listen');
   await expect(bouton).toBeInViewport({ratio: .98});
   if (!ordinateur) { await expect(bouton).toContainText('Écouter ma journée'); await expect(bouton).toContainText(/\d+ secondes/); }
-  await expect.poll(async () => { await bouton.click(); const dit = await page.evaluate(() => dits.at(-1)); await bouton.click(); return dit; }).toMatch(/^Bonjour.* mai\. .+ aujourd’hui : /);
-  const [dit, encore] = await page.evaluate(() => [dits.at(-1), speechSynthesis.speaking]);
+  await expect.poll(async () => { await bouton.click(); const dit = await page.evaluate(() => window.dits.at(-1)); await bouton.click(); return dit; }).toMatch(/^Bonjour.* mai\. .+ aujourd’hui : /);
+  const [dit, encore] = await page.evaluate(() => [window.dits.at(-1), speechSynthesis.speaking]);
   expect(dit).not.toMatch(/km\/h|«/); expect(encore).toBe(false);
   await bouton.click();
   await expect(bouton).toHaveAttribute('aria-pressed', 'true');
@@ -37,4 +37,39 @@ test('l’après-midi : pas de grand bouton', async ({page}) => {
   await exemple(page, '14:30');
   await page.waitForTimeout(800);
   await expect(page.locator('#home-listen')).toHaveCount(0);
+});
+
+test('ma campagne en trente secondes : la carte se remplit, le bilan sans montant, l’image à partager', async ({page}, info) => {
+  await page.emulateMedia({reducedMotion: 'no-preference'});
+  await exemple(page, '14:30');
+  await page.locator('#view-today [data-action="campaign-film"]').click();
+  await expect(page.locator('#modal-title')).toHaveText('Ma campagne 2026/27');
+  const pleines = () => page.locator('.cf-stage path').evaluateAll(list => list.reduce((n, p) => n + Number(p.style.fillOpacity || 0), 0));
+  const travaux = async () => Number((await page.locator('[data-cf="works"]').textContent()).replace(/\D/g, ''));
+  await expect(page.locator('[data-cf-play]')).toHaveAttribute('aria-label', 'Mettre en pause'); // la lecture part seule
+  await page.clock.runFor(9000);
+  const [tiers, n] = [await pleines(), await travaux()];
+  expect(n).toBeGreaterThan(3); await expect(page.locator('[data-cf="month"]')).toHaveText(/20\d\d$/);
+  // Tout tient sans défiler sur téléphone, commandes comprises.
+  for (const cible of ['.cf-stage', '[data-cf-play]', '.cf-figures', '[data-cf-share]']) await expect(page.locator(cible)).toBeInViewport({ratio: .98});
+  // Pause : plus rien ne bouge.
+  await page.click('[data-cf-play]'); await page.clock.runFor(5000); expect(await travaux()).toBe(n);
+  await page.click('[data-cf-play]'); await page.clock.runFor(31000);
+  await expect(page.locator('.cf')).toHaveClass(/is-done/); await expect(page.locator('[data-cf-play]')).toHaveAttribute('aria-label', 'Revoir');
+  expect(await pleines()).toBeGreaterThan(tiers); expect(await travaux()).toBeGreaterThan(n);
+  // Aucun montant tant qu'il n'est pas demandé, à l'écran comme sur l'image.
+  await expect(page.locator('.cf')).not.toContainText(/\d €/);
+  await page.locator('[data-cf-margin]').check(); await expect(page.locator('output[data-cf="margin"]')).toHaveText(/\d €$/);
+  await page.locator('[data-cf-margin]').uncheck(); await expect(page.locator('.cf')).not.toContainText(/\d €/);
+  const attente = page.waitForEvent('download'); await page.click('[data-cf-share]'); const image = await attente;
+  expect(image.suggestedFilename()).toBe('Ma campagne 2026-27.png');
+  await image.saveAs(info.outputPath('campagne.png'));
+});
+
+test('mouvement réduit : le bilan d’abord, sans lecture automatique', async ({page}) => {
+  await page.emulateMedia({reducedMotion: 'reduce'});
+  await exemple(page, '14:30');
+  await page.locator('#view-today [data-action="campaign-film"]').click();
+  await expect(page.locator('.cf')).toHaveClass(/is-done/);
+  await expect(page.locator('[data-cf-play]')).toHaveAttribute('aria-label', 'Revoir');
 });
