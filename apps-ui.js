@@ -59,7 +59,7 @@ export function createAppsUI({doc = document, refonte = null, catalog, isVisible
     if (side) side.innerHTML = a.id === DEFAULT_APP ? '' : String(desktopNavHtml());
     const apps = doc.getElementById('sidebar-apps');
     if (apps) apps.innerHTML = String(sidebarAppsHtml());
-    doc.querySelectorAll('[data-app-title]').forEach(el => { el.textContent = a.id === DEFAULT_APP ? 'Parcelles' : a.title; });
+    doc.querySelectorAll('[data-app-title]').forEach(el => { el.textContent = a.title; });
     // n° 162 : la tuile de marque reprend l’icône de l’appli affichée (carte pour Champs).
     doc.querySelectorAll('.desktop-brand .brand-mark').forEach(el => { el.innerHTML = icon(a.id === DEFAULT_APP ? 'map' : a.icon, {size: 22}); });
     doc.querySelectorAll('[data-app-return]').forEach(el => { el.innerHTML = String(chipHtml()); el.hidden = !back; });
@@ -67,9 +67,8 @@ export function createAppsUI({doc = document, refonte = null, catalog, isVisible
     if (currentView() === 'space') renderSpace();
   }
 
-  // 10.62.16 : un outil ouvert en fenêtre garde la barre du bas. La fenêtre rend le reste de la page inerte : les barres
-  // y sont donc prêtées, puis rendues à leur place. `asked` : outil touché, en attente de sa fenêtre (module à la demande) ;
-  // `titles` : titres de ces fenêtres, pour garder la barre quand l'outil se redessine ou qu'on y revient.
+  // 10.62.16 : un outil garde la barre du bas, prêtée à sa fenêtre (le reste est inerte) puis rendue.
+  // `asked` : outil touché, en attente de sa fenêtre ; `titles` : titres de ces fenêtres, pour un outil redessiné ou repris.
   const bars = [...doc.querySelectorAll('.primary-nav')], barsHome = bars[0]?.parentNode, barsNext = bars.at(-1)?.nextSibling || null;
   const titles = new Map();
   let asked = null, tool = null;

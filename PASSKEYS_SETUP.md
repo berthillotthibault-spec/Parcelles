@@ -28,7 +28,7 @@ L’appli ouvre Google dans une fenêtre surgissante (méthode recommandée par 
 
 ## 2. Face ID et empreinte : le Worker des clés d’accès
 
-Une clé d’accès se crée depuis un compte déjà connecté (Compte & équipe › Connexion et sécurité, ou la proposition qui suit une connexion). Ensuite, « Se connecter avec Face ID » suffit, sans e-mail ni mot de passe. La clé privée ne quitte jamais l’appareil (ou le trousseau iCloud / Google). Le Worker garde seulement la clé publique, vérifie chaque signature et remet un jeton de connexion Firebase pour le même compte.
+Une clé d’accès se crée depuis un compte déjà connecté (Compte et synchronisation › Connexion et sécurité, ou la proposition qui suit une connexion). Ensuite, « Se connecter avec Face ID » suffit, sans e-mail ni mot de passe. La clé privée ne quitte jamais l’appareil (ou le trousseau iCloud / Google). Le Worker garde seulement la clé publique, vérifie chaque signature et remet un jeton de connexion Firebase pour le même compte.
 
 ### a. Clé du compte de service Firebase
 
@@ -109,7 +109,7 @@ Le bouton « Continuer avec Apple » est prêt mais masqué. Il faut un compte A
 ## 6. Vérification
 
 - `node --test test-passkeys.mjs` : parcours complet avec un authentificateur simulé (ES256 et RS256) et les refus (origine, site, défi, signature, compteur, vérification de l’utilisateur, propriétaire de la clé).
-- Sur iPhone, après le déploiement : Compte & équipe › se connecter par e-mail › « Activer Face ID » › se déconnecter › « Se connecter avec Face ID ».
+- Sur iPhone, après le déploiement : Compte et synchronisation › se connecter par e-mail › « Activer Face ID » › se déconnecter › « Se connecter avec Face ID ».
 
 
 ### Publication de planche Terrain et passage de version

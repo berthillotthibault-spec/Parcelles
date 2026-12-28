@@ -88,9 +88,10 @@ async function openSearchResult(type, id) {
 
 export const todayActions = {
   'close-modal'() { ctx.closeModal(); },
-  'personalize'() {
+  'personalize'({control}) {
     openPersonalization({preferences:ctx.state().preferences,modal: ctx.modal,closeModal: ctx.closeModal,toast: ctx.toast,
       save:async preferences=>{await ctx.store.setPreferences(preferences);ctx.renderAll();}});
+    if (control?.dataset.focus) spotlightElement(document.querySelector(`#personalization-form [name="${control.dataset.focus}"]`)?.closest('label'));
   },
   async 'hide-assistant'() {
     ctx.closeModal();
@@ -132,7 +133,7 @@ export const todayActions = {
   'network-details'() {
     if (ctx.syncStatusUI) { ctx.syncStatusUI.openSheet({autoRetry:true}); }
     else { ctx.modal('État de l’application',navigator.onLine?'Connexion disponible':'Hors connexion',networkDetailsBody(),
-      `<button class="button primary" data-action="close-modal">Fermer</button>`,'small'); }
+      `<button class="button secondary" data-action="close-modal">Fermer</button>`,'small'); }
   },
   'sync-sheet'() { if (ctx.syncStatusUI) { ctx.syncStatusUI.openSheet(); } },
   'open-assistant'() { ctx.openAssistant(); },

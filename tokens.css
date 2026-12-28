@@ -121,37 +121,30 @@ html[data-assistant-dock="hidden"]{--assistant-clearance:0px}
   --warning-soft:#211a0b;--danger-soft:#251311;--muted-text:#8a958d;--color-primary-soft:var(--brand-soft);
   --hero:#0f1f16;--hero-2:#16301f;--hero-ink:#c4ccc6;--warning-line:#3d2f12;--map-hatch-1:#161d18;--map-hatch-2:#131915
 }
-/* 10.48.1 : la couleur de chaque appli EST son accent (icône de l’appli, « + », boutons d’action, repère d’onglet) :
-   une couleur vive par appli, identique en clair et en sombre (atténuée en Cabine de nuit), même valeur que `color` dans apps.js
-   (test-theme.mjs le vérifie). Texte et icônes posés dessus : --on-accent, presque noir (contraste ≥ 6:1, ≥ 4,5:1 la nuit).
-   --accent-text (accent en texte) ≥ 4,5:1 sur toutes les surfaces du thème. Champs vaut aussi par défaut (sans data-app). */
-:root:is([data-app="champs"],:not([data-app])){--accent:#34c759;--accent-hover:#52cf72;--accent-soft:#dff6e4;--accent-text:#217d38;--on-accent:#111111}
-:root:is([data-app="champs"],:not([data-app])):is(.theme-dark,[data-style="champ"]){--accent-hover:#52cf72;--accent-soft:#22422c;--accent-text:#34c759}
-:root.theme-night:is([data-app="champs"],:not([data-app])){--accent:#338749;--accent-hover:#439158;--accent-soft:#15291b;--accent-text:#418f56;--on-accent:#050505}
-:root[data-app="troupeau"]{--accent:#ff9f0a;--accent-hover:#ffad2f;--accent-soft:#fff0d8;--accent-text:#995f06;--on-accent:#111111}
-:root[data-app="troupeau"]:is(.theme-dark,[data-style="champ"]){--accent-hover:#ffad2f;--accent-soft:#4f3a1a;--accent-text:#ff9f0a}
-:root.theme-night[data-app="troupeau"]{--accent:#a46d14;--accent-hover:#ab7927;--accent-soft:#2c2411;--accent-text:#a97622;--on-accent:#050505}
-:root[data-app="facturation"]{--accent:#4aa3ff;--accent-hover:#65b1ff;--accent-soft:#e2f0ff;--accent-text:#326fad;--on-accent:#111111}
-:root[data-app="facturation"]:is(.theme-dark,[data-style="champ"]){--accent-hover:#65b1ff;--accent-soft:#273a50;--accent-text:#4aa3ff}
-:root.theme-night[data-app="facturation"]{--accent:#4c7aad;--accent-hover:#5a85b4;--accent-soft:#1a272f;--accent-text:#5983b3;--on-accent:#050505}
-:root[data-app="materiel"]{--accent:#ff5a4f;--accent-hover:#ff7369;--accent-soft:#ffe5e3;--accent-text:#bd433a;--on-accent:#111111}
-:root[data-app="materiel"]:is(.theme-dark,[data-style="champ"]){--accent-hover:#ff7369;--accent-soft:#4f2a2a;--accent-text:#ff645a}
-:root.theme-night[data-app="materiel"]{--accent:#b3635d;--accent-hover:#b96f6a;--accent-soft:#2f221f;--accent-text:#b76b65;--on-accent:#050505}
-:root[data-app="gestion"]{--accent:#b98cff;--accent-hover:#c39dff;--accent-soft:#f4edff;--accent-text:#7c5eab;--on-accent:#111111}
-:root[data-app="gestion"]:is(.theme-dark,[data-style="champ"]){--accent-hover:#c39dff;--accent-soft:#3f3550;--accent-text:#b98cff}
-:root.theme-night[data-app="gestion"]{--accent:#836baa;--accent-hover:#8d77b1;--accent-soft:#25242f;--accent-text:#8c75b0;--on-accent:#050505}
-:root[data-app="reglementaire"]{--accent:#ff6fb1;--accent-hover:#ff85bd;--accent-soft:#ffe8f3;--accent-text:#ad4b78;--on-accent:#111111}
-:root[data-app="reglementaire"]:is(.theme-dark,[data-style="champ"]){--accent-hover:#ff85bd;--accent-soft:#4f2f3f;--accent-text:#ff6fb1}
-:root.theme-night[data-app="reglementaire"]{--accent:#ad5f82;--accent-hover:#b46c8c;--accent-soft:#2e2127;--accent-text:#b2698a;--on-accent:#050505}
-:root[data-app="marches"]{--accent:#2fd0c2;--accent-hover:#4ed7cb;--accent-soft:#def7f5;--accent-text:#1b7971;--on-accent:#111111}
-:root[data-app="marches"]:is(.theme-dark,[data-style="champ"]){--accent-hover:#4ed7cb;--accent-soft:#214443;--accent-text:#2fd0c2}
-:root.theme-night[data-app="marches"]{--accent:#24857c;--accent-hover:#368f86;--accent-soft:#122926;--accent-text:#338e85;--on-accent:#050505}
-:root[data-app="tp"]{--accent:#ffcc00;--accent-hover:#ffd426;--accent-soft:#fff7d6;--accent-text:#826800;--on-accent:#111111}
-:root[data-app="tp"]:is(.theme-dark,[data-style="champ"]){--accent-hover:#ffd426;--accent-soft:#4f4418;--accent-text:#ffcc00}
-:root.theme-night[data-app="tp"]{--accent:#9e7e00;--accent-hover:#a68814;--accent-soft:#2b280d;--accent-text:#9e7e00;--on-accent:#050505}
-:root[data-app="reglages"]{--accent:#a1a1a6;--accent-hover:#afafb3;--accent-soft:#f0f0f1;--accent-text:#6c6c6f;--on-accent:#111111}
-:root[data-app="reglages"]:is(.theme-dark,[data-style="champ"]){--accent-hover:#afafb3;--accent-soft:#3a3a3d;--accent-text:#a1a1a6}
-:root.theme-night[data-app="reglages"]{--accent:#79797c;--accent-hover:#848486;--accent-soft:#232726;--accent-text:#808083;--on-accent:#050505}
+/* 10.64.0 : une seule couleur d’action, la même dans toutes les applis (--accent) : « + », boutons principaux, champs actifs.
+   La couleur propre à une appli (`color` dans apps.js) ne sert plus qu’à la reconnaître : son icône et son repère d’onglet
+   (--app-accent, même valeur que apps.js, atténuée en Cabine de nuit ; test-theme.mjs le vérifie).
+   Texte et icônes posés sur l’accent : --on-accent, presque noir (contraste ≥ 6:1, ≥ 4,5:1 la nuit).
+   --accent-text (accent en texte) ≥ 4,5:1 sur toutes les surfaces du thème. */
+:root:is([data-app],:not([data-app])){--app-accent:#34c759;--accent:#34c759;--accent-hover:#52cf72;--accent-soft:#dff6e4;--accent-text:#217d38;--on-accent:#111111}
+:root:is([data-app],:not([data-app])):is(.theme-dark,[data-style="champ"]){--accent-hover:#52cf72;--accent-soft:#22422c;--accent-text:#34c759}
+:root.theme-night:is([data-app],:not([data-app])){--app-accent:#338749;--accent:#338749;--accent-hover:#439158;--accent-soft:#15291b;--accent-text:#418f56;--on-accent:#050505}
+:root[data-app="troupeau"]{--app-accent:#ff9f0a}
+:root.theme-night[data-app="troupeau"]{--app-accent:#a46d14}
+:root[data-app="facturation"]{--app-accent:#4aa3ff}
+:root.theme-night[data-app="facturation"]{--app-accent:#4c7aad}
+:root[data-app="materiel"]{--app-accent:#ff5a4f}
+:root.theme-night[data-app="materiel"]{--app-accent:#b3635d}
+:root[data-app="gestion"]{--app-accent:#b98cff}
+:root.theme-night[data-app="gestion"]{--app-accent:#836baa}
+:root[data-app="reglementaire"]{--app-accent:#ff6fb1}
+:root.theme-night[data-app="reglementaire"]{--app-accent:#ad5f82}
+:root[data-app="marches"]{--app-accent:#2fd0c2}
+:root.theme-night[data-app="marches"]{--app-accent:#24857c}
+:root[data-app="tp"]{--app-accent:#ffcc00}
+:root.theme-night[data-app="tp"]{--app-accent:#9e7e00}
+:root[data-app="reglages"]{--app-accent:#a1a1a6}
+:root.theme-night[data-app="reglages"]{--app-accent:#79797c}
 /* Terroir épuré + (style A) : barre basse de 102 px, comme la maquette. */
 html[data-style="terroir"]{--nav-h:102px}
 /* 10.48 · style « Épuré » (<html data-look="epure">, règles dans style-epure.css) : règle 60/30/10 et principes Apple.

@@ -47,14 +47,14 @@ export function createCoversUI({store,modal,toast,bindChipChoices}){
     if(options.campaign)campaign=options.campaign;
     const rows=coverRows(store.state,campaign,{today:today()}),s=coverSettings(store.state),issues=rows.reduce((n,r)=>n+r.issues.length,0);
     const chips=[campaignFor(),shift(campaignFor(),1)].map(c=>`<button type="button" class="choice-chip${c===campaign?' is-on':''}" data-cv="campaign" data-value="${e(c)}" aria-pressed="${c===campaign}">${e(c)}</button>`).join('');
-    modal('Couverts et intercultures',`Couverts implantés avant les cultures de la campagne ${campaign}.`,
+    modal('Couverts (CIPAN)',`Couverts implantés avant les cultures de la campagne ${campaign}.`,
       `<div class="covers">
         <div class="chip-choices cv-campaigns" role="group" aria-label="Campagne">${chips}</div>
         <div class="pac-status is-${issues?'warn':'ok'}" role="status"><strong>${issues?`${issues} point${issues>1?'s':''} à vérifier`:'Aucune alerte sur les couverts'}</strong><p>Destruction pas avant le ${e(localDate(minDestructionDate(campaign,s)))}, couvert maintenu au moins ${s.minDays} jours. Le couvert compte dans le PPF, la BCAE 6 et l’éco-régime (simulation).</p></div>
         ${rows.length?`<ul class="cv-list" role="list">${rows.map(row).join('')}</ul>`:'<div class="empty-state">Aucune terre arable avec une culture pour cette campagne.</div>'}
         <p class="nz-source">Source : ${e(COVER_SOURCE)} <strong>${e(COVER_VERIFY)}</strong></p>
       </div>`,
-      `<button class="button secondary" type="button" data-cv="settings">Réglages des dates</button><button class="button primary" type="button" data-action="close-modal">Fermer</button>`,'large covers-modal');
+      `<button class="button secondary" type="button" data-cv="settings">Réglages des dates</button><button class="button secondary" type="button" data-action="close-modal">Fermer</button>`,'large covers-modal');
     bind();
   }
   function bind(){

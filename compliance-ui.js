@@ -42,7 +42,7 @@ export function createComplianceUI({store,modal,closeModal,toast,bindChipChoices
   function open(){
     const data=store.state,checks=complianceChecks(data,{today:today(),zvAuto}),summary=complianceSummary(checks),c=summary.counts;
     const chips=[['ko','à corriger'],['warn','à vérifier'],['unknown','non suivi'+(c.unknown>1?'s':'')],['ok','à jour']].map(([k,l])=>`<span class="compliance-count is-${k}"><b>${c[k]}</b> ${l}</span>`).join('');
-    modal('Prêt pour un contrôle ?','Registres, certificats et règles de culture, d’après vos saisies.',
+    modal('Conformité','Prêt pour un contrôle ? Registres, certificats et règles de culture, d’après vos saisies.',
       `<div class="compliance">
         <div class="compliance-summary is-${summary.status}" role="status"><strong>${e(summary.headline)}</strong><div class="compliance-counts">${chips}</div></div>
         <p class="compliance-disclaimer"><strong>Indicatif.</strong> ${e(COMPLIANCE_DISCLAIMER)}</p>

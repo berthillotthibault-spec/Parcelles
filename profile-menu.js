@@ -5,25 +5,18 @@
 // 10.62.16 : le menu s'ouvre sur une douzaine de lignes (compactMenu) ; les groupes complets sont repliés dessous.
 
 /** @typedef {[string, string, string, string]} CatalogItem  libellé, sous-titre, data-action, icône */
-/** @typedef {{id: string, title: string, desc: string, action?: string, view?: string, icon: string}} MenuItem */
+/** @typedef {{id: string, title: string, desc: string, action?: string, view?: string, focus?: string, icon: string}} MenuItem  focus : réglage à montrer */
 /** @typedef {{id: string, title: string, items: MenuItem[]}} MenuGroup */
 
 /** Entrées sans équivalent dans MORE_CATEGORIES : une vue, ou un réglage rangé dans Personnaliser. */
 /** @type {Record<string, MenuItem>} */
 export const EXTRA_ITEMS = {
   planning: {id: 'planning', title: 'Planning', desc: 'À faire, semaine, calendrier et chantiers', view: 'work', icon: 'calendar'},
-  gloves: {id: 'gloves', title: 'Mode gants', desc: 'Boutons encore plus grands · dans Personnaliser', action: 'personalize', icon: 'settings'},
+  gloves: {id: 'gloves', title: 'Mode gants', desc: 'Boutons encore plus grands · dans Personnaliser', action: 'personalize', focus: 'glovesMode', icon: 'settings'},
   personalize: {id: 'personalize', title: 'Personnaliser', desc: 'Accueil, raccourcis et activités', action: 'personalize', icon: 'settings'},
   // Refonte : la cloche de l’en-tête disparaît en style Terroir épuré + ; les notifications passent ici.
   notifications: {id: 'notifications', title: 'Notifications', desc: 'Alertes à surveiller', action: 'open-notifications', icon: 'bell'},
   network: {id: 'network', title: 'Synchronisation', desc: 'État de la connexion et des données', action: 'network-details', icon: 'cloud'}
-};
-
-/** Libellés revus pour le menu (l'action reste la même). */
-/** @type {Record<string, [string, string]>} */
-export const RENAMES = {
-  'open-farm': ['Agriculture de précision', 'Campagnes, modulation, missions et connexions'],
-  'open-assistant': ['Assistant IA', 'Analyse locale, actions et voix']
 };
 
 /** Groupes du menu, dans l'ordre : actions de MORE_CATEGORIES ou clés d'EXTRA_ITEMS. */
@@ -65,8 +58,7 @@ export function buildProfileMenu(catalog, {visible = items => items, query = ''}
   for (const entry of visible(catalog)) {
     const [title, desc, action, icon] = entry;
     if (shown.has(action)) continue;
-    const [label, sub] = RENAMES[action] || [title, desc];
-    shown.set(action, {id: action, title: label, desc: sub, action, icon});
+    shown.set(action, {id: action, title, desc, action, icon}); // un outil, un nom : celui du catalogue (10.64.0)
   }
   /** @type {MenuGroup[]} */
   const groups = PROFILE_GROUPS.map(group => ({id: group.id, title: group.title,

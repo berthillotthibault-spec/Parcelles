@@ -42,7 +42,7 @@ ${m.missing?`<p class="notice warning">${m.missing} travail(aux) sans coût : la
 <details class="nm-sheet"${m.sheet.exists?'':' open'}><summary>Structure de l’exploitation ${e(current)} (montants annuels)</summary>${sheetForm(m,items)}
 <div class="mc-actions">${prev&&!m.sheet.exists?`<button type="button" class="button secondary" data-nm="copy">Reprendre ${e(shift(current,-1))}</button>`:''}<button type="button" class="button primary" data-nm="save">Enregistrer la fiche</button></div><p class="form-note">${e(AIDS_DISCLAIMER)}${m.sheet.updatedAt?` Fiche mise à jour le ${e(new Date(m.sheet.updatedAt).toLocaleDateString('fr-FR'))}.`:''}</p></details>
 <details class="margin-rules"><summary>Comment la marge nette est calculée</summary><ul>${NET_RULES.map(r=>`<li>${e(r)}</li>`).join('')}</ul></details>`,
-    `<button type="button" class="button secondary" data-action="open-crop-margins" data-campaign="${e(current)}">Marges par culture</button><button type="button" class="button secondary" data-action="open-land">Foncier</button><button type="button" class="button primary" data-action="close-modal">Fermer</button>`,'large');
+    `<button type="button" class="button secondary" data-action="open-crop-margins" data-campaign="${e(current)}">Marges par culture</button><button type="button" class="button secondary" data-action="open-land">Foncier</button><button type="button" class="button secondary" data-action="close-modal">Fermer</button>`,'large');
   }
 
   async function action(kind,c){

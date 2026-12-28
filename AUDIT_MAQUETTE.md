@@ -117,7 +117,7 @@ Un écart à venir se règle dans l’appli, ou ici si la refonte est voulue : a
 | Pied « Parcelles 10.10 · build … » + mention hors connexion | 🔧 |
 | Stocks : ligne « Nouvel article / Créer » + bouton principal « Mouvement de stock » (choix de l'article), type en pastilles | 🔧 |
 | Assolement : bouton principal « Ajouter une rotation » (Parcelle *, Campagne en pastilles au format `2026/27`, Culture *) | 🔧 |
-| Pilotage avancé : « Nouvelle mission » → `TASKDATA.XML` ISO 11783 | 🔧 Nouveau `missionIsoxml` dans `machine-export.js`, accessible par Plus › Planifier › « Nouvelle mission machine ». Il produit une PFD avec contour par parcelle, une TSK, une PDT, et une dose uniforme en DDI 0006, 0001 ou 000B. Testé : 150 kg/ha → 15000 mg/m². « Selon zones » renvoie vers les zones de modulation existantes. |
+| Pilotage avancé : « Nouvelle mission » → `TASKDATA.XML` ISO 11783 | 🔧 (écran nommé « Agriculture de précision » depuis la 10.64.0) Nouveau `missionIsoxml` dans `machine-export.js`, accessible par Plus › Planifier › « Nouvelle mission machine ». Il produit une PFD avec contour par parcelle, une TSK, une PDT, et une dose uniforme en DDI 0006, 0001 ou 000B. Testé : 150 kg/ha → 15000 mg/m². « Selon zones » renvoie vers les zones de modulation existantes. |
 | Assistant : suggestions en pastilles, « Masquer l'assistant » | 🔧 |
 | Aucun toast « bientôt disponible » | ✅ Vérifié par recherche dans le code. |
 | Observations, Clients, Documents, Automatisations, Corbeille | ✅ Boutons déjà branchés. |

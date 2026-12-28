@@ -73,7 +73,7 @@ export const LAZY_MODULES = Object.freeze({
   publicWorks: () => import('./public-works-ui.js'),
   fieldTracker: () => import('./field-tracker-ui.js'),
   fieldCoverage: () => import('./field-coverage-ui.js'),
-  // n° 147 : formulaires Travail / Travail groupé, écrans Compte & équipe, Synchronisation et Diagnostic sortis d'app.js
+  // n° 147 : formulaires Travail / Travail groupé, écrans Compte et synchronisation, Synchronisation et Diagnostic sortis d'app.js
   workForm: () => import('./work-form-ui.js'),
   account: () => import('./account-ui.js'),
   diagnostic: () => import('./diagnostic-ui.js'), // écran Santé de l’application

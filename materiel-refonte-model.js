@@ -157,7 +157,7 @@ export function consumptionSummary(machines, consumptionFor) {
 export const MATERIEL_TOOLS = [
   {label: 'Engins', hint: 'Compteurs, entretiens', action: 'materiel-engins', icon: 'tractor'},
   {label: 'Carburant GNR', hint: 'Cuve, consommation l/h et remboursement TICPE', action: 'open-fuel', icon: 'package'},
-  {label: 'Coût réel du matériel', hint: '€/h, €/ha et barème', action: 'open-machine-costs', icon: 'wallet'},
+  {label: 'Coûts du matériel', hint: '€/h, €/ha et barème', action: 'open-machine-costs', icon: 'wallet'},
   {label: 'Nouvelle mission machine', hint: 'Parcelles, opération, dose · export ISOXML TASKDATA', action: 'new-machine-mission', icon: 'map'},
   {label: 'Intégrations agricoles', hint: 'GPX, KML, traces machine et météo', action: 'open-integrations', icon: 'locate'},
 ];

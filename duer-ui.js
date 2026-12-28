@@ -103,7 +103,7 @@ function createStart() {
     <p class="du-muted">${DUER_NOTE}</p>
     <div class="du-actions"><button type="button" class="button primary" data-du="create">Commencer la création</button></div>
     <details><summary>Sources</summary><ul>${DUER_SOURCES.map(s => html`<li><a href="${s.url}" target="_blank" rel="noopener">${s.label}</a></li>`)}</ul></details>`;
-  ctx.modal('Créer le document unique', 'Étape par étape, sans compte à part.', body, '', 'large');
+  ctx.modal('Document unique', 'À créer étape par étape, sans compte à part.', body, '', 'large');
 }
 
 /* ---- Création guidée : effectif et unités, puis risques proposés par unité ---- */

@@ -225,7 +225,7 @@ export function createAccountAuthUI(ctx, {refresh, back}) {
       `<h3>Clés d’accès</h3><p class="form-note">Une clé d’accès remplace le mot de passe : ${escapeHtml(label)} la déverrouille, `,
       'et elle ne quitte jamais l’appareil (ou votre trousseau). Le serveur ne garde que sa partie publique.</p>', passkeyPart].join('');
     ctx.modal('Connexion et sécurité', escapeHtml(sync.user.email || 'Compte Parcelles'), body,
-      '<button class="button secondary" id="security-back">Retour</button><button class="button primary" data-action="close-modal">Fermer</button>', 'small');
+      '<button class="button secondary" id="security-back">Retour</button><button class="button secondary" data-action="close-modal">Fermer</button>', 'small');
     $('#security-back').onclick = () => back();
     const add = $('#add-passkey');
     if (add) add.onclick = async () => { if (await addPasskey(sync, options)) openSecurity(sync); };

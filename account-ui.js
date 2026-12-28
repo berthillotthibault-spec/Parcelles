@@ -1,4 +1,4 @@
-// Écrans « Compte & équipe » et « Synchronisation » (n° 147), sortis d'app.js et chargés en différé
+// Écrans « Compte et synchronisation » et « Synchronisation » (n° 147), sortis d'app.js et chargés en différé
 // (lazy-modules.js, clé account) : le cloud est facultatif et ces écrans ne servent pas au premier rendu.
 // app.js garde openAccountTeam et openSync, qui attendent ce module (lazy.run). ctx : app-context.js.
 import {escapeHtml, localDateTime} from './utils.js';
@@ -21,7 +21,7 @@ export function createAccountUI(ctx) {
   const signOut = async () => { await ctx.sync.signOut(); refresh(); };
 
   function localOnly() {
-    ctx.modal('Compte & équipe', 'Le cloud est facultatif : Parcelles fonctionne entièrement en local sans compte.',
+    ctx.modal('Compte et synchronisation', 'Le cloud est facultatif : Parcelles fonctionne entièrement en local sans compte.',
       '<div class="notice info">Activez la synchronisation uniquement si vous souhaitez retrouver les mêmes données sur plusieurs appareils '
       + 'ou travailler en équipe.</div><p class="form-note">Une configuration Firebase sécurisée est nécessaire. '
       + 'Aucune donnée n’est envoyée tant que cette option reste désactivée.</p>',
@@ -34,11 +34,12 @@ export function createAccountUI(ctx) {
   }
 
   function notConfigured(sync) {
-    ctx.modal('Compte & équipe', 'Configuration cloud requise.',
+    ctx.modal('Compte et synchronisation', 'Configuration cloud requise.',
       `<div class="notice warning">${escapeHtml(sync.status.message)}</div>`
       + '<p>Renseignez <code>PARCELLES_FIREBASE_CONFIG</code> dans <strong>config.js</strong>, puis rechargez l’application. '
       + 'Les règles fournies dans le projet doivent être déployées avant toute utilisation réelle.</p>',
-      '<button class="button secondary" data-action="open-settings">Réglages</button><button class="button primary" data-action="close-modal">Fermer</button>',
+      '<button class="button secondary" data-action="open-settings">Réglages</button>'
+      + '<button class="button secondary" data-action="close-modal">Fermer</button>',
       'small');
   }
 
@@ -62,7 +63,7 @@ export function createAccountUI(ctx) {
     ctx.modal('Choisir une exploitation cloud', `Connecté : ${sync.user.email || sync.user.uid}`, body,
       '<button class="button secondary" id="cloud-signout">Se déconnecter</button>'
       + '<button class="button secondary" id="open-security">Connexion et sécurité</button>'
-      + '<button class="button primary" data-action="close-modal">Fermer</button>',
+      + '<button class="button secondary" data-action="close-modal">Fermer</button>',
       'large');
     $$('[data-workspace-id]').forEach(b => b.onclick = async () => { await sync.selectWorkspace(b.dataset.workspaceId); refresh(); planCheck('')(); });
     $('#create-workspace').onclick = attempt(() => sync.createWorkspace(new FormData($('#create-workspace-form')).get('name')), planCheck('created'));
@@ -97,7 +98,7 @@ export function createAccountUI(ctx) {
       `<input name="name" value="${escapeHtml(ctx.readLocalText('parcelles:device-name')) }" placeholder="iPhone de Thibault"></label></form>`,
       '<button class="small-button" id="rename-device">Renommer</button>',
       activity.length ? `<h3>Activité cloud récente</h3><div class="stack-list">${activityRows}</div>` : ''].join('');
-    ctx.modal('Compte & équipe', `${escapeHtml(sync.workspace?.name || data.exploitation.nom)} · ${escapeHtml(sync.roleName)}`, body,
+    ctx.modal('Compte et synchronisation', `${escapeHtml(sync.workspace?.name || data.exploitation.nom)} · ${escapeHtml(sync.roleName)}`, body,
       '<button class="button secondary" id="switch-workspace">Changer d’exploitation</button>'
       + '<button class="button secondary" id="cloud-signout">Se déconnecter</button>'
       + '<button class="button primary" data-action="open-sync">Synchroniser</button>',
@@ -165,7 +166,7 @@ export function createAccountUI(ctx) {
       invoicingConflictBlock(data),
       '<div class="notice info" style="margin-top:14px">Une erreur réseau n’efface jamais la saisie locale. ',
       'Les tentatives sont espacées progressivement et les opérations en échec restent visibles.</div>'].join('');
-    const footer = ['<button class="button secondary" data-action="open-account">Compte & équipe</button>',
+    const footer = ['<button class="button secondary" data-action="open-account">Compte et synchronisation</button>',
       sync.status.connected ? '<button class="button secondary" id="local-transfer">Envoyer les données de ce téléphone</button>' : '',
       '<button class="button secondary" data-action="open-security">Sécurité</button>',
       stats.error ? '<button class="button secondary" id="retry-sync-errors">Réessayer les erreurs</button>' : '',

@@ -1,5 +1,17 @@
 # Changelog
 
+## 10.64.0 · Un outil, un nom ; un bouton, une couleur — 2026-12-28
+
+Premier volet du troisième lot de l’audit d’interface, contrôlé sur tous les outils par `tests-visual/outils-menu.spec.mjs`.
+
+- Le titre de l’écran est mot pour mot le libellé touché, dans le menu, sur l’accueil des applis et dans les raccourcis. Trente outils changeaient de nom en s’ouvrant : « Agriculture de précision » s’appelait aussi « Pilotage avancé » et « Pilotage de l’exploitation », « Conformité » s’ouvrait sur « Prêt pour un contrôle ? ».
+- Deux écrans différents s’intitulaient « Registre phytosanitaire » : ils se nomment « Registre phyto » et « Registre officiel 2027 », et le « ? » du second ouvre enfin sa propre aide.
+- Les cinq pages de Marchés portent chacune leur nom au lieu de « Marchés et veille ». L’onglet « Calendrier » devient « Échéances », pour ne plus se confondre avec celui du Planning.
+- Le nom d’un onglet se retrouve dans le titre de sa page : « Sanitaire », « Actualités », « Coûts ». Hors de l’accueil, l’en-tête de Champs affiche « Champs », comme les autres applis.
+- Tous les boutons d’action sont verts, dans les neuf applis. Ils étaient rouges dans Matériel (la couleur d’une suppression), gris dans Réglages, violets dans Gestion. La couleur d’une appli reste sur son icône et son onglet. Ce choix remplace celui de la 10.48.1.
+- « Fermer » n’est plus jamais présenté comme l’action principale (20 écrans).
+- « Mode gants » mène au réglage lui-même au lieu du haut de « Personnaliser ».
+
 ## 10.63.0 · L’accueil dit quoi faire, la parcelle confirme — 2026-12-28
 
 Deuxième lot de l’audit d’interface (`test-accueil-jour.mjs`, `tests-visual/accueil-jour.spec.mjs`).

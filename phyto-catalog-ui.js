@@ -78,7 +78,7 @@ export function createPhytoCatalogUI({store,modal,toast,endpoint=()=>globalThis.
 
   async function open(){
     await load();
-    modal('Catalogue phyto hors connexion','Numéros AMM, usages, doses, DAR, ZNT et DRE, consultables sans réseau.',
+    modal('Catalogue phyto','Hors connexion : numéros AMM, usages, doses, DAR, ZNT et DRE, consultables sans réseau.',
       `<div class="phyto-catalog">${statusHtml()}
         <p class="phyto-disclaimer"><strong>Indicatif.</strong> Données E-Phy (ANSES), ${e(EPHY_SOURCE.license)}. Elles peuvent avoir changé depuis la date du catalogue : vérifiez l’étiquette et <a href="https://ephy.anses.fr" target="_blank" rel="noopener">ephy.anses.fr</a>.</p>
         <div class="phyto-catalog-actions"><button type="button" class="button primary" id="phyto-catalog-update">Mettre à jour le catalogue phyto</button>

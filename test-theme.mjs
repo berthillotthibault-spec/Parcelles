@@ -82,17 +82,25 @@ test('Épuré : feuille chargée, toutes ses règles scopées, accents des appli
   }
 });
 
-// 10.48.1 : la couleur d'une appli (apps.js) est aussi son accent (« + », boutons d'action), en clair comme en sombre.
-test('couleur d’appli = accent : apps.js et tokens.css identiques, encre sombre sur l’icône', async () => {
+// 10.64.0 : une seule couleur d'action (--accent) dans toutes les applis ; la couleur d'une appli (apps.js) ne marque
+// que son icône et son onglet (--app-accent).
+test('une seule couleur d’action ; couleur d’appli = icône et repère d’onglet', async () => {
   const {APPS} = await import('./apps.js');
   const tokens = fs.readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
   for (const app of APPS) {
-    const sel = app.id === 'champs' ? ':root:is([data-app="champs"],:not([data-app])){' : `:root[data-app="${app.id}"]{`;
+    const sel = app.id === 'champs' ? ':root:is([data-app],:not([data-app])){' : `:root[data-app="${app.id}"]{`;
     const i = tokens.indexOf(sel);
     assert.ok(i >= 0, `règle d’accent de ${app.id}`);
-    const accent = tokens.slice(i).match(/--accent:(#[0-9a-f]{6})/)[1];
+    const accent = tokens.slice(i).match(/--app-accent:(#[0-9a-f]{6})/)[1];
     assert.equal(accent, app.color.toLowerCase(), `${app.id} : accent ${accent} ≠ couleur ${app.color}`);
   }
+  // Aucune feuille ne redonne à une appli son propre bouton.
+  for (const line of tokens.split('\n').filter(l => /\[data-app="/.test(l))) assert.doesNotMatch(line, /--accent(-hover|-soft|-text)?:|--on-accent:/, line);
+  for (const file of fs.readdirSync(new URL('./', import.meta.url)).filter(f => f.endsWith('.css'))) {
+    const sheet = fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
+    assert.doesNotMatch(sheet, /\.(button|nav-plus)[^{}]*\{[^}]*background:var\(--app-(color|accent)\)/, `${file} : bouton à la couleur d'une appli`);
+  }
   const css = fs.readFileSync(new URL('./design-v3.css', import.meta.url), 'utf8');
+  assert.match(css, /\.app-nav \.nav-item\.is-active \.nav-bar\{background:var\(--app-accent\)\}/);
   assert.doesNotMatch(css, /background:var\(--app-color\);color:var\(--c-white\)/, 'pas de blanc sur une couleur vive');
 });

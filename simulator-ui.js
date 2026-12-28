@@ -31,7 +31,7 @@ ${slider('yieldPct','Rendement',LIMITS.yieldPct,5,'%',0)}${slider('pricePct','Pr
 <h3>Comparer un autre assolement</h3><form id="sim-swap" class="sim-form" novalidate><label>Remplacer<select name="from"><option value="">Choisir une culture…</option>${refCultures.map(c=>`<option>${e(c)}</option>`).join('')}</select></label><label>par<input name="to" list="sim-swap-cultures" autocomplete="off" placeholder="Tournesol"><datalist id="sim-swap-cultures">${histCultures.map(c=>`<option value="${e(c)}"></option>`).join('')}</datalist></label>
 <fieldset><legend>Sur les parcelles</legend><div class="stack-list">${ref.map(p=>`<label class="list-row"><input type="checkbox" name="parcel" value="${e(p.id)}"> <span>${e(p.name)} · ${e(p.culture)} · ${e(n0.format(p.area))} ha</span></label>`).join('')||'<div class="empty-state">Aucune parcelle en propre.</div>'}</div></fieldset><p class="form-error hidden" role="alert" id="sim-swap-error"></p></form><p id="sim-swap-result" aria-live="polite" class="notice info hidden"></p>
 <div class="stack-list">${rotation.history.map(h=>`<div class="list-row"><div><strong>${e(h.culture)}</strong><small>${e(h.campaigns.join(', '))}</small></div><strong>${e(eur(h.marginHa))}/ha</strong></div>`).join('')||'<div class="empty-state">Pas encore d’historique de marge fiable par culture.</div>'}</div>
-<p class="form-note" id="sim-hypotheses"></p>`,`<button type="button" class="button primary" data-action="close-modal">Fermer</button>`,'large');
+<p class="form-note" id="sim-hypotheses"></p>`,`<button type="button" class="button secondary" data-action="close-modal">Fermer</button>`,'large');
     const form=$('#sim-form');
     const update=()=>{
       const r=simulate(base,hyp);

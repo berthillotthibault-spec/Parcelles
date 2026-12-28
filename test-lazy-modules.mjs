@@ -344,7 +344,7 @@ test('mission machine différée : parcelles avec contour, contrôle des champs,
     modal: (title, description, body, footer) => { opened.push({title, body, footer}); nodes['#mission-form'] = {}; nodes['#mission-error'] = node(); nodes['#save-mission'] = {}; },
     closeModal: () => {}, toast: message => toasts.push(message), openZones: id => toasts.push(`zones ${id}`)});
   ui.open();
-  assert.equal(opened[0].title, 'Nouvelle mission');
+  assert.equal(opened[0].title, 'Nouvelle mission machine');
   assert.match(opened[0].body, /value="p1" checked> Les &lt;Noues&gt;/);
   assert.doesNotMatch(opened[0].body, /Sans contour|Archivée/);
   nodes['#save-mission'].onclick();

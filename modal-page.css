@@ -28,7 +28,7 @@ html .modal.page .modal-footer>.app-nav{display:grid;grid-template-columns:1fr 1
 html .modal.page .modal-footer>.app-nav .nav-item{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-height:56px;padding:0;border-radius:0;color:var(--text-secondary)}
 html .modal.page .modal-footer>.app-nav .nav-item.is-active{color:var(--text-primary)}
 html .modal.page .modal-footer>.app-nav .nav-bar{display:block;width:44px;height:6px;border-radius:3px;background:transparent;flex:none}
-html .modal.page .modal-footer>.app-nav .nav-item.is-active .nav-bar{background:var(--app-color)}
+html .modal.page .modal-footer>.app-nav .nav-item.is-active .nav-bar{background:var(--app-accent)}
 html .modal.page .modal-footer>.app-nav .nav-item .ui-icon{width:26px;height:24px;padding:0;border-radius:0;background:transparent;stroke-width:1.9}
 html .modal.page .modal-footer>.app-nav .nav-item.is-active .ui-icon{background:transparent;stroke-width:2.2}
 html .modal.page .modal-footer>.app-nav .nav-plus{display:grid}

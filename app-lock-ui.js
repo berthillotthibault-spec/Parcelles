@@ -57,7 +57,7 @@ export function createAppLockUI({modal, closeModal, toast, storage = globalThis.
 
   async function openSettings() {
     const config = read();
-    modal('Verrouillage de Parcelles', 'Demande un code après une période sans utilisation.', html`
+    modal('Verrouillage', 'Demande un code après une période sans utilisation.', html`
       <div class="notice info">Protection d’accès à l’écran de cet appareil, utile si le téléphone ou l’ordinateur est prêté ou oublié. Ce n’est pas un chiffrement : vos données ne sont pas chiffrées sur le disque. Pour un fichier protégé, utilisez la sauvegarde chiffrée.</div>
       <form id="app-lock-settings" class="form-grid">
         <label class="span-2 check-row"><input type="checkbox" name="enabled" ${raw(config.enabled ? 'checked' : '')}> Verrouiller Parcelles</label>

@@ -50,7 +50,7 @@ ${tips.length?`<h3>Pistes de progrès</h3><ol class="stack-list">${tips.map(t=>`
 <p class="form-note span-2">Valeurs de la région et de l’orientation (DRAAF, chambre d’agriculture). Sans référence, des seuils absolus prudents s’appliquent.${edit?'':' Lecture seule : modification réservée aux rôles qui peuvent saisir.'}</p>
 <p class="form-error span-2" id="gi-error" role="alert" hidden></p>${edit?'<div class="span-2"><button type="button" class="button secondary" data-green="save-settings">Enregistrer les références</button></div>':''}</form></details>
 <p class="form-note">${e(ref.label)} · version ${e(ref.version)} du ${e(localDate(ref.date))}. ${e(ref.note)} ${e(r.inputs.reference.note)}</p>`;
-    modal('Mon exploitation en chiffres verts',`Auto-diagnostic environnemental · campagne ${campaign} · référentiel ${ref.version}`,body,
+    modal('Chiffres verts',`Auto-diagnostic environnemental · campagne ${campaign} · référentiel ${ref.version}`,body,
       `<button type="button" class="button primary" data-green="print">Fiche imprimable</button>`,'large');
     const select=$('#gi-campaign');if(select)select.onchange=()=>{open({campaign:select.value});$('#gi-campaign')?.focus({preventScroll:true});};
   }

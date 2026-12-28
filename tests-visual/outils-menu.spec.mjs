@@ -1,9 +1,11 @@
 // Tous les outils du menu (10.62.15) : chacun s'ouvre sur téléphone et sur ordinateur sans erreur, sans texte qui
 // déborde, sans page plus large que l'écran, et laisse un moyen de revenir. La liste vient de profile-menu.js et
 // d'apps.js : un nouvel outil est contrôlé sans toucher à ce fichier.
+// 10.64.0 : le titre qui s'ouvre est mot pour mot le libellé touché, le nom d'un onglet se retrouve en titre, et tous
+// les boutons principaux ont la même couleur dans toutes les applis.
 // Origine : « Matériel », première ligne du menu, plantait depuis la 10.56 sans qu'aucun test ne l'ouvre.
 import {test, expect} from '@playwright/test';
-import {EXTRA_ITEMS, PROFILE_GROUPS} from '../profile-menu.js';
+import {EXTRA_ITEMS, PROFILE_GROUPS, normalizeQuery} from '../profile-menu.js';
 import {APPS, keepsNav} from '../apps.js';
 
 const menu = PROFILE_GROUPS.map(g => ({title: g.title, ids: [...new Set(g.ids)]}));
@@ -44,6 +46,16 @@ async function ouvrir(page, id) {
   await page.waitForTimeout(350);
 }
 
+// Libellé de chaque outil tel que le menu l'affiche.
+const libelles = page => page.evaluate(async () => {
+  const {ctx} = await import('./app-context.js');
+  document.querySelector('[data-action="open-profile-menu"]').click();
+  for (let i = 0; i < 40 && !document.querySelector('.pm-all'); i++) await new Promise(ok => setTimeout(ok, 100));
+  const noms = Object.fromEntries([...document.querySelectorAll('.pm-all [data-action], .pm-all [data-view]')].map(e => [e.dataset.focus ? 'gloves' : e.dataset.action || e.dataset.view, e.querySelector('strong').textContent.trim()]));
+  ctx.closeModal();
+  return noms;
+});
+
 const releve = page => page.evaluate(() => {
   const vu = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
   const net = e => (e.innerText || '').replace(/\s+/g, ' ').trim();
@@ -53,7 +65,12 @@ const releve = page => page.evaluate(() => {
   const pied = modale ? [...modale.querySelectorAll('.modal-footer button, .modal-footer a')].filter(vu) : [];
   // Texte plus large que son bouton : mesuré sur le texte lui-même, scrollWidth ignore un texte centré qui dépasse des deux côtés.
   const deborde = b => { const z = document.createRange(); z.selectNodeContents(b); const t = z.getBoundingClientRect(), r = b.getBoundingClientRect(); return t.width > r.width + 1 || t.height > r.height + 1; };
+  // Nom de l'écran : son titre, l'onglet intérieur choisi, ou la liste rappelée sous le titre (Planning).
+  const titre = modale ? modale.querySelector('#modal-title') : [...(racine?.querySelectorAll('h1, h2') || [])].find(vu);
+  const accent = getComputedStyle(document.querySelector('.nav-plus')).backgroundColor;
   return {
+    noms: [titre, ...(racine?.querySelectorAll('[role="tab"][aria-selected="true"], #work-scope .filter-chip') || [])].filter(Boolean).map(e => net(e).replace(/ ×$/, '')),
+    couleurs: [...new Set([...document.querySelectorAll('.button.primary:not([disabled]), .nav-plus')].filter(vu).filter(b => getComputedStyle(b).backgroundColor !== accent).map(net))],
     ouvert: Boolean(modale || pleinEcran) || !document.querySelector('#view-today.is-active'),
     erreurs: [...document.querySelectorAll('#toast-root .toast.error')].map(net).filter(t => !/connexion|réseau|hors ligne/i.test(t)),
     messages: document.querySelectorAll('#toast-root .toast').length,
@@ -78,7 +95,8 @@ for (const {title, ids} of GROUPES) {
     const telephone = info.project.name.startsWith('iphone');
     const plantages = [];
     page.on('pageerror', e => plantages.push(e.message));
-    const defauts = [];
+    const defauts = [], noms = await libelles(page);
+    expect(Object.keys(noms).length).toBeGreaterThan(60);
     for (const id of ids) {
       plantages.length = 0;
       await ouvrir(page, id);
@@ -88,6 +106,9 @@ for (const {title, ids} of GROUPES) {
       if (r.erreurs.length) defauts.push(`${id} : message d'erreur « ${r.erreurs.join(' ; ')} »`);
       if (!r.ouvert && !r.erreurs.length && !r.messages) defauts.push(`${id} : rien ne s'ouvre`);
       if (telephone && r.fenetre && r.barre !== keepsNav((EXTRA_ITEMS[id] || {action: id}).action)) defauts.push(`${id} : barre du bas ${r.barre ? 'visible sur un formulaire' : 'cachée'}`);
+      const item = EXTRA_ITEMS[id], nom = noms[item && id !== 'gloves' ? item.action || item.view : id];
+      if (nom && id !== 'gloves' && r.ouvert && !r.noms.includes(nom)) defauts.push(`${id} : on touche « ${nom} », il s'ouvre « ${r.noms.join(' › ')} »`);
+      if (r.couleurs.length) defauts.push(`${id} : bouton principal d'une autre couleur « ${r.couleurs.join(' », « ')} »`);
       if (!r.retour) defauts.push(`${id} : aucun moyen de revenir`);
       if (/\bundefined\b|\bNaN\b|\[object /.test(r.texte)) defauts.push(`${id} : valeur technique affichée`);
       if (r.deborde.length) defauts.push(`${id} : texte qui déborde du bouton « ${r.deborde.join(' », « ')} »`);
@@ -97,6 +118,23 @@ for (const {title, ids} of GROUPES) {
     expect(defauts).toEqual([]);
   });
 }
+
+test('onglets des applis : le nom de l’onglet se retrouve en titre, et le repère garde la couleur de l’appli', async ({page}, info) => {
+  test.skip(!info.project.name.startsWith('iphone'), 'barre du bas : téléphone');
+  const defauts = [], mots = t => normalizeQuery(t).split(' ');
+  for (const app of APPS) for (const onglet of app.tabs.filter(t => t.action)) {
+    await page.evaluate(id => { location.hash = `#app/${id}`; }, app.id);
+    const barre = page.locator('.app-nav').locator('visible=true');
+    await barre.getByRole('button', {name: onglet.label, exact: true}).click();
+    await expect(page.locator('#modal-root .modal')).toBeVisible();
+    await page.waitForTimeout(250);
+    const r = await releve(page);
+    if (!r.noms.some(n => mots(onglet.label).every(m => mots(n).includes(m)))) defauts.push(`${app.title} › ${onglet.label} : il s'ouvre « ${r.noms.join(' › ')} »`);
+    await page.locator('#modal-root .modal-close, #modal-root .modal-back').first().click();
+    await expect(page.locator('#modal-root .modal')).toHaveCount(0);
+  }
+  expect(defauts).toEqual([]);
+});
 
 test('barre du bas dans un outil : on change d’écran d’un toucher, et elle revient à sa place', async ({page}, info) => {
   test.skip(!info.project.name.startsWith('iphone'), 'barre du bas : téléphone');

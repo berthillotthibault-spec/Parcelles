@@ -160,7 +160,7 @@ export async function openInbox(filter = '') {
   const c = cloud();
   const body = String(c.ok ? html`<div id="cr-inbox" class="cr-inbox"></div>` : html`<div class="empty-state">${c.why}</div>`);
   ctx.modal('Demandes des clients', 'Ce que vos clients vous demandent de faire chez eux, en temps réel.', body,
-    '<button class="button secondary" data-action="open-clients">Clients</button><button class="button primary" data-action="close-modal">Fermer</button>', 'large');
+    '<button class="button secondary" data-action="open-clients">Clients</button><button class="button secondary" data-action="close-modal">Fermer</button>', 'large');
   const box = document.getElementById('cr-inbox'); if (!box) return;
   watch();
   box.addEventListener('click', onInboxClick);
@@ -486,7 +486,7 @@ export async function openProviders(parcelId = '') {
     String(html`<div class="cr-inbox" id="cr-providers">${rows.length ? html`<div class="stack-list">${rows}</div>` : html`<p class="form-note">Votre ETA vous envoie un lien de demande (SMS ou e-mail). Collez-le ci-dessous : vous pourrez ensuite lui demander un travail depuis une parcelle, sans rien ressaisir.</p>`}
       <form class="cr-link" id="cr-provider-form" novalidate><label class="cr-link">Ajouter un lien reçu<input type="url" name="link" placeholder="https://…/demande.html#…" autocomplete="off" required></label>
         <p class="form-error" role="alert"></p><button type="submit" class="button secondary">Ajouter</button></form></div>`),
-    '<button class="button primary" data-action="close-modal">Fermer</button>', 'large');
+    '<button class="button secondary" data-action="close-modal">Fermer</button>', 'large');
   const box = document.getElementById('cr-providers'); if (!box) return;
   box.addEventListener('click', async event => {
     const b = event.target.closest('[data-pv]'); if (!b) return;

@@ -18,7 +18,7 @@ export function createItineraryUI({store, state, modal, closeModal, toast, catal
     const body = works.length
       ? `<form id="itinerary-form" novalidate><div class="table-wrap"><table class="sc-table"><thead><tr><th>Créer</th><th>Travail</th><th>Date</th></tr></thead><tbody>${rows}</tbody></table></div>${ift}${needs}${skipped}<p class="form-error" hidden></p></form>`
       : `<div class="empty-state"><p>Aucune proposition pour ${e(draft.campaign)}.</p><p class="muted">Il faut au moins deux campagnes de travaux terminés pour une culture, et la culture ${e(draft.campaign)} de chaque parcelle (Planifier la campagne).</p></div>${skipped}`;
-    modal(`Itinéraire ${draft.campaign}`, 'Travaux proposés d’après vos habitudes des campagnes passées. Rien n’est créé avant votre validation.', body,
+    modal('Itinéraire de campagne', `Campagne ${draft.campaign} · travaux proposés d’après vos habitudes. Rien n’est créé avant votre validation.`, body,
       `<button class="button secondary" data-action="close-modal">Fermer</button>${works.length && write ? '<button class="button primary" type="submit" form="itinerary-form">Créer les travaux cochés</button>' : ''}`, 'large');
     doc.getElementById('itinerary-form')?.addEventListener('submit', async event => {
       event.preventDefault();
