@@ -399,7 +399,8 @@ export class ParcelMap{
     for(const [id,cached] of cache)if(!used.has(id)){group.removeLayer(cached.tooltip);cache.delete(id);}
     // Mesure en une passe après insertion, pour ne forcer qu'une mise en page.
     for(const item of items){const r=item.tooltip.getElement()?.getBoundingClientRect();item.rect=r&&r.width?{x:r.left-box.left,y:r.top-box.top,w:r.width,h:r.height}:null;}
-    const fits=item=>{const {x,y,w,h}=item.rect;if(x<0||y<0||x+w>size.x||y+h>size.y)return false;return [[x+1,y+1],[x+w-1,y+1],[x+1,y+h-1],[x+w-1,y+h-1],[x+w/2,y+h/2]].every(([px,py])=>{const ll=this.map.containerPointToLatLng([px,py]);return pointInGeometry(ll.lng,ll.lat,item.geometry);});};
+    // Le texte doit tenir dans la parcelle ; l'arrondi de la pastille (8 px de chaque côté) peut dépasser un peu.
+    const fits=item=>{const {x,y,w,h}=item.rect,m=Math.min(8,w/4);if(x<0||y<0||x+w>size.x||y+h>size.y)return false;return [[x+m,y+1],[x+w-m,y+1],[x+m,y+h-1],[x+w-m,y+h-1],[x+w/2,y+h/2]].every(([px,py])=>{const ll=this.map.containerPointToLatLng([px,py]);return pointInGeometry(ll.lng,ll.lat,item.geometry);});};
     const visible=resolveLabelCollisions(items,{fits});
     for(const item of items)item.tooltip.getElement()?.classList.toggle('is-label-hidden',!visible.has(item.id));
   }

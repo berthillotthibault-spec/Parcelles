@@ -46,7 +46,7 @@
   --motion-ease:cubic-bezier(.2,.7,.2,1);
   /* 10.39 : durées et courbes partagées ; --motion-ease reste la sortie (ease-out) */
   --motion-fast:120ms;--motion-base:200ms;--motion-slow:320ms;--ease-in:cubic-bezier(.4,0,1,1);--ease-sheet:cubic-bezier(.32,.72,0,1);--press-scale:.97;
-  --fs-caption:12px;--fs-meta:13.5px;--fs-label:14px;--fs-body:15px;--fs-row:16px;--fs-title:18px;--fs-h1:clamp(28px,6vw,34px);
+  --fs-caption:13px;--fs-meta:15px;--fs-label:15px;--fs-body:15px;--fs-row:17px;--fs-title:20px;--fs-h1:28px;
   /* n° 160 : carte météo de l’accueil, bandeau des retards, hachures de remplacement des vignettes */
   --hero:#1c3a28;--hero-2:#2a573b;--hero-ink:#f6f4ef;--warning-line:#e9cc8c;--map-hatch-1:#c9d3bf;--map-hatch-2:#c0cbb5
 }
@@ -153,7 +153,7 @@ html[data-style="terroir"]{--nav-h:102px}
 html[data-look="epure"]{
   --font-sans:-apple-system,BlinkMacSystemFont,system-ui,'SF Pro Text','Helvetica Neue','Segoe UI',Roboto,Arial,sans-serif;
   --font-serif:-apple-system,BlinkMacSystemFont,system-ui,'SF Pro Display','Helvetica Neue','Segoe UI',Roboto,Arial,sans-serif;
-  --fs-caption:12px;--fs-meta:14px;--fs-label:15px;--fs-body:17px;--fs-row:17px;--fs-title:21px;--fs-h1:clamp(30px,7vw,40px);
+  --fs-caption:13px;--fs-meta:15px;--fs-label:15px;--fs-body:17px;--fs-row:17px;--fs-title:20px;--fs-h1:34px;
   --r-sm:8px;--r-control:12px;--r-card:18px;--r-large:18px;--r-sheet:24px;--press-scale:.95
 }
 html[data-look="epure"]:not(.theme-dark){

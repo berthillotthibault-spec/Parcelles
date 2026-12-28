@@ -91,6 +91,8 @@ Home on one column (10.63.0, width < 1100 px): `placeLead()` in `wide-layout-ui.
 
 One name, one colour, one page (10.64.0, 10.65.0): the title of a window is word for word the label that opened it (`tests-visual/outils-menu.spec.mjs` opens everything and fails on a difference, on a coloured button that is not `--accent`, and on a tool shown as a sheet). `--accent` is the same green in every app; the colour of an app is `--app-accent`, for its icon and its tab mark only. « Fermer » is never `primary`. A tool (`keepsNav(action)`) always opens as a page: `modal()` asks `appsUI.toolBack(title)` and names the back arrow; a sheet is for entering data. Paramètres has no save button: `onchange` on `#settings-form` writes at once. Result screens use `result-first.js`: `figuresHtml` first, `indicativeHtml` (one word that unfolds) next, `foldHtml` / `foldSection` for the detail (the fold takes the first `<h3>` of the content), `moreLinksHtml` instead of footer buttons. `pilotage-ui.js` is lazy. Desktop (≥ 1024 px): `dock()` also lends `.desktop-sidebar` to the dialog; ≥ 1280 px, `#view-parcels` stays beside `#view-parcel` (`syncSplitList` in `app.js`, rules in `modal-page.css`).
 
+Text sizes (10.66.0): six values only, 13 / 15 / 17 / 20 / 28 / 34 px (`--fs-*` in `tokens.css`), enforced by `test-type-scale.mjs`. 13 px is for labels (badges, counters, overlines in capitals, bottom bar, chart axes, map names); anything one reads is 15 px or more. When the test fails, enlarge the text rather than extend its `LABEL` list.
+
 Service-worker caching makes stale files likely in a normal browser: use a private window or `Plus › Mes données › Diagnostic` (Mise à jour / Nettoyer cache).
 
 ## Architecture

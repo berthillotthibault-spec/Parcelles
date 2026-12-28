@@ -96,7 +96,7 @@ export function createExplainUI({state, weather = () => null, agroWeather = () =
     opener = control;
     node.innerHTML = `<header class="why-head"><h2 id="why-title">${e(found.title)}</h2><button type="button" class="modal-close" data-why-close aria-label="Fermer">×</button></header>`
       + `<div class="why-body">${explainSheetHtml(found.result, {extra: found.extra})}</div>`
-      + `<footer class="why-foot">${ruleButton(found.result?.rule, canEdit())}<button type="button" class="button primary" data-why-close>Fermer</button></footer>`;
+      + `<footer class="why-foot">${ruleButton(found.result?.rule, canEdit())}<button type="button" class="button secondary" data-why-close>Fermer</button></footer>`;
     if (!node.open) { if (typeof node.showModal === 'function') node.showModal(); else node.setAttribute('open', ''); }
     node.querySelector('.why-foot [data-why-close]')?.focus({preventScroll: true});
     return true;

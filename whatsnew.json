@@ -1,6 +1,16 @@
 {
   "versions": [
     {
+      "version": "10.66.0",
+      "date": "2026-12-28",
+      "title": "Des textes plus lisibles",
+      "items": [
+        "Les petits textes grandissent : dates, produits et consignes se lisent sans plisser les yeux.",
+        "Six tailles de texte au lieu de 80 : un titre a la même taille d’un écran à l’autre.",
+        "Planning sur téléphone : l’heure prend moins de place, le nom du travail en a davantage."
+      ]
+    },
+    {
       "version": "10.65.0",
       "date": "2026-12-28",
       "title": "Le chiffre d’abord",

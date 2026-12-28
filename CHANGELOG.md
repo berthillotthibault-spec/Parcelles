@@ -1,5 +1,17 @@
 # Changelog
 
+## 10.66.0 · Six tailles de texte — 2026-12-28
+
+Dernier volet du troisième lot de l’audit d’interface (`test-type-scale.mjs`).
+
+- L’application utilisait 80 tailles de texte ; il en reste six : 13, 15, 17, 20, 28 et 34 pixels.
+- Tout ce qui se lit fait au moins 15 pixels : dates, produits, surfaces, consignes, messages d’aide. 13 pixels est réservé aux étiquettes (pastilles, compteurs, surtitres, barre du bas, axes de graphiques, noms sur la carte).
+- Un test échoue dès qu’une feuille de style sort de cette échelle ou met une phrase à 13 pixels.
+- Planning : l’heure prend moins de place sur téléphone. Mode gants : elle passe au-dessus du travail, dont le nom n’avait que 64 pixels de large. Sous 350 pixels de large (385 en mode gants), le filtre passe sous les onglets.
+- Carte : une étiquette s’affiche dès que son texte tient dans la parcelle ; le bord de la pastille peut dépasser un peu.
+- « Aller plus loin » (Azote, PAC, Pilotage) : les lignes prennent toute la largeur, elles s’écrasaient à gauche.
+- « Pourquoi ce chiffre » : « Fermer » n’est plus un bouton vert.
+
 ## 10.65.0 · Une page par outil, le chiffre d’abord — 2026-12-28
 
 Deuxième volet du troisième lot de l’audit d’interface (`test-result-first.mjs`, `tests-visual/outils-menu.spec.mjs`, `tests-visual/ordinateur.spec.mjs`).
