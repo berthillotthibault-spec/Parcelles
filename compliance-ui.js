@@ -4,6 +4,7 @@ import {localDay} from './home-priorities.js';
 import {
   COMPLIANCE_DISCLAIMER,complianceChecks,complianceSettings,complianceSummary,controlDossierHtml,phytoOperators,sprayers
 } from './compliance.js';
+import {indicativeHtml} from './result-first.js';
 import {active} from './farm-memory.js';
 
 const e=escapeHtml;
@@ -45,7 +46,7 @@ export function createComplianceUI({store,modal,closeModal,toast,bindChipChoices
     modal('Conformité','Prêt pour un contrôle ? Registres, certificats et règles de culture, d’après vos saisies.',
       `<div class="compliance">
         <div class="compliance-summary is-${summary.status}" role="status"><strong>${e(summary.headline)}</strong><div class="compliance-counts">${chips}</div></div>
-        <p class="compliance-disclaimer"><strong>Indicatif.</strong> ${e(COMPLIANCE_DISCLAIMER)}</p>
+        ${indicativeHtml(COMPLIANCE_DISCLAIMER)}
         <ul class="compliance-list">${checks.map(row).join('')}</ul>
       </div>`,
       `<button class="button primary compliance-dossier" id="compliance-dossier">Dossier de contrôle</button><button class="text-button compliance-settings-link" type="button" data-compliance="settings">Réglages de la conformité</button>`,

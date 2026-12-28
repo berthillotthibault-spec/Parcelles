@@ -40,7 +40,7 @@ const toasts = page => page.locator('#toast-root, .toast-region');
 const pret = async page => {
   await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
-  await page.evaluate(() => document.querySelector('#modal-root .modal-close')?.click());
+  await page.evaluate(() => document.querySelector('#modal-root .modal-close, #modal-root .modal-back')?.click());
 };
 // Action du délégué de clics, comme un bouton de l'écran (fiche, carte, accueil).
 const action = (page, name, data = {}) => page.evaluate(([nom, champs]) => {

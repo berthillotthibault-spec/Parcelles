@@ -109,7 +109,7 @@ test('champs facultatifs conservés par la migration, modules servis hors connex
   const s=farm();s.preferences.costRates={semis:80};s.preferences.structureCostHa=150;s.interventions[0]={...s.interventions[0],costSource:'estimé',costEstimate:{value:800,method:'average'}};
   const m=migrateData(structuredClone(s));assert.deepEqual(m.preferences.costRates,{semis:80});assert.equal(m.preferences.structureCostHa,150);assert.equal(m.interventions.find(w=>w.id==='w1').costSource,'estimé');
   const sw=read('sw.js');for(const f of ['./costs.js','./costs-ui.js'])assert.ok(sw.includes(`'${f}'`),f);
-  assert.match(read('app.js'),/costsUI\.pilotageSection\(p\.campaign\)/);assert.match(read('package.json'),/test-costs\.mjs/);
+  assert.match(read('pilotage-ui.js'),/costs\.pilotageSection\(p\.campaign\)/);assert.match(read('package.json'),/test-costs\.mjs/);
 });
 
 test('liste à compléter : les observations sont ignorées', () => {

@@ -83,7 +83,7 @@ test('pastille : revient à zéro quand on a lu les notifications', async ({page
   await expect(pastille).toHaveAttribute('data-count', '2');
   await action(page, {action: 'open-notifications'});
   await expect(page.locator('#modal-root')).toBeVisible();
-  await page.locator('#modal-root .modal-close').first().click();
+  await page.locator('#modal-root .modal-close:visible, #modal-root .modal-back:visible').first().click();
   await expect(pastille).toHaveAttribute('data-count', '0');
   await page.reload();
   await prete(page);

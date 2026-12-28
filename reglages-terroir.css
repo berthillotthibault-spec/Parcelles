@@ -35,3 +35,8 @@ html[data-style="terroir"] .reglages-affichage .style-card:has(input:focus-visib
 /* Doublon : dans l'appli Réglages, « Paramètres » reste dans le pied de la barre latérale (global) ; l'onglet de la barre est masqué sur ordinateur. */
 html[data-app="reglages"] #sidebar-app-nav .nav-item[data-action="open-settings"]{display:none}
 }
+@layer overrides{
+/* 10.65.0 : Paramètres s'enregistre au fil de la saisie ; le rappel reste visible en haut de la page. */
+.settings-saved{position:sticky;top:-16px;z-index:1;margin:0 0 4px;padding:8px 0;background:var(--surface);color:var(--success);font-weight:600}
+.settings-saved:empty{display:none}
+}

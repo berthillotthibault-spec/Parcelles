@@ -16,7 +16,8 @@ test.beforeEach(async ({page, context, baseURL}, info) => {
   await page.clock.setFixedTime(MOMENT);
   await page.goto('index.html?ouvrir=exemple');
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
-  await expect(page.locator('#demo-banner')).toBeVisible();
+  // La ferme d'exemple se charge après l'ouverture : le délai suit une machine chargée, il ne mesure rien.
+  await expect(page.locator('#demo-banner')).toBeVisible({timeout: 20000});
 });
 
 // Quel travail, sur la première parcelle de cette culture : s'arrête à « Les détails ».

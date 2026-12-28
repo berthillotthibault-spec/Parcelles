@@ -1,5 +1,18 @@
 # Changelog
 
+## 10.65.0 · Une page par outil, le chiffre d’abord — 2026-12-28
+
+Deuxième volet du troisième lot de l’audit d’interface (`test-result-first.mjs`, `tests-visual/outils-menu.spec.mjs`, `tests-visual/ordinateur.spec.mjs`).
+
+- Un outil s’ouvre toujours en page entière, avec une flèche qui nomme l’écran retrouvé. La feuille qui monte du bas est réservée à la saisie. La même barre d’onglets ouvrait tantôt l’une, tantôt l’autre.
+- Paramètres : chaque réglage est enregistré au moment du changement, il n’y a plus de bouton « Enregistrer ». Une ligne par sujet, avec ce qu’on y trouve ; la recherche déplie la bonne. « Connexions », qui passait en premier, vient en dernier.
+- Azote, PAC, Chiffres verts : le résultat ouvre la page (azote restant à apporter, éco-régime en euros, thèmes au seuil). L’avertissement tient en un mot, « Indicatif », qui se déplie. L’astuce vient après le chiffre, pas avant.
+- Pilotage : la marge en grand, puis d’où elle vient, puis une ligne par question à déplier. L’écran faisait 11 700 pixels de haut, sous six boutons fixes ; ces boutons sont devenus des lignes en fin de page.
+- Chiffres verts : sans gazole ni engrais saisi, l’écran ne dit plus « 0 t de CO2 ».
+- Ordinateur : le menu de gauche reste affiché et utilisable dans tous les outils. Trésorerie et Facturation le cachaient. Les applis y portent leur nom sur tous les écrans, portables de 768 pixels de haut compris, et les cinq onglets tiennent sans défiler.
+- Ordinateur, à partir de 1 280 pixels : la liste des parcelles reste à gauche de la fiche ouverte, avec sa recherche et ses filtres.
+- Ordinateur : les boutons du bas prennent la taille de leur texte ; « Émettre la facture » s’étirait sur 1 400 pixels.
+
 ## 10.64.0 · Un outil, un nom ; un bouton, une couleur — 2026-12-28
 
 Premier volet du troisième lot de l’audit d’interface, contrôlé sur tous les outils par `tests-visual/outils-menu.spec.mjs`.

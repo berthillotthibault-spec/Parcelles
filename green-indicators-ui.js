@@ -2,6 +2,7 @@
 // (lazy-modules.js) : chiffres clés, jauge par thème HVE, pistes de progrès, CO2 estimé et fiche
 // imprimable. Aucune nouvelle saisie : seules deux références IFT facultatives sont réglables, et pas
 // en lecture seule. Boutons repérés par data-green : un seul écouteur délégué, installé une fois.
+import {figuresHtml,foldHtml,indicativeHtml} from './result-first.js';
 import {escapeHtml as e,localDate,localIso} from './utils.js';
 import {roleCan} from './permissions.js';
 import {CO2_FACTORS,campaignChoices,greenIndicators,greenSettings,greenSheetHtml,improvementTips,keyFigures,themeSentence,validateGreenSettings} from './green-indicators.js';
@@ -35,15 +36,17 @@ export function createGreenIndicatorsUI({store,modal,toast,role=()=>'owner',cata
     const ref=r.referential,tips=improvementTips(r),settings=greenSettings(data()),edit=canEdit();
     const figures=keyFigures(r).map(k=>{const src=SOURCES[k.key];return`<div class="preview-stat"><strong>${e(k.value)}</strong><small>${e(k.label)}</small><small style="display:block;margin-top:4px">${e(k.detail)}</small>${src?`<button type="button" class="text-button" data-action="${src[0]}">${e(src[1])} ›</button>`:''}</div>`;}).join('');
     const co2=r.carbon.lines.map(l=>`<div class="list-row"><div><strong>${e(l.label)}</strong><small>${e(Number(l.base||0).toLocaleString('fr-FR',{maximumFractionDigits:0}))} ${e(l.baseUnit)} × ${e(String(l.factor.value).replace('.',','))} ${e(l.factor.unit)} · ${e(l.factor.source)}</small></div><strong>${e(l.kg.toLocaleString('fr-FR'))} kg</strong></div>`).join('');
-    const body=`<p class="notice warning" role="note"><strong>Auto-diagnostic, pas une certification.</strong> ${e(r.disclaimer)}</p>
+    const lead=figuresHtml([{value:`${r.reached}/${r.scored}`,label:`thème${r.scored>1?'s':''} au seuil de la HVE (${ref.threshold} points)`,tone:r.scored&&r.reached===r.scored?'good':'warn'},
+      r.carbon.tonnes>0?{value:`${r.carbon.tonnes.toLocaleString('fr-FR')} t`,label:`de CO2 estimées${r.carbon.perHa===null?'':`, ${r.carbon.perHa.toLocaleString('fr-FR')} kg/ha`}`}
+        :{value:'—',label:'CO2 : ni gazole ni engrais saisi cette campagne'}]);
+    const body=`${r.empty?'':lead}${indicativeHtml(r.disclaimer,'Auto-diagnostic, pas une certification')}
 <label class="field-label">Campagne <select id="gi-campaign">${choices.map(c=>`<option value="${e(c)}" ${c===campaign?'selected':''}>${e(c)}</option>`).join('')}</select></label>
 ${r.empty?'<p class="notice info" role="note">Aucune parcelle en propriété ou en fermage : ajoutez vos parcelles pour obtenir des indicateurs.</p>':''}
 <h3>Chiffres clés</h3><div class="preview-summary">${figures}</div>
-<h3>Grille HVE simplifiée · ${r.reached}/${r.scored} thème${r.scored>1?'s':''} au seuil de ${ref.threshold} points</h3>
-${r.themes.map(themeCard).join('')}
 ${tips.length?`<h3>Pistes de progrès</h3><ol class="stack-list">${tips.map(t=>`<li><strong>${e(t.theme)} · ${e(t.label)}</strong> (jusqu’à +${t.gain} point${t.gain>1?'s':''}) : ${e(t.hint)}</li>`).join('')}</ol>`:''}
-<h3>CO2 estimé : ${e(r.carbon.tonnes.toLocaleString('fr-FR'))} t CO2e${r.carbon.perHa===null?'':` (${e(r.carbon.perHa.toLocaleString('fr-FR'))} kg/ha)`}</h3><div class="stack-list">${co2}</div>
-<p class="form-note">Facteurs fixes au ${e(localDate(CO2_FACTORS.date))}. ${e(r.carbon.scope)}</p>
+<div class="folds">${foldHtml(`<h3>Grille HVE simplifiée</h3>${r.themes.map(themeCard).join('')}`,{hint:`${r.reached}/${r.scored} thème${r.scored>1?'s':''} au seuil`})}
+${foldHtml(`<h3>CO2 estimé</h3><div class="stack-list">${co2}</div>
+<p class="form-note">Facteurs fixes au ${e(localDate(CO2_FACTORS.date))}. ${e(r.carbon.scope)}</p>`,{hint:`${r.carbon.tonnes.toLocaleString('fr-FR')} t CO2e`})}</div>
 <details><summary>Références IFT du territoire (facultatif)</summary><form id="gi-settings" class="form-grid">
 <label>IFT herbicide de référence<input name="iftRefHerbicide" type="number" min="0" max="20" step="any" inputmode="decimal" value="${e(settings.iftRefHerbicide??'')}" ${edit?'':'disabled'}></label>
 <label>IFT hors herbicide de référence<input name="iftRefOther" type="number" min="0" max="20" step="any" inputmode="decimal" value="${e(settings.iftRefOther??'')}" ${edit?'':'disabled'}></label>

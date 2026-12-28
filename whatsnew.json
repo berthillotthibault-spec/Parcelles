@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "10.65.0",
+      "date": "2026-12-28",
+      "title": "Le chiffre d’abord",
+      "items": [
+        "Azote, PAC, Chiffres verts et Pilotage s’ouvrent sur le résultat ; touchez une ligne pour le détail.",
+        "Paramètres : chaque réglage est enregistré dès que vous le changez.",
+        "Ordinateur : le menu de gauche reste affiché dans tous les outils.",
+        "Ordinateur : la liste des parcelles reste à côté de la fiche ouverte."
+      ]
+    },
+    {
       "version": "10.64.0",
       "date": "2026-12-28",
       "title": "Un outil, un nom",

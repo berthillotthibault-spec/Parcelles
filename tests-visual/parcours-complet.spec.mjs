@@ -34,7 +34,7 @@ test.beforeEach(async ({page, context, baseURL}) => {
   await page.evaluate(semerPrestation);
   await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
-  await page.evaluate(() => document.querySelector('#modal-root .modal-close')?.click());
+  await page.evaluate(() => document.querySelector('#modal-root .modal-close, #modal-root .modal-back')?.click());
 });
 
 test.use({actionTimeout: 10000});
@@ -418,7 +418,7 @@ test('équipe : contact chauffeur avec accord SMS, travaux et tâche confiés, p
   page.on('pageerror', e => erreurs.push(e.message));
   await page.route(/^(mailto|sms):/, route => route.abort());
   const tel = info.project.name.startsWith('iphone');
-  const fermer = async () => { const croix = page.locator('#modal-root.has-modal .modal-close'); if (await croix.count()) await croix.first().click(); };
+  const fermer = async () => { const croix = page.locator('#modal-root.has-modal .modal-close:visible, #modal-root.has-modal .modal-back:visible'); if (await croix.count()) await croix.first().click(); };
   const planifier = async selecteur => {
     await fermer();
     await nav(page, 'more');
@@ -525,7 +525,7 @@ async function ouvrirEnRole(page, role) {
   await page.evaluate(semerRole, role);
   await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
-  await page.evaluate(() => document.querySelector('#modal-root .modal-close')?.click());
+  await page.evaluate(() => document.querySelector('#modal-root .modal-close, #modal-root .modal-back')?.click());
   await expect(page.locator('html')).toHaveAttribute('data-role', role);
 }
 
@@ -570,7 +570,7 @@ test.describe('rôles', () => {
     await expect(page.locator('#modal-root .profile-menu')).toBeVisible();
     await deplier(page);
     await expect(page.locator('#modal-root .profile-menu [data-action="open-invoices"]').locator('visible=true')).toHaveCount(0);
-    await page.locator('#modal-root .modal-close').click().catch(() => {});
+    await page.locator('#modal-root .modal-close:visible, #modal-root .modal-back:visible').first().click().catch(() => {});
     await nav(page, 'more');
     await expect(page.locator('#modal-root .profile-menu')).toBeVisible();
     await deplier(page);
@@ -620,7 +620,7 @@ test('hors connexion : devis préparé et émis, message préparé, retour en li
   });
   await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
-  await page.evaluate(() => document.querySelector('#modal-root .modal-close')?.click());
+  await page.evaluate(() => document.querySelector('#modal-root .modal-close, #modal-root .modal-back')?.click());
   await ouvrirFacturation(page);
   await bouton(page, 'suivi').click();
   await page.locator('.bh-kpi[data-bh="list"]').first().click(); // une liste de pièces depuis le Suivi (« Toutes les pièces » est dans une rubrique repliée)

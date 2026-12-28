@@ -41,6 +41,7 @@ const REQUIRED_ASSETS = [
   ,/* release */'./terrain-board-schema.js','./machine-sheet-page.js','./machine-sheet-publisher.js','./terrain-fiche.js'
   ,/* release */'./onboarding-ui.js'
   ,/* release */'./saved-parcel.js'
+  ,/* release */'./pilotage-ui.js','./result-first.js'
 ];
 
 function sameOriginUrl(path){return new URL(path, location.href).href;}

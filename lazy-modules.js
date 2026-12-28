@@ -4,6 +4,7 @@
 // littéraux : test-static.mjs vérifie qu'ils figurent dans CORE de sw.js (fonctionnement hors connexion).
 export const LAZY_MODULES = Object.freeze({
   // Gestion et économie
+  pilotage: () => import('./pilotage-ui.js'), // 10.65.0 : sorti d'app.js
   costs: () => import('./costs-ui.js'),
   sales: () => import('./sales-ui.js'),
   herdEconomics: () => import('./herd-economics-ui.js'),

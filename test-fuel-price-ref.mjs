@@ -120,13 +120,13 @@ test('settings-ui : la suggestion ne remplit le champ qu’après confirmation',
 
 // DOM minimal : seul le bloc #fuel-ref-slot et le champ fuelPrice sont simulés.
 function fakeSettingsDoc() {
-  const fuelInput = {value: '1.7', focused: false, focus() { this.focused = true; }};
+  const fuelInput = {value: '1.7', focused: false, focus() { this.focused = true; }, dispatchEvent(event) { this.sent = event.type; }};
   const btn = (step, price) => ({dataset: {fuelRef: step, ...(price != null ? {price: String(price)} : {})}, closest() { return this; }});
   const slot = {innerHTML: '', dataset: {}, onclick: null, querySelector: () => ({focus() {}})};
   const nodes = {
     '#fuel-ref-slot': slot,
     '#settings-form': {elements: {fuelPrice: fuelInput}},
-    '#settings-search': {}, '#save-settings': {}, '#settings-search-empty': null
+    '#settings-search': {}, '#settings-search-empty': null
   };
   const doc = {querySelector: s => nodes[s] ?? null, querySelectorAll: () => []};
   return {doc, slot, fuelInput, click: (step, price) => slot.onclick({target: btn(step, price)})};
@@ -153,10 +153,10 @@ test('settings-ui : parcours Utiliser puis HT, sans écriture du store', async (
   assert.match(slot.innerHTML, /data-fuel-ref="ht"/, 'le rafraîchissement n’efface pas la confirmation');
   click('ht', 1.86);
   assert.equal(fuelInput.value, '1.86');
-  assert.match(slot.innerHTML, /Enregistrez pour l’appliquer/);
+  assert.equal(fuelInput.sent, 'change', 'le prix choisi part comme une saisie, enregistrée aussitôt');
   click('cancel');
   assert.match(slot.innerHTML, /data-fuel-ref="use"/);
-  assert.deepEqual(writes, [], 'aucune écriture du store sans « Enregistrer »');
+  assert.deepEqual(writes, [], 'la suggestion n’écrit pas elle-même dans le store');
   // Valeur embarquée seulement : aucun bloc.
   entry = {value: {price: 1.7, kind: 'defaut'}};
   ui.open();

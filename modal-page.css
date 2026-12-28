@@ -15,26 +15,6 @@ html[data-style="champ"] .modal.page .modal-header h2{font-family:var(--font-dis
 .modal.page::before{display:none!important}
 .modal.page .modal-back:focus:not(:focus-visible){outline:0;box-shadow:none}
 .modal.page .modal-body:focus{outline:0}
-/* Barre d'appli dans le pied d'une page (Trésorerie) : c'est la barre de l'accueil de l'appli (primary-nav app-nav),
-   sans le pied (bordure, fond, marges) et sans le style des boutons de fenêtre (pastille, 48 px). */
-html .modal.page .modal-footer:has(>.app-nav){padding:0;gap:0;border-top:0;background:transparent}
-html .modal.page .modal-footer>.app-nav{position:static;inset:auto;flex:1 1 100%;width:100%;box-shadow:none}
-html .modal.page .modal-footer>.app-nav .nav-item{position:relative;min-height:56px;padding:0;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none}
-html .modal.page .modal-footer>.app-nav .nav-item.is-active{background:transparent;box-shadow:none}
-/* Ordinateur (≥ 1024 px) : l'accueil de l'appli passe en colonne latérale, mais la page reste plein écran et doit garder
-   sa barre du bas. Mêmes valeurs que la barre mobile de l'accueil (design-v3, ≤ 1023 px), recopiées ici. */
-@media (min-width:1024px){
-html .modal.page .modal-footer>.app-nav{display:grid;grid-template-columns:1fr 1fr 80px 1fr 1fr;align-items:start;gap:0;height:calc(var(--nav-h) - 16px + max(16px,var(--safe-bottom)));padding:8px 6px max(16px,var(--safe-bottom));border:0;border-top:1px solid var(--border-subtle);border-radius:0;background:color-mix(in srgb,var(--surface) 97%,transparent);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
-html .modal.page .modal-footer>.app-nav .nav-item{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-height:56px;padding:0;border-radius:0;color:var(--text-secondary)}
-html .modal.page .modal-footer>.app-nav .nav-item.is-active{color:var(--text-primary)}
-html .modal.page .modal-footer>.app-nav .nav-bar{display:block;width:44px;height:6px;border-radius:3px;background:transparent;flex:none}
-html .modal.page .modal-footer>.app-nav .nav-item.is-active .nav-bar{background:var(--app-accent)}
-html .modal.page .modal-footer>.app-nav .nav-item .ui-icon{width:26px;height:24px;padding:0;border-radius:0;background:transparent;stroke-width:1.9}
-html .modal.page .modal-footer>.app-nav .nav-item.is-active .ui-icon{background:transparent;stroke-width:2.2}
-html .modal.page .modal-footer>.app-nav .nav-plus{display:grid}
-html .modal.page .modal-footer>.app-nav .nav-item small{font-size:var(--fs-meta);font-weight:600;line-height:1.1}
-html .modal.page .modal-footer>.app-nav .nav-item.is-active small{font-weight:700}
-}
 .modal.page .modal-back:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px;border-radius:12px}
 /* 10.62.16 : un outil ouvert en fenêtre garde la barre du bas (apps-ui.js, dock). La fenêtre s'arrête au-dessus d'elle ;
    « Fermer » quitte le pied, la croix ou « ‹ Retour » suffit et la place revient au contenu.
@@ -47,6 +27,28 @@ html .modal.page .modal-footer>.app-nav .nav-item.is-active small{font-weight:70
 #modal-root[data-nav] .modal-footer{padding-bottom:14px}
 #modal-root[data-nav] .modal-footer>[data-action="close-modal"],#modal-root[data-nav] .modal-footer:has(>[data-action="close-modal"]:only-child){display:none}
 #modal-root[data-nav] .modal.page{bottom:var(--dock)!important;height:auto;max-height:none}
+}
+/* 10.65.0, ordinateur : le menu de gauche reste là dans les outils (dock) ; la page s'arrête à son bord et son contenu garde
+   une largeur lisible. Les boutons du pied prennent la taille de leur texte. */
+@media (min-width:1024px){
+#modal-root[data-nav]>.primary-nav{display:none}
+#modal-root[data-nav]>.modal-backdrop{left:var(--sidebar-w)}
+#modal-root[data-nav] .modal.page{left:var(--sidebar-w)!important}
+#modal-root[data-nav] .modal.page :is(.modal-header,.modal-body,.modal-footer){padding-inline:max(32px,calc((100% - 1160px)/2))}
+#modal-root[data-nav] .modal.page .modal-footer{justify-content:flex-end}
+#modal-root[data-nav] .modal.page .modal-footer>.button{flex:0 0 auto;min-width:160px}
+#modal-root[data-nav] .modal-footer>[data-action="close-modal"],#modal-root[data-nav] .modal-footer:has(>[data-action="close-modal"]:only-child){display:none}
+}
+/* 10.65.0, grand écran : liste des parcelles à gauche, fiche à droite. */
+@media (min-width:1280px){
+html[data-view="parcel"]{--split-w:340px}
+html[data-view="parcel"] #view-parcels{display:block;position:fixed;z-index:3;left:var(--sidebar-w);top:0;bottom:0;width:var(--split-w);overflow-y:auto;overscroll-behavior:contain;background:var(--bg);border-right:1px solid var(--border-subtle)}
+html[data-view="parcel"] #view-parcels .page-container{width:auto;max-width:none;padding:18px 14px 32px}
+html[data-view="parcel"] #view-parcels :is(.view-heading,.context-tools,#recent-parcels){display:none}
+html[data-view="parcel"] #view-parcels .parcel-list{grid-template-columns:minmax(0,1fr)}
+html[data-view="parcel"] #view-parcels [aria-current]{background:var(--brand-soft);box-shadow:inset 3px 0 0 var(--brand)}
+html[data-view="parcel"] #view-parcel{margin-left:var(--split-w)}
+html[data-view="parcel"] .app-header{padding-left:calc(var(--sidebar-w) + var(--split-w) + 24px)}
 }
 @media (max-width:720px) and (min-height:541px){
 #modal-root[data-nav] .modal:not(.page){bottom:var(--dock);max-height:calc(100dvh - var(--dock) - var(--safe-top) - 12px);border-radius:28px 28px 0 0}
@@ -84,4 +86,42 @@ html .modal.page .modal-footer>.app-nav .nav-item.is-active small{font-weight:70
   .rpg-pick.is-loaded .rpg-pick-field span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
 @media (prefers-reduced-motion:reduce){.rpg-pick-map path{transition:none}}
+}
+@layer overrides{
+/* 10.65.0 : le chiffre avant l'avertissement (result-first.js). Chiffres de tête, mot « Indicatif » qui se déplie, sections
+   repliées avec leur chiffre, liens de fin de page à la place des boutons du pied. */
+.lead-figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px;margin:0}
+.lead-figure{display:grid;align-content:start;gap:4px;margin:0;padding:14px 16px;border:1px solid var(--border-subtle);border-radius:18px;background:var(--surface)}
+.lead-figure:first-child:nth-last-child(n+3){grid-column:1/-1}
+.lead-figure strong{font-size:26px;font-weight:600;line-height:1.1;letter-spacing:-.02em;color:var(--text-primary)}
+.lead-figure:first-child strong{font-size:34px}
+.lead-figure span{font-size:15px;line-height:1.35;color:var(--text-secondary)}
+.lead-figure.is-good strong{color:var(--success)}
+.lead-figure.is-warn strong{color:var(--warning-text,var(--warning))}
+.lead-figure.is-bad strong{color:var(--danger)}
+.indicative{margin:0;color:var(--text-secondary);font-size:15px;line-height:1.45}
+.indicative>summary{display:inline-flex;align-items:center;gap:6px;min-height:44px;cursor:pointer;font-weight:600;list-style:none}
+.indicative>summary::-webkit-details-marker,.fold>summary::-webkit-details-marker{display:none}
+.indicative>summary::after,.fold>summary::after{content:"";flex:none;width:9px;height:9px;margin:0 4px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.indicative[open]>summary::after,.fold[open]>summary::after{transform:translateY(2px) rotate(225deg)}
+.indicative>p{margin:0 0 6px}
+.folds{display:grid}
+.fold{border-top:1px solid var(--border-subtle)}
+.folds>.fold:last-child{border-bottom:1px solid var(--border-subtle)}
+.fold>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;min-height:60px;padding:10px 0;cursor:pointer;list-style:none}
+.fold>summary h3{margin:0;font-size:17px;font-weight:600;line-height:1.3}
+.fold>summary small{font-weight:400;grid-column:1;font-size:15px;line-height:1.35;color:var(--text-secondary)}
+.fold>summary::after{grid-column:2;grid-row:1/span 2}
+.fold>summary:focus-visible,.indicative>summary:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px;border-radius:8px}
+.fold-body{display:grid;gap:12px;padding:2px 0 18px}
+.fold-body>section>h3:first-child{display:none}
+.more-links{margin-top:20px}
+.more-links h3{margin:0 0 6px}
+.pilotage,.nitrogen,.pac{display:grid;gap:14px}
+.pilotage>*,.nitrogen>*,.pac>*{min-width:0;margin-block:0}
+@media(min-width:768px){.lead-figure:first-child:nth-last-child(n+3){grid-column:auto}}
+/* Fiche Économie d’une parcelle : la marge de la campagne. */
+.margin-headline{margin:0;padding:10px 12px;border-radius:12px;background:var(--surface-secondary);color:var(--text-primary)}
+.settings-searchable:has(>.fold){margin:0;padding:0;border:0}
+.lead-figure .why-button{margin-left:6px;vertical-align:middle}
 }

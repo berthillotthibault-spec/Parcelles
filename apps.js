@@ -67,7 +67,7 @@ export const LAST_APP_KEY = 'parcelles:last-app';
 
 /** Outils du menu qu'aucune appli ne liste (profile-menu.js), et formulaires qui s'enregistrent en un bloc. */
 const MENU_ONLY = ['open-materiel-hub', 'open-live-sites', 'open-providers', 'open-mcp', 'open-pricing', 'open-notifications', 'network-details'];
-const SAVED_FORMS = ['new-machine-mission', 'personalize', 'open-settings', 'open-app-lock', 'open-regulated-ops'];
+const SAVED_FORMS = ['new-machine-mission', 'personalize', 'open-app-lock', 'open-regulated-ops'];
 const NAV_KEPT = new Set([...APPS.flatMap(app => [...app.tools, ...app.tabs.map(t => t.action || '')]), ...MENU_ONLY].filter(a => a && !SAVED_FORMS.includes(a)));
 
 /**

@@ -37,7 +37,7 @@ test.beforeEach(async ({page, context, baseURL}) => {
   });
   await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
-  await page.evaluate(() => document.querySelector('#modal-root .modal-close')?.click());
+  await page.evaluate(() => document.querySelector('#modal-root .modal-close, #modal-root .modal-back')?.click());
 });
 
 test('mettre au pré : un passage, aucune nouvelle intervention, clôture du travail prévu décochable', async ({page}) => {

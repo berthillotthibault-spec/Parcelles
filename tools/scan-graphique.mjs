@@ -107,7 +107,7 @@ const closeModal = async () => {
     if (!open) break;
     await page.keyboard.press('Escape').catch(() => {});
     await page.waitForTimeout(150);
-    await page.evaluate(() => document.querySelector('#modal-root .modal-close')?.click()).catch(() => {});
+    await page.evaluate(() => document.querySelector('#modal-root .modal-close, #modal-root .modal-back')?.click()).catch(() => {});
     await page.waitForTimeout(200);
   }
 };
