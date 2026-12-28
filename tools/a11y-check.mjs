@@ -124,7 +124,7 @@ async function clearView(page, name) {
 }
 
 async function closeAnyModal(page) {
-  await page.evaluate(() => { document.querySelector('.why-dialog[open] [data-why-close]')?.click(); document.querySelector('#modal-root .modal-close')?.click(); });
+  await page.evaluate(() => { document.querySelector('.why-dialog[open] [data-why-close]')?.click(); document.querySelector('#modal-root .modal-close, #modal-root .modal-back')?.click(); });
   await settle(page);
 }
 

@@ -106,10 +106,10 @@ await check('Carte', 'boutons Couches / Outils / ✓+', () => !!document.querySe
 await page.click('[data-action="open-map-layers"]'); await page.waitForTimeout(500); await shot('03-couches');
 await check('Couches', 'Colorer par / PAC-RPG / Satellite+Plan / Noms', () => ['Colorer par', 'PAC/RPG', 'Satellite', 'Plan', 'Noms des parcelles'].every(s => document.body.innerText.includes(s)));
 await check('Couches', 'pas de bouton Appliquer', () => ![...document.querySelectorAll('#modal-root button')].some(b => /Appliquer/.test(b.textContent)));
-await page.click('#modal-root .modal-close'); await page.waitForTimeout(300);
+await page.click('#modal-root .modal-close, #modal-root .modal-back'); await page.waitForTimeout(300);
 await page.click('.map-controls [data-action="map-tools"]'); await page.waitForTimeout(400);
 await check('Outils', 'Distance / Surface / Dessiner / Repère', () => ['Distance', 'Surface', 'Dessiner', 'Repère'].every(x => document.querySelector('#modal-root').innerText.includes(x)));
-await page.click('#modal-root .modal-close'); await page.waitForTimeout(300);
+await page.click('#modal-root .modal-close, #modal-root .modal-back'); await page.waitForTimeout(300);
 
 // Parcelles + fiche
 await go('parcels'); await shot('04-parcelles');

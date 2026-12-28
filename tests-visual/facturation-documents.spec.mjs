@@ -58,7 +58,7 @@ async function preparer(page, context, baseURL, {documents = false, visuel = fal
   await page.evaluate(semerFacturation, {documents});
   await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
-  await page.evaluate(() => document.querySelector('#modal-root .modal-close')?.click());
+  await page.evaluate(() => document.querySelector('#modal-root .modal-close, #modal-root .modal-back')?.click());
 }
 // Bouton fantôme data-bdoc : chargé à la demande (LAZY_TRIGGERS) puis rejoué, comme un vrai bouton de l'application.
 async function ouvrir(page, data) {

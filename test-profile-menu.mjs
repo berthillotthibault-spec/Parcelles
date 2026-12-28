@@ -22,7 +22,7 @@ test('quatre groupes dans l’ordre, Planning et Personnaliser toujours là', ()
   assert.deepEqual(groups.map(g => g.title), ['Exploitation', 'Gestion', 'Réglementaire', 'Réglages']);
   assert.ok(groups[0].items.some(i => i.view === 'work'));
   assert.ok(groups[3].items.some(i => i.id === 'gloves' && i.action === 'personalize'));
-  assert.equal(groups[3].items.find(i => i.action === 'open-farm').title, 'Agriculture de précision');
+  assert.equal(groups[3].items.find(i => i.action === 'open-farm').title, 'Ma ferme');
   assert.equal(PROFILE_GROUPS.length, 4);
 });
 

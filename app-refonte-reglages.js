@@ -16,7 +16,7 @@ export const HUB_ITEMS = [
   {id: 'open-mcp', title: 'Piloter avec une IA', desc: 'Claude ou un autre assistant, par le protocole MCP', action: 'open-mcp', icon: 'sparkles'},
   {id: 'open-automations', title: 'Automatisations', desc: 'Règles Si → Alors', action: 'open-automations', icon: 'automation'},
   {id: 'open-integrations', title: 'Intégrations agricoles', desc: 'GPX, KML, traces machine et météo', action: 'open-integrations', icon: 'tools'},
-  {id: 'open-farm', title: 'Pilotage avancé', desc: 'Campagnes, précision, missions et connexions', action: 'open-farm', icon: 'plan'},
+  {id: 'open-farm', title: 'Ma ferme', desc: 'Campagnes, précision, missions et connexions', action: 'open-farm', icon: 'plan'},
   {id: 'new-machine-mission', title: 'Nouvelle mission machine', desc: 'Parcelles, opération, dose · export ISOXML TASKDATA', action: 'new-machine-mission', icon: 'tractor'},
   {id: 'open-telepac-import', title: 'Import telepac', desc: 'ZIP SHP des parcelles déclarées, guidé en 3 étapes', action: 'open-telepac-import', icon: 'files'},
   {id: 'open-regulated-ops', title: 'Opérateurs et échéances', desc: 'Certiphyto, contrôle pulvérisateur, assurances, conseil stratégique', action: 'open-regulated-ops', icon: 'users'},

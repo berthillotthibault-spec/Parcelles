@@ -1,6 +1,7 @@
 // n° 125 : bouton « ? » des fenêtres et des écrans, astuces au premier usage et aide générale.
 import {HELP, FAQ, helpKeyFor, helpEntry, tipToShow, markTipSeen} from './help.js';
 import {escapeHtml as e} from './utils.js';
+import {localDay} from './home-priorities.js';
 import {demoReturnLabel} from './getting-started.js';
 
 function entryHtml(entry) {
@@ -15,6 +16,8 @@ export function createHelpUI({store, modal, doc = globalThis.document}) {
   const keyFor = (title, helpKey) => (helpKey && HELP[helpKey] ? helpKey : helpKeyFor(title));
   const headerButtonHtml = (key, title) => key ? `<button type="button" class="modal-help" data-help-toggle aria-expanded="false" aria-controls="modal-help-panel" aria-label="Aide : ${e(title)}">?</button>` : '';
 
+  const TIP_DAY = 'parcelles:astuce-du-jour'; // propre à l'appareil
+  const tipDay = () => { try { return localStorage.getItem(TIP_DAY); } catch { return ''; } };
   async function rememberTip(key) {
     if (!writable()) return;
     try { await store.setPreferences({seenTips: markTipSeen(prefs().seenTips, key)}); } catch {}
@@ -33,13 +36,14 @@ export function createHelpUI({store, modal, doc = globalThis.document}) {
       dialog.querySelector('.help-tip')?.remove();
       if (!panel.hidden) rememberTip(key);
     });
-    const tip = tipToShow(key, prefs().seenTips);
+    const tip = tipToShow(key, prefs().seenTips, {lastDay: tipDay(), today: localDay()});
     if (tip && writable()) {
       const bubble = doc.createElement('div');
       bubble.className = 'help-tip'; bubble.setAttribute('role', 'note');
       bubble.innerHTML = `<span>${e(tip)}</span><button type="button" class="text-button">Compris</button>`;
       bubble.querySelector('button').addEventListener('click', () => bubble.remove());
       body.prepend(bubble);
+      try { localStorage.setItem(TIP_DAY, localDay()); } catch {}
       rememberTip(key);
     }
   }

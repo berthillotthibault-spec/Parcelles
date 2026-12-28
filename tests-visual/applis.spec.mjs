@@ -52,7 +52,7 @@ test('bascule automatique, pastille de retour et retour arrière', async ({page}
   await expect(page.locator('#view-parcels')).toHaveClass(/is-active/);
   // Un bouton d'une autre appli (ici l'outil Matériel) y bascule et ouvre l'outil par-dessus.
   await page.evaluate(() => { const b = document.createElement('button'); b.dataset.action = 'open-equipment'; document.body.append(b); b.click(); b.remove(); });
-  await expect(page.locator('#modal-title')).toHaveText('Matériel');
+  await expect(page.locator('#modal-title')).toHaveText('Engins');
   expect(await appli(page)).toBe('materiel');
   const pastille = page.locator('.app-return');
   await expect(pastille).toHaveText('Retour à Champs');

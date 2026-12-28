@@ -96,11 +96,11 @@ ${heroHtml(f)}
 ${low?`<p class="notice ${low.negative?'danger':'info'}" role="${low.negative?'alert':'note'}">${e(lowPointText(low))}</p>`:''}
 ${missingHtml(f)}
 ${payHabitsText(f).length?`<p class="notice info" role="note">Factures à encaisser placées à la date probable de paiement : ${payHabitsText(f).map(e).join(' ')}</p>`:''}
-<div class="cm-chart treasury-chart-wrap">${treasuryChart(f)}<p class="form-note"><span class="tr-key tr-key-in"></span> encaissements · <span class="tr-key tr-key-out"></span> décaissements · ligne : solde fin de mois</p></div>
+<div class="cm-chart treasury-chart-wrap">${treasuryChart(f,globalThis.matchMedia?.('(min-width:1024px)').matches?{width:960,height:240}:{})}<p class="form-note"><span class="tr-key tr-key-in"></span> encaissements · <span class="tr-key tr-key-out"></span> décaissements · ligne : solde fin de mois</p></div>
 ${tableHtml(f)}
 ${scenarioHtml(f)}
 ${scheduleHtml(f,settings)}
-<div class="gr-cta"><button type="button" class="button primary" data-tr="open-schedule">Ajouter une échéance</button><button type="button" class="button secondary" data-action="open-statistics">Pilotage</button></div>
+<div class="gr-cta"><button type="button" class="button primary" data-tr="open-schedule">Ajouter une échéance</button><button type="button" class="button secondary" data-action="open-statistics">Résultats</button></div>
 <p class="form-note">${e(DISCLAIMER)}</p>`,
     '','page',{back:'Gestion'});
     const form=document.querySelector('#tr-item-form');if(form)bindChipChoices(form);

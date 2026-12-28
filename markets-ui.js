@@ -6,7 +6,7 @@
 // lisible hors connexion avec la date des données.
 import {html, raw} from './safe-html.js';
 import {loadSheet} from './lazy-styles.js';
-import {INSEE_SERIES, SERIES_FAMILIES, CEREAL_SERIES, FERTILISER_LABELS, MONTHS, CAUTION, monthlyMeans, seriesStats, timingAdvice, formatChange} from './markets.js';
+import {sourceMessage, INSEE_SERIES, SERIES_FAMILIES, CEREAL_SERIES, FERTILISER_LABELS, MONTHS, CAUTION, monthlyMeans, seriesStats, timingAdvice, formatChange} from './markets.js';
 import {TOPICS} from './veille.js';
 import {createMarketData} from './markets-data.js';
 import {KEY_DATES, LINK_GROUPS, VERIFIED_ON, upcomingDates, daysUntil} from './veille-calendar.js';
@@ -15,6 +15,8 @@ import {createForumUI} from './forum-ui.js';
 await loadSheet('markets.css');
 
 export const TABS = Object.freeze([['cours', 'Cours'], ['actus', 'Actus'], ['calendrier', 'Calendrier'], ['forum', 'Forum'], ['suggestions', 'Suggestions']]);
+/** Un écran, un titre : celui de l'onglet affiché. */
+const SECTION = {cours: 'Cours et prix', actus: 'Actualités', calendrier: 'Échéances', forum: 'Forum', suggestions: 'Suggestions'};
 const GROUPS = [['intrants', 'Intrants · achat'], ['produits', 'Produits · vente'], ['cereales', 'Céréales €/t'], ['engrais', 'Engrais UE €/t']];
 const nf = (v, d = 1) => Number(v).toLocaleString('fr-FR', {maximumFractionDigits: d, minimumFractionDigits: d});
 const monthLabel = period => { const [y, m] = period.split('-'); return `${MONTHS[Number(m) - 1]} ${y}`; };
@@ -40,7 +42,7 @@ export function createMarketsUI(host = {}) {
     loadSheet('markets.css');
     tab = TABS.some(([k]) => k === name) ? name : 'cours';
     install();
-    modal('Marchés et veille', 'Cours, actualités, échéances, forum et suggestions. Sources officielles.', String(html`<div class="mk" data-mk-root>
+    modal(SECTION[tab], 'Sources officielles.', String(html`<div class="mk" data-mk-root>
       <div class="mk-tabs" role="tablist" aria-label="Sections">${TABS.map(([k, label]) => html`<button type="button" role="tab" class="mk-tab${k === tab ? ' is-on' : ''}" id="mk-tab-${k}" aria-selected="${k === tab}" aria-controls="mk-panel" data-mk="tab" data-value="${k}">${label}</button>`)}</div>
       <div id="mk-panel" class="mk-panel" role="tabpanel" aria-labelledby="mk-tab-${tab}" tabindex="-1"></div></div>`), '', 'page');
     showTab();
@@ -48,6 +50,7 @@ export function createMarketsUI(host = {}) {
   }
   function setTab(name) {
     tab = name;
+    const heading = doc.querySelector('#modal-title'); if (heading) heading.textContent = SECTION[tab];
     doc.querySelectorAll('[data-mk="tab"]').forEach(b => { const on = b.dataset.value === name; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); });
     panel()?.setAttribute('aria-labelledby', `mk-tab-${name}`);
     showTab();
@@ -91,17 +94,17 @@ export function createMarketsUI(host = {}) {
           const weekly = d.value[`${c.product}|${c.market}`] || [];
           return {key: `${c.product}|${c.market}`, label: c.label, points: monthlyMeans(weekly), unit: ' €/t', role: 'produits', noun: 'le prix', lastWeek: weekly.at(-1)};
         });
-        stale = d.fresh ? '' : `Données du ${dayLabel(new Date(d.at).toISOString())}.`;
+        stale = d.fresh ? '' : `Pas de réponse de la source. Derniers cours du ${dayLabel(new Date(d.at).toISOString())}.`;
         when = d.fresh ? updated(d) : '';
       } else {
         const d = await data.fertilisers();
         source = 'Commission européenne (portail agri-food), prix mensuels moyens des engrais dans l’Union européenne, en €/t.';
         cards = Object.entries(FERTILISER_LABELS).map(([k, label]) => ({key: k, label, points: d.value[k] || [], unit: ' €/t', role: 'intrants', noun: 'le prix'}));
-        stale = d.fresh ? '' : `Données du ${dayLabel(new Date(d.at).toISOString())}.`;
+        stale = d.fresh ? '' : `Pas de réponse de la source. Derniers cours du ${dayLabel(new Date(d.at).toISOString())}.`;
         when = d.fresh ? updated(d) : '';
       }
     } catch (error) {
-      el.innerHTML = String(html`${chips}${intro}<div class="mk-empty"><p>Source officielle indisponible pour le moment (${error.message}).</p>
+      el.innerHTML = String(html`${chips}${intro}<div class="mk-empty"><p>${sourceMessage(error, 'Les cours')}</p>
         <button type="button" class="button secondary" data-mk="reload">Réessayer</button></div>`);
       return;
     }
@@ -173,7 +176,7 @@ export function createMarketsUI(host = {}) {
     try {
       news = await data.news();
     } catch (error) {
-      el.innerHTML = String(html`<div class="mk-empty"><p>Actualités indisponibles pour le moment (${error.message}).</p><button type="button" class="button secondary" data-mk="reload">Réessayer</button></div>`);
+      el.innerHTML = String(html`<div class="mk-empty"><p>${sourceMessage(error, 'Les actualités')}</p><button type="button" class="button secondary" data-mk="reload">Réessayer</button></div>`);
       return;
     }
     if (tab !== 'actus' || !panel()) return;

@@ -14,7 +14,7 @@ export const MODULE_IDS = ACTIVITY_MODULES.map(item => item.id);
 // commun à toutes les exploitations (travaux, carte, documents, données…) et reste toujours affiché.
 export const TOOL_MODULES = Object.freeze({
   'open-rotations': ['crops'],
-  'open-phyto-register': ['crops'],
+  'open-phyto-register': ['crops', 'contracting'],
   'open-phyto-catalog': ['crops'],
   'ift-open': ['crops'],
   'open-covers': ['crops'],

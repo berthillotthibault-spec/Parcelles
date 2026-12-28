@@ -3,9 +3,9 @@
    Couche overrides : elle l'emporte sur design-v3.css. Jetons seulement (var(--…)). Chargée avant design-v3.css. */
 @layer overrides{
 .modal.page{inset:0;left:0!important;right:0!important;top:0!important;bottom:0!important;width:auto!important;max-width:none!important;height:100dvh;max-height:100dvh;transform:none;border-radius:0;border:0;box-shadow:none;display:flex;flex-direction:column;padding:0;overflow:hidden}
-.modal.page .modal-header{position:sticky;top:0;z-index:1;flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:calc(env(safe-area-inset-top,0px) + 8px) 16px 10px;background:var(--surface);border-bottom:1px solid var(--line)}
+.modal.page .modal-header{position:sticky;top:0;z-index:1;flex:none;display:flex;align-items:center;gap:4px;padding:calc(env(safe-area-inset-top,0px) + 6px) 16px 6px;background:var(--surface);border-bottom:1px solid var(--line)}
 .modal.page .modal-header>div{flex:1 1 0;min-width:0}
-.modal.page .modal-back{flex:0 0 100%;display:inline-flex;align-items:center;gap:6px;min-height:48px;padding:0 8px 0 0;border:0;background:none;color:var(--brand);font:inherit;font-weight:700;cursor:pointer}
+.modal.page .modal-back{flex:none;display:inline-flex;align-items:center;gap:6px;min-width:48px;min-height:48px;padding:0 8px 0 0;border:0;background:none;color:var(--brand);font:inherit;font-weight:700;cursor:pointer}
 .modal.page .modal-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:16px}
 .modal.page .modal-footer{flex:none;display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 12px);border-top:1px solid var(--line);background:var(--surface)}
 html[data-style="champ"] .modal.page{background:var(--bg);color:var(--text-primary);font-family:var(--font-display)}
@@ -15,41 +15,40 @@ html[data-style="champ"] .modal.page .modal-header h2{font-family:var(--font-dis
 .modal.page::before{display:none!important}
 .modal.page .modal-back:focus:not(:focus-visible){outline:0;box-shadow:none}
 .modal.page .modal-body:focus{outline:0}
-/* Barre d'appli dans le pied d'une page (Trésorerie) : c'est la barre de l'accueil de l'appli (primary-nav app-nav),
-   sans le pied (bordure, fond, marges) et sans le style des boutons de fenêtre (pastille, 48 px). */
-html .modal.page .modal-footer:has(>.app-nav){padding:0;gap:0;border-top:0;background:transparent}
-html .modal.page .modal-footer>.app-nav{position:static;inset:auto;flex:1 1 100%;width:100%;box-shadow:none}
-html .modal.page .modal-footer>.app-nav .nav-item{position:relative;min-height:56px;padding:0;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none}
-html .modal.page .modal-footer>.app-nav .nav-item.is-active{background:transparent;box-shadow:none}
-/* Ordinateur (≥ 1024 px) : l'accueil de l'appli passe en colonne latérale, mais la page reste plein écran et doit garder
-   sa barre du bas. Mêmes valeurs que la barre mobile de l'accueil (design-v3, ≤ 1023 px), recopiées ici. */
-@media (min-width:1024px){
-html .modal.page .modal-footer>.app-nav{display:grid;grid-template-columns:1fr 1fr 80px 1fr 1fr;align-items:start;gap:0;height:calc(var(--nav-h) - 16px + max(16px,var(--safe-bottom)));padding:8px 6px max(16px,var(--safe-bottom));border:0;border-top:1px solid var(--border-subtle);border-radius:0;background:color-mix(in srgb,var(--surface) 97%,transparent);box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
-html .modal.page .modal-footer>.app-nav .nav-item{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;min-height:56px;padding:0;border-radius:0;color:var(--text-secondary)}
-html .modal.page .modal-footer>.app-nav .nav-item.is-active{color:var(--text-primary)}
-html .modal.page .modal-footer>.app-nav .nav-bar{display:block;width:44px;height:6px;border-radius:3px;background:transparent;flex:none}
-html .modal.page .modal-footer>.app-nav .nav-item.is-active .nav-bar{background:var(--app-color)}
-html .modal.page .modal-footer>.app-nav .nav-item .ui-icon{width:26px;height:24px;padding:0;border-radius:0;background:transparent;stroke-width:1.9}
-html .modal.page .modal-footer>.app-nav .nav-item.is-active .ui-icon{background:transparent;stroke-width:2.2}
-html .modal.page .modal-footer>.app-nav .nav-plus{display:grid}
-html .modal.page .modal-footer>.app-nav .nav-item small{font-size:var(--fs-meta);font-weight:600;line-height:1.1}
-html .modal.page .modal-footer>.app-nav .nav-item.is-active small{font-weight:700}
-}
 .modal.page .modal-back:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px;border-radius:12px}
 /* 10.62.16 : un outil ouvert en fenêtre garde la barre du bas (apps-ui.js, dock). La fenêtre s'arrête au-dessus d'elle ;
-   « Fermer » quitte le pied, la croix ou « ‹ Retour » suffit et la place revient au contenu.
    Téléphone à l'horizontale : trop peu de hauteur, l'outil garde tout l'écran. */
 @media (max-height:540px){#modal-root[data-nav]>.primary-nav{display:none}}
 @media (max-width:1023px) and (min-height:541px){
 #modal-root[data-nav]{--dock:calc(var(--nav-h) - 16px + max(16px,var(--safe-bottom)))}
 #modal-root[data-nav]>.primary-nav{z-index:2;background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}
-#modal-root[data-nav] .modal{max-height:calc(100dvh - 2*var(--dock) - 16px)}
 #modal-root[data-nav] .modal-footer{padding-bottom:14px}
-#modal-root[data-nav] .modal-footer>[data-action="close-modal"],#modal-root[data-nav] .modal-footer:has(>[data-action="close-modal"]:only-child){display:none}
 #modal-root[data-nav] .modal.page{bottom:var(--dock)!important;height:auto;max-height:none}
 }
-@media (max-width:720px) and (min-height:541px){
-#modal-root[data-nav] .modal:not(.page){bottom:var(--dock);max-height:calc(100dvh - var(--dock) - var(--safe-top) - 12px);border-radius:28px 28px 0 0}
+/* 10.64.0 : règle unique d'écran. Un outil est une page : « ‹ » et le titre sur une ligne, une action principale en pied,
+   les autres dans « ⋯ » (tidyFooter, apps-ui.js). Ordinateur : la barre latérale reste, la page se range à côté. */
+.modal.page :is(.modal-header,.modal-body,.modal-footer){padding-inline:max(16px,calc((100% - 1120px)/2))}
+.modal.page .modal-header p{margin-top:0}
+.modal.page .modal-footer:empty,.modal-footer:empty{display:none}
+#modal-root .modal-footer:has(>.foot-more),#modal-root[data-nav] .modal.page .modal-footer:not(:empty){display:flex;flex-wrap:nowrap;align-items:stretch;overflow:visible}
+#modal-root .modal-footer:has(>.foot-more)>.button,#modal-root[data-nav] .modal.page .modal-footer>:is(button,a){flex:1 1 0;min-width:0;order:0;min-height:48px;height:auto;white-space:normal;line-height:1.2}
+.foot-more{position:relative;flex:none}
+.foot-more>summary{display:grid;place-items:center;width:56px;height:100%;min-height:48px;padding:0;font-size:22px;line-height:1;list-style:none;cursor:pointer}
+.foot-more>summary::-webkit-details-marker,#modal-root .foot-more>summary::after{display:none}
+.foot-more-list{position:absolute;left:0;bottom:calc(100% + 8px);z-index:3;display:grid;gap:2px;width:max-content;max-width:min(340px,calc(100vw - 32px));padding:6px;border-radius:18px;background:var(--surface-raised,var(--surface));box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.22)}
+#modal-root .modal-footer .foot-more-list>:is(button,a){display:flex;align-items:center;justify-content:flex-start;width:100%;min-height:48px;height:auto;margin:0;padding:8px 14px;border:0;border-radius:12px;background:transparent;color:var(--text-primary);box-shadow:none;font-size:16px;text-align:left}
+#modal-root .modal-footer .foot-more-list>:is(button,a):is(:hover,:focus-visible){background:var(--surface-2,var(--brand-soft))}
+@media (max-width:1023px){
+.modal.page .modal-back>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.modal.page .modal-back{justify-content:center;margin-left:-14px;padding:0}
+.modal.page .modal-back .ui-icon{width:22px;height:22px}
+}
+@media (min-width:1024px){
+.modal.page{left:var(--sidebar-w)!important}
+#modal-root[data-nav]>.desktop-sidebar{z-index:2}
+.modal.page .modal-header h2{font-size:24px}
+.modal.page .modal-footer{justify-content:flex-start}
+#modal-root[data-nav] .modal.page .modal-footer>:is(button,a){flex:0 1 auto;min-width:200px}
 }
 /* 10.62.16 : menu profil court. Une ligne = un nom ; les groupes complets sont repliés dessous. */
 #pm-groups,.pm-all[open]{display:grid;gap:18px}

@@ -22,19 +22,19 @@ export const EXTRA_ITEMS = {
 /** Libellés revus pour le menu (l'action reste la même). */
 /** @type {Record<string, [string, string]>} */
 export const RENAMES = {
-  'open-farm': ['Agriculture de précision', 'Campagnes, modulation, missions et connexions'],
+  'open-farm': ['Ma ferme', 'Campagnes, modulation, missions et connexions'],
   'open-assistant': ['Assistant IA', 'Analyse locale, actions et voix']
 };
 
 /** Groupes du menu, dans l'ordre : actions de MORE_CATEGORIES ou clés d'EXTRA_ITEMS. */
 export const PROFILE_GROUPS = [
-  {id: 'farm', title: 'Exploitation', ids: ['open-materiel-hub', 'open-equipment', 'open-stock', 'open-rotations', 'open-seeds', 'open-soil-analyses', 'open-hedges',
+  {id: 'farm', title: 'Exploitation', ids: ['open-materiel-hub', 'open-stock', 'open-rotations', 'open-seeds', 'open-soil-analyses', 'open-hedges',
     'open-grazing', 'open-herd', 'open-herd-health', 'open-forage', 'open-observations', 'planning', 'open-calendar', 'open-templates', 'open-itinerary', 'open-day-route',
     'open-team-work', 'open-weather', 'open-field-mode', 'open-chantiers', 'open-live-sites', 'open-machine-sheets', 'open-public-works']},
   {id: 'management', title: 'Gestion', ids: ['open-clients', 'open-client-requests', 'open-providers', 'open-invoices', 'open-statistics', 'open-markets', 'open-market-news', 'open-market-calendar', 'open-forum', 'open-suggestions', 'open-treasury', 'open-crop-margins',
     'open-net-margin', 'open-campaign-history', 'open-herd-economics', 'open-machine-costs', 'open-fuel', 'open-land', 'open-claims',
     'open-documents', 'open-accounting-export', 'open-reports', 'open-messages', 'open-green-indicators']},
-  {id: 'rules', title: 'Réglementaire', ids: ['open-traceability', 'open-phyto-register', 'open-legal-register', 'open-duer', 'open-bsv', 'open-phyto-catalog', 'open-nitrogen', 'open-covers',
+  {id: 'rules', title: 'Réglementaire', ids: ['open-traceability', 'open-phyto-register', 'open-duer', 'open-bsv', 'open-phyto-catalog', 'open-nitrogen', 'open-covers',
     'open-pac', 'open-parcel-check', 'open-compliance']},
   {id: 'settings', title: 'Réglages', ids: ['notifications', 'network', 'open-assistant', 'open-mcp', 'open-automations', 'open-integrations', 'open-farm', 'new-machine-mission',
     'open-telepac-import', 'open-regulated-ops', 'open-team-roles', 'open-field-access', 'open-account', 'open-data-center', 'open-log', 'gloves', 'personalize',

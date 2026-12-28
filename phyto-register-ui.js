@@ -122,8 +122,8 @@ function render() {
       <p class="pr-note">Champs officiels : ${LEGAL_COLUMNS.length} colonnes dans l’ordre de la notice. Source : ${e(LEGAL_SOURCE)}</p>
       ${client?.legalRegisterSentAt ? `<p class="pr-note">Dernier envoi à ce client : ${e(frTime(client.legalRegisterSentAt))}</p>` : ''}</div>
     <p class="pr-note">Traitements de semences et semis (tableaux C et D de la notice) : non couverts par cet écran.</p>`;
-  ctx.modal('Registre phytosanitaire', `Format officiel ${view.year}`, body,
-    '<button class="button secondary" type="button" data-action="close-modal">Fermer</button>', 'page');
+  ctx.modal('Export officiel', `Registre phytosanitaire ${view.year}, format du ministère`, body,
+    '', 'page');
   bind();
 }
 

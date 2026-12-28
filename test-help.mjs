@@ -39,3 +39,9 @@ test('une astuce n’est montrée qu’une fois par fonction', () => {
   assert.deepEqual(markTipSeen(['inconnue', 'pac'], 'ift'), ['pac', 'ift']);
   assert.equal(tipToShow('work-week', []), '');
 });
+
+test('une astuce par jour au plus, tous écrans confondus', () => {
+  assert.ok(tipToShow('pac', [], {lastDay: '2026-12-27', today: '2026-12-28'}));
+  assert.equal(tipToShow('pac', [], {lastDay: '2026-12-28', today: '2026-12-28'}), '');
+  assert.ok(tipToShow('pac', [], {lastDay: null, today: '2026-12-28'}));
+});

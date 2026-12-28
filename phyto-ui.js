@@ -222,8 +222,7 @@ function createPhytoUIInner({store,modal,closeModal,toast,openPrintableReport,ge
     const rows=registerRows(data,current,{catalog:catalog()});
     modal('Registre phytosanitaire',registerSummary(current,rows),
       registerBodyHtml({campaigns,current,rows,disclaimer:PHYTO_DISCLAIMER}),
-      `<button class="button primary" id="phyto-legal-open">Exporter le registre officiel ${new Date().getFullYear()}</button>`,'page',{back:'Réglementaire'}); // une action ; PDF et CSV sont dans le corps, la flèche ferme
-    $('#phyto-legal-open').onclick=()=>import('./phyto-register-ui.js').then(m=>m.openLegalRegister({year:new Date().getFullYear()}));
+      `<button class="button primary" data-action="open-legal-register">Exporter le registre officiel ${new Date().getFullYear()}</button>`,'page',{back:'Réglementaire'}); // une action ; PDF et CSV sont dans le corps, la flèche ferme
     document.querySelectorAll('[data-phyto-campaign]').forEach(b=>b.onclick=()=>openRegister(b.dataset.phytoCampaign));
     $('#phyto-register-csv').onclick=()=>{downloadBlob(`registre-phyto-${current.replace('/','-')}.csv`,new Blob([registerCsv(registerRows(store.state,current,{catalog:catalog()}))],{type:'text/csv;charset=utf-8'}));toast('Registre CSV téléchargé.');};
     $('#phyto-register-pdf').onclick=()=>{

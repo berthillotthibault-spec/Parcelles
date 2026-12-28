@@ -103,7 +103,7 @@ export const HELP = {
     'La matrice croise rendement et prix pour voir où la marge devient négative.',
     'C’est une simulation : rien n’est enregistré, et les hypothèses sont rappelées à l’écran.'
   ]},
-  'phyto-register': {match: /^Registre phyto/i, title: 'Registre phyto', points: [
+  'phyto-register': {match: /^(Registre phyto|Export officiel)/i, title: 'Registre phyto', points: [
     'Chaque traitement saisi dans un travail rejoint le registre de la campagne.',
     'Avant de valider, Parcelles compare la dose, le nombre de passages, le DAR et la ZNT à la fiche du produit.',
     'Le registre s’exporte en PDF ou en tableur pour un contrôle. Les contrôles sont indicatifs : l’étiquette du produit fait foi.'
@@ -264,7 +264,7 @@ export const HELP = {
     'Un seuil d’alerte prévient avant la rupture.',
     'Les produits utilisés dans un travail sortent du stock.'
   ], tip: 'Astuce : un QR code sur l’étagère ouvre directement le mouvement de stock.'},
-  equipment: {match: /^Matériel$/i, title: 'Matériel', points: [
+  equipment: {match: /^(Matériel|Engins)$/i, title: 'Matériel', points: [
     'Notez compteurs, pleins et entretiens de chaque engin.',
     'Les coûts du matériel se reportent sur les travaux.',
     'Un rappel prévient avant l’entretien suivant.'
@@ -310,9 +310,10 @@ export function helpKeyFor(title) {
 export function helpEntry(key) { return HELP[key] || null; }
 
 // Astuce à montrer si elle n'a pas déjà été vue (preferences.seenTips : liste de clés).
-export function tipToShow(key, seenTips) {
+/** Une astuce par jour au plus, tous écrans confondus : `lastDay` est le jour de la dernière. */
+export function tipToShow(key, seenTips, {lastDay = '', today = ''} = {}) {
   const entry = HELP[key];
-  if (!entry?.tip) return '';
+  if (!entry?.tip || (today && lastDay === today)) return '';
   return (Array.isArray(seenTips) ? seenTips : []).includes(key) ? '' : entry.tip;
 }
 export function markTipSeen(seenTips, key) {

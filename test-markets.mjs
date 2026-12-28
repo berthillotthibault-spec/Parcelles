@@ -141,3 +141,9 @@ test('démarrage : INSEE toujours, relais seulement s’il est configuré, rien 
   assert.deepEqual(res, {insee: true, cereals: true, fertilisers: true, news: true});
   assert.ok(urls.some(u => u.startsWith('https://r.test/feed?id=')) && urls.some(u => u.startsWith('https://r.test/eu/cereal')));
 });
+
+test('une source muette est expliquée en français, jamais avec le message du navigateur', async () => {
+  const {sourceMessage} = await import('./markets.js');
+  assert.equal(sourceMessage(new TypeError('Failed to fetch'), 'Les cours'), 'Pas de réseau. Les cours s’afficheront dès la prochaine connexion.');
+  assert.equal(sourceMessage(new Error('HTTP 503'), 'Les cours'), 'La source officielle ne répond pas pour le moment.');
+});

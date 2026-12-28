@@ -5,6 +5,7 @@
 // - Commission européenne, portail agri-food (par le relais « veille ») : prix hebdomadaires des céréales sur les
 //   marchés français (€/t) et prix mensuels moyens des engrais dans l'UE (€/t).
 // Les « repères » (saisonnalité, position sur 5 ans) sont des statistiques descriptives du passé, jamais une prévision.
+import {errorKind} from './friendly-errors.js';
 
 export const INSEE_API = 'https://api.insee.fr/series/BDM/data/SERIES_BDM/';
 export const INSEE_START = '2015-01';
@@ -270,4 +271,12 @@ export function timingAdvice(stats, {role = 'intrants', noun = 'l’indice'} = {
   const parts = months.map(i => `${MONTHS[i]} (${signed(s.deviation[i])} en moyenne, ${regular(i)} année${regular(i) > 1 ? 's' : ''} sur ${s.years})`);
   const lead = buy ? `Achat : historiquement, ${noun} est au plus bas en ` : `Vente : historiquement, ${noun} est au plus haut en `;
   return {text: `${lead}${parts.join(' et ')}, par rapport à la moyenne de l’année (${s.from}–${s.to}).${tail}`, caution: CAUTION, months};
+}
+
+/**
+ * Source muette : dire pourquoi, jamais « Failed to fetch ».
+ * @param {unknown} error @param {string} what @param {boolean} online
+ */
+export function sourceMessage(error, what, online = globalThis.navigator?.onLine !== false) {
+  return errorKind(error, {online}) === 'offline' ? `Pas de réseau. ${what} s’afficheront dès la prochaine connexion.` : 'La source officielle ne répond pas pour le moment.';
 }

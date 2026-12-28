@@ -62,7 +62,7 @@ export function createCostsUI(host){
     const readOnly=canWrite?'':`<p class="notice warning">Lecture seule${colon} votre rôle ne permet pas de modifier les travaux.</p>`;
     const list=c.rows.length?`<div class="cost-list" id="cost-complete-list">${c.rows.map(r=>rowHtml(r,canWrite)).join('')}</div>`:`<div class="empty-state">${c.missing?'Tous les travaux sans coût restants sont ignorés.':'Tous les travaux réalisés de cette campagne ont un coût.'}</div>`;
     const dismissed=c.dismissed?`<p class="cost-dismissed">${e(plural(c.dismissed,'travail ignoré','travaux ignorés'))}. ${canWrite?`<button type="button" class="button secondary" data-cost="restore">Réafficher</button>`:''}</p>`:'';
-    const footer=`<button type="button" class="button secondary" data-action="pilotage-campaign" data-campaign="${e(campaign)}">Retour au pilotage</button>${canWrite&&c.proposed.length?`<button type="button" class="button primary cost-accept-all" data-cost="accept-all">Tout accepter (${c.proposed.length}) · ${e(eur2(c.total))}</button>`:''}`;
+    const footer=`<button type="button" class="button secondary" data-action="pilotage-campaign" data-campaign="${e(campaign)}">Résultats</button>${canWrite&&c.proposed.length?`<button type="button" class="button primary cost-accept-all" data-cost="accept-all">Tout accepter (${c.proposed.length}) · ${e(eur2(c.total))}</button>`:''}`;
     modal('Compléter les coûts',`Campagne ${campaign} · travaux réalisés`,`${readOnly}${summary}${intro}${list}${dismissed}`,footer,'large');
   }
 
