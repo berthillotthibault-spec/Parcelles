@@ -213,3 +213,15 @@ test('téléphone : un message dans un outil ne couvre ni les onglets, ni le bou
     expect(couverts, id).toEqual([]);
   }
 });
+
+// Seuls boutons de cette fenêtre : l'astuce du jour et l'aide repliée. Ils passaient pour des commandes, puis disparaissaient.
+test('une fenêtre sans commande défile au clavier, avec ou sans l’astuce du jour', async ({page}) => {
+  for (const passage of ['première ouverture', 'astuce déjà vue']) {
+    await ouvrir(page, 'open-sync');
+    const corps = page.locator('#modal-root .modal-body');
+    await expect(corps, passage).toHaveAttribute('tabindex', '0');
+    await corps.evaluate(el => { el.style.maxHeight = '120px'; el.focus(); });
+    await page.keyboard.press('End');
+    await expect.poll(() => corps.evaluate(el => el.scrollTop), {message: passage}).toBeGreaterThan(0);
+  }
+});

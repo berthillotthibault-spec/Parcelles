@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import {buildCommandIndex, matchCommands} from './spotlight.js';
 import {buildProfileMenu, compactMenu, unassignedActions, farmSummary, normalizeQuery, PROFILE_GROUPS} from './profile-menu.js';
 
 // Actions de MORE_CATEGORIES (app.js), y compris celles ajoutées par splice/push après la définition.
@@ -71,4 +72,17 @@ test('menu court : récents filtrés comme le menu, sans doublon avec l’essent
   assert.deepEqual(menu.tools.map(i => i.id), ['open-fuel', 'apps'], 'masqué pour ce rôle, déjà dans l’essentiel ou inconnu : pas dans les récents');
   assert.ok(!menu.account.some(i => i.id === 'open-pricing'));
   assert.deepEqual(compactMenu(groups).tools.map(i => i.id), ['apps'], 'première ouverture : rien de récent');
+});
+
+// 10.64 : écrans renommés ou réunis. Celui qui tape le nom qu'il connaît doit encore trouver l'outil.
+const ANCIENS = [['pilotage', 'open-statistics'], ['agriculture de précision', 'open-farm'], ['registre phyto', 'open-phyto-register'],
+  ['registre officiel 2027', 'open-phyto-register'], ['registre csv', 'open-phyto-register']];
+test('un ancien nom retrouve son outil dans le menu, à la loupe et dans la page Modules', () => {
+  const index = buildCommandIndex({tout: {title: 'Outils', items: catalog}}, []);
+  for (const [nom, action] of ANCIENS) {
+    assert.ok(buildProfileMenu(catalog, {query: nom}).flatMap(g => g.items).some(i => i.action === action), `menu : ${nom}`);
+    assert.equal(matchCommands(nom, index)[0]?.action, action, `loupe : ${nom}`);
+  }
+  assert.match(app, /normalize\([^;]*OLD_NAMES\[i\[2\]\][^;]*\)\.includes\(q\)/, 'page Modules');
+  assert.ok(!buildProfileMenu(catalog).flatMap(g => g.items).some(i => /pilotage/i.test(i.title + i.desc)), 'l’ancien nom ne s’affiche pas');
 });

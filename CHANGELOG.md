@@ -9,6 +9,8 @@ Ce que l’audit complet recommandait et qui n’était pas encore fait. Le styl
 - Un outil est une page, sur téléphone comme sur ordinateur. La barre du bas, ou la barre latérale, reste là. Une seule action principale au pied de l’écran, les autres dans « ⋯ ». Le bouton « Fermer » en double disparaît, et « ‹ » ramène à l’outil d’où l’on vient.
 - Un nom par écran, le même dans le menu, le titre et l’aide : Résultats, Ma ferme, Champs, Clients, Registre phytosanitaire. L’ancien « Replay de campagne » s’appelle « La ferme à une date ».
 - Une astuce par jour au plus. Aucune commande courante sous 44 px au doigt.
+- Recherche : les anciens noms (« pilotage », « agriculture de précision », « registre officiel 2027 ») trouvent encore leur outil.
+- Une fenêtre sans bouton se fait défiler au clavier, que l’astuce du jour soit affichée ou non.
 - Téléphone, dans un outil : le message de confirmation se pose au-dessus de la barre du bas. Il couvrait les onglets.
 - Ordinateur : chaque appli a son nom sous son icône, et la barre latérale tient en entier sur un écran de 800 px de haut.
 
