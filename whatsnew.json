@@ -1,14 +1,55 @@
 {
   "versions": [
     {
+      "version": "10.68.0",
+      "date": "2026-12-28",
+      "title": "La parcelle en photo, le registre qui se complète",
+      "items": [
+        "Fiche parcelle : la photo aérienne de la parcelle, découpée à son contour.",
+        "Registre 2027 : l’appli dit ce qui manque et le complète d’un coup.",
+        "Vous pouvez aussi recopier votre cahier papier, plusieurs parcelles à la fois.",
+        "Le matin sur téléphone, écoutez votre journée : météo, travaux et créneau de traitement."
+      ]
+    },
+    {
+      "version": "10.67.0",
+      "date": "2026-12-28",
+      "title": "Rejouez votre campagne",
+      "items": [
+        "« Rejouer la campagne » : la carte se colore d’août à aujourd’hui, semis après semis.",
+        "Envoyez-la en image ou en vidéo à un associé, un propriétaire ou votre banquier.",
+        "Un bilan d’une page, sans aucun montant, à imprimer ou en PDF."
+      ]
+    },
+    {
+      "version": "10.66.0",
+      "date": "2026-12-28",
+      "title": "Des textes plus lisibles",
+      "items": [
+        "Les petits textes grandissent : dates, produits et consignes se lisent sans plisser les yeux.",
+        "Six tailles de texte au lieu de 80 : un titre a la même taille d’un écran à l’autre.",
+        "Planning sur téléphone : l’heure prend moins de place, le nom du travail en a davantage."
+      ]
+    },
+    {
+      "version": "10.65.0",
+      "date": "2026-12-28",
+      "title": "Le chiffre d’abord",
+      "items": [
+        "Azote, PAC, Chiffres verts et Pilotage s’ouvrent sur le résultat ; touchez une ligne pour le détail.",
+        "Paramètres : chaque réglage est enregistré dès que vous le changez.",
+        "Ordinateur : le menu de gauche reste affiché dans tous les outils.",
+        "Ordinateur : la liste des parcelles reste à côté de la fiche ouverte."
+      ]
+    },
+    {
       "version": "10.64.0",
       "date": "2026-12-28",
-      "title": "Une seule règle pour tous les écrans",
+      "title": "Un outil, un nom",
       "items": [
-        "Vos outils s’ouvrent tous de la même façon : une page, une action principale, et « ‹ » pour revenir.",
-        "Registre 2027 : l’appli dit ce qui manque et le complète d’un coup. Vous pouvez aussi recopier votre cahier papier.",
-        "Fiche parcelle : la photo aérienne de la parcelle, découpée à son contour.",
-        "Le matin, écoutez votre journée ; dans « Ma campagne », revoyez l’année en trente secondes."
+        "Chaque écran s’ouvre avec le nom que vous venez de toucher.",
+        "Quelques noms changent : « Pilotage avancé » devient « Agriculture de précision », le registre du troupeau devient « Registre des animaux ».",
+        "Tous les boutons d’action sont verts ; la couleur d’une appli reste sur son icône et son onglet."
       ]
     },
     {

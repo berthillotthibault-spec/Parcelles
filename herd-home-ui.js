@@ -63,7 +63,7 @@ export function createHerdHomeUI({store, state, modal, closeModal, toast, todayI
     const calvings = upcoming.filter(e => e.title.startsWith('Vêlage')).length;
     if (summary) summary.textContent = total ? `${plural(total, 'tête', 'têtes')} · ${plural(lots.length, 'lot au pré', 'lots au pré')} · ${plural(calvings, 'vêlage attendu', 'vêlages attendus')}` : herdHeadline(data, {today});
     root.innerHTML = String(html`
-      <div class="herd-top"><button type="button" class="text-button herd-register" data-action="open-herd">Registre complet</button></div>
+      <div class="herd-top"><button type="button" class="text-button herd-register" data-action="open-herd">Registre des animaux</button></div>
       ${now ? html`<section class="herd-now" aria-labelledby="herd-now-title"><p class="herd-now-kicker" id="herd-now-title">Maintenant</p>
         <b class="herd-now-title">${now.title}</b>${now.sub ? html`<small class="herd-now-sub">${now.sub}</small>` : ''}
         <button type="button" class="herd-now-button" data-action="${now.action}"${now.id ? html` data-id="${now.id}"` : ''}>Ouvrir</button></section>` : ''}
@@ -95,7 +95,7 @@ export function createHerdHomeUI({store, state, modal, closeModal, toast, todayI
         ${animalsToWatch.length > 5 ? html`<p class="herd-empty">Et ${plural(animalsToWatch.length - 5, 'autre animal', 'autres animaux')} dans le registre complet.</p>` : ''}
         <p class="herd-empty">Repères indicatifs tirés de vos vêlages, inséminations, pesées et soins.</p></details>` : html`<details class="herd-section herd-fold" aria-labelledby="herd-watch-title"><summary id="herd-watch-title" class="herd-h">À surveiller · aucun</summary><p class="herd-empty">Aucun repère à signaler.</p></details>`}
       <details class="herd-section herd-fold herd-tools" aria-labelledby="herd-tools-title"><summary id="herd-tools-title" class="herd-h">Autres outils · ${2 + MORE_TOOLS.length}</summary>
-        <div class="herd-events"><button type="button" class="herd-event" data-action="open-herd"><span class="herd-event-text"><b>Registre complet</b><small>Tous les animaux, fiches et imports</small></span><span aria-hidden="true">›</span></button>
+        <div class="herd-events"><button type="button" class="herd-event" data-action="open-herd"><span class="herd-event-text"><b>Registre des animaux</b><small>Tous les animaux, fiches et imports</small></span><span aria-hidden="true">›</span></button>
         <button type="button" class="herd-event" data-action="open-grazing"><span class="herd-event-text"><b>Tout le pâturage</b><small>Lots, parcelles et rotations</small></span><span aria-hidden="true">›</span></button>
         ${MORE_TOOLS.map(([action, title, desc]) => html`<button type="button" class="herd-event" data-action="${action}"><span class="herd-event-text"><b>${title}</b><small>${desc}</small></span><span aria-hidden="true">›</span></button>`)}</div>
       </details>`);

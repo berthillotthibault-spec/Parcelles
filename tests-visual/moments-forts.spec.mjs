@@ -1,4 +1,4 @@
-// 10.64 : les moments forts. Le matin, la journée s'écoute ; à la fin d'une campagne, l'année se rejoue sur la carte.
+// 10.68 : « Écouter ma journée », le matin sur téléphone.
 import {expect, test} from '@playwright/test';
 
 const voix = context => context.addInitScript(() => {
@@ -39,38 +39,24 @@ test('l’après-midi : pas de grand bouton', async ({page}) => {
   await expect(page.locator('#home-listen')).toHaveCount(0);
 });
 
-test('ma campagne en trente secondes : la carte se remplit, le bilan sans montant, l’image à partager', async ({page}, info) => {
-  await page.emulateMedia({reducedMotion: 'no-preference'});
-  await exemple(page, '14:30');
-  await page.locator('#view-today [data-action="campaign-film"]').click();
-  await expect(page.locator('#modal-title')).toHaveText('Ma campagne 2026/27');
-  const pleines = () => page.locator('.cf-stage path').evaluateAll(list => list.reduce((n, p) => n + Number(p.style.fillOpacity || 0), 0));
-  const travaux = async () => Number((await page.locator('[data-cf="works"]').textContent()).replace(/\D/g, ''));
-  await expect(page.locator('[data-cf-play]')).toHaveAttribute('aria-label', 'Mettre en pause'); // la lecture part seule
-  await page.clock.runFor(9000);
-  const [tiers, n] = [await pleines(), await travaux()];
-  expect(n).toBeGreaterThan(3); await expect(page.locator('[data-cf="month"]')).toHaveText(/20\d\d$/);
-  // Tout tient sans défiler sur téléphone, commandes comprises.
-  for (const cible of ['.cf-stage', '[data-cf-play]', '.cf-figures', '[data-cf-share]']) await expect(page.locator(cible)).toBeInViewport({ratio: .98});
-  // Pause : plus rien ne bouge. Compté après l'appui : le film avance encore pendant les contrôles ci-dessus.
-  await page.click('[data-cf-play]'); await expect(page.locator('[data-cf-play]')).toHaveAttribute('aria-label', 'Lire');
-  const pause = await travaux(); await page.clock.runFor(5000); expect(await travaux()).toBe(pause);
-  await page.click('[data-cf-play]'); await page.clock.runFor(31000);
-  await expect(page.locator('.cf')).toHaveClass(/is-done/); await expect(page.locator('[data-cf-play]')).toHaveAttribute('aria-label', 'Revoir');
-  expect(await pleines()).toBeGreaterThan(tiers); expect(await travaux()).toBeGreaterThan(pause);
-  // Aucun montant tant qu'il n'est pas demandé, à l'écran comme sur l'image.
-  await expect(page.locator('.cf')).not.toContainText(/\d €/);
-  await page.locator('[data-cf-margin]').check(); await expect(page.locator('output[data-cf="margin"]')).toHaveText(/\d €$/);
-  await page.locator('[data-cf-margin]').uncheck(); await expect(page.locator('.cf')).not.toContainText(/\d €/);
-  const attente = page.waitForEvent('download'); await page.click('[data-cf-share]'); const image = await attente;
-  expect(image.suggestedFilename()).toBe('Ma campagne 2026-27.png');
-  await image.saveAs(info.outputPath('campagne.png'));
-});
-
-test('mouvement réduit : le bilan d’abord, sans lecture automatique', async ({page}) => {
-  await page.emulateMedia({reducedMotion: 'reduce'});
-  await exemple(page, '14:30');
-  await page.locator('#view-today [data-action="campaign-film"]').click();
-  await expect(page.locator('.cf')).toHaveClass(/is-done/);
-  await expect(page.locator('[data-cf-play]')).toHaveAttribute('aria-label', 'Revoir');
-});
+// Le bouton du matin ne passe jamais avant l'action du jour : gants ou petit écran, il cède sa place et se met dessous.
+for (const [nom, taille, gants] of [['téléphone courant', {width: 390, height: 664}, false], ['petit téléphone', {width: 320, height: 568}, false], ['mode gants', {width: 390, height: 664}, true]]) {
+  test(`le matin, ${nom} : l’action du jour reste entière au-dessus des barres`, async ({page}, info) => {
+    test.skip(!info.project.name.startsWith('iphone'), 'grand bouton : téléphone');
+    await page.setViewportSize(taille);
+    await exemple(page, '07:15');
+    if (gants) {
+      await page.evaluate(async () => { const {ctx} = await import('./app-context.js'); await ctx.store.setPreferences({glovesMode: 'on'}); });
+      await expect(page.locator('body.gloves')).toBeAttached();
+    }
+    await expect(page.locator('#home-listen')).toBeAttached();
+    await page.evaluate(() => scrollTo(0, 0));
+    await expect(page.locator('#next-action .cockpit-actions button').first()).toBeVisible();
+    await expect.poll(() => page.evaluate(() => {
+      const vu = e => e && e.checkVisibility() && e.getBoundingClientRect().height > 0;
+      const bas = Math.min(innerHeight, ...[...document.querySelectorAll('.gloves-thumb-bar, .primary-nav')].filter(vu).map(e => e.getBoundingClientRect().top));
+      return Math.round(bas - Math.max(...[...document.querySelectorAll('#next-action .cockpit-actions button')].filter(vu).map(e => e.getBoundingClientRect().bottom)));
+    })).toBeGreaterThanOrEqual(0);
+    await expect(page.locator('#home-listen')).toBeVisible();
+  });
+}

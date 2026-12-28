@@ -1,4 +1,4 @@
-// « Qu'avez-vous fait hier ? » (10.64) : après la carte PAC, les travaux de saison qui vont avec les cultures de la ferme.
+// « Qu'avez-vous fait hier ? » (10.68) : après la carte PAC, les travaux de saison qui vont avec les cultures de la ferme.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {firstWorkTypes, asksFirstWork} from './first-work.js';

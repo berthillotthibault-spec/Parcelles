@@ -121,7 +121,7 @@ const READERS = {
       pendingWorks: pending.map(w => workRow(w, names)), recentWorks: done.map(w => workRow(w, names)),
       observations: live(state, 'observations').filter(o => o.parcelId === p.id && !o.resolvedAt).map(o => ({id: o.id, date: o.date || '', type: o.type || '', title: o.title || '', severity: o.severity || 'info', note: str(o.note, 300)})),
       grazing: live(state, 'grazingSessions').filter(s => s.parcelId === p.id && grazingStatus(s, {date: today}) === 'current').map(s => grazingRow(s, names, today))};
-    return answer(`${p.nom} : ${data.surfaceHa} ha${p.culture ? `, ${p.culture}` : ''}, ${pending.length} travail(aux) à faire.`, data);
+    return answer(`${p.nom} : ${data.surfaceHa} ha${p.culture ? `, ${p.culture}` : ''}, ${pending.length} ${pending.length > 1 ? 'travaux' : 'travail'} à faire.`, data);
   },
   list_works(state, args) {
     const status = ['pending', 'done', 'all'].includes(args.status) ? args.status : 'all';
@@ -134,7 +134,7 @@ const READERS = {
         (!args.from || day >= args.from) && (!args.to || day <= args.to);
     }).map(w => workRow(w, names)).sort((a, b) => status === 'pending' ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date));
     const out = page(rows, limitOf(args.limit, 50));
-    return answer(`${out.total} travail(aux)${out.truncated ? `, ${out.rows.length} affichés (précisez from, to ou limit)` : ''}.`, out);
+    return answer(`${out.total} ${out.total > 1 ? 'travaux' : 'travail'}${out.truncated ? `, ${out.rows.length} affichés (précisez from, to ou limit)` : ''}.`, out);
   },
   list_tasks(state, args) {
     const names = new Map(live(state, 'parcelles').map(p => [p.id, p.nom]));

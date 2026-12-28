@@ -150,7 +150,13 @@ function statusHtml(summary, gaps) {
 function footerHtml(client, total) {
   if (!total) return '';
   const button = (kind, label, main) => `<button type="button" class="button ${main ? 'primary' : 'secondary'}" ${kind === 'send' ? 'data-pr-send' : `data-pr-export="${kind}"`}>${label}</button>`;
-  return `${client ? button('send', 'Envoyer au client', true) : ''}${button('csv', `Exporter le registre ${view.year}`, !client)}${button('pdf', 'PDF lisible')}${button('xml', 'Fichier XML')}${button('json', 'Fichier JSON')}`;
+  return `${client ? button('send', 'Envoyer au client', true) : ''}${button('csv', `Exporter le registre ${view.year}`, !client)}${client ? '' : button('pdf', 'PDF lisible')}`;
+}
+
+// 10.65 : deux boutons au pied, les autres formats en fin de page.
+function formatsHtml(client, total) {
+  const row = (kind, label, detail) => `<button type="button" class="menu-row" data-pr-export="${kind}"><span><strong>${label}</strong><small>${detail}</small></span><b aria-hidden="true">›</b></button>`;
+  return total ? `<section class="more-links"><h3>Autres formats</h3><div class="stack-list">${client ? row('pdf', 'PDF lisible', 'À relire ou à imprimer') : ''}${row('xml', 'Fichier XML', 'Même contenu, pour un logiciel')}${row('json', 'Fichier JSON', 'Même contenu, pour un logiciel')}</div></section>` : '';
 }
 
 function render() {
@@ -169,8 +175,9 @@ function render() {
     ${fold('pr-parcels', 'Parcelles', String(parcels.length), parcelsHtml(state))}
     ${fold('pr-clients', 'Clients (prestations)', String(clients.length), clientsHtml(state))}
     ${client?.legalRegisterSentAt ? `<p class="pr-note">Dernier envoi à ce client : ${e(frTime(client.legalRegisterSentAt))}</p>` : ''}
+    ${formatsHtml(client, summary.total)}
     <p class="pr-note pr-source">${LEGAL_COLUMNS.length} colonnes officielles, dans l’ordre de la notice. Source : ${e(LEGAL_SOURCE)} Les traitements de semences et les semis (tableaux C et D) ne sont pas couverts.</p>`;
-  ctx.modal('Export officiel', `Registre phytosanitaire ${view.year}, format du ministère`, body, footerHtml(client, summary.total), 'page');
+  ctx.modal('Registre officiel 2027', `Registre phytosanitaire au format officiel, année ${view.year}`, body, footerHtml(client, summary.total), 'page');
   bind();
 }
 

@@ -3,9 +3,9 @@
    Couche overrides : elle l'emporte sur design-v3.css. Jetons seulement (var(--…)). Chargée avant design-v3.css. */
 @layer overrides{
 .modal.page{inset:0;left:0!important;right:0!important;top:0!important;bottom:0!important;width:auto!important;max-width:none!important;height:100dvh;max-height:100dvh;transform:none;border-radius:0;border:0;box-shadow:none;display:flex;flex-direction:column;padding:0;overflow:hidden}
-.modal.page .modal-header{position:sticky;top:0;z-index:1;flex:none;display:flex;align-items:center;gap:4px;padding:calc(env(safe-area-inset-top,0px) + 6px) 16px 6px;background:var(--surface);border-bottom:1px solid var(--line)}
+.modal.page .modal-header{position:sticky;top:0;z-index:1;flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:calc(env(safe-area-inset-top,0px) + 8px) 16px 10px;background:var(--surface);border-bottom:1px solid var(--line)}
 .modal.page .modal-header>div{flex:1 1 0;min-width:0}
-.modal.page .modal-back{flex:none;display:inline-flex;align-items:center;gap:6px;min-width:48px;min-height:48px;padding:0 8px 0 0;border:0;background:none;color:var(--brand);font:inherit;font-weight:700;cursor:pointer}
+.modal.page .modal-back{flex:0 0 100%;display:inline-flex;align-items:center;gap:6px;min-height:48px;padding:0 8px 0 0;border:0;background:none;color:var(--brand);font:inherit;font-weight:700;cursor:pointer}
 .modal.page .modal-body{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:16px}
 .modal.page .modal-footer{flex:none;display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px calc(env(safe-area-inset-bottom,0px) + 12px);border-top:1px solid var(--line);background:var(--surface)}
 html[data-style="champ"] .modal.page{background:var(--bg);color:var(--text-primary);font-family:var(--font-display)}
@@ -17,40 +17,41 @@ html[data-style="champ"] .modal.page .modal-header h2{font-family:var(--font-dis
 .modal.page .modal-body:focus{outline:0}
 .modal.page .modal-back:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px;border-radius:12px}
 /* 10.62.16 : un outil ouvert en fenêtre garde la barre du bas (apps-ui.js, dock). La fenêtre s'arrête au-dessus d'elle ;
+   « Fermer » quitte le pied, la croix ou « ‹ Retour » suffit et la place revient au contenu.
    Téléphone à l'horizontale : trop peu de hauteur, l'outil garde tout l'écran. */
 @media (max-height:540px){#modal-root[data-nav]>.primary-nav{display:none}}
 @media (max-width:1023px) and (min-height:541px){
 #modal-root[data-nav]{--dock:calc(var(--nav-h) - 16px + max(16px,var(--safe-bottom)))}
 #modal-root[data-nav]>.primary-nav{z-index:2;background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}
+#modal-root[data-nav] .modal{max-height:calc(100dvh - 2*var(--dock) - 16px)}
 #modal-root[data-nav] .modal-footer{padding-bottom:14px}
+#modal-root[data-nav] .modal-footer>[data-action="close-modal"],#modal-root[data-nav] .modal-footer:has(>[data-action="close-modal"]:only-child){display:none}
 #modal-root[data-nav] .modal.page{bottom:var(--dock)!important;height:auto;max-height:none}
 }
-/* 10.64.0 : règle unique d'écran. Un outil est une page : « ‹ » et le titre sur une ligne, une action principale en pied,
-   les autres dans « ⋯ » (tidyFooter, apps-ui.js). Ordinateur : la barre latérale reste, la page se range à côté. */
-.modal.page :is(.modal-header,.modal-body,.modal-footer){padding-inline:max(16px,calc((100% - 1120px)/2))}
-.modal.page .modal-header p{margin-top:0}
-.modal.page .modal-footer:empty,.modal-footer:empty{display:none}
-#modal-root .modal-footer:has(>.foot-more),#modal-root[data-nav] .modal.page .modal-footer:not(:empty){display:flex;flex-wrap:nowrap;align-items:stretch;overflow:visible}
-#modal-root .modal-footer:has(>.foot-more)>.button,#modal-root[data-nav] .modal.page .modal-footer>:is(button,a){flex:1 1 0;min-width:0;order:0;min-height:48px;height:auto;white-space:normal;line-height:1.2}
-/* Message de confirmation dans un outil : au-dessus de la barre et du bouton principal, jamais sur les onglets du haut. */
-@media (max-width:1023px){#modal-root[data-nav] .toast-region{top:auto;bottom:calc(var(--dock) + 20px)}#modal-root[data-nav]:has(.modal-footer:not(:empty)) .toast-region{bottom:calc(var(--dock) + 84px)}}
-.foot-more{position:relative;flex:none}
-.foot-more>summary{display:grid;place-items:center;width:56px;height:100%;min-height:48px;padding:0;font-size:22px;line-height:1;list-style:none;cursor:pointer}
-.foot-more>summary::-webkit-details-marker,#modal-root .foot-more>summary::after{display:none}
-.foot-more-list{position:absolute;left:0;bottom:calc(100% + 8px);z-index:3;display:grid;gap:2px;width:max-content;max-width:min(340px,calc(100vw - 32px));padding:6px;border-radius:18px;background:var(--surface-raised,var(--surface));box-shadow:0 0 0 1px var(--line),0 12px 32px rgba(0,0,0,.22)}
-#modal-root .modal-footer .foot-more-list>:is(button,a){display:flex;align-items:center;justify-content:flex-start;width:100%;min-height:48px;height:auto;margin:0;padding:8px 14px;border:0;border-radius:12px;background:transparent;color:var(--text-primary);box-shadow:none;font-size:16px;text-align:left}
-#modal-root .modal-footer .foot-more-list>:is(button,a):is(:hover,:focus-visible){background:var(--surface-2,var(--brand-soft))}
-@media (max-width:1023px){
-.modal.page .modal-back>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.modal.page .modal-back{justify-content:center;margin-left:-14px;padding:0}
-.modal.page .modal-back .ui-icon{width:22px;height:22px}
-}
+/* 10.65.0, ordinateur : le menu de gauche reste là dans les outils (dock) ; la page s'arrête à son bord et son contenu garde
+   une largeur lisible. Les boutons du pied prennent la taille de leur texte. */
 @media (min-width:1024px){
-.modal.page{left:var(--sidebar-w)!important}
-#modal-root[data-nav]>.desktop-sidebar{z-index:2}
-.modal.page .modal-header h2{font-size:24px}
-.modal.page .modal-footer{justify-content:flex-start}
-#modal-root[data-nav] .modal.page .modal-footer>:is(button,a){flex:0 1 auto;min-width:200px}
+#modal-root[data-nav]>.primary-nav{display:none}
+#modal-root[data-nav]>.modal-backdrop{left:var(--sidebar-w)}
+#modal-root[data-nav] .modal.page{left:var(--sidebar-w)!important}
+#modal-root[data-nav] .modal.page :is(.modal-header,.modal-body,.modal-footer){padding-inline:max(32px,calc((100% - 1160px)/2))}
+#modal-root[data-nav] .modal.page .modal-footer{justify-content:flex-end}
+#modal-root[data-nav] .modal.page .modal-footer>.button{flex:0 0 auto;min-width:160px}
+#modal-root[data-nav] .modal-footer>[data-action="close-modal"],#modal-root[data-nav] .modal-footer:has(>[data-action="close-modal"]:only-child){display:none}
+}
+/* 10.65.0, grand écran : liste des parcelles à gauche, fiche à droite. */
+@media (min-width:1280px){
+html[data-view="parcel"]{--split-w:340px}
+html[data-view="parcel"] #view-parcels{display:block;position:fixed;z-index:3;left:var(--sidebar-w);top:0;bottom:0;width:var(--split-w);overflow-y:auto;overscroll-behavior:contain;background:var(--bg);border-right:1px solid var(--border-subtle)}
+html[data-view="parcel"] #view-parcels .page-container{width:auto;max-width:none;padding:18px 14px 32px}
+html[data-view="parcel"] #view-parcels :is(.view-heading,.context-tools,#recent-parcels){display:none}
+html[data-view="parcel"] #view-parcels .parcel-list{grid-template-columns:minmax(0,1fr)}
+html[data-view="parcel"] #view-parcels [aria-current]{background:var(--brand-soft);box-shadow:inset 3px 0 0 var(--brand)}
+html[data-view="parcel"] #view-parcel{margin-left:var(--split-w)}
+html[data-view="parcel"] .app-header{padding-left:calc(var(--sidebar-w) + var(--split-w) + 24px)}
+}
+@media (max-width:720px) and (min-height:541px){
+#modal-root[data-nav] .modal:not(.page){bottom:var(--dock);max-height:calc(100dvh - var(--dock) - var(--safe-top) - 12px);border-radius:28px 28px 0 0}
 }
 /* 10.62.16 : menu profil court. Une ligne = un nom ; les groupes complets sont repliés dessous. */
 #pm-groups,.pm-all[open]{display:grid;gap:18px}
@@ -70,9 +71,9 @@ html[data-style="champ"] .modal.page .modal-header h2{font-family:var(--font-dis
 .rpg-pick .onboarding-links{margin-top:0}
 .rpg-pick-map path{transition:fill var(--motion-base) var(--motion-ease),fill-opacity var(--motion-base) var(--motion-ease)}
 .rpg-pick-map .leaflet-control-attribution a{text-decoration:underline}
-.rpg-pick-count{font-size:22px;line-height:28px}
+.rpg-pick-count{font-size:20px;line-height:28px}
 .rpg-pick-legend{display:flex;align-items:center;justify-content:space-between;gap:4px 14px;min-height:44px}
-.rpg-pick-crops{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0;padding:0;list-style:none;font-size:14px;line-height:20px;color:var(--text-primary);font-variant-numeric:tabular-nums}
+.rpg-pick-crops{display:flex;flex-wrap:wrap;gap:2px 14px;margin:0;padding:0;list-style:none;font-size:15px;line-height:20px;color:var(--text-primary);font-variant-numeric:tabular-nums}
 .rpg-pick-crops li{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .rpg-pick-crops i{width:12px;height:12px;border-radius:4px;background:var(--text-secondary)}
 .rpg-pick-legend .text-button{flex:none}
@@ -85,4 +86,44 @@ html[data-style="champ"] .modal.page .modal-header h2{font-family:var(--font-dis
   .rpg-pick.is-loaded .rpg-pick-field span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
 @media (prefers-reduced-motion:reduce){.rpg-pick-map path{transition:none}}
+}
+@layer overrides{
+/* 10.65.0 : le chiffre avant l'avertissement (result-first.js). Chiffres de tête, mot « Indicatif » qui se déplie, sections
+   repliées avec leur chiffre, liens de fin de page à la place des boutons du pied. */
+.lead-figures{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:10px;margin:0}
+.lead-figure{display:grid;align-content:start;gap:4px;margin:0;padding:14px 16px;border:1px solid var(--border-subtle);border-radius:18px;background:var(--surface)}
+.lead-figure:first-child:nth-last-child(n+3){grid-column:1/-1}
+.lead-figure strong{font-size:28px;font-weight:600;line-height:1.1;letter-spacing:-.02em;color:var(--text-primary)}
+.lead-figure:first-child strong{font-size:34px}
+.lead-figure span{font-size:15px;line-height:1.35;color:var(--text-secondary)}
+.lead-figure.is-good strong{color:var(--success)}
+.lead-figure.is-warn strong{color:var(--warning-text,var(--warning))}
+.lead-figure.is-bad strong{color:var(--danger)}
+.indicative{margin:0;color:var(--text-secondary);font-size:15px;line-height:1.45}
+.indicative>summary{display:inline-flex;align-items:center;gap:6px;min-height:44px;cursor:pointer;font-weight:600;list-style:none}
+.indicative>summary::-webkit-details-marker,.fold>summary::-webkit-details-marker{display:none}
+.indicative>summary::after,.fold>summary::after{content:"";flex:none;width:9px;height:9px;margin:0 4px;border:solid currentColor;border-width:0 2px 2px 0;transform:translateY(-2px) rotate(45deg)}
+.indicative[open]>summary::after,.fold[open]>summary::after{transform:translateY(2px) rotate(225deg)}
+.indicative>p{margin:0 0 6px}
+.folds{display:grid}
+.fold{border-top:1px solid var(--border-subtle)}
+.folds>.fold:last-child{border-bottom:1px solid var(--border-subtle)}
+.fold>summary{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px;min-height:60px;padding:10px 0;cursor:pointer;list-style:none}
+.fold>summary h3{margin:0;font-size:17px;font-weight:600;line-height:1.3}
+.fold>summary small{font-weight:400;grid-column:1;font-size:15px;line-height:1.35;color:var(--text-secondary)}
+.fold>summary::after{grid-column:2;grid-row:1/span 2}
+.fold>summary:focus-visible,.indicative>summary:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px;border-radius:8px}
+.fold-body{display:grid;gap:12px;padding:2px 0 18px}
+.fold-body>section>h3:first-child{display:none}
+.more-links{margin-top:20px}
+.more-links h3{margin:0 0 6px}
+.pilotage,.nitrogen,.pac{display:grid;gap:14px}
+.pilotage>*,.nitrogen>*,.pac>*{min-width:0;margin-block:0}
+@media(min-width:768px){.lead-figure:first-child:nth-last-child(n+3){grid-column:auto}}
+/* Fiche Économie d’une parcelle : la marge de la campagne. */
+.margin-headline{margin:0;padding:10px 12px;border-radius:12px;background:var(--surface-secondary);color:var(--text-primary)}
+.settings-searchable:has(>.fold){margin:0;padding:0;border:0}
+.lead-figure .why-button{margin-left:6px;vertical-align:middle}
+/* Message de confirmation dans un outil : au-dessus de la barre et du bouton principal, jamais sur les onglets du haut. */
+@media (max-width:1023px){#modal-root[data-nav] .toast-region{top:auto;bottom:calc(var(--dock) + 20px)}#modal-root[data-nav]:has(.modal-footer:not(:empty)) .toast-region{bottom:calc(var(--dock) + 84px)}}
 }

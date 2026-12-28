@@ -1,4 +1,4 @@
-// n° 87 et n° 69 — Écran « Coût réel du matériel » et encart de la fiche matériel.
+// n° 87 et n° 69 — Écran « Coûts du matériel » et encart de la fiche matériel.
 // Écritures : barème (préférences), coût horaire saisi de l'engin et tarif d'un client, toujours
 // après une confirmation explicite. Le barème officiel (cuma-rates.json) remplit seulement les
 // catégories sans montant saisi ; les montants de l'utilisateur ne sont jamais écrasés.
@@ -125,13 +125,13 @@ ${machines.length?`<h4>Catégorie de chaque engin</h4><div class="stack-list">${
     await syncOfficial(doc).catch(()=>null);
     const m=machineCosts(data(),{campaign:current});
     const context={found:officialContext(doc,m.rates).found,official:lastOfficial};
-    modal('Coût réel du matériel',`Campagne ${m.campaign} · ${m.rates.year?`barème ${m.rates.year}${m.rates.source?` (${m.rates.source})`:''}`:(context.official?.hasAmounts&&!m.rates.year?`barème officiel ${e(context.official.source.millesime)}`:'barème non renseigné')}`,`
+    modal('Coûts du matériel',`Campagne ${m.campaign} · ${m.rates.year?`barème ${m.rates.year}${m.rates.source?` (${m.rates.source})`:''}`:(context.official?.hasAmounts&&!m.rates.year?`barème officiel ${e(context.official.source.millesime)}`:'barème non renseigné')}`,`
 <div class="cm-tabs" role="group" aria-label="Campagne"><button type="button" class="choice-chip" data-mc="campaign" data-campaign="${e(shift(m.campaign,-1))}">← ${e(shift(m.campaign,-1))}</button><button type="button" class="choice-chip is-on" aria-pressed="true">${e(m.campaign)}</button><button type="button" class="choice-chip" data-mc="campaign" data-campaign="${e(shift(m.campaign,1))}">${e(shift(m.campaign,1))} →</button></div>
 ${m.alerts.length?`<ul class="stock-alerts">${m.alerts.map(r=>`<li class="is-warning">${e(underuseText(r))}</li>`).join('')}</ul>`:''}
 <div class="mc-list">${m.rows.length?m.rows.map(r=>`<article class="mc-card"><header><h3>${e(r.name)}</h3><small>${e(categoryLabel(r.category))}${r.reliable?'':' · valeur à consolider'}</small></header>${costLines(r)}${actionsHtml(r)}</article>`).join(''):'<div class="empty-state">Aucun matériel enregistré.</div>'}</div>
 ${ratesForm(m.rates,context)}
 <details class="margin-rules"><summary>Comment ce coût est calculé</summary><ul><li>Coût complet = amortissement annuel + assurance annuelle + entretiens datés de la campagne + carburant.</li><li>Carburant : pleins de l’engin (écran Carburant GNR), sinon carburant saisi dans les travaux, sinon consommation l/h × heures × prix moyen (estimé).</li><li>Heures et hectares : travaux terminés liés à l’engin et réalisations TP de la campagne. Un travail sans heures fait monter le €/h : regardez le taux de complétude.</li><li>Le barème vient de votre saisie ou, à défaut, du barème officiel publié pour votre département (source et millésime affichés).</li></ul></details>`,
-    '<button type="button" class="button primary" data-action="close-modal">Fermer</button>','page',{back:'Matériel'});
+    '<button type="button" class="button secondary" data-action="close-modal">Fermer</button>','page',{back:'Matériel'});
   }
 
   const row=id=>{const m=store.get('materiels',id);return m?machineCost(data(),m,{campaign:document.querySelector('.mc-list')?current:campaignFor()}):null;};

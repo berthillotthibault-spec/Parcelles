@@ -43,7 +43,7 @@ export const HELP = {
     'Les aliments sont les sorties de stock de catégorie « Aliment », valorisées au prix moyen du jour ; le coût d’un soin se saisit dans le carnet sanitaire.',
     'Marge par UGB et coût de l’herbe par animal et par jour s’appuient sur les passages au pâturage.'
   ]},
-  land: {match: /^Foncier et fermages/i, title: 'Foncier et fermages', points: [
+  land: {match: /^Foncier/i, title: 'Foncier', points: [
     'Le bail de chaque parcelle se saisit dans l’onglet « Foncier » de la fiche : bailleur, cadastre, type de bail, dates et fermage.',
     'L’indice national des fermages se saisit une fois par an ; la valeur pré-remplie est datée et à vérifier.',
     'Un avis d’échéance PDF par bailleur reprend les fermages et la part de taxe foncière ; les baux à moins de 18 mois de l’échéance sont rappelés.'
@@ -73,7 +73,7 @@ export const HELP = {
     'Les fermages viennent du foncier (bail et indice) ; charges et aides se saisissent une fois par campagne, réparties au prorata des hectares ou affectées à une culture.',
     'Les aides sont des montants estimés, non contractuels : vérifiez-les sur votre relevé PAC.'
   ], tip: 'Astuce : « Reprendre » recopie la fiche de la campagne précédente, à ajuster.'},
-  'machine-costs': {match: /^Coût réel du matériel/i, title: 'Coût réel du matériel', points: [
+  'machine-costs': {match: /^Coûts du matériel/i, title: 'Coûts du matériel', points: [
     'Coût complet de la campagne : amortissement, assurance, entretiens et carburant, divisé par les heures et les hectares des travaux.',
     'Le taux de complétude indique la part des travaux avec heures : un travail sans heures fait monter le €/h.',
     'Le barème d’entraide ou CUMA est le vôtre (millésime et source) ; le coût horaire saisi ou le tarif d’un client ne changent qu’après confirmation.'
@@ -103,12 +103,12 @@ export const HELP = {
     'La matrice croise rendement et prix pour voir où la marge devient négative.',
     'C’est une simulation : rien n’est enregistré, et les hypothèses sont rappelées à l’écran.'
   ]},
-  'phyto-register': {match: /^(Registre phyto|Export officiel)/i, title: 'Registre phyto', points: [
+  'phyto-register': {match: /^Registre phyto/i, title: 'Registre phyto', points: [
     'Chaque traitement saisi dans un travail rejoint le registre de la campagne.',
     'Avant de valider, Parcelles compare la dose, le nombre de passages, le DAR et la ZNT à la fiche du produit.',
     'Le registre s’exporte en PDF ou en tableur pour un contrôle. Les contrôles sont indicatifs : l’étiquette du produit fait foi.'
   ], link: {label: 'Catalogue des produits', action: 'open-phyto-catalog'}, tip: 'Astuce : renseignez le numéro AMM, la fiche produit se remplit seule.'},
-  'phyto-catalog': {match: /^Catalogue phyto/i, title: 'Catalogue des produits', points: [
+  'phyto-catalog': {match: /^Catalogue phyto/i, title: 'Catalogue phyto', points: [
     'Importez une fois le fichier E-Phy : il reste disponible sans réseau au champ.',
     'Cherchez par nom ou numéro AMM pour retrouver doses, délais avant récolte et zones non traitées.',
     'Un produit retiré du marché est signalé. Vérifiez toujours la date du fichier importé.'
@@ -118,7 +118,7 @@ export const HELP = {
     'Comparez vos cultures entre elles et d’une campagne à l’autre.',
     'Le calcul est indicatif : les doses de référence viennent de la table datée affichée.'
   ], link: {label: 'Registre phyto', action: 'open-phyto-register'}, tip: 'Astuce : la carte peut se colorer selon l’IFT (Couches › couleur).'},
-  nitrogen: {match: /^(Azote|Références azote)/i, title: 'Azote et plan de fumure', points: [
+  nitrogen: {match: /^(Azote|Références azote)/i, title: 'Azote (PPF)', points: [
     'Préparez le plan prévisionnel de fumure de chaque parcelle avant les apports.',
     'Les apports saisis dans les travaux remplissent le cahier d’enregistrement.',
     'Les alertes (zone vulnérable, périodes d’interdiction, 170 kg N organique) sont indicatives : vérifiez l’arrêté de votre département.'
@@ -128,32 +128,32 @@ export const HELP = {
     'Le contrôle de la rotation (BCAE 7) et l’éco-régime sont des simulations à vérifier.',
     'La déclaration officielle se fait toujours sur Telepac.'
   ], link: {label: 'Assolement', action: 'open-rotations'}, tip: 'Astuce : la carte peut afficher les parcelles à risque BCAE 7.'},
-  covers: {match: /^(Couverts|Réglages des couverts)/i, title: 'Couverts et intercultures', points: [
+  covers: {match: /^(Couverts|Réglages des couverts)/i, title: 'Couverts (CIPAN)', points: [
     'Notez le couvert semé après la récolte, avec ses dates de semis et de destruction.',
     'Parcelles rappelle les dates de destruction autorisées selon vos réglages.',
     'Les dates sont indicatives : la règle de votre département fait foi.'
   ], link: {label: 'Assolement', action: 'open-rotations'}, tip: 'Astuce : un couvert se saisit aussi depuis l’assolement.'},
-  grazing: {match: /^(Animaux au pré|Déplacer le lot)/i, title: 'Pâturage', points: [
+  grazing: {match: /^(Pâturage|Animaux au pré|Déplacer le lot)/i, title: 'Pâturage', points: [
     'Le bouton « Ajouter » (+) puis Pâturage met un lot au pré, le rentre ou le change de pré : parcelle, animaux et date d’entrée.',
     'Le nombre de jours au pré et la charge s’affichent sur la carte et l’accueil.',
     '« Déplacer le lot » ferme la parcelle quittée et ouvre la suivante en un geste.'
   ], link: {label: 'Mettre un lot au pré', action: 'new-grazing'}, tip: 'Astuce : la frise de pâturage de chaque parcelle montre les rotations passées.'},
-  'public-works': {match: /^Travaux publics/i, title: 'Travaux publics', points: [
+  'public-works': {match: /^(Chantiers TP|Travaux publics)/i, title: 'Chantiers TP', points: [
     'Un chantier regroupe engins, heures et quantités pour un client.',
     'Les heures saisies au fil des jours préparent la facture.',
     'Après « Fin de journée », le bon du jour se partage ou s’enregistre en PDF.'
   ], link: {label: 'Factures', action: 'open-invoices'}, tip: 'Astuce : « Fin de journée » relève compteurs, heures, quantités et carburant en une seule saisie.'},
-  'team-work': {match: /^(Consignes & heures|Confier un travail|Feuille d’heures)/i, title: 'Consignes et heures', points: [
+  'team-work': {match: /^(Consignes & heures|Confier un travail|Feuille d’heures)/i, title: 'Consignes & heures', points: [
     'Confiez un travail à un salarié : il le voit sur son téléphone avec les consignes.',
     'Chacun pointe ses heures ; la feuille d’heures se prépare seule.',
     'Il faut que l’exploitation soit partagée dans « Équipe et autorisations ».'
   ], link: {label: 'Équipe et autorisations', action: 'open-team-roles'}, tip: 'Astuce : une consigne peut contenir une photo ou un point sur la carte.'},
-  'day-route': {match: /^(Ma tournée du jour|Récapitulatif de la journée)/i, title: 'Tournée du jour', points: [
+  'day-route': {match: /^(Tournée du jour|Récapitulatif de la journée)/i, title: 'Tournée du jour', points: [
     '« Démarrer ma journée » enchaîne travaux, tâches et lots à déplacer dans l’ordre le plus court.',
     'À chaque étape : Y aller, Commencer, Fini.',
     'Le soir, un récapitulatif reprend ce qui a été fait et ce qui reste.'
   ], link: {label: 'Mode terrain', action: 'open-field-mode'}, tip: 'Astuce : la tournée fonctionne sans réseau une fois la carte chargée.'},
-  compliance: {match: /^(Prêt pour un contrôle|Certiphyto|Contrôle du pulvérisateur|Réglages de la conformité)/i, title: 'Prêt pour un contrôle ?', points: [
+  compliance: {match: /^(Conformité|Prêt pour un contrôle|Certiphyto|Contrôle du pulvérisateur|Réglages de la conformité)/i, title: 'Conformité', points: [
     'Une liste des pièces souvent demandées lors d’un contrôle : registre, Certiphyto, pulvérisateur…',
     'Chaque ligne indique ce qui manque et où le compléter.',
     'C’est une aide indicative : elle ne remplace pas les textes officiels.'
@@ -189,7 +189,7 @@ export const HELP = {
     'Chaque appli a sa couleur, sa barre du bas et son bouton « + ». Elle commence par ce qui demande votre attention.',
     'Un bouton d’une autre appli vous y emmène tout seul : la pastille « Retour à … » vous ramène où vous étiez.'
   ], tip: 'Astuce : Parcelles se rouvre sur la dernière appli utilisée.'},
-  sync: {match: /^(Synchronisation|Compte & équipe|Sécurité & synchronisation|Conflit de synchronisation)/i, title: 'Synchronisation', points: [
+  sync: {match: /^(Synchronisation|Compte et synchronisation|Sécurité & synchronisation|Conflit de synchronisation)/i, title: 'Synchronisation', points: [
     'Avec un compte, vos saisies passent d’un appareil à l’autre dès que le réseau revient.',
     'Sans réseau, tout est gardé sur l’appareil et envoyé plus tard.',
     'Si deux personnes modifient la même fiche, Parcelles vous demande laquelle garder.'
@@ -204,7 +204,7 @@ export const HELP = {
     'Filtrez par type ou cherchez un nom ; chaque ligne indique quand et par qui l’élément a été supprimé.',
     'En restaurant une parcelle, Parcelles propose aussi ses travaux et passages supprimés le même jour.'
   ], link: {label: 'Sauvegarde complète', action: 'export-complete-backup'}, tip: 'Astuce : dans une exploitation partagée, seule la personne propriétaire peut vider la corbeille.'},
-  telepac: {match: /^Importer depuis telepac/i, title: 'Import telepac', points: [
+  telepac: {match: /^Import telepac/i, title: 'Import telepac', points: [
     'Sur telepac : Déclaration › Téléchargements › « Parcelles graphiques (SHP) ». Gardez le ZIP tel quel.',
     'Parcelles reconnaît le fichier : nom « îlot.parcelle » (ex. 3.2), culture d’après le code PAC, surface admissible.',
     'L’année suivante, réimportez : l’aperçu liste les nouvelles parcelles, les découpes et les cultures changées.'
@@ -224,7 +224,7 @@ export const HELP = {
     'Un traitement saisi avec un opérateur sans Certiphyto valide affiche un avertissement.',
     'Contrôle du pulvérisateur, assurances et conseil stratégique : rappel sur l’accueil 60 jours avant l’échéance (réglable).'
   ], link: {label: 'Conformité', action: 'open-compliance'}, tip: 'Astuce : les périodicités sont indicatives et modifiables ; l’échéance d’assurance se saisit sur la fiche du matériel.'},
-  'app-lock': {match: /^Verrouillage de Parcelles/i, title: 'Verrouillage', points: [
+  'app-lock': {match: /^Verrouillage/i, title: 'Verrouillage', points: [
     'Parcelles demande un code après quelques minutes sans utilisation.',
     'Face ID ou l’empreinte peuvent remplacer le code ; le code reste toujours possible.',
     'C’est une protection de l’écran, pas un chiffrement : pour un fichier protégé, faites une sauvegarde chiffrée.'
@@ -249,12 +249,12 @@ export const HELP = {
     '« Enregistrer une version » fige le document avec sa date.',
     'Gardez le PDF de chaque version hors de l’application : elles se conservent 40 ans.'
   ], tip: 'Astuce : refaites le point après un accident, un nouvel engin ou un nouveau bâtiment.'},
-  'live-site': {match: /^Chantiers? en direct/i, title: 'Chantier en direct', points: [
+  'live-site': {match: /^Chantiers? en direct/i, title: 'Chantiers en direct', points: [
     'Chacun prend un poste : machine, benne, silo ou observateur.',
     'La position n’est partagée qu’avec votre accord, et s’arrête en un geste.',
     'Les pesées s’additionnent par parcelle ; à la clôture, la récolte est déclarée et le bilan sort en PDF.'
   ], tip: 'Astuce : gardez l’écran allumé, un téléphone verrouillé n’envoie plus sa position.'},
-  bsv: {match: /^Bulletin de santé du végétal/i, title: 'Bulletin de santé du végétal', points: [
+  bsv: {match: /^Bulletins de santé du végétal/i, title: 'Bulletins de santé du végétal', points: [
     'Les bulletins officiels de votre région, triés pour vos cultures.',
     'Touchez un bulletin pour ouvrir le PDF sur le site de l’État.',
     '« Me prévenir » signale un nouveau bulletin à l’ouverture de Parcelles.'
@@ -264,7 +264,7 @@ export const HELP = {
     'Un seuil d’alerte prévient avant la rupture.',
     'Les produits utilisés dans un travail sortent du stock.'
   ], tip: 'Astuce : un QR code sur l’étagère ouvre directement le mouvement de stock.'},
-  equipment: {match: /^(Matériel|Engins)$/i, title: 'Matériel', points: [
+  equipment: {match: /^Matériel$/i, title: 'Matériel', points: [
     'Notez compteurs, pleins et entretiens de chaque engin.',
     'Les coûts du matériel se reportent sur les travaux.',
     'Un rappel prévient avant l’entretien suivant.'
@@ -310,10 +310,9 @@ export function helpKeyFor(title) {
 export function helpEntry(key) { return HELP[key] || null; }
 
 // Astuce à montrer si elle n'a pas déjà été vue (preferences.seenTips : liste de clés).
-/** Une astuce par jour au plus, tous écrans confondus : `lastDay` est le jour de la dernière. */
-export function tipToShow(key, seenTips, {lastDay = '', today = ''} = {}) {
+export function tipToShow(key, seenTips) {
   const entry = HELP[key];
-  if (!entry?.tip || (today && lastDay === today)) return '';
+  if (!entry?.tip) return '';
   return (Array.isArray(seenTips) ? seenTips : []).includes(key) ? '' : entry.tip;
 }
 export function markTipSeen(seenTips, key) {

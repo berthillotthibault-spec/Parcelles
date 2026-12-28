@@ -95,14 +95,14 @@ test('zoom autorisé et encoche prise en compte', () => {
   assert.match(css, /\.skip-link:focus\{top:calc\(12px \+ var\(--safe-top/);
 });
 
-test('design-v3.css : bloc « Accessibilité téléphone » (cibles, champs 16 px, contraste, Plein champ)', () => {
+test('design-v3.css : bloc « Accessibilité téléphone » (cibles, champs 17 px, contraste, Plein champ)', () => {
   const block = css.slice(css.indexOf('Accessibilité téléphone'));
   assert.ok(block.length > 1000, 'bloc présent en fin de fichier');
   // Variables (n° 153) : dans tokens.css, couche tokens.
   const tokens = read('tokens.css');
   assert.match(tokens, /--a11y-hit:48px;--field-border:/);
   assert.match(block, /\.modal-close\{width:var\(--a11y-hit\);height:var\(--a11y-hit\)/);
-  assert.match(block, /select,textarea\)\{font-size:16px\}/, 'champs en 16 px : pas de zoom automatique sur iPhone');
+  assert.match(block, /select,textarea\)\{font-size:17px\}/, 'champs à 16 px au moins : pas de zoom automatique sur iPhone');
   assert.match(tokens, /@media \(prefers-contrast:more\)/);
   assert.match(tokens, /:root\.plein-champ\{--a11y-hit:52px\}/);
   assert.match(block, /zoom:1\.12/);

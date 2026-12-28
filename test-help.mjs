@@ -15,7 +15,11 @@ test('chaque fiche a un titre, 3 puces et un lien vers une action existante', ()
 });
 
 test('les modules avancés sont couverts par le titre de leur fenêtre', () => {
-  const cases = {'Registre phytosanitaire': 'phyto-register', 'Catalogue phyto hors connexion': 'phyto-catalog', 'Indice de fréquence de traitement': 'ift', 'Azote : PPF et cahier': 'nitrogen', 'Assistant PAC': 'pac', 'Couverts et intercultures': 'covers', 'Recherche': 'search', 'Animaux au pré': 'grazing', 'Prêt pour un contrôle ?': 'compliance', 'Consignes & heures': 'team-work', 'Matériel': 'equipment'};
+  const cases = {'Registre phytosanitaire': 'phyto-register', 'Catalogue phyto hors connexion': 'phyto-catalog', 'Indice de fréquence de traitement': 'ift', 'Azote : PPF et cahier': 'nitrogen', 'Assistant PAC': 'pac', 'Couverts et intercultures': 'covers', 'Recherche': 'search', 'Animaux au pré': 'grazing', 'Prêt pour un contrôle ?': 'compliance', 'Consignes & heures': 'team-work', 'Matériel': 'equipment',
+    // 10.64.0 : titres repris mot pour mot des menus.
+    'Registre phyto': 'phyto-register', 'Registre officiel 2027': 'legal-register', 'Catalogue phyto': 'phyto-catalog', 'Azote (PPF)': 'nitrogen', 'Couverts (CIPAN)': 'covers',
+    'Pâturage': 'grazing', 'Conformité': 'compliance', 'Foncier': 'land', 'Coûts du matériel': 'machine-costs', 'Import telepac': 'telepac', 'Verrouillage': 'app-lock',
+    'Compte et synchronisation': 'sync', 'Bulletins de santé du végétal': 'bsv', 'Chantiers TP': 'public-works', 'Tournée du jour': 'day-route'};
   for (const [title, key] of Object.entries(cases)) assert.equal(helpKeyFor(title), key, title);
   assert.equal(helpKeyFor('Confirmer l’action'), '');
   assert.equal(helpKeyFor(''), '');
@@ -38,10 +42,4 @@ test('une astuce n’est montrée qu’une fois par fonction', () => {
   assert.deepEqual(markTipSeen(seen, 'pac'), ['pac']);
   assert.deepEqual(markTipSeen(['inconnue', 'pac'], 'ift'), ['pac', 'ift']);
   assert.equal(tipToShow('work-week', []), '');
-});
-
-test('une astuce par jour au plus, tous écrans confondus', () => {
-  assert.ok(tipToShow('pac', [], {lastDay: '2026-12-27', today: '2026-12-28'}));
-  assert.equal(tipToShow('pac', [], {lastDay: '2026-12-28', today: '2026-12-28'}), '');
-  assert.ok(tipToShow('pac', [], {lastDay: null, today: '2026-12-28'}));
 });

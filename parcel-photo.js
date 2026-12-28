@@ -1,4 +1,4 @@
-// 10.64 : photo de la parcelle découpée à son contour. Calcul pur : quelles dalles IGN demander, où les poser.
+// 10.68 : photo de la parcelle découpée à son contour. Calcul pur : quelles dalles IGN demander, où les poser.
 import {ignWmtsUrl} from './basemaps.js';
 
 const PHOTO_URL = ignWmtsUrl({layer: 'ORTHOIMAGERY.ORTHOPHOTOS', format: 'image/jpeg'});

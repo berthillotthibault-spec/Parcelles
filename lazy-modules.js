@@ -4,6 +4,7 @@
 // littéraux : test-static.mjs vérifie qu'ils figurent dans CORE de sw.js (fonctionnement hors connexion).
 export const LAZY_MODULES = Object.freeze({
   // Gestion et économie
+  pilotage: () => import('./pilotage-ui.js'), // 10.65.0 : sorti d'app.js
   costs: () => import('./costs-ui.js'),
   sales: () => import('./sales-ui.js'),
   herdEconomics: () => import('./herd-economics-ui.js'),
@@ -67,6 +68,7 @@ export const LAZY_MODULES = Object.freeze({
   measuredYield: () => import('./measured-yield-ui.js'), // n° 90
   share: () => import('./share-ui.js'), // n° 19
   farmPlan: () => import('./farm-plan-ui.js'), // n° 54 : plan A4 imprimable
+  campaignReplay: () => import('./campaign-replay-ui.js'), // 10.67 : la campagne rejouée sur la carte, en image ou en vidéo
   dayReview: () => import('./day-review-ui.js'), // n° 105 : carte « Votre journée » après 17 h
   gloves: () => import('./gloves-ui.js'), // n° 21 : mode gants, chargé si la préférence est active
   here: () => import('./here-ui.js'), // n° 111 : « Vous êtes dans », chargé à la première position GPS
@@ -75,7 +77,7 @@ export const LAZY_MODULES = Object.freeze({
   publicWorks: () => import('./public-works-ui.js'),
   fieldTracker: () => import('./field-tracker-ui.js'),
   fieldCoverage: () => import('./field-coverage-ui.js'),
-  // n° 147 : formulaires Travail / Travail groupé, écrans Compte & équipe, Synchronisation et Diagnostic sortis d'app.js
+  // n° 147 : formulaires Travail / Travail groupé, écrans Compte et synchronisation, Synchronisation et Diagnostic sortis d'app.js
   workForm: () => import('./work-form-ui.js'),
   account: () => import('./account-ui.js'),
   diagnostic: () => import('./diagnostic-ui.js'), // écran Santé de l’application
@@ -90,7 +92,6 @@ export const LAZY_MODULES = Object.freeze({
   teamPush: () => import('./team-push.js'), // 10.61 : notifications de l'équipe
   legalRegister: () => import('./phyto-register-ui.js'), // 10.62 : registre phyto au format officiel (2027)
   morningListen: () => import('./morning-listen-ui.js'), // accueil, le matin : la journée à écouter
-  campaignFilm: () => import('./campaign-film-ui.js'), // accueil, « Ma campagne » : l'année rejouée
   registerHome: () => import('./register-home-ui.js'), // accueil : ce qui manque au registre de l'année
   fieldAccess: () => import('./field-access-ui.js'), // 10.62 : accès par code d'un salarié sans compte, retours du terrain
   machineSheets: () => import('./machine-sheets-ui.js'), // 10.62 : fiches et consignes par machine, page du QR
@@ -152,6 +153,7 @@ export const LAZY_ACTIONS = Object.freeze(Object.fromEntries([
   ...actions('parcelCheck', 'open-parcel-check'),
   ...actions('templates', 'open-templates', 'rename-template', 'delete-template'),
   ...actions('itinerary', 'open-itinerary'),
+  ...actions('campaignReplay', 'open-replay'),
   ...actions('regulatedOps', 'open-regulated-ops'),
   ...actions('greenIndicators', 'open-green-indicators'),
   ...actions('rpgOnboarding', 'rpg-onboarding'),

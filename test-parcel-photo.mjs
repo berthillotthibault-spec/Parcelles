@@ -1,4 +1,4 @@
-// 10.64 : photo aérienne de la parcelle, découpée à son contour, en tête de fiche.
+// 10.68 : photo aérienne de la parcelle, découpée à son contour, en tête de fiche.
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {silhouetteView} from './parcel-silhouette.js';

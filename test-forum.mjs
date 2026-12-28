@@ -97,7 +97,7 @@ test('phase 3 : suggestions (rubrique, statuts alignés sur les règles, tri par
 test('phase 3 : onglet Suggestions de Marchés, soutien et compteur dans le même lot', () => {
   const ui = fs.readFileSync(new URL('./forum-ui.js', import.meta.url), 'utf8');
   const markets = fs.readFileSync(new URL('./markets-ui.js', import.meta.url), 'utf8');
-  assert.match(markets, /\['suggestions', 'Suggestions'\]/);
+  assert.match(markets, /\['suggestions', 'Suggestions', 'Suggestions'\]/);
   assert.match(markets, /scope: 'suggestions'/);
   assert.match(ui, /batch\.set\(topicRef\.collection\('votes'\)\.doc\(user\(\)\.uid\)/);
   assert.match(ui, /batch\.update\(topicRef, \{votes: fs\(\)\.FieldValue\.increment/);

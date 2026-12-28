@@ -1,18 +1,8 @@
 # Changelog
 
-## 10.64.0 · Une seule règle pour tous les écrans — 2026-12-28
+## 10.68.0 · La parcelle en photo, le registre qui se complète — 2026-12-28
 
-Ce que l’audit complet recommandait et qui n’était pas encore fait. Le style ne change pas et le menu ne reçoit aucun outil de plus : le gain est dans le tri.
-
-**Navigation**
-
-- Un outil est une page, sur téléphone comme sur ordinateur. La barre du bas, ou la barre latérale, reste là. Une seule action principale au pied de l’écran, les autres dans « ⋯ ». Le bouton « Fermer » en double disparaît, et « ‹ » ramène à l’outil d’où l’on vient.
-- Un nom par écran, le même dans le menu, le titre et l’aide : Résultats, Ma ferme, Champs, Clients, Registre phytosanitaire. L’ancien « Replay de campagne » s’appelle « La ferme à une date ».
-- Une astuce par jour au plus. Aucune commande courante sous 44 px au doigt.
-- Recherche : les anciens noms (« pilotage », « agriculture de précision », « registre officiel 2027 ») trouvent encore leur outil.
-- Une fenêtre sans bouton se fait défiler au clavier, que l’astuce du jour soit affichée ou non.
-- Téléphone, dans un outil : le message de confirmation se pose au-dessus de la barre du bas. Il couvrait les onglets.
-- Ordinateur : chaque appli a son nom sous son icône, et la barre latérale tient en entier sur un écran de 800 px de haut.
+Suite de l’audit complet (`test-parcel-photo.mjs`, `test-register-gaps.mjs`, `test-register-catchup.mjs`, `test-first-work.mjs`, `test-morning-listen.mjs`, `tests-visual/parcelle-carte.spec.mjs`, `registre-2027.spec.mjs`, `moments-forts.spec.mjs`).
 
 **Parcelle et carte**
 
@@ -23,19 +13,75 @@ Ce que l’audit complet recommandait et qui n’était pas encore fait. Le styl
 **Registre phytosanitaire 2027**
 
 - Accueil : une carte « Registre 2027 », seulement quand il reste quelque chose à faire.
-- Registre officiel : l’état d’abord, puis une question par information manquante. Une réponse complète tous les traitements concernés.
+- Registre officiel 2027 : l’état d’abord, puis une question par information manquante. Une réponse complète tous les traitements concernés. XML et JSON passent en fin de page.
 - Recopier un cahier papier : une ligne à la fois, plusieurs parcelles d’un coup. Rien n’est retiré du stock.
-- Prêt pour un contrôle : ce qui est à faire d’abord, le reste replié, et un dossier PDF avec le plan des parcelles.
+- Conformité : ce qui est à faire d’abord, le reste replié, et un dossier PDF avec le plan des parcelles.
 
-**Trois moments**
+**Deux moments**
 
 - Première ouverture : une fois les parcelles choisies, « Et hier, qu’avez-vous fait ? » propose les travaux de saison. Le premier travail se note en quatre touchers.
-- Le matin, de 5 h à 11 h : « Écouter ma journée ». La météo, trois travaux au plus et un créneau de traitement, lus à voix haute.
-- « Ma campagne » : « Revoir en trente secondes » rejoue l’année sur le plan de la ferme, puis donne les hectares, les travaux et les tonnes. L’image à partager ne montre aucun montant, sauf si « Montrer la marge » est coché.
+- Le matin, de 5 h à 11 h, sur téléphone : « Écouter ma journée ». La météo, trois travaux au plus et un créneau de traitement, lus à voix haute. Avec le mode gants, le bouton se place sous la prochaine action, qui reste entière à l’écran.
+
+**Corrections**
+
+- Recherche : les outils renommés en 10.64.0 se retrouvent aussi par leur ancien nom (« coût réel du matériel », « campagne suivante », « bulletin de santé »).
+- Téléphone, dans un outil : le message de confirmation se pose au-dessus de la barre du bas. Il couvrait l’en-tête et les onglets.
+- Une fenêtre sans bouton se fait défiler au clavier, que l’astuce du jour soit affichée ou non.
 
 **Site**
 
 - Le registre 2027 et les tarifs sont accessibles dès l’ouverture ; les tarifs suivent les applis.
+
+## 10.67.0 · La campagne se rejoue — 2026-12-28
+
+Quatrième et dernier lot de l’audit d’interface (`test-campaign-replay.mjs`, `tests-visual/campagne.spec.mjs`). À ouvrir depuis l’accueil des Champs, le menu ou Pilotage.
+
+- « Rejouer la campagne » : la carte se colore du 1er août à aujourd’hui, parcelle par parcelle. Semis, cultures en place, récoltes hachurées, sol nu ; les travaux font une onde sur leur parcelle. Un curseur va à la date voulue, avec les hectares semés et récoltés à ce jour. Les semaines sans travail passent plus vite.
+- Rien n’est supposé : seuls les travaux notés comme faits sont rejoués. Une culture dont le semis n’est pas noté s’affiche dès le 1er août, et l’écran le dit. En août, le film s’ouvre sur la campagne qui vient de finir.
+- Image : la carte, les chiffres et les cultures, prêts à envoyer. Vidéo : une dizaine de secondes, au format MP4 quand le navigateur sait l’écrire, WebM sinon (l’écran prévient). Rien ne quitte l’appareil avant l’appui sur « Envoyer ».
+- Bilan d’une page : cultures, surfaces, rendements, travaux par mois, dates repères, à imprimer ou en PDF. Aucun montant : la marge reste dans le « Dossier de campagne ».
+- Fonctionne hors connexion. La photo aérienne en fond est en option et demande une connexion.
+- Animations réduites : le film ne part pas seul et « Lire » avance d’un mois à la fois.
+- Remplace le « Replay de campagne » d’Agriculture de précision, qui demandait une date et affichait un texte.
+- Corrigé au passage. Trésorerie, téléphone : « Décaissements prévus » sortait de sa case. Registre phyto : « Indicatif » tient en un mot, comme dans les autres outils. Mes données : les étiquettes SHP et KML débordaient. « 3 travail(aux) prévu(s) » s’écrit « 3 travaux prévus ».
+- Contrôle d’accessibilité étendu à Rejouer la campagne, Pilotage, Azote, PAC, Chiffres verts et Trésorerie.
+
+## 10.66.0 · Six tailles de texte — 2026-12-28
+
+Dernier volet du troisième lot de l’audit d’interface (`test-type-scale.mjs`).
+
+- L’application utilisait 80 tailles de texte ; il en reste six : 13, 15, 17, 20, 28 et 34 pixels.
+- Tout ce qui se lit fait au moins 15 pixels : dates, produits, surfaces, consignes, messages d’aide. 13 pixels est réservé aux étiquettes (pastilles, compteurs, surtitres, barre du bas, axes de graphiques, noms sur la carte).
+- Un test échoue dès qu’une feuille de style sort de cette échelle ou met une phrase à 13 pixels.
+- Planning : l’heure prend moins de place sur téléphone. Mode gants : elle passe au-dessus du travail, dont le nom n’avait que 64 pixels de large. Sous 350 pixels de large (385 en mode gants), le filtre passe sous les onglets.
+- Carte : une étiquette s’affiche dès que son texte tient dans la parcelle ; le bord de la pastille peut dépasser un peu.
+- « Aller plus loin » (Azote, PAC, Pilotage) : les lignes prennent toute la largeur, elles s’écrasaient à gauche.
+- « Pourquoi ce chiffre » : « Fermer » n’est plus un bouton vert.
+
+## 10.65.0 · Une page par outil, le chiffre d’abord — 2026-12-28
+
+Deuxième volet du troisième lot de l’audit d’interface (`test-result-first.mjs`, `tests-visual/outils-menu.spec.mjs`, `tests-visual/ordinateur.spec.mjs`).
+
+- Un outil s’ouvre toujours en page entière, avec une flèche qui nomme l’écran retrouvé. La feuille qui monte du bas est réservée à la saisie. La même barre d’onglets ouvrait tantôt l’une, tantôt l’autre.
+- Paramètres : chaque réglage est enregistré au moment du changement, il n’y a plus de bouton « Enregistrer ». Une ligne par sujet, avec ce qu’on y trouve ; la recherche déplie la bonne. « Connexions », qui passait en premier, vient en dernier.
+- Azote, PAC, Chiffres verts : le résultat ouvre la page (azote restant à apporter, éco-régime en euros, thèmes au seuil). L’avertissement tient en un mot, « Indicatif », qui se déplie. L’astuce vient après le chiffre, pas avant.
+- Pilotage : la marge en grand, puis d’où elle vient, puis une ligne par question à déplier. L’écran faisait 11 700 pixels de haut, sous six boutons fixes ; ces boutons sont devenus des lignes en fin de page.
+- Chiffres verts : sans gazole ni engrais saisi, l’écran ne dit plus « 0 t de CO2 ».
+- Ordinateur : le menu de gauche reste affiché et utilisable dans tous les outils. Trésorerie et Facturation le cachaient. Les applis y portent leur nom sur tous les écrans, portables de 768 pixels de haut compris, et les cinq onglets tiennent sans défiler.
+- Ordinateur, à partir de 1 280 pixels : la liste des parcelles reste à gauche de la fiche ouverte, avec sa recherche et ses filtres.
+- Ordinateur : les boutons du bas prennent la taille de leur texte ; « Émettre la facture » s’étirait sur 1 400 pixels.
+
+## 10.64.0 · Un outil, un nom ; un bouton, une couleur — 2026-12-28
+
+Premier volet du troisième lot de l’audit d’interface, contrôlé sur tous les outils par `tests-visual/outils-menu.spec.mjs`.
+
+- Le titre de l’écran est mot pour mot le libellé touché, dans le menu, sur l’accueil des applis et dans les raccourcis. Trente outils changeaient de nom en s’ouvrant : « Agriculture de précision » s’appelait aussi « Pilotage avancé » et « Pilotage de l’exploitation », « Conformité » s’ouvrait sur « Prêt pour un contrôle ? ».
+- Deux écrans différents s’intitulaient « Registre phytosanitaire » : ils se nomment « Registre phyto » et « Registre officiel 2027 », et le « ? » du second ouvre enfin sa propre aide.
+- Les cinq pages de Marchés portent chacune leur nom au lieu de « Marchés et veille ». L’onglet « Calendrier » devient « Échéances », pour ne plus se confondre avec celui du Planning.
+- Le nom d’un onglet se retrouve dans le titre de sa page : « Sanitaire », « Actualités », « Coûts ». Hors de l’accueil, l’en-tête de Champs affiche « Champs », comme les autres applis.
+- Tous les boutons d’action sont verts, dans les neuf applis. Ils étaient rouges dans Matériel (la couleur d’une suppression), gris dans Réglages, violets dans Gestion. La couleur d’une appli reste sur son icône et son onglet. Ce choix remplace celui de la 10.48.1.
+- « Fermer » n’est plus jamais présenté comme l’action principale (20 écrans).
+- « Mode gants » mène au réglage lui-même au lieu du haut de « Personnaliser ».
 
 ## 10.63.0 · L’accueil dit quoi faire, la parcelle confirme — 2026-12-28
 

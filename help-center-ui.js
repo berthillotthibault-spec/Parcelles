@@ -18,13 +18,14 @@ export function createHelpCenterUI({store, modal, toast, getSync, doc = globalTh
   const user = () => sync()?.user || null;
   const root = () => doc.querySelector('[data-hc-root]');
   const panel = () => doc.querySelector('[data-hc-panel]');
+  const titleOf = () => (['support', 'mine', 'remote'].includes(view.name) ? 'Support' : 'Aide'); // le nom touché (10.64.0)
   const signedIn = () => Boolean(globalThis.firebase?.firestore && db() && user() && !sync()?.demoActive);
 
   function open(guideId = '') {
     const sheet = loadSheet('help-center.css');
     view = guideById(guideId) ? {name: 'guide', guide: guideId, query: ''} : {name: ['support', 'mine'].includes(guideId) ? guideId : 'home', guide: '', query: ''};
     sheet.finally(() => {
-      modal('Aide', 'Guides, questions fréquentes, communauté et support.', String(html`<div class="hc" data-hc-root>
+      modal(titleOf(), 'Guides, questions fréquentes, communauté et support.', String(html`<div class="hc" data-hc-root>
         <label class="hc-search">${raw(icon('search', {size: 18}))}<span class="sr-only">Rechercher dans l’aide</span>
           <input type="search" data-hc-search placeholder="Rechercher dans l’aide" autocomplete="off" enterkeyhint="search"></label>
         <div class="hc-panel" data-hc-panel aria-live="polite"></div>
@@ -83,6 +84,8 @@ export function createHelpCenterUI({store, modal, toast, getSync, doc = globalTh
             : view.name === 'remote' ? html`<p class="hc-empty" role="status">Chargement…</p>`
             : homeHtml();
     el.innerHTML = String(content);
+    const title = doc.getElementById?.('modal-title');
+    if (title) title.textContent = titleOf();
     // Capture absente (hors connexion avant la première ouverture) : la figure disparaît, l'infographie reste.
     el.querySelectorAll('img[data-hc-capture]').forEach(img => img.addEventListener('error', () => img.closest('figure')?.remove(), {once: true}));
     if (view.name === 'mine') paintMine(el);

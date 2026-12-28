@@ -104,7 +104,8 @@ test.describe('Planning', () => {
       await page.evaluate(on => document.body.classList.toggle('gloves', on), gants);
       for (const largeur of [width, 360]) {
         await page.setViewportSize({width: largeur, height});
-        expect(await depasse(), `gants ${gants}, ${largeur} px`).toEqual([]);
+        // De 1280 à 360 px, la mise en page de téléphone arrive une image plus tard : on mesure l'écran posé.
+        await expect.poll(depasse, {message: `gants ${gants}, ${largeur} px`}).toEqual([]);
       }
     }
   });

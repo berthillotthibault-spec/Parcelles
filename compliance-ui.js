@@ -4,6 +4,7 @@ import {localDay} from './home-priorities.js';
 import {
   COMPLIANCE_DISCLAIMER,complianceChecks,complianceSettings,complianceSummary,controlDossierHtml,phytoOperators,sprayers
 } from './compliance.js';
+import {indicativeHtml} from './result-first.js';
 import {active} from './farm-memory.js';
 import {genericPdf} from './dossier-ui.js';
 import {isTouchDevice,pdfFile,sharePdf} from './pdf-lite.js';
@@ -47,12 +48,12 @@ export function createComplianceUI({store,modal,closeModal,toast,bindChipChoices
     const todo=[...checks.filter(k=>k.status==='ko'),...checks.filter(k=>k.status==='warn')];
     const rest=(statuses,title)=>{const list=checks.filter(k=>statuses.includes(k.status));return list.length?`<details class="compliance-rest"><summary>${title} <b>${list.length}</b></summary><ul class="compliance-list">${list.map(row).join('')}</ul></details>`:'';};
     const chips=[['ko','à corriger'],['warn','à vérifier'],['unknown','non suivi'+(c.unknown>1?'s':'')],['ok','à jour']].map(([k,l])=>`<span class="compliance-count is-${k}"><b>${c[k]}</b> ${l}</span>`).join('');
-    modal('Prêt pour un contrôle ?','Registres, certificats et règles de culture, d’après vos saisies.',
+    modal('Conformité','Prêt pour un contrôle ? Registres, certificats et règles de culture, d’après vos saisies.',
       `<div class="compliance">
         <div class="compliance-summary is-${summary.status}" role="status"><strong>${e(summary.headline)}</strong><div class="compliance-counts">${chips}</div></div>
+        ${indicativeHtml(COMPLIANCE_DISCLAIMER)}
         ${todo.length?`<ul class="compliance-list">${todo.map(row).join('')}</ul>`:''}
         ${rest(['unknown','na'],'Non suivi ou non concerné')}${rest(['ok'],'À jour')}
-        <p class="compliance-disclaimer"><strong>Indicatif.</strong> ${e(COMPLIANCE_DISCLAIMER)}</p>
       </div>`,
       `<button class="button primary" id="compliance-pdf">Dossier PDF</button><button class="button secondary" id="compliance-dossier">Imprimer le dossier</button><button class="button secondary" type="button" data-compliance="settings">Réglages</button>`,
       'compliance-modal');

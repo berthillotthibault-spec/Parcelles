@@ -74,7 +74,7 @@ export function createParcelCheckUI({state, modal, toast, fetchRpg, mapRpg = () 
   function open() {
     modal('Vérification du parcellaire', 'Chevauchements, surfaces, RPG et contours.',
       html`<div class="notice info"><small>${PARCEL_CHECK_DISCLAIMER}</small></div><div id="parcel-check-body"></div>`,
-      html`<button class="button secondary" data-action="open-pac">Assistant PAC</button><button class="button primary" data-action="close-modal">Fermer</button>`, 'large');
+      html`<button class="button secondary" data-action="open-pac">Assistant PAC</button><button class="button secondary" data-action="close-modal">Fermer</button>`, 'large');
     render();
   }
   return {open, render, result: () => result};

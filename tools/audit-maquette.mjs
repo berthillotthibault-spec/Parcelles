@@ -92,7 +92,10 @@ await check('Aujourd’hui', 'case à cocher à gauche du texte : cible 48 px, r
   const r = box.getBoundingClientRect(), ring = getComputedStyle(box, '::before'), text = box.parentElement.querySelector('.home-row-text').getBoundingClientRect();
   return Math.round(r.width) === 48 && Math.round(r.height) === 48 && ring.width === '26px' && ring.borderRadius === '50%' && r.right <= text.left;
 });
-await check('Aujourd’hui', 'pastilles d’échéance', () => document.querySelectorAll('#today-work-list .when-pill').length > 0 || !document.querySelector('#today-work-list .work-row'));
+await check('Aujourd’hui', 'liste : un travail en retard écrit « Retard » en rouge', () => {
+  const late = affiche('#today-work-list .agenda-step.is-late .agenda-time'); if (!late) return false;
+  return /retard/i.test(late.textContent) && getComputedStyle(late).color !== getComputedStyle(late.closest('.agenda-step').querySelector('.home-row-text')).color;
+});
 await check('Aujourd’hui', '« Personnaliser l’accueil »', () => !!affiche('.home-personalize'));
 await check('Aujourd’hui', 'prochaine action et ses boutons visibles sans défiler', () => {
   const boutons = affiche('#next-action .next-done')?.getBoundingClientRect(), barre = affiche('.primary-nav')?.getBoundingClientRect();
@@ -106,10 +109,10 @@ await check('Carte', 'boutons Couches / Outils / ✓+', () => !!document.querySe
 await page.click('[data-action="open-map-layers"]'); await page.waitForTimeout(500); await shot('03-couches');
 await check('Couches', 'Colorer par / PAC-RPG / Satellite+Plan / Noms', () => ['Colorer par', 'PAC/RPG', 'Satellite', 'Plan', 'Noms des parcelles'].every(s => document.body.innerText.includes(s)));
 await check('Couches', 'pas de bouton Appliquer', () => ![...document.querySelectorAll('#modal-root button')].some(b => /Appliquer/.test(b.textContent)));
-await page.click('#modal-root .modal-close, #modal-root .modal-back'); await page.waitForTimeout(300);
+await page.click('#modal-root .modal-close'); await page.waitForTimeout(300);
 await page.click('.map-controls [data-action="map-tools"]'); await page.waitForTimeout(400);
 await check('Outils', 'Distance / Surface / Dessiner / Repère', () => ['Distance', 'Surface', 'Dessiner', 'Repère'].every(x => document.querySelector('#modal-root').innerText.includes(x)));
-await page.click('#modal-root .modal-close, #modal-root .modal-back'); await page.waitForTimeout(300);
+await page.click('#modal-root .modal-close'); await page.waitForTimeout(300);
 
 // Parcelles + fiche
 await go('parcels'); await shot('04-parcelles');

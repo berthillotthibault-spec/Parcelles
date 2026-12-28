@@ -6,12 +6,12 @@
 .grazing-heading>div{min-width:0}
 .grazing-heading .badge{flex-shrink:0}
 .grazing-animals{list-style:none;padding:0;margin:10px 0;display:flex;flex-wrap:wrap;gap:8px;max-height:220px;overflow:auto;overscroll-behavior:contain}
-.grazing-animals li{background:var(--surface-secondary,var(--color-surface-2));padding:7px 10px;border-radius:10px;font-size:14px}
+.grazing-animals li{background:var(--surface-secondary,var(--color-surface-2));padding:7px 10px;border-radius:10px;font-size:15px}
 .grazing-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 
 .grazing-map-summary{display:grid;gap:4px;margin-top:8px;overflow-wrap:anywhere}
-.grazing-map-summary small{color:var(--text-secondary);font-size:13px;max-height:56px;overflow:auto}
-.grazing-map-summary .text-button{justify-self:start;padding-left:0;font-size:14px}
+.grazing-map-summary small{color:var(--text-secondary);font-size:15px;max-height:56px;overflow:auto}
+.grazing-map-summary .text-button{justify-self:start;padding-left:0;font-size:15px}
 .map-bottom-sheet .grazing-map-summary{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;margin-top:4px}
 .map-bottom-sheet .grazing-map-summary>small{grid-column:1}
 .map-bottom-sheet .grazing-map-summary .text-button{grid-column:2;grid-row:1}

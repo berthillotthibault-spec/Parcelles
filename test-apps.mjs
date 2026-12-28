@@ -149,8 +149,8 @@ test('chantiers TP : en cours, planifiés, en pause ; les chantiers agricoles et
 // pour qu'un toucher à côté ne fasse pas perdre la saisie.
 test('barre du bas : gardée par tous les outils du menu, sauf les formulaires à enregistrer', () => {
   const actions = [...new Set(PROFILE_GROUPS.flatMap(g => g.ids).map(id => EXTRA_ITEMS[id] ? EXTRA_ITEMS[id].action : id).filter(Boolean))];
-  assert.deepEqual(actions.filter(a => !keepsNav(a)).sort(), ['new-machine-mission', 'open-app-lock', 'open-regulated-ops', 'open-settings', 'personalize']);
-  for (const app of APPS) for (const tab of app.tabs) if (tab.action && tab.action !== 'open-settings') assert.ok(keepsNav(tab.action), tab.action);
+  assert.deepEqual(actions.filter(a => !keepsNav(a)).sort(), ['new-machine-mission', 'open-app-lock', 'open-regulated-ops', 'personalize']);
+  for (const app of APPS) for (const tab of app.tabs) if (tab.action) assert.ok(keepsNav(tab.action), tab.action);
   for (const action of ['', 'new-work', 'new-invoice', 'close-modal', 'open-apps', 'open-profile-menu']) assert.equal(keepsNav(action), false, action);
 });
 

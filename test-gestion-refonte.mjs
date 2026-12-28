@@ -45,7 +45,7 @@ test('accueil : alerte stock sans prix, au singulier et au pluriel', () => {
 test('accueil : les alertes passent avant les outils', () => {
   const m=gestionHomeModel({lowPoint:forecast.low,stockWithoutPrice:3});
   assert.deepEqual(m.alerts.map(a=>a.id),['treasury-low','stock-price']);
-  assert.deepEqual(m.primary.map(t=>t.label),['Résultats','Marges par culture','Stocks']);
+  assert.deepEqual(m.primary.map(t=>t.label),['Pilotage','Marges par culture','Stocks']);
 });
 
 test('accueil : les outils non principaux sont repliés et nommés', () => {

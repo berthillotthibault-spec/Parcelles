@@ -1,5 +1,5 @@
 // @ts-check
-// « Qu'avez-vous fait hier ? » (10.64) : à la fin de l'arrivée par la carte PAC, les travaux de saison qui vont avec les
+// « Qu'avez-vous fait hier ? » (10.68) : à la fin de l'arrivée par la carte PAC, les travaux de saison qui vont avec les
 // cultures de la ferme. Logique pure ; la fenêtre est dans rpg-onboarding-ui.js, la saisie dans quick-work-ui.js.
 import {normalize} from './utils.js';
 import {workFitsCrop} from './quick-start.js';

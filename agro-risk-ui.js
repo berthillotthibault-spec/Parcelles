@@ -45,7 +45,7 @@ export function createAgroRiskUI({store, state, modal, closeModal, toast, agro, 
     modal('Alertes sanitaires', 'Conditions météo favorables aux stades sensibles, à vérifier au champ. Aucune recommandation de traitement.',
       `${list.length ? list.map((a, i) => alertHtml(a, i, write)).join('') : '<p class="empty-state">Aucune condition favorable détectée avec les seuils actuels.</p>'}
       <p class="agro-risk-foot"><small>Indicatif · météo ${e(AGRO_SOURCE)}${loadedAt ? ` du ${new Date(loadedAt).toLocaleString('fr-FR', {day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit'})}` : ''}. Les règles sont simplifiées : l’observation au champ fait foi.</small></p>`,
-      `${write ? '<button class="button secondary" id="agro-risk-settings">Régler les seuils</button>' : ''}<button class="button primary" data-action="close-modal">Fermer</button>`, 'large');
+      `${write ? '<button class="button secondary" id="agro-risk-settings">Régler les seuils</button>' : ''}<button class="button secondary" data-action="close-modal">Fermer</button>`, 'large');
     doc.querySelectorAll('[data-agro-obs]').forEach(button => button.addEventListener('click', async () => {
       const a = list[Number(button.dataset.agroObs)];
       await createObservation(a);

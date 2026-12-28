@@ -161,7 +161,7 @@ test('check : propose le forfait une fois l’appli utilisée, toujours après u
   await ui.check({reason: 'created'});
   // open() attend la feuille de style (sans document réel : résolue tout de suite) puis appelle modal.
   await new Promise(resolve => setTimeout(resolve, 0));
-  assert.deepEqual(calls.opened, ['Choisissez votre forfait', 'Choisissez votre forfait']);
+  assert.deepEqual(calls.opened, ['Mon forfait', 'Mon forfait']);
   const fresh = harness({onboardingComplete: false});
   await fresh.ui.check();
   assert.equal(fresh.calls.opened.length, 0);

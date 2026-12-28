@@ -68,7 +68,7 @@ const root=path.dirname(fileURLToPath(import.meta.url));
 const app=fs.readFileSync(path.join(root,'app.js'),'utf8');
 const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
 const runtime=fs.readFileSync(path.join(root,'runtime.js'),'utf8');
-assert.match(app,/Résultats/);
+assert.match(app,/Pilotage/);
 assert.match(app,/openCampaignPlanner/);
 assert.match(app,/recordStockMovement/);
 assert.match(sw,/pilotage\.js/);

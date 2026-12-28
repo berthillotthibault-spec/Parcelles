@@ -43,7 +43,8 @@ function levenshtein(a, b) {
 
 // Noms d'avant un renommage ou une réunion d'écrans : cherchés, jamais affichés.
 /** @type {Record<string, string>} */
-export const OLD_NAMES = {'open-statistics': 'pilotage', 'open-farm': 'agriculture de précision', 'open-phyto-register': 'registre phyto officiel 2027 csv xml json pdf'};
+export const OLD_NAMES = {'open-itinerary': 'itinéraire de la campagne suivante', 'open-machine-costs': 'coût réel du matériel', 'open-live-sites': 'chantier en direct',
+  'open-bsv': 'bulletin de santé du végétal', 'open-calendar': 'calendrier & tâches', 'open-legal-register': 'registre phytosanitaire officiel', 'open-replay': 'replay de campagne'};
 
 // Score d'un mot cherché dans un texte : préfixe > inclusion > une faute (mots de 5 lettres et plus :
 // à 4 lettres, « maïs » trouvait « 3 mois offerts » avant la parcelle de maïs).

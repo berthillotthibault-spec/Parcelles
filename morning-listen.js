@@ -1,5 +1,5 @@
 // @ts-check
-// Le brief du matin à écouter (10.64) : ce qu'on dirait dans la cour. La météo, trois travaux au plus, un créneau de
+// Le brief du matin à écouter (10.68) : ce qu'on dirait dans la cour. La météo, trois travaux au plus, un créneau de
 // traitement. Phrases écrites pour l'oreille : ni unité abrégée, ni guillemet. Logique pure ; bouton dans morning-listen-ui.js.
 import {agendaDate, dailySituation, isPending, localDay} from './home-priorities.js';
 import {frenchClock, todayWindow, weatherAge, weatherFacts, weatherRuleFor} from './home-story.js';

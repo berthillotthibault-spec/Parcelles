@@ -8,7 +8,7 @@ export const eurText=v=>v===null||v===undefined||!Number.isFinite(v)?'—':`${v<
 
 /** Outils de l'accueil Gestion en lignes principales (les onglets sont dans la barre du bas). */
 export const GESTION_PRIMARY_TOOLS=Object.freeze([
-  Object.freeze({id:'pilotage',action:'open-statistics',label:'Résultats',sub:'Économie, marges et indicateurs'}),
+  Object.freeze({id:'pilotage',action:'open-statistics',label:'Pilotage',sub:'Économie, marges et indicateurs'}),
   Object.freeze({id:'marges',action:'open-crop-margins',label:'Marges par culture',sub:'€/ha, aides PAC, prix d’équilibre'}),
   Object.freeze({id:'stocks',action:'open-stock',label:'Stocks',sub:'Valeur, seuils et mouvements'})
 ]);

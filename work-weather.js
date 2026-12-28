@@ -50,7 +50,7 @@ export function workWeatherSlot(work, weather, {now = Date.now(), rules = null} 
   const facts = chosen?.hours?.[0]?.why || [], whyText = facts.slice(0, 7).join(' · ');
   const base = `Seuils « ${rule} ».${rule === 'Pulvérisation' ? ' Limite légale : 19 km/h (3 Beaufort).' : ''} ${SLOT_DISCLAIMER}${stale ? ' Prévisions de plus de 6 h : à actualiser.' : ''}`;
   const unknown = (result.windows || []).filter(w => w.level === 'unknown').reduce((n, w) => n + w.hours.length, 0);
-  const why = [`Type de travail rattaché aux seuils « ${rule} » (modifiables dans Pilotage avancé › Fenêtres météo).`, 'Recherche sur les 3 prochains jours : d’abord un créneau favorable d’au moins 2 h, sinon un créneau « à surveiller ».'];
+  const why = [`Type de travail rattaché aux seuils « ${rule} » (modifiables dans Agriculture de précision › Fenêtres météo).`, 'Recherche sur les 3 prochains jours : d’abord un créneau favorable d’au moins 2 h, sinon un créneau « à surveiller ».'];
   const missing = [...(stale ? ['Prévisions de plus de 6 h : à actualiser'] : []), ...(unknown ? [`${unknown} heure${unknown > 1 ? 's' : ''} sans pluie, vent ou température prévus : exclue${unknown > 1 ? 's' : ''}`] : [])];
   if (!chosen) return {tone: 'none', stale, rule, text: `Pas de créneau sur 3 jours${suffix}`, title: base, why: [...why, 'Aucune heure ne respecte les seuils.'], missing};
   return {

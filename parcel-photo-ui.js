@@ -1,4 +1,4 @@
-// 10.64 : remplit la silhouette de la fiche avec la photo aérienne, puis avec les images satellite déjà connues.
+// 10.68 : remplit la silhouette de la fiche avec la photo aérienne, puis avec les images satellite déjà connues.
 // Le contour coloré reste dessous : sans réseau, la fiche garde la même forme à la même place.
 import {silhouetteView} from './parcel-silhouette.js';
 import {imageRect, photoTiles} from './parcel-photo.js';

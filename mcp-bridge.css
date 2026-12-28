@@ -9,7 +9,7 @@
 .mcp-status.is-connected .mcp-dot{background:var(--success,var(--accent))}
 .mcp-status.is-badcode .mcp-dot{background:var(--danger,var(--warning))}
 .mcp-section{display:grid;gap:8px}
-.mcp-section h3{margin:0;font-size:1rem}
+.mcp-section h3{margin:0;font-size:17px}
 .mcp-can,.mcp-steps{display:grid;gap:10px;margin:0;padding-left:1.4em}
 .mcp-can{list-style:disc}
 .mcp-steps{list-style:decimal}
@@ -17,7 +17,7 @@
 .mcp-steps>li>span{display:block}
 .mcp-steps>li>*+*{margin-top:8px}
 .mcp-copy{display:flex;gap:8px;align-items:flex-start}
-.mcp-copy pre{flex:1 1 auto;min-width:0;margin:0;padding:10px 12px;overflow:auto;border-radius:10px;background:var(--tile,var(--line));font-size:.82rem;white-space:pre-wrap;word-break:break-all}
+.mcp-copy pre{flex:1 1 auto;min-width:0;margin:0;padding:10px 12px;overflow:auto;border-radius:10px;background:var(--tile,var(--line));font-size:15px;white-space:pre-wrap;word-break:break-all}
 .mcp-field{display:grid;gap:4px;font-weight:600}
 .mcp-field input{width:100%;min-height:44px;padding:0 12px;border:1px solid var(--border-subtle,var(--line));border-radius:12px;background:transparent;color:inherit;font:inherit;font-weight:400}
 .mcp-port{max-width:12rem}

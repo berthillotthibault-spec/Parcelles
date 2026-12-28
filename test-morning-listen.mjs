@@ -1,4 +1,4 @@
-// Le brief du matin à écouter (10.64) : météo, trois travaux au plus, un créneau de traitement, en moins de quarante secondes.
+// Le brief du matin à écouter (10.68) : météo, trois travaux au plus, un créneau de traitement, en moins de quarante secondes.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {isMorning, morningScript} from './morning-listen.js';

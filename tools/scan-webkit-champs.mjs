@@ -16,7 +16,7 @@ await page.evaluate(semerFacturation);
 await page.reload({waitUntil: 'load'});
 await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 20000});
 const fire = d => page.evaluate(d => { const b = document.createElement('button'); b.type = 'button'; Object.assign(b.dataset, d); b.hidden = true; document.body.append(b); b.click(); setTimeout(() => b.remove()); }, d);
-const close = () => page.evaluate(() => document.querySelectorAll('#modal-root .modal-close').forEach(b => b.click()));
+const close = () => page.evaluate(() => document.querySelectorAll('#modal-root .modal-close, #modal-root .modal-back').forEach(b => b.click()));
 const measure = () => page.evaluate(() => {
   const m = document.querySelector('#modal-root .modal'); if (!m) return ['pas de modale'];
   const mr = m.getBoundingClientRect(); const out = [];

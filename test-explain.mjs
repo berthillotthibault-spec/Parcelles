@@ -8,7 +8,8 @@ import {newAutomationFromTemplate, automationTemplates} from './automations.js';
 import {explainAgendaEntry, explainDailySituation, explainNotification, explainMarginTotal, explainStockValue, explainAutomationRule} from './explain-model.js';
 import {workWeatherSlot} from './work-weather.js';
 import {explainFor, explainSheetHtml, createExplainUI} from './explain-ui.js';
-import {explainButton, marginSummaryHtml} from './margin-ui.js';
+import {explainButton} from './margin-ui.js';
+import {marginSummaryHtml} from './pilotage-ui.js';
 
 const today = localDay();
 const shift = n => { const d = new Date(`${today}T12:00:00`); d.setDate(d.getDate() + n); return localDay(d); };

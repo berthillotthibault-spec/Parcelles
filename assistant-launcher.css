@@ -3,7 +3,7 @@
 .assistant-dock{position:fixed;z-index:34;left:max(12px,var(--safe-left));bottom:calc(88px + max(8px,var(--safe-bottom)));width:50px;height:50px;padding:0;background:none;border:0}
 .assistant-launcher{width:50px;height:50px;padding:6px;border:0;border-radius:50%;background:var(--brand);color:white;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;touch-action:manipulation;box-shadow:0 3px 14px #173e2926}
 .assistant-launcher .ui-icon{width:22px;height:22px}
-.assistant-launcher span{font-size:10px;line-height:1;font-weight:800}
+.assistant-launcher span{font-size:15px;line-height:1;font-weight:800}
 .assistant-launcher:hover{background:var(--brand-hover)}
 html[data-assistant-dock="hidden"] .assistant-dock{display:none}
 /* Lists can scroll their final action above the circle, without a visible rail. */

@@ -40,6 +40,7 @@ export const modulesActions = {
   'open-parcel-check'() { ctx.closeModal(); ctx.parcelCheck().open(); },
   'open-templates'() { ctx.templates().open(); },
   'open-itinerary'() { ctx.itinerary().open(); },
+  'open-replay'({control}) { ctx.campaignReplay().open(control.dataset.campaign || null); },
   'use-template'({id}) { const t = ctx.store.get('templates', id); if (!t) return; ctx.closeModal(); ctx.openWorkForm(templateToWork(t, ctx.todayIso())); },
   'rename-template'({id}) { ctx.templates().rename(id); },
   async 'delete-template'({id}) { await ctx.templates().remove(id); },
@@ -49,9 +50,6 @@ export const modulesActions = {
   'open-legal-register'({control}) {
     const {clientId = '', year = null} = control?.dataset || {};
     ctx.lazy.run('legalRegister', () => ctx.lazy.get('legalRegister').openLegalRegister({clientId, year}));
-  },
-  'campaign-film'({control}) {
-    ctx.lazy.run('campaignFilm', () => ctx.lazy.get('campaignFilm').openCampaignFilm({campaign: control?.dataset?.campaign || ''}));
   },
   'open-duer'() { ctx.lazy.run('duer', () => ctx.lazy.get('duer').openDuer()); },
   'open-bsv'() { ctx.lazy.run('bsv', () => ctx.lazy.get('bsv').openBsv()); },

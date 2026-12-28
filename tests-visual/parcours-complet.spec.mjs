@@ -418,7 +418,7 @@ test('équipe : contact chauffeur avec accord SMS, travaux et tâche confiés, p
   page.on('pageerror', e => erreurs.push(e.message));
   await page.route(/^(mailto|sms):/, route => route.abort());
   const tel = info.project.name.startsWith('iphone');
-  const fermer = async () => { const croix = page.locator('#modal-root.has-modal .modal-close, #modal-root.has-modal .modal-back'); if (await croix.count()) await croix.first().click(); };
+  const fermer = async () => { const croix = page.locator('#modal-root.has-modal .modal-close:visible, #modal-root.has-modal .modal-back:visible'); if (await croix.count()) await croix.first().click(); };
   const planifier = async selecteur => {
     await fermer();
     await nav(page, 'more');
@@ -570,7 +570,7 @@ test.describe('rôles', () => {
     await expect(page.locator('#modal-root .profile-menu')).toBeVisible();
     await deplier(page);
     await expect(page.locator('#modal-root .profile-menu [data-action="open-invoices"]').locator('visible=true')).toHaveCount(0);
-    await page.locator('#modal-root .modal-close, #modal-root .modal-back').click().catch(() => {});
+    await page.locator('#modal-root .modal-close:visible, #modal-root .modal-back:visible').first().click().catch(() => {});
     await nav(page, 'more');
     await expect(page.locator('#modal-root .profile-menu')).toBeVisible();
     await deplier(page);

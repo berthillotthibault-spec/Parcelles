@@ -323,7 +323,7 @@ Parcelles fonctionne entièrement en local sans Firebase. Le cloud ne sert qu'à
 1. Console Firebase : créer un projet et une application Web, activer **Authentication › E-mail/Mot de passe**, créer **Cloud Firestore**, et activer **Cloud Storage** pour les photos, documents et instantanés.
 2. Déployer depuis la racine du dépôt (`firebase.json` y référence `firestore.rules`, `firestore.indexes.json` et `storage.rules`) : `firebase deploy --only firestore:rules,firestore:indexes,storage`. Ne jamais laisser Firestore ou Storage en mode test ouvert.
 3. Copier la configuration publique de l'application Web dans `config.js` (`window.PARCELLES_FIREBASE_CONFIG`, ou `null` pour rester local). Ce n'est pas un secret : la sécurité repose sur Firebase Authentication et les règles. Aucune clé privée (IA, satellite, E-Phy) ne va dans un fichier servi : elles restent dans les secrets des Workers.
-4. Dans l'app : Paramètres › Données et confidentialité (synchronisation, puis éventuellement photos et documents), puis Menu › Compte & équipe (compte, exploitation cloud, invitations).
+4. Dans l'app : Paramètres › Données et confidentialité (synchronisation, puis éventuellement photos et documents), puis Menu › Compte et synchronisation (compte, exploitation cloud, invitations).
 
 À retenir :
 

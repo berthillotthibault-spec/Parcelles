@@ -72,7 +72,7 @@ test.describe('première ouverture', () => {
       .toEqual(['GAEC du Test', 'Villefictive', true, 2]);
   });
 
-  // 10.64 : « Qu'avez-vous fait hier ? ». Le premier travail se note dans la foulée, en quatre touchers.
+  // 10.68 : « Qu'avez-vous fait hier ? ». Le premier travail se note dans la foulée, en quatre touchers.
   test('après la carte : un travail d’hier en quatre touchers, puis la question ne revient plus', async ({page, context}) => {
     await ign(context);
     await page.fill('#rpg-pick-commune', 'Villefictive');

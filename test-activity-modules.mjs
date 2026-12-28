@@ -24,8 +24,7 @@ test('table module → outils : phyto, azote, PAC, CIPAN, IFT et registre suiven
   for (const action of ['open-phyto-register', 'open-phyto-catalog', 'ift-open', 'open-covers', 'open-nitrogen', 'open-pac', 'open-rotations']) {
     assert.ok(TOOL_MODULES[action].includes('crops'), action);
     assert.equal(isToolVisible(action, ['crops']), true, action);
-    // 10.64.0 : l'export officiel est dans le registre, et l'ETA qui traite chez ses clients doit le leur remettre.
-    assert.equal(isToolVisible(action, ['contracting']), action === 'open-phyto-register', action);
+    assert.equal(isToolVisible(action, ['contracting']), false, action);
   }
   assert.equal(isToolVisible('open-pac', ['livestock']), true, 'la PAC concerne aussi les éleveurs');
   assert.equal(isToolVisible('open-grazing', ['crops']), false);

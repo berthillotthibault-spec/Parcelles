@@ -58,7 +58,7 @@ export function createHerdUI({store,modal,closeModal,toast,bindChipChoices=()=>{
   function open(){
     const d=data(),sum=herdSummary(d,{today:today()}),coming=expectedCalvings(d,{today:today(),horizon:60,past:30}),candidates=grazingCandidates(d);
     const writable=can('animals','create',{origin:'manual'});
-    modal('Registre complet','Identification, reproduction et naissances à notifier.',`
+    modal('Registre des animaux','Identification, reproduction et naissances à notifier.',`
       <div class="herd-metrics"><div class="herd-metric"><b>${sum.present}</b><small>présents (${sum.females}&nbsp;F · ${sum.males}&nbsp;M)</small></div><div class="herd-metric"><b>${sum.calvings}</b><small>vêlages à 60 jours</small></div><div class="herd-metric"><b>${sum.bdni.length}</b><small>naissance${sum.bdni.length>1?'s':''} à notifier</small></div></div>
       ${bdniHtml(sum.bdni)}
       ${watchHtml(d)}

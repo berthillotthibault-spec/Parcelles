@@ -23,7 +23,7 @@ test('quatre groupes dans l’ordre, Planning et Personnaliser toujours là', ()
   assert.deepEqual(groups.map(g => g.title), ['Exploitation', 'Gestion', 'Réglementaire', 'Réglages']);
   assert.ok(groups[0].items.some(i => i.view === 'work'));
   assert.ok(groups[3].items.some(i => i.id === 'gloves' && i.action === 'personalize'));
-  assert.equal(groups[3].items.find(i => i.action === 'open-farm').title, 'Ma ferme');
+  assert.equal(groups[3].items.find(i => i.action === 'open-farm').title, 'Agriculture de précision');
   assert.equal(PROFILE_GROUPS.length, 4);
 });
 
@@ -74,9 +74,9 @@ test('menu court : récents filtrés comme le menu, sans doublon avec l’essent
   assert.deepEqual(compactMenu(groups).tools.map(i => i.id), ['apps'], 'première ouverture : rien de récent');
 });
 
-// 10.64 : écrans renommés ou réunis. Celui qui tape le nom qu'il connaît doit encore trouver l'outil.
-const ANCIENS = [['pilotage', 'open-statistics'], ['agriculture de précision', 'open-farm'], ['registre phyto', 'open-phyto-register'],
-  ['registre officiel 2027', 'open-phyto-register'], ['registre csv', 'open-phyto-register']];
+// 10.68 : écrans renommés ou réunis. Celui qui tape le nom qu'il connaît doit encore trouver l'outil.
+const ANCIENS = [['campagne suivante', 'open-itinerary'], ['coût réel', 'open-machine-costs'], ['chantier en direct', 'open-live-sites'],
+  ['bulletin de santé', 'open-bsv'], ['calendrier tâches', 'open-calendar'], ['replay de campagne', 'open-replay']];
 test('un ancien nom retrouve son outil dans le menu, à la loupe et dans la page Modules', () => {
   const index = buildCommandIndex({tout: {title: 'Outils', items: catalog}}, []);
   for (const [nom, action] of ANCIENS) {
@@ -84,5 +84,5 @@ test('un ancien nom retrouve son outil dans le menu, à la loupe et dans la page
     assert.equal(matchCommands(nom, index)[0]?.action, action, `loupe : ${nom}`);
   }
   assert.match(app, /normalize\([^;]*OLD_NAMES\[i\[2\]\][^;]*\)\.includes\(q\)/, 'page Modules');
-  assert.ok(!buildProfileMenu(catalog).flatMap(g => g.items).some(i => /pilotage/i.test(i.title + i.desc)), 'l’ancien nom ne s’affiche pas');
+  assert.ok(!buildProfileMenu(catalog).flatMap(g => g.items).some(i => /campagne suivante|coût réel/i.test(i.title + i.desc)), 'l’ancien nom ne s’affiche pas');
 });

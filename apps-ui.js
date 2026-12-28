@@ -67,34 +67,21 @@ export function createAppsUI({doc = document, refonte = null, catalog, isVisible
     if (currentView() === 'space') renderSpace();
   }
 
-  // 10.62.16 : un outil ouvert en fenêtre garde la barre du bas. La fenêtre rend le reste de la page inerte : les barres
-  // y sont donc prêtées, puis rendues à leur place. `asked` : outil touché, en attente de sa fenêtre (module à la demande) ;
-  // `titles` : titres de ces fenêtres, pour garder la barre quand l'outil se redessine ou qu'on y revient.
-  // 10.64.0 : l'outil est une page sur tous les écrans, et l'ordinateur garde sa barre latérale de la même façon. Un outil
-  // retient ceux qu'on a traversés pour l'ouvrir (`trail`) : « ‹ » les remonte un à un.
-  const lent = [...doc.querySelectorAll('.primary-nav, .desktop-sidebar')].map(node => ({node, home: node.parentNode, next: node.nextSibling}));
+  // 10.62.16 : un outil garde la barre du bas, prêtée à sa fenêtre (le reste est inerte) puis rendue.
+  // `asked` : outil touché, en attente de sa fenêtre ; `titles` : titres de ces fenêtres, pour un outil redessiné ou repris.
+  const bars = [...doc.querySelectorAll('.primary-nav, .desktop-sidebar')].map(bar => ({bar, home: bar.parentNode, next: bar.nextSibling})).reverse();
   const titles = new Map();
-  let asked = null, tool = null, resume = null;
-  /** Actions qui ouvrent l'écran d'un autre outil, avec une précision (campagne, onglet…). */
-  const SAME_TOOL = {'pilotage-campaign': 'open-statistics', 'materiel-filter': 'materiel-engins', 'open-equipment': 'materiel-engins', 'open-clients': 'open-invoices'};
+  let asked = null, tool = null;
+  const BACK_NAMES = {today: 'Accueil', map: 'Carte', parcels: 'Parcelles', parcel: 'Parcelle', work: 'Planning', herd: 'Troupeau'};
   const MARKET_TABS = {cours: 'open-markets', actus: 'open-market-news', forum: 'open-forum'};
   doc.addEventListener('click', event => {
     // Onglet intérieur de Facturation ou de Marchés : la barre suit.
     const inner = tool && event.target.closest?.('[data-bh="tab"],[data-mk="tab"]')?.dataset;
     if (inner) { tool = inner.bh ? {...tool, tab: inner.value} : {action: MARKET_TABS[inner.value], tab: ''}; markActive(currentView()); return; }
-    if (tool?.trail.length && event.target.closest?.('.modal-back')) {
-      event.preventDefault(); event.stopImmediatePropagation();
-      const previous = tool.trail.at(-1), button = doc.createElement('button');
-      resume = tool.trail.slice(0, -1);
-      button.hidden = true; button.dataset.action = previous.action; if (previous.tab) button.dataset.tab = previous.tab;
-      doc.body.append(button); button.click(); button.remove(); resume = null;
-      return;
-    }
-    const source = event.target.closest?.('[data-action]'), tab = source?.dataset.tab || (source?.dataset.action === 'open-clients' ? 'clients' : ''), action = SAME_TOOL[source?.dataset.action] || source?.dataset.action || '';
+    const {action = '', tab = ''} = event.target.closest?.('[data-action]')?.dataset || {};
     if (!action) return;
-    const inside = tool && source.closest('#modal-root .modal'), here = inside && tool.action !== action ? [{action: tool.action, tab: tool.tab, title: tool.title}] : [];
-    asked = keepsNav(action) ? {action, tab, trail: resume || (inside ? [...tool.trail.filter(t => t.action !== action), ...here] : [])} : null;
-    if (asked) writeLocal(RECENT_KEY, JSON.stringify(addRecent(recent(), source.dataset.action === 'open-clients' ? 'open-clients' : action)));
+    asked = keepsNav(action) ? {action, tab} : null;
+    if (asked) writeLocal(RECENT_KEY, JSON.stringify(addRecent(recent(), action)));
   }, true);
 
   /** Derniers outils ouverts sur cet appareil, le plus récent d'abord. */
@@ -102,45 +89,25 @@ export function createAppsUI({doc = document, refonte = null, catalog, isVisible
     try { const list = JSON.parse(readLocal(RECENT_KEY) || '[]'); return Array.isArray(list) ? list : []; } catch { return []; }
   }
 
+  /**
+   * Un outil s'ouvre toujours en page entière (10.65.0) ; la feuille est réservée à la saisie. Rend le nom de l'écran que
+   * la flèche retrouve, ou '' si cette fenêtre n'est pas un outil.
+   * @param {string} title
+   */
+  function toolBack(title) {
+    if (!asked && !titles.has(title)) return '';
+    const view = currentView();
+    return view === 'space' ? app().title : BACK_NAMES[view] || 'Retour';
+  }
+
   /** Fenêtre affichée (`root`) ou fermée (sans argument) : prête la barre à un outil, la rend sinon. */
   function dock(root = null) {
     const title = root?.querySelector('#modal-title')?.textContent;
-    if (root && asked) { titles.set(title, {...asked, title}); asked = null; }
+    if (root && asked) { titles.set(title, asked); asked = null; }
     tool = titles.get(title) || null;
     root?.toggleAttribute('data-nav', Boolean(tool));
-    for (const {node, home, next} of [...lent].reverse()) {
-      const host = tool ? root : home;
-      if (node.parentNode !== host) host.insertBefore(node, tool ? null : next);
-    }
-    if (root) tidyFooter(root.querySelector('.modal-footer'), tool ? 2 : 3);
+    for (const {bar, home, next} of bars) if (bar.parentNode !== (tool ? root : home)) (tool ? root : home).insertBefore(bar, tool ? null : next);
     markActive(currentView());
-  }
-
-  /** Avant le dessin d'une fenêtre : est-ce un outil (donc une page), et où ramène « ‹ » ? @param {string} title */
-  function toolFrame(title) {
-    const next = asked || titles.get(title);
-    return next ? {back: next.trail.at(-1)?.title || ''} : null;
-  }
-
-  /**
-   * Une action principale par écran : au-delà de `max` boutons (deux pour un outil, trois pour un formulaire), les autres
-   * passent dans « ⋯ ». Les boutons sont déplacés, jamais recréés : leurs gestionnaires suivent.
-   */
-  function tidyFooter(foot, max) {
-    const buttons = [...(foot?.children || [])].filter(el => el.matches('button, a'));
-    if (buttons.length <= max) return;
-    const main = buttons.find(b => b.classList.contains('primary')) || buttons.find(b => !/^(Retour|Annuler)$/.test(b.textContent.trim())) || buttons[0];
-    const more = doc.createElement('details');
-    more.className = 'foot-more';
-    more.innerHTML = '<summary class="button secondary" aria-label="Autres actions" title="Autres actions">⋯</summary><div class="foot-more-list"></div>';
-    more.lastElementChild.append(...buttons.filter(b => b !== main));
-    foot.prepend(more);
-    const shut = event => {
-      if (!more.isConnected) { doc.removeEventListener('click', shut); return; }
-      if (more.open && !event.target.closest('.foot-more > summary')) more.open = false;
-    };
-    doc.addEventListener('click', shut);
-    more.addEventListener('keydown', event => { if (event.key === 'Escape' && more.open) { event.preventDefault(); event.stopPropagation(); more.open = false; more.firstElementChild.focus(); } });
   }
 
   /** Onglet actif de la barre de l'appli : celui de l'outil ouvert en fenêtre s'il en a un, sinon celui de la vue. */
@@ -326,6 +293,6 @@ export function createAppsUI({doc = document, refonte = null, catalog, isVisible
     if (currentView() === 'space') renderSpace();
   }
 
-  return {apply, open, follow, dock, toolFrame, recent, visibleIds, syncView, goBack, renderSpace, openLauncher, start, refresh,
+  return {apply, open, follow, dock, toolBack, recent, visibleIds, syncView, goBack, renderSpace, openLauncher, start, refresh,
     setApp: id => setApp(id), current: () => current, hasReturn: () => Boolean(back)};
 }

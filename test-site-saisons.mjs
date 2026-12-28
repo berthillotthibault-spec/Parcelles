@@ -85,7 +85,7 @@ test('registre : le format officiel annoncé est celui que l’appli applique, a
   const rules = read('phyto-register.js'), screen = read('phyto-register-ui.js');
   assert.match(html, /au format officiel 2027/); assert.match(html, /règlement \(UE\) 2023\/564, arrêté du 24 décembre 2025/); assert.match(html, /ne le certifie pas/);
   assert.match(rules, /LEGAL_SOURCE='[^']*arrêté du 24\/12\/2025, règlement \(UE\) 2023\/564/); assert.match(rules, /LEGAL_FORMAT_DATE='2027-/);
-  for (const kind of ['csv', 'xml', 'json', 'pdf']) assert.ok(screen.includes(`button('${kind}', `), kind);
+  for (const kind of ['csv', 'xml', 'json', 'pdf']) assert.ok(new RegExp(`(button|row)\\('${kind}', `).test(screen), kind);
 });
 
 test('combien serez-vous : douze lamelles, douze personnes, un curseur nommé ; les limites restent celles de pricing.js', () => {

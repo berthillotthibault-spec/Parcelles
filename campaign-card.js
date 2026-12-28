@@ -2,20 +2,13 @@
 // Marge estimée (marginModel), écart avec N−1, part de la récolte vendue, montant à facturer,
 // une seule action contextuelle. Aucun chiffre si la fiabilité est inférieure à 50 %.
 import {campaignFor} from './utils.js';
-import {CANCELLED,marginModel,workCampaignOf} from './pilotage.js';
+import {marginModel} from './pilotage.js';
 import {commercialisation} from './sales.js';
 import {clientsToBill,billableItems,lineTotal,overdueInvoices,invoiceBalance,isoDay} from './invoices-core.js';
 import {normalizeRole,canSeeTreasury} from './permissions.js';
 
 export const MIN_RELIABILITY=50;
 export const previousCampaignId=id=>{const m=String(id||'').match(/^(\d{4})/);if(!m)return'';const y=Number(m[1])-1;return `${y}/${String(y+1).slice(-2)}`;};
-
-// 10.64 : campagne à rejouer (campaign-film.js), celle en cours dès cinq travaux terminés, sinon la précédente (en août, la nouvelle est vide).
-export function filmCampaign(state,ids){
-  const live=x=>x&&!x.deletedAt,drawn=new Set((state.parcelles||[]).filter(p=>live(p)&&!p.archived&&p.geometry&&(p.ownershipType||'own')==='own').map(p=>p.id));
-  const done=(state.interventions||[]).filter(w=>live(w)&&drawn.has(w.parcelId)&&w.date&&/^(terminé|fait|réalisé)/i.test(w.status||'Terminé')&&!CANCELLED.includes(w.status));
-  return ids.find(id=>done.filter(w=>workCampaignOf(w)===id).length>=5)||null;
-}
 
 export function campaignCardModel(state,{campaign=campaignFor(),role='owner'}={}){
   if(normalizeRole(role)==='viewer')return{hidden:true,reason:'viewer'};
@@ -32,7 +25,7 @@ export function campaignCardModel(state,{campaign=campaignFor(),role='owner'}={}
     :toBill>0?{kind:'invoice',text:`${toBillCount} prestation${toBillCount>1?'s':''} à facturer`}
     :sold!==null&&sold<0.5?{kind:'sales',text:'Moins de la moitié de la récolte vendue : voir la commercialisation'}
     :null;
-  return{hidden:false,campaign,film:filmCampaign(state,[campaign,prevId]),previous:prevId,reliable,reliability:t.reliability,margin:reliable?t.margin:null,delta,sold,toBill:Math.round(toBill*100)/100,toBillCount,action,detail:m.reliability.detail};
+  return{hidden:false,campaign,previous:prevId,reliable,reliability:t.reliability,margin:reliable?t.margin:null,delta,sold,toBill:Math.round(toBill*100)/100,toBillCount,action,detail:m.reliability.detail};
 }
 
 // Facturation (vague 13) : carte compacte « 3 factures en retard · 2 450 € — relancer » de l’accueil.

@@ -1,4 +1,4 @@
-// 10.64 : la parcelle en photo en tête de fiche, la carte qui garde la parcelle choisie visible, et des zones de toucher assez grandes.
+// 10.68 : la parcelle en photo en tête de fiche, la carte qui garde la parcelle choisie visible, et des zones de toucher assez grandes.
 import {expect, test} from '@playwright/test';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkmPm/HgAFhAKAjM45uwAAAABJRU5ErkJggg==', 'base64');
@@ -29,6 +29,18 @@ test.describe('La parcelle et la carte', () => {
     await expect(photo).toContainText('Photo aérienne');
     const h = (await photo.boundingBox()).height;
     expect(h).toBeGreaterThan(150);
+  });
+
+  // La liste des parcelles reste à gauche de la fiche : la photo ne prend pas la place du nom.
+  test('ordinateur : un nom de deux mots tient sur une ligne à côté de la photo', async ({page}, info) => {
+    test.skip(!info.project.name.startsWith('bureau'), 'photo à côté du titre : ordinateur');
+    await fiche(page);
+    for (const width of [1024, 1280, 1600]) {
+      await page.setViewportSize({width, height: 800});
+      const lignes = await page.locator('#parcel-detail-title').evaluate(h => { h.textContent = 'Grand Champ'; const r = document.createRange(); r.selectNodeContents(h); return new Set([...r.getClientRects()].map(x => Math.round(x.top))).size; });
+      expect(lignes, `${width} px`).toBe(1);
+      expect((await page.locator('#view-parcel .hero-shape').boundingBox()).width, `${width} px`).toBeGreaterThan(200);
+    }
   });
 
   test('sans réseau, la fiche garde le contour coloré, à la même place', async ({page, context}) => {
@@ -70,14 +82,14 @@ test.describe('La parcelle et la carte', () => {
     test.skip(!info.project.name.startsWith('iphone'), 'la fiche ne couvre le bas de la carte que sur téléphone');
     await page.evaluate(() => { location.hash = '#map'; });
     await page.waitForFunction(() => document.querySelector('#map .leaflet-pane'));
-    const mesure = async (zoom, nom) => page.evaluate(async ({zoom, nom}) => {
+    const mesure = async cible => page.evaluate(async ({zoom, nom}) => {
       const {ctx} = await import('./app-context.js'), m = ctx.parcelMap, p = ctx.state().parcelles.find(x => x.nom.includes(nom));
       m.select(p.id, {zoom}); await new Promise(r => setTimeout(r, 900));
       const box = m.map.getContainer().getBoundingClientRect(), b = L.geoJSON(p.geometry).getBounds(), a = m.map.latLngToContainerPoint(b.getNorthWest()), z = m.map.latLngToContainerPoint(b.getSouthEast());
       return {haut: a.y, bas: z.y + box.top, hautPage: a.y + box.top, gauche: a.x, droite: z.x, largeur: box.width, fiche: document.querySelector('#map-parcel-sheet').getBoundingClientRect().top};
-    }, {zoom, nom});
+    }, cible);
     for (const [zoom, nom] of [[true, 'Bief'], [false, 'Verchère'], [true, 'Grand']]) {
-      const r = await mesure(zoom, nom);
+      const r = await mesure({zoom, nom});
       expect(r.bas, `${nom} : bas de la parcelle au-dessus de la fiche ${JSON.stringify(r)}`).toBeLessThanOrEqual(r.fiche);
       expect(r.bas - r.hautPage, `${nom} : assez grande pour se reconnaître ${JSON.stringify(r)}`).toBeGreaterThan(40);
       expect(r.haut, nom).toBeGreaterThanOrEqual(0); expect(r.gauche, nom).toBeGreaterThanOrEqual(0); expect(r.droite, nom).toBeLessThanOrEqual(r.largeur);

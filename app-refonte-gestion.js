@@ -50,7 +50,7 @@ export function homeHtml(ctx) {
   <section class="gr-block" aria-labelledby="gr-home-tools"><h2 id="gr-home-tools" class="gr-h">Outils</h2>
     <div class="gr-list">${primary.map(toolHtml).join('')}</div>
     ${others.length ? `<details class="gr-more"><summary><span class="gr-tool-ico" aria-hidden="true">${icon('more', {size: 20})}</span><span><strong>${others.length} autres outils</strong><small>${esc(others.map(t => t[0]).join(', '))}</small></span><span class="gr-chev" aria-hidden="true">›</span></summary><div class="gr-list">${others.map(t => toolHtml({id: t[2], action: t[2], label: t[0], sub: t[1], icon: t[3]})).join('')}</div></details>` : ''}
-    <button type="button" class="gr-tool gr-other-apps" data-action="open-apps"><span class="gr-tool-ico" aria-hidden="true">${icon('layers', {size: 20})}</span><span class="gr-tool-text"><strong>Autres applis · ${m.otherApps.count}</strong><small>Troupeau, Facturation, Matériel, Réglementaire…</small></span><span class="gr-chev" aria-hidden="true">›</span></button>
+    <button type="button" class="gr-tool gr-other-apps" data-action="open-apps"><span class="gr-tool-ico" aria-hidden="true">${icon('layers', {size: 20})}</span><span class="gr-tool-text"><strong>Mes applis</strong><small>Troupeau, Facturation, Matériel, Réglementaire…</small></span><span class="gr-chev" aria-hidden="true">›</span></button>
   </section>
 </section>`;
 }

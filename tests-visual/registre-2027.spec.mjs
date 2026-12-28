@@ -1,4 +1,4 @@
-// 10.64 : le registre 2027 de bout en bout. L'accueil dit ce qui manque, chaque manque se corrige sur place, un cahier
+// 10.68 : le registre 2027 de bout en bout. L'accueil dit ce qui manque, chaque manque se corrige sur place, un cahier
 // papier se recopie ligne par ligne, et le contrôle finit par un dossier PDF.
 import {expect, test} from '@playwright/test';
 

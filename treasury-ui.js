@@ -44,15 +44,15 @@ export function createTreasuryUI({store,modal,toast,bindChipChoices=()=>{},role=
   const data=()=>store.snapshot?store.snapshot():store.state;
 
   function missingHtml(f){
-    const m=f.missing,notes=[];
+    const m=f.missing,notes=[],n=(count,one,many)=>`${count} ${count>1?many:one}`;
     if(f.openingMissing)notes.push('solde de départ non saisi (0 € par défaut)');
-    if(m.works)notes.push(`${m.works} travail(aux) prévu(s) sans coût ni estimation`);
-    if(m.contracts)notes.push(`${m.contracts} contrat(s) sans prix`);
+    if(m.works)notes.push(`${n(m.works,'travail prévu','travaux prévus')} sans coût ni estimation`);
+    if(m.contracts)notes.push(`${n(m.contracts,'contrat','contrats')} sans prix`);
     if(m.pac)notes.push('aides PAC non saisies (Marges par culture) : ajoutez-les à l’échéancier si besoin');
-    if(m.rents)notes.push(`${m.rents} bail(aux) sans fermage calculable (Foncier)`);
-    if(m.appro)notes.push(`${m.appro} entrée(s) de stock à venir sans prix`);
-    if(m.currency)notes.push(`${m.currency} facture(s) fournisseur en devise étrangère non comptée(s)`);
-    if(m.fuel)notes.push(`${m.fuel} plein(s) de GNR sans montant`);
+    if(m.rents)notes.push(`${n(m.rents,'bail','baux')} sans fermage calculable (Foncier)`);
+    if(m.appro)notes.push(`${n(m.appro,'entrée','entrées')} de stock à venir sans prix`);
+    if(m.currency)notes.push(`${n(m.currency,'facture fournisseur en devise étrangère non comptée','factures fournisseurs en devise étrangère non comptées')}`);
+    if(m.fuel)notes.push(`${n(m.fuel,'plein','pleins')} de GNR sans montant`);
     const dup=(f.duplicates||[]).length?`<p class="notice info" role="note">Non repris pour éviter un double compte : ${f.duplicates.map(d=>`${e(d.label)} (${d.note?e(d.note):`déjà « ${e(d.item)} » dans l’échéancier`})`).join(' · ')}.</p>`:'';
     return (notes.length?`<p class="notice warning" role="note">Sources manquantes : ${notes.map(e).join(' · ')}.</p>`:'')+dup;
   }
@@ -96,11 +96,11 @@ ${heroHtml(f)}
 ${low?`<p class="notice ${low.negative?'danger':'info'}" role="${low.negative?'alert':'note'}">${e(lowPointText(low))}</p>`:''}
 ${missingHtml(f)}
 ${payHabitsText(f).length?`<p class="notice info" role="note">Factures à encaisser placées à la date probable de paiement : ${payHabitsText(f).map(e).join(' ')}</p>`:''}
-<div class="cm-chart treasury-chart-wrap">${treasuryChart(f,globalThis.matchMedia?.('(min-width:1024px)').matches?{width:960,height:240}:{})}<p class="form-note"><span class="tr-key tr-key-in"></span> encaissements · <span class="tr-key tr-key-out"></span> décaissements · ligne : solde fin de mois</p></div>
+<div class="cm-chart treasury-chart-wrap">${treasuryChart(f)}<p class="form-note"><span class="tr-key tr-key-in"></span> encaissements · <span class="tr-key tr-key-out"></span> décaissements · ligne : solde fin de mois</p></div>
 ${tableHtml(f)}
 ${scenarioHtml(f)}
 ${scheduleHtml(f,settings)}
-<div class="gr-cta"><button type="button" class="button primary" data-tr="open-schedule">Ajouter une échéance</button><button type="button" class="button secondary" data-action="open-statistics">Résultats</button></div>
+<div class="gr-cta"><button type="button" class="button primary" data-tr="open-schedule">Ajouter une échéance</button><button type="button" class="button secondary" data-action="open-statistics">Pilotage</button></div>
 <p class="form-note">${e(DISCLAIMER)}</p>`,
     '','page',{back:'Gestion'});
     const form=document.querySelector('#tr-item-form');if(form)bindChipChoices(form);

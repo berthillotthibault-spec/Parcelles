@@ -45,7 +45,7 @@ export function settingsHubModel(items, {values = {}} = {}) {
       used.add(id);
       const action = item.action || item.id;
       const [title, desc] = SETTINGS_HUB_LABELS[id] || [item.title, item.desc];
-      rows.push({action, title, desc, icon: item.icon, value: values[action] || ''});
+      rows.push({action, title, desc, icon: item.icon, focus: item.focus || '', value: values[action] || ''});
     }
     return {id: section.id, title: section.title, rows};
   }).filter(section => section.rows.length);
@@ -53,7 +53,7 @@ export function settingsHubModel(items, {values = {}} = {}) {
   for (const item of items) {
     if (used.has(item.id)) continue;
     used.add(item.id);
-    folded.push({action: item.action || item.id, title: item.title, desc: item.desc, icon: item.icon});
+    folded.push({action: item.action || item.id, title: item.title, desc: item.desc, focus: item.focus || '', icon: item.icon});
   }
   return {sections, folded};
 }
@@ -69,7 +69,7 @@ export function foldedTitle(count) {
  * @param {ReturnType<typeof settingsHubModel>} model
  */
 export function settingsHubHtml(model) {
-  const row = r => `<button type="button" class="settings-hub-row" data-action="${escapeHtml(r.action)}">` +
+  const row = r => `<button type="button" class="settings-hub-row" data-action="${escapeHtml(r.action)}"${r.focus ? ` data-focus="${escapeHtml(r.focus)}"` : ''}>` +
     `<span class="settings-hub-text"><strong>${escapeHtml(r.title)}</strong>${r.desc ? `<small>${escapeHtml(r.desc)}</small>` : ''}</span>` +
     `${r.value ? `<span class="settings-hub-value">${escapeHtml(r.value)}</span>` : ''}` +
     `<svg class="settings-hub-chev" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`;

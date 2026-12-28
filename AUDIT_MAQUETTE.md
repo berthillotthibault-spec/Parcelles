@@ -1,6 +1,6 @@
 # Audit de conformité à la maquette
 
-## État actuel (10.63.0)
+## État actuel (10.67.0)
 
 La maquette v3 (`Parcelles v3.dc.html`) date d’octobre 2026. Des refontes l’ont remplacée en partie : menu profil (10.25), accueil sans salutation (10.41), style Épuré (10.48), style unique (10.49). `npm run audit` suit l’appli d’aujourd’hui ; les 16 points qui attendaient encore l’ancienne maquette ont été revus ainsi :
 
@@ -23,6 +23,10 @@ La maquette v3 (`Parcelles v3.dc.html`) date d’octobre 2026. Des refontes l’
 | Production | Groupe Exploitation | 10.25 | Titre du groupe |
 | Gestion | Groupe Gestion | 10.25 | Titre du groupe |
 | Outils | Groupes Réglementaire et Réglages | 10.25 | Titres des groupes |
+| Pastilles d’échéance dans la liste du jour | « Retard » en rouge à la place de l’heure | avant 10.47 (contrôle vide jusqu’à la 10.67.0) | Le mot et sa couleur |
+| Couleur d’action propre à chaque appli | Un seul vert pour les actions ; la couleur d’une appli reste sur son icône et son onglet | 10.64.0 | `tests-visual/outils-menu.spec.mjs` |
+| Outils en feuille ou en page selon le cas | Toujours une page ; la feuille est réservée à la saisie | 10.65.0 | `tests-visual/outils-menu.spec.mjs` |
+| Tailles de texte libres | Six tailles, 15 px au moins pour ce qui se lit | 10.66.0 | `test-type-scale.mjs` |
 | Planning : sous-ligne, cinq sous-vues, puis cinq périodes | Une barre (Aujourd’hui, Semaine, Calendrier) ; le reste derrière l’icône de filtre | 10.62.15 | Les trois onglets, et le contenu du panneau |
 
 Un écart à venir se règle dans l’appli, ou ici si la refonte est voulue : ajouter la ligne au tableau avec la version qui l’a décidée.
@@ -117,7 +121,7 @@ Un écart à venir se règle dans l’appli, ou ici si la refonte est voulue : a
 | Pied « Parcelles 10.10 · build … » + mention hors connexion | 🔧 |
 | Stocks : ligne « Nouvel article / Créer » + bouton principal « Mouvement de stock » (choix de l'article), type en pastilles | 🔧 |
 | Assolement : bouton principal « Ajouter une rotation » (Parcelle *, Campagne en pastilles au format `2026/27`, Culture *) | 🔧 |
-| Pilotage avancé : « Nouvelle mission » → `TASKDATA.XML` ISO 11783 | 🔧 Nouveau `missionIsoxml` dans `machine-export.js`, accessible par Plus › Planifier › « Nouvelle mission machine ». Il produit une PFD avec contour par parcelle, une TSK, une PDT, et une dose uniforme en DDI 0006, 0001 ou 000B. Testé : 150 kg/ha → 15000 mg/m². « Selon zones » renvoie vers les zones de modulation existantes. |
+| Pilotage avancé : « Nouvelle mission » → `TASKDATA.XML` ISO 11783 | 🔧 (écran nommé « Agriculture de précision » depuis la 10.64.0) Nouveau `missionIsoxml` dans `machine-export.js`, accessible par Plus › Planifier › « Nouvelle mission machine ». Il produit une PFD avec contour par parcelle, une TSK, une PDT, et une dose uniforme en DDI 0006, 0001 ou 000B. Testé : 150 kg/ha → 15000 mg/m². « Selon zones » renvoie vers les zones de modulation existantes. |
 | Assistant : suggestions en pastilles, « Masquer l'assistant » | 🔧 |
 | Aucun toast « bientôt disponible » | ✅ Vérifié par recherche dans le code. |
 | Observations, Clients, Documents, Automatisations, Corbeille | ✅ Boutons déjà branchés. |

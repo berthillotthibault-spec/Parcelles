@@ -1,9 +1,8 @@
 // @ts-check
 // Applis dans l'appli (n° 161) : logique pure, sans DOM.
-// Parcelles se présente comme plusieurs applis (Champs, Troupeau, Facturation…) qui partagent les mêmes
-// données. Chaque appli a sa couleur, sa barre du bas et ses outils ; le lanceur (logo de l'en-tête) les
-// liste. Champs garde la navigation n° 160 telle quelle. Un bouton qui relève d'une autre appli y bascule
-// (« bascule automatique ») et une pastille ramène là où l'on était.
+// Plusieurs applis (Champs, Troupeau, Facturation…) partagent les mêmes données ; chacune a sa barre du bas, ses outils et
+// une couleur pour son icône et son onglet (les boutons ont tous la même, --accent). Un bouton qui relève d'une autre appli
+// y bascule et une pastille ramène là où l'on était. Libellé d'un onglet : des mots du titre qu'il ouvre (outils-menu.spec).
 
 /** @typedef {{label: string, icon: string, view?: string, action?: string, tab?: string, shared?: boolean}} AppTab  shared : action commune à plusieurs applis (jamais propriétaire) */
 /** @typedef {{id: string, title: string, icon: string, color: string, desc: string, home: string, tabs: AppTab[], plus?: AppTab|null, tools: string[], owns?: string[], autoSwitch?: boolean}} AppDef  owns : actions hors catalogue qui ouvrent l'appli */
@@ -13,11 +12,11 @@
 export const APPS = [
   {id: 'champs', title: 'Champs', icon: 'parcels', color: '#34c759', desc: 'Accueil, carte, parcelles et travaux', home: 'today',
     tabs: [], tools: ['open-rotations', 'open-seeds', 'open-soil-analyses', 'open-hedges', 'open-observations', 'open-chantiers',
-      'open-calendar', 'open-templates', 'open-itinerary', 'open-day-route', 'open-weather', 'open-field-mode', 'open-team-work', 'open-messages', 'open-farm',
+      'open-calendar', 'open-templates', 'open-itinerary', 'open-replay', 'open-day-route', 'open-weather', 'open-field-mode', 'open-team-work', 'open-messages', 'open-farm',
       'open-assistant', 'open-automations']},
   {id: 'troupeau', title: 'Troupeau', icon: 'herd', color: '#ff9f0a', desc: 'Lots, pâturage, santé et fourrage', home: 'herd',
     tabs: [{label: 'Troupeau', icon: 'herd', view: 'herd'}, {label: 'Pâturage', icon: 'fence', action: 'open-grazing'},
-      {label: 'Santé', icon: 'alert', action: 'open-herd-health'}, {label: 'Outils', icon: 'more', view: 'space'}],
+      {label: 'Sanitaire', icon: 'alert', action: 'open-herd-health'}, {label: 'Outils', icon: 'more', view: 'space'}],
     // « + » : la feuille Ajouter de la n° 160 (Pâturage, Vêlage, Pesée…), commune avec Champs.
     plus: {label: 'Ajouter', icon: 'plus', action: 'new-work', shared: true}, owns: ['new-grazing', 'open-herd-view'],
     tools: ['open-herd', 'open-grazing', 'open-herd-health', 'open-forage', 'open-herd-economics']},
@@ -29,8 +28,8 @@ export const APPS = [
   {id: 'materiel', title: 'Matériel', icon: 'tractor', color: '#ff5a4f', desc: 'Engins, carburant, coûts et missions', home: 'space',
     tabs: [{label: 'Accueil', icon: 'home', view: 'space'}, {label: 'Engins', icon: 'tractor', action: 'materiel-engins'},
       {label: 'Carburant', icon: 'package', action: 'open-fuel'}, {label: 'Coûts', icon: 'wallet', action: 'open-machine-costs'}],
-    plus: {label: 'Nouvel engin', icon: 'plus', action: 'new-equipment'},
-    owns: ['open-equipment'], tools: ['materiel-engins', 'open-fuel', 'open-machine-costs', 'new-machine-mission', 'open-integrations', 'open-machine-sheets']},
+    plus: {label: 'Nouveau matériel', icon: 'plus', action: 'new-equipment'},
+    tools: ['materiel-engins', 'open-equipment', 'open-fuel', 'open-machine-costs', 'new-machine-mission', 'open-integrations', 'open-machine-sheets']},
   {id: 'gestion', title: 'Gestion', icon: 'wallet', color: '#b98cff', desc: 'Trésorerie, marges, stocks et comptabilité', home: 'space',
     tabs: [{label: 'Accueil', icon: 'home', view: 'space'}, {label: 'Trésorerie', icon: 'wallet', action: 'open-treasury'},
       {label: 'Marges', icon: 'production', action: 'open-crop-margins'}, {label: 'Stocks', icon: 'package', action: 'open-stock'}],
@@ -42,11 +41,11 @@ export const APPS = [
       {label: 'Azote', icon: 'production', action: 'open-nitrogen'}, {label: 'PAC', icon: 'parcels', action: 'open-pac'}],
     plus: null,
     tools: ['open-pac', 'open-telepac-import', 'open-parcel-check', 'open-phyto-register', 'open-phyto-catalog', 'open-nitrogen',
-      'open-covers', 'open-traceability', 'open-compliance', 'open-green-indicators', 'open-regulated-ops', 'open-duer', 'open-bsv']},
+      'open-covers', 'open-traceability', 'open-compliance', 'open-green-indicators', 'open-regulated-ops', 'open-legal-register', 'open-duer', 'open-bsv']},
   // 10.44 : cours et indices officiels, actualités, échéances et démarches, forum (markets-ui.js).
   {id: 'marches', title: 'Marchés', icon: 'chart', color: '#2fd0c2', desc: 'Cours, actualités, échéances et forum', home: 'space',
     tabs: [{label: 'Accueil', icon: 'home', view: 'space'}, {label: 'Cours', icon: 'chart', action: 'open-markets'},
-      {label: 'Actus', icon: 'files', action: 'open-market-news'}, {label: 'Forum', icon: 'message', action: 'open-forum'}],
+      {label: 'Actualités', icon: 'files', action: 'open-market-news'}, {label: 'Forum', icon: 'message', action: 'open-forum'}],
     plus: null,
     tools: ['open-markets', 'open-market-news', 'open-market-calendar', 'open-forum', 'open-suggestions']},
   {id: 'tp', title: 'Travaux publics', icon: 'tools', color: '#ffcc00', desc: 'Chantiers, engins, heures et quantités', home: 'space',
@@ -67,8 +66,8 @@ export const APP_IDS = APPS.map(app => app.id);
 export const LAST_APP_KEY = 'parcelles:last-app';
 
 /** Outils du menu qu'aucune appli ne liste (profile-menu.js), et formulaires qui s'enregistrent en un bloc. */
-const MENU_ONLY = ['open-equipment', 'open-legal-register', 'open-materiel-hub', 'open-live-sites', 'open-providers', 'open-mcp', 'open-pricing', 'open-notifications', 'network-details'];
-const SAVED_FORMS = ['new-machine-mission', 'personalize', 'open-settings', 'open-app-lock', 'open-regulated-ops'];
+const MENU_ONLY = ['open-materiel-hub', 'open-live-sites', 'open-providers', 'open-mcp', 'open-pricing', 'open-notifications', 'network-details'];
+const SAVED_FORMS = ['new-machine-mission', 'personalize', 'open-app-lock', 'open-regulated-ops'];
 const NAV_KEPT = new Set([...APPS.flatMap(app => [...app.tools, ...app.tabs.map(t => t.action || '')]), ...MENU_ONLY].filter(a => a && !SAVED_FORMS.includes(a)));
 
 /**

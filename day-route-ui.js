@@ -47,7 +47,7 @@ export function createDayRouteUI(deps) {
 
   async function open() {
     const data = state(), {session, stops} = compute(data);
-    if (!stops.length) return modal('Ma tournée du jour', '', '<div class="empty-state">Aucune action à faire aujourd’hui : ni travail, ni tâche, ni lot à déplacer, ni entretien.</div>', '<button class="button primary" data-action="close-modal">Fermer</button>', 'small');
+    if (!stops.length) return modal('Ma tournée du jour', '', '<div class="empty-state">Aucune action à faire aujourd’hui : ni travail, ni tâche, ni lot à déplacer, ni entretien.</div>', '<button class="button secondary" data-action="close-modal">Fermer</button>', 'small');
     if (!session) {
       try { await save(null, stops, new Set(), 'Tournée du jour démarrée.'); }
       catch (error) { return toast(error?.message || 'Impossible de démarrer la tournée.', 'error'); }
@@ -99,7 +99,7 @@ export function createDayRouteUI(deps) {
       </article>` : `<article class="day-route-step is-complete"><p class="eyebrow">Bravo</p><h3>Toutes les étapes sont faites.</h3><button class="button primary" data-dr="recap">Voir le récapitulatif</button></article>`;
     const list = stops.map((s, i) => `<li class="${done.has(s.key) ? 'is-done' : s === current ? 'is-current' : ''}"><span class="day-route-num" aria-hidden="true">${done.has(s.key) ? uiIcon('check', {size: 16}) : i + 1}</span><div><strong>${e(s.label)}</strong><small>${e([s.place, s.minutes === null ? '' : s.minutes === 0 ? 'sur place' : `${s.minutes} min`].filter(Boolean).join(' · '))}${done.has(s.key) ? ' · fait' : ''}</small></div><span class="day-route-move"><button class="icon-button" data-dr="up" data-key="${e(s.key)}" ${i === 0 ? 'disabled' : ''} aria-label="Monter « ${e(s.label)} »">↑</button><button class="icon-button" data-dr="down" data-key="${e(s.key)}" ${i === total - 1 ? 'disabled' : ''} aria-label="Descendre « ${e(s.label)} »">↓</button></span></li>`).join('');
     overlay.innerHTML = `<div class="field-mode-card day-route-card">
-      <div class="day-route-head"><div><p class="eyebrow">Ma tournée du jour</p><h2 id="day-route-title">${count}/${total} ${total > 1 ? 'étapes' : 'étape'}</h2><p class="lead">${start ? `Ordre au plus court depuis ${e(start.source)}` : 'Position inconnue : ordre au plus court à partir de la première étape'}</p></div><button class="icon-button" data-dr="close" aria-label="Fermer la tournée">×</button></div>
+      <div class="day-route-head"><div><h2 id="day-route-title">Tournée du jour</h2><p class="day-route-count">${count}/${total} ${total > 1 ? 'étapes' : 'étape'}</p><p class="lead">${start ? `Ordre au plus court depuis ${e(start.source)}` : 'Position inconnue : ordre au plus court à partir de la première étape'}</p></div><button class="icon-button" data-dr="close" aria-label="Fermer la tournée">×</button></div>
       <div class="quality-progress" role="progressbar" aria-label="Avancement de la tournée" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><span style="width:${pct}%"></span></div>
       ${step}
       <details class="day-route-order" ${orderOpen ? 'open' : ''}><summary>Ordre de la tournée (${total})</summary><ol class="day-route-list">${list}</ol></details>

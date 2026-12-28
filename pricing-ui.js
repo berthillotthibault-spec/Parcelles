@@ -222,7 +222,7 @@ export function createPricingUI({modal, closeModal = () => {}, toast = () => {},
     const ctx = context();
     if (ctx.sub && !reason) cycle = ctx.sub.cycle;
     const opts = {current: ctx.sub && !ctx.sub.canceledAt ? ctx.sub : null, canChoose: ctx.owner && !blocked()};
-    const title = ctx.sub ? 'Mon forfait' : 'Choisissez votre forfait';
+    const title = 'Mon forfait';
     const render = () => pricingBodyHtml(cycle, {...opts, current: ctx.sub, reason, now: now(), members, cloud: ctx.cloud});
     modal(title, ctx.sub ? 'Votre forfait, votre essai et les autres formules.' : `${TRIAL_MONTHS} mois offerts, puis engagement d’un an.`, render(),
       `<button type="button" class="button secondary" data-action="close-modal">${ctx.sub || !opts.canChoose ? 'Fermer' : 'Choisir plus tard'}</button>`, 'large');
