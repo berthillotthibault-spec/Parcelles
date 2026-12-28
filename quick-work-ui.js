@@ -2,6 +2,7 @@
 // « + Nouveau travail » (fiche), « J'ai fait » et la sélection multiple de la carte. Quoi, où, détails ;
 // l'édition d'un travail garde le formulaire complet, joignable aussi d'ici sans perdre la saisie.
 // Module différé (clé quickWork de lazy-modules.js) ; logique dans quick-work.js.
+import {savedParcel} from './saved-parcel.js';
 import {html, raw} from './safe-html.js';
 import {icon, emptyState} from './ui.js';
 import {uid, campaignFor as campaignOf} from './utils.js';
@@ -270,7 +271,8 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     return dateNotice(dateOf(), todayIso()).messages.map(m => line(m.text, m.warn ? 'is-warn' : ''));
   }
   const isFuture = () => dateOf() > todayIso();
-  const footLabel = () => s.pending ? 'Terminer l’enregistrement' : isFuture() ? 'Planifier' : 'Enregistrer';
+  // Le bouton dit l'effet (10.63.0) : daté d'aujourd'hui ou avant, le travail est enregistré comme fait.
+  const footLabel = () => s.pending ? 'Terminer l’enregistrement' : isFuture() ? 'Planifier' : 'Enregistrer comme fait';
 
   // Traitement : heures de début et de fin visibles (registre) ; ailleurs « + Heure ».
   function timeHtml() {
@@ -611,14 +613,14 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     removeDraft(draftKeyNow(), {storage: storage()});
     close();
     const effectsError = await applyEffects(pending);
-    const followUp = followUpOf(pending);
+    const followUp = followUpOf(pending), illustration = {decorate: savedParcel(state(), [...pending.updates, ...pending.creates])};
     if (pending.roleNote || effectsError) toast([pending.roleNote, effectsError].filter(Boolean).join(' '), 'error', followUp?.action || undefined);
-    else if (followUp) savedToast(`Enregistré : ${type} · ${followUp.message}`, followUp.action);
+    else if (followUp) savedToast(`Enregistré : ${type} · ${followUp.message}`, followUp.action, illustration);
     else if (pending.creates.length && !pending.updates.length && pending.creates.every(w => w.status === 'À faire')) {
       // Date future : le travail est prévu, pas fait ; le message le dit (PF-19).
       const due = String(pending.creates[0].plannedDate || pending.creates[0].date || '').slice(0, 10);
-      savedToast(`Prévu le ${due.split('-').reverse().join('/')} : ${type} · ${where}`);
-    } else savedToast(`Enregistré : ${type} · ${where}`);
+      savedToast(`Prévu le ${due.split('-').reverse().join('/')} : ${type} · ${where}`, null, illustration);
+    } else savedToast(`Enregistré : ${type} · ${where}`, null, illustration);
     // Une seule proposition par saisie, même sur plusieurs parcelles ; jamais par-dessus un rappel à compléter.
     const finished = [...pending.creates, ...pending.updates].find(w => w.status === 'Terminé');
     if (finished && !followUp) afterFinish(finished);

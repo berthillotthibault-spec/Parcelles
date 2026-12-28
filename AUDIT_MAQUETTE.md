@@ -1,6 +1,6 @@
 # Audit de conformité à la maquette
 
-## État actuel (10.62.15)
+## État actuel (10.63.0)
 
 La maquette v3 (`Parcelles v3.dc.html`) date d’octobre 2026. Des refontes l’ont remplacée en partie : menu profil (10.25), accueil sans salutation (10.41), style Épuré (10.48), style unique (10.49). `npm run audit` suit l’appli d’aujourd’hui ; les 16 points qui attendaient encore l’ancienne maquette ont été revus ainsi :
 
@@ -12,6 +12,7 @@ La maquette v3 (`Parcelles v3.dc.html`) date d’octobre 2026. Des refontes l’
 | Date au-dessus du titre | Date et campagne dans l’en-tête | avant 10.47 | Date du jour exacte et campagne |
 | « Bonjour » en Instrument Serif | Nom de l’exploitation, sans salutation | 10.41 | Nom affiché, et titre « Aujourd’hui » pour les lecteurs d’écran |
 | Phrase « … aujourd’hui » | « N travaux · M en retard » | avant 10.47 | Nombres égaux à la liste |
+| Carte météo en tête, prochaine action plus bas | Téléphone et tablette : météo sur une ligne, plan du jour, puis prochaine action | 10.63.0 | Ligne météo de 44 à 60 px ; boutons de la prochaine action visibles sans défiler |
 | Raccourcis Carte, Pâturage, Stocks, Météo | Sur ordinateur ; sur téléphone, menu profil | 10.25 | Les deux |
 | Raccourcis en pastilles de 40 px | Tuiles de 64 px, sur ordinateur | avant 10.47 | Hauteur des tuiles |
 | Case ronde de 32 px | Cible de 48 px, rond de 26 px | refonte Figma, avant 10.47 | Les deux tailles, à gauche du texte |

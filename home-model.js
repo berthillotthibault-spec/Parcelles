@@ -24,6 +24,20 @@ export function homeRows({pending = [], done = []} = {}) {
 }
 
 /**
+ * Numéro de chaque parcelle du jour, dans l’ordre de la liste (retards, heures, journée) : le même sur le plan et sur la ligne.
+ * Une parcelle sans contour n’en a pas (rien à montrer sur le plan) ; neuf au plus.
+ * @param {{kind: string, item: any, overdue?: boolean}[]} pending @param {(id: string) => boolean} drawn
+ * @returns {Map<string, number>}
+ */
+export function dayNumbers(pending = [], drawn = () => true) {
+  const {late, timed, day} = homeRows({pending}), out = new Map();
+  for (const {item} of [...late, ...timed, ...day]) {
+    if (item.parcelId && !out.has(item.parcelId) && out.size < 9 && drawn(item.parcelId)) out.set(item.parcelId, out.size + 1);
+  }
+  return out;
+}
+
+/**
  * Repère « Maintenant » : le travail en cours, sinon le premier travail daté pas encore commencé à partir de l’heure.
  * Renvoie l’entrée (ou null) ; `now` au format HH:MM.
  * @param {{timed: any[]}} rows @param {string} now

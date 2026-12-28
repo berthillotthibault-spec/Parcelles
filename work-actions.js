@@ -12,6 +12,10 @@ const statusBeforeDone = new Map();
 // Fin en cours (double appui : le second clic arrive avant que la fiche soit marquée terminée).
 const finishing = new Set();
 
+// Confirmation illustrée (saved-parcel.js, chargé au premier besoin) ; sans lui, le message seul.
+export const illustrated = async saved => {
+  try { return {decorate: (await import('./saved-parcel.js')).savedParcel(ctx.state(), [saved], true)}; } catch { return {}; }
+};
 const work = id => ctx.store.get('interventions', id);
 const task = id => ctx.store.get('tasks', id);
 // Ne restaure pas une fiche placée entre-temps dans la corbeille (le snapshot n'a pas de deletedAt).
@@ -126,7 +130,7 @@ export const workActions = {
       doneWork = await ctx.store.upsert('interventions', {...w, status: 'Terminé', plannedDate: w.plannedDate || w.date || '', date: ctx.todayIso()},
         {label: `Travail terminé : ${w.type}`});
     } finally { finishing.delete(`work:${id}`); }
-    ctx.toast('Travail marqué terminé.', 'success', {label: 'Annuler', run: restore('interventions', w)});
+    ctx.toast('Travail marqué terminé.', 'success', {label: 'Annuler', run: restore('interventions', w)}, await illustrated(doneWork));
     refocus();
     ctx.lazy.need('habits', {silent: true}).then(ok => ok && ctx.habitsUI.afterFinish(doneWork));
   },

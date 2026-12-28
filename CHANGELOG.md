@@ -1,5 +1,17 @@
 # Changelog
 
+## 10.63.0 · L’accueil dit quoi faire, la parcelle confirme — 2026-12-28
+
+Deuxième lot de l’audit d’interface (`test-accueil-jour.mjs`, `tests-visual/accueil-jour.spec.mjs`).
+
+- Accueil, téléphone et tablette : le premier travail et ses boutons se voient sans défiler, même sur un écran de 320 × 568. Il fallait descendre de plus de trois écrans et ouvrir « Tout le reste ». Ordre par défaut : météo sur une ligne, plan du jour, prochaine action, puis la liste. L’ordre choisi dans « Personnaliser l’accueil » est maintenant suivi à la lettre, météo comprise : elle restait toujours en tête.
+- Plan du jour : les parcelles du jour à la couleur de leur culture, pâles si elles sont à faire, pleines une fois faites, avec le numéro de leur ligne dans la liste. Un appui ouvre la carte. Le plan se cadre sur ces parcelles. Il s’efface quand la fenêtre est trop basse. Sur ordinateur, « Parcelles du jour » prend les mêmes couleurs et les mêmes numéros.
+- Météo sur une ligne : température, pluie, vent et créneau de traitement. Un appui déplie les prévisions, et l’appareil retient ce choix.
+- Le « + » annonce l’effet du bouton : « Enregistrer comme fait » si la date est passée ou du jour, « Planifier » sinon. Même chose pour une entrée au pré.
+- Confirmation : la parcelle se remplit à la couleur de sa culture en moins d’une demi-seconde, avec l’avancement du chantier (« Blé tendre : 3 parcelles semées sur 4 »). « Annuler » reste à sa place et les lecteurs d’écran entendent la phrase entière. Sans contour de parcelle, le message reste simple. Rien ne bouge si les animations sont réduites.
+- Pastille rouge : elle ne compte plus les travaux du jour ni la météo, déjà à l’écran, et revient à zéro quand on ouvre les notifications. Une alerte nouvelle, aggravée ou revenue compte de nouveau. Chaque exploitation a la sienne, sur chaque appareil.
+- Thème sombre : le nombre de la pastille était écrit en sombre sur rouge foncé. Il est blanc.
+
 ## 10.62.17 · Le bon blé au bon endroit — 2026-12-27
 
 Treize défauts relevés par l’audit d’interface, chacun avec son essai (`test-defauts-audit.mjs`, `tests-visual/defauts-audit.spec.mjs`).

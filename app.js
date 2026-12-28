@@ -16,7 +16,7 @@ import {createFriendlyErrorsUI} from './friendly-errors-ui.js';import {friendlyE
 import {createHelpUI} from './help-ui.js';let helpUI=null;function help(){return helpUI||(helpUI=createHelpUI({store,modal}));} // v6c n° 125
 import {createThemeUI} from './theme-ui.js';import {bindPlusHold} from './plus-hold.js';import {bindSelectionHold} from './selection-hold.js';let selectionUI=null;let themeUI=null; // v6c n° 32
 import {createCountUpUI} from './count-up-ui.js';let countUpUI=null; // v6c n° 33
-import {weatherStripHTML} from './home-weather-strip.js';
+import {weatherStripHTML,WEATHER_FOLD_KEY} from './home-weather-strip.js';
 import {getHomeAgenda,getParcelWorkContext,matchesWorkTab,isPending,agendaDate,dailySituation,parcelSituation,weatherOpportunity,localDay,expectedCalvings,pendingBdni,animalLabel} from './home-priorities.js';
 import {Store,externalBackupStatus,migrateData,isNewerSchema} from './state.js';import {createTabCoordinator} from './tab-coordinator.js';
 import {summarizeParcelGrazing,grazingDate,stockingRate,isForageParcel} from './grazing.js';
@@ -74,7 +74,7 @@ function applyReferenceValues(){setRpgLatestYear(autoUpdater.value('rpg-latest')
 import {searchEverything} from './insights.js';
 import {installErrorRecorder} from './diagnostics.js';
 import {PerformanceMonitor, idleTask} from './performance.js';
-import {computeNotifications, requestNotificationPermission, showBrowserNotification} from './notifications.js';
+import {computeNotifications, needsDecision, unseenAlerts, requestNotificationPermission, showBrowserNotification} from './notifications.js';
 import {openPrintableReport} from './reports.js';
 import {createPhytoUI} from './phyto-ui.js';import {createPhytoCatalogUI} from './phyto-catalog-ui.js';import {createIftUI} from './ift-ui.js';
 import {buildPilotage, stockSummary} from './pilotage.js';
@@ -450,22 +450,22 @@ function renderNetwork(){
 // n° 18 : retour sensoriel « enregistré » (save-feedback-ui.js) déclenché par les toasts de confirmation.
 let saveFeedbackUI=null;
 function saveFeedback(){return saveFeedbackUI||(saveFeedbackUI=createSaveFeedbackUI({preferences:()=>store?state().preferences:{},native:()=>nativeBridge,fieldMode:()=>fieldModeOpen}));}document.addEventListener('change',event=>{try{saveFeedback().onToggle(event);}catch{}},true);document.addEventListener('click',event=>{try{saveFeedback().onTap(event);}catch{}},true); // 10.46 : sons d’interface (bascules) ; 10.51.1 : vibration au toucher (tapHaptic)
-function toast(message,type='success',action=null,{persist=false}={}){
-  const root=$('#toast-root');if(!root)return;const origin=document.activeElement,item=document.createElement('div');const giveBack=()=>{if(item.contains(document.activeElement)&&origin?.isConnected&&origin!==document.body)origin.focus({preventScroll:true});};item.className=`toast ${type==='error'?'error':type==='success'?'success':''}`;try{saveFeedback().onToast(message,type);}catch{}
-  const span=document.createElement('span');span.textContent=message;item.append(span);
+function toast(message,type='success',action=null,{persist=false,decorate=null}={}){
+  const root=$('#toast-root');if(!root)return;const origin=document.activeElement,item=document.createElement('div');const giveBack=()=>{if(item.contains(document.activeElement)&&origin?.isConnected&&origin!==document.body)origin.focus({preventScroll:true});};item.dataset.message=message;item.className=`toast ${type==='error'?'error':type==='success'?'success':''}`;try{saveFeedback().onToast(message,type);}catch{}
+  const span=document.createElement('span');span.textContent=message;item.append(span);const more=decorate?.(item);
   for(const entry of Array.isArray(action)?action:action?[action]:[]){const button=document.createElement('button');button.textContent=entry.label;button.onclick=async()=>{giveBack();dismissToast(item);try{await entry.run();}catch(error){if(['TabReadOnlyError','StaleStateError','SchemaVersionError'].includes(error?.name))throw error;toast(error?.message||'L’action n’a pas pu aboutir.','error');}};item.append(button);}
   if(persist){const close=document.createElement('button');close.textContent='Fermer';close.onclick=()=>{giveBack();dismissToast(item);};item.append(close);}
   if(persist)item.dataset.persist='1';if(currentView==='map')root.querySelectorAll('.toast:not([data-persist]):not([data-leaving])').forEach(dismissToast);
   // Deux toasts au plus (hors persistants) ; un message identique remplace le précédent.
-  root.querySelectorAll('.toast:not([data-persist]):not([data-leaving])').forEach(n=>{if(n.firstChild?.textContent===message)dismissToast(n);});if(!persist){const olds=[...root.querySelectorAll('.toast:not([data-persist]):not([data-leaving])')];olds.slice(0,Math.max(0,olds.length-1)).forEach(dismissToast);}root.append(item);
+  root.querySelectorAll('.toast:not([data-persist]):not([data-leaving])').forEach(n=>{if(n.dataset.message===message)dismissToast(n);});if(!persist){const olds=[...root.querySelectorAll('.toast:not([data-persist]):not([data-leaving])')];olds.slice(0,Math.max(0,olds.length-1)).forEach(dismissToast);}root.append(item);
   // Une seule annonce VoiceOver (la zone #toast-root n’est plus « live ») ; vider puis remplir répète un message identique.
-  const live=$('#live-region');if(live){live.textContent='';setTimeout(()=>{live.textContent=message;},60);}
+  const live=$('#live-region');if(live){live.textContent='';setTimeout(()=>{live.textContent=more?`${message} ${more}`:message;},60);}
   // Délai suspendu tant que le toast a le focus ou est survolé (WCAG 2.2.1) ; à la fermeture, le focus revient à l’élément d’origine.
   if(!persist){const delay=action?9000:5200,close=()=>{giveBack();dismissToast(item);};let timer=setTimeout(close,delay);const pause=()=>clearTimeout(timer),resume=()=>{clearTimeout(timer);if(item.isConnected&&!item.contains(document.activeElement)&&!item.matches(':hover'))timer=setTimeout(close,delay);};item.addEventListener('focusin',pause);item.addEventListener('mouseenter',pause);item.addEventListener('focusout',()=>setTimeout(resume));item.addEventListener('mouseleave',resume);}
 }
 
 // n° 130 : toast d’enregistrement avec « Annuler » (restaure la version d’avant, synchronisée).
-function savedToast(message,extra=null){if(historyUI)historyUI.savedToast(message,extra);else toast(message,'success',extra);}
+function savedToast(message,extra=null,options={}){if(historyUI)historyUI.savedToast(message,extra,options);else toast(message,'success',extra,options);}
 function routeHashForView(view){let hash=`#${view}`;if(view==='parcel'&&selectedParcelId)hash=`#parcel/${encodeURIComponent(selectedParcelId)}/${currentParcelTab}`;if(view==='more-category')hash=`#more/${currentMoreCategory}`;if(view==='space')hash=appRoute(appsUI?.current());return hash;}
 /* arriving : site-links.js */function updateRoute(hash,mode='push'){if(location.hash!==hash)history[arriving||mode==='replace'?'replaceState':'pushState']({parcellesRoute:true},'',hash);}
 // Titre de l'onglet du navigateur : titre de la vue (aria-labelledby de la section) suivi de « Parcelles ».
@@ -601,7 +601,7 @@ function renderToday(data){
   const layout=homeLayout(data.preferences),visibleCards=new Set(layout.homeCards);
   for(const id of layout.homeCardOrder){const card=document.querySelector(`[data-home-card="${id}"]`);if(card){card.classList.toggle('hidden',!visibleCards.has(id));card.parentElement.append(card);}}campaignCardUI?.enforce();renderCalvingsCard(data,today,visibleCards.has('calvings'));
   $('#morning-brief').classList.toggle('hidden',!layout.homeSummary);$('#day-review').classList.toggle('hidden',!layout.homeSummary);$('#today-summary').classList.toggle('hidden',!layout.homeSummary);$('#next-action').classList.toggle('hidden',!layout.homeNextAction);$('#today-quick-actions').classList.remove('hidden');$('#home-custom-empty').classList.toggle('hidden',Boolean(layout.homeCards.length||layout.homeShortcuts.length||layout.homeSummary||layout.homeNextAction));
-  const cockpit=dailySituation(data,today),todayWorks=cockpit.planned,agenda=cockpit,notifications=computeNotifications(data,{uid:sync?.user?.uid}).filter(n=>!n.id.startsWith('work-today-')&&!n.id.startsWith('task-today-'));
+  const cockpit=dailySituation(data,today),todayWorks=cockpit.planned,agenda=cockpit,notifications=computeNotifications(data,{uid:sync?.user?.uid}).filter(needsDecision);
   const animalsOut=parcels.filter(p=>!p.archived).reduce((s,p)=>s+(summarizeParcelGrazing(data.grazingSessions,p.id).total||0),0);
   $('#today-summary').innerHTML=[
     [String(todayWorks.length+cockpit.tasks.length),'à faire','','today'],[String(agenda.overdueCount||0),'en retard',agenda.overdueCount?'is-late':'','overdue'],[String(animalsOut),animalsOut>1?'animaux au pré':'animal au pré','is-brand','grazing']
@@ -614,7 +614,7 @@ function renderToday(data){
       const item=next.item,p=parcelById(item.parcelId,data),ongoing=item.status==='En cours';
       const label=ongoing?'EN COURS':next.overdue?'À REPRENDRE':next.date===today?'À FAIRE AUJOURD’HUI':!next.date?'À ORGANISER':next.kind==='work'?'PROCHAIN TRAVAIL':'PROCHAINE TÂCHE';
       const date=next.date?next.date===today?'Aujourd’hui':localDate(next.date):'Sans échéance';
-      nextRoot.innerHTML=`<article class="next-action-card ${next.overdue&&!ongoing?'is-overdue':''}"><span><small>${document.documentElement.dataset.style==='champ'?'MAINTENANT':'PROCHAINE ACTION'} · ${label}${whyBtn('agenda','prochaine action',{id:item.id})}</small><strong>${escapeHtml(next.kind==='work'?item.type||'Travail':item.title||'Tâche')}</strong><em>${p?`${escapeHtml(p.nom)} · `:''}${date}${next.overdue?' · En retard':''}${item.startTime?` · ${escapeHtml(item.startTime)}${item.endTime?` → ${escapeHtml(item.endTime)}`:''}`:''}</em></span><div class="cockpit-actions">${nextActionButtonsHtml(item,next.kind,p)}</div></article>`;
+      nextRoot.innerHTML=`<article class="next-action-card ${next.overdue&&!ongoing?'is-overdue':''}"><span><small>${document.documentElement.dataset.style==='champ'?'MAINTENANT · ':'<span class="na-long">PROCHAINE ACTION · </span>'}${label}${whyBtn('agenda','prochaine action',{id:item.id})}</small><strong>${escapeHtml(next.kind==='work'?item.type||'Travail':item.title||'Tâche')}</strong><em>${p?`${escapeHtml(p.nom)} · `:''}${date}${next.overdue?' · En retard':''}${item.startTime?` · ${escapeHtml(item.startTime)}${item.endTime?` → ${escapeHtml(item.endTime)}`:''}`:''}</em></span><div class="cockpit-actions">${nextActionButtonsHtml(item,next.kind,p)}</div></article>`;
     }
     else nextRoot.innerHTML=`<button class="next-action-card" data-action="new-work"><span><small>VOTRE JOURNÉE</small><strong>Aucune action planifiée</strong><em>Ajouter un travail quand vous en avez besoin</em></span><b aria-hidden="true"></b></button>`;
     nextAction().enhance(nextRoot,{next:nextRoot.querySelector('.next-done')?next:null,entries:agenda.entries,parcel:next?parcelById(next.item.parcelId,data):null,weather:weatherCache,today});
@@ -634,7 +634,7 @@ function renderToday(data){
   const recent=works.filter(w=>!isPending(w)&&!['Annulé','Annulée'].includes(w.status)).sort((a,b)=>new Date(workDate(b))-new Date(workDate(a))).slice(0,4);$('#recent-list').innerHTML=String(recentListHtml(recent,parcelNames,{today,dateOf:workDate,label:d=>localDate(d).replace(/ \d{4}$/,'')}))||emptyState({icon:'furrow',text:'Aucune activité récente.',action:{label:'Ajouter un travail',action:'new-work'},compact:true});
   renderDailyBrief(cockpit,notifications);soilWaterUI?.renderHome();agroRiskUI?.renderHome();sowingUI?.renderHome();teamWorkUI?.renderHome();if(weatherCache)renderWeatherCard(weatherCache);else if(homeStoryUI)$('#weather-content').innerHTML=homeStoryUI.weatherEmpty(data);else $('#weather-content').innerHTML=data.exploitation.commune||data.exploitation.latitude?'<div class="empty-state">Prévisions non chargées.<br><button class="text-button" data-action="refresh-weather">Actualiser</button></div>':'<div class="empty-state">Ajoutez la localisation de l’exploitation dans les paramètres.</div>';
   (homeMoreUI||=createHomeMoreUI({doc:document,win:window,storage:globalThis.localStorage??null})).render({alerts:notifications,decisions:homeStoryUI?.decisions?.().length||0,calvings:isModuleActive('livestock',data.preferences?.activeModules)?expectedCalvings(data,{today,horizon:45}).length:0,today:todayWorks.length+cockpit.tasks.length,late:agenda.overdueCount||0,animals:animalsOut});
-  (wideLayoutUI||=createWideLayoutUI()).today(data,layout.homeCardOrder);
+  (wideLayoutUI||=createWideLayoutUI()).today(data,layout.homeCardOrder,cockpit);
 }
 // n° 100 : pastille « Créneau : demain 6 h–11 h » (indicative) sur un travail en attente.
 function weatherSlotPill(work){let s=null;try{s=workWeatherSlot(work,weatherCache);}catch(error){console.warn('[Parcelles] créneau météo',error);}return s?`<span class="slot-pill is-${s.tone}" title="${escapeHtml(s.title)}">${escapeHtml(s.text)}<span class="sr-only"> (${escapeHtml(SLOT_DISCLAIMER)})</span></span>`:'';}
@@ -712,9 +712,8 @@ const WEATHER_SKY=[[0,'Ciel dégagé'],[1,'Peu nuageux'],[2,'Partiellement nuage
 function weatherSkyLabel(code){const n=Number(code);if(code===null||code===undefined||!Number.isFinite(n))return '';let label='';for(const [k,v] of WEATHER_SKY)if(n>=k)label=v;return label;}
 function renderWeatherCard(data){
   data=normalizeWeatherData(data);if(!data)return;const age=data.loadedAt?Math.max(0,Math.round((Date.now()-data.loadedAt)/60000)):null;
-  const style=document.documentElement.dataset.style==='champ'?'champ':'terroir';
   const opportunity=weatherOpportunity(data,state().preferences);
-  $('#weather-content').innerHTML=weatherStripHTML({weather:data,now:Date.now(),sky:weatherSkyLabel(data.current.weather_code),style})+`<p class="form-note">${!navigator.onLine?'Hors connexion · ':''}${age===null?'Date de prévision inconnue':(age<1?'Actualisé à l’instant':age<60?`Actualisé il y a ${age} min`:`Actualisé il y a ${Math.floor(age/60)} h`)}${age===null||age>360?' · À actualiser avant de décider':''}${opportunity.window?whyBtn('weather','fenêtre de traitement'):''}</p>`;
+  $('#weather-content').innerHTML=weatherStripHTML({weather:data,now:Date.now(),sky:weatherSkyLabel(data.current.weather_code),open:readLocalText(WEATHER_FOLD_KEY)==='1',note:`<p class="form-note">${!navigator.onLine?'Hors connexion · ':''}${age===null?'Date de prévision inconnue':(age<1?'Actualisé à l’instant':age<60?`Actualisé il y a ${age} min`:`Actualisé il y a ${Math.floor(age/60)} h`)}${age===null||age>360?' · À actualiser avant de décider':''}${opportunity.window?whyBtn('weather','fenêtre de traitement'):''}</p>`});
 }
 // Direction d'où vient le vent, sur 8 points ; absente des anciennes données en cache, elle est alors omise.
 function windDirection(deg){const d=Number(deg);return deg===null||deg===undefined||!Number.isFinite(d)?'':' '+['N','NE','E','SE','S','SO','O','NO'][Math.round((((d%360)+360)%360)/45)%8];}
@@ -1481,11 +1480,11 @@ async function checkStoragePressure(){await storageCare().checkPressure();await 
 
 async function maybeSystemNotificationDigest(){const p=state().preferences;if(!p.notificationsEnabled)return;const day=todayIso(),key='parcelles:last-notification-digest';if(readLocalText(key)===day)return;const rows=computeNotifications(state(),{uid:sync?.user?.uid}).filter(x=>x.level==='urgent'||x.level==='warning');if(!rows.length)return;const body=rows.length===1?`${rows[0].title} · ${rows[0].message}`:`${rows.length} éléments demandent votre attention.`;let sent=false;if(nativeBridge?.capabilities?.native&&p.nativeNotifications!==false){try{sent=await nativeBridge.scheduleNotification({id:`digest-${day}`,title:'Parcelles',body});}catch{}}if(!sent&&'Notification'in window&&Notification.permission==='granted')sent=showBrowserNotification('Parcelles',{body});if(sent)writeLocalText(key,day);}
 
-// La pastille de la cloche et la fenêtre Notifications comptent les mêmes lignes (alertes + météo).
+// 10.63.0 : la pastille ne compte que les alertes à décider pas encore vues ; ouvrir la fenêtre la remet à zéro.
 function notificationRows(data=state()){const rows=computeNotifications(data,{uid:sync?.user?.uid});for(const w of weatherWarnings())rows.push({id:`weather-${w.day}-${w.type}`,level:'warning',title:`Météo · ${w.type}`,message:`${localDate(w.day)} · ${w.value}`,entity:'weather',entityId:''});rows.push(...(lazy.get('bsv')?.bsvNotificationRows?.()||[]));return rows;}
-function updateNotificationBadge(data=state()){const badge=$('#notification-button');if(badge){const n=notificationRows(data).length;badge.dataset.count=n>99?'99+':String(n);$$('.profile-chip').forEach(chip=>{chip.dataset.count=badge.dataset.count;});}}
+function updateNotificationBadge(data=state(),open=false){const badge=$('#notification-button');if(badge){const n=unseenAlerts(notificationRows(data),{storage:parcelWeatherStorage(),workspace:store.workspaceId,open});badge.dataset.count=n>99?'99+':String(n);$$('.profile-chip').forEach(chip=>{chip.dataset.count=badge.dataset.count;});}}
 function openNotifications(){
-  const rows=notificationRows();
+  const rows=notificationRows();updateNotificationBadge(undefined,true);
   const rank={urgent:0,warning:1,info:2};rows.sort((a,b)=>(rank[a.level]??9)-(rank[b.level]??9));
   modal('Notifications',rows.length?`${rows.length} élément${rows.length>1?'s':''} à surveiller.`:'Aucune alerte active.',`<div class="stack-list">${rows.length?rows.map(n=>`<div class="why-row"><button class="menu-row" data-action="notification-open" data-entity="${n.entity||''}" data-id="${n.entityId||''}"><span class="notif-ico" data-level="${escapeHtml(n.level||'info')}">${icon(n.id.startsWith('weather-')?'weather':n.level==='info'?'bell':'alert',{size:19})}</span><span><strong>${escapeHtml(n.title)}</strong><small>${escapeHtml(n.message||'')}</small></span><b>›</b></button>${n.id.startsWith('weather-')?'':whyBtn('alert',n.title,{id:n.id})}${n.rule&&n.level!=='urgent'?`<button class="button secondary small" data-action="advice-dismiss" data-rule="${escapeHtml(n.rule)}" data-entity="${escapeHtml(n.entity||'')}" data-id="${escapeHtml(n.entityId||'')}" data-parcel="${escapeHtml(n.parcelId||'')}" title="Masqué pour la campagne après deux « Pas utile »">Pas utile</button>`:''}</div>`).join(''):emptyState({icon:'check',title:'Tout est à jour',text:'Aucune alerte ni échéance à surveiller.'})}</div>`,`<button class="button secondary" id="notification-permission">Activer les notifications système</button><button class="button primary" data-action="close-modal">Fermer</button>`,'large');
   $('#notification-permission').onclick=async()=>{let status;if(nativeBridge?.capabilities?.native){const result=await nativeBridge.requestNotificationPermission();status=result?.display||result?.receive||'unknown';}else status=await requestNotificationPermission();const granted=['granted','prompt-with-rationale'].includes(status);if(granted)await store.setPreferences({notificationsEnabled:true});toast(granted?'Notifications système autorisées.':status==='unsupported'?'Notifications non prises en charge.':status==='denied'?'Notifications bloquées par le navigateur : autorisez-les dans ses réglages.':'Demande sans réponse : réessayez.',granted?'success':'info');if(granted){if(nativeBridge?.capabilities?.native)await nativeBridge.scheduleNotification({id:'notifications-enabled',title:'Parcelles',body:'Les notifications locales sont activées.'});else showBrowserNotification('Parcelles',{body:'Les notifications locales sont activées.'});}};

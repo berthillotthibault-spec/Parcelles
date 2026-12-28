@@ -8,7 +8,7 @@ import {html, raw} from './safe-html.js';
 import {icon} from './ui.js';
 import {GLYPHS} from './quick-entry-ui.js';
 import {typeBadge} from './quick-work.js';
-import {homeRows, homeNow} from './home-model.js';
+import {homeRows, homeNow, dayNumbers} from './home-model.js';
 
 const num = value => Number(value || 0).toLocaleString('fr-FR', {maximumFractionDigits: 1});
 const plural = (n, one, many) => `${n} ${n > 1 ? many : one}`;
@@ -40,9 +40,9 @@ function whenLabel(entry, champ) {
 /**
  * Une étape de la liste. Style A : heure | rail | case | texte | « ··· ». Style B : tuile | texte | heure (ligne ronde).
  * @param {{kind: string, item: any, overdue?: boolean, isDone?: boolean}} entry
- * @param {{parcels: Map<string, any>, champ: boolean}} ctx
+ * @param {{parcels: Map<string, any>, champ: boolean, numbers: Map<string, number>}} ctx numbers : repères du plan du jour
  */
-function stepHtml(entry, {parcels, champ}) {
+function stepHtml(entry, {parcels, champ, numbers}) {
   const p = parcels.get(entry.item.parcelId);
   const done = Boolean(entry.isDone);
   const late = Boolean(entry.overdue);
@@ -50,15 +50,18 @@ function stepHtml(entry, {parcels, champ}) {
   const where = p?.nom || (entry.kind === 'task' ? 'Tâche' : '');
   const due = agendaDayLabel(dueOf(entry));
   const parts = late
-    ? [where, champ ? 'en retard' : (due ? `prévu le ${due}` : '')]
+    ? [where, champ ? 'en retard' : (due ? `prévu le ${due}`.replaceAll(' ', '\u00a0') : '')]
     : [where, ha ? `${num(ha)} ha` : '', entry.item.startTime ? `à ${clock(entry.item.startTime)}` : ''];
   const meta = parts.filter(Boolean).join(' · ');
+  // Style A : l’heure est déjà dans la colonne de gauche ; elle reste dite dans le libellé du bouton.
+  const shown = champ || late ? meta : parts.slice(0, 2).filter(Boolean).join(' · ').replace(/ ha$/, '\u00a0ha');
+  const number = done ? 0 : numbers.get(entry.item.parcelId);
   const title = titleOf(entry);
   const work = entry.kind === 'work';
   const action = done ? (work ? 'reopen-work' : 'reopen-task') : (work ? 'finish-work' : 'finish-task');
   const cls = `home-row${done ? ' is-done' : ''} agenda-step${late ? ' is-late' : ''}${!late && entry.item.startTime ? ' is-timed' : ''}`;
   const label = `${title}${meta ? `, ${meta}` : ''} : ${done ? 'remettre à faire' : 'marquer comme fait'}`;
-  const text = html`<span class="home-row-text"><b>${title}</b>${meta ? html`<small>${meta}</small>` : ''}</span>`;
+  const text = html`<span class="home-row-text"><b>${title}</b>${shown ? html`<small>${shown}</small>` : ''}</span>`;
   const when = whenLabel(entry, champ);
   const main = champ
     ? html`<button type="button" class="home-row-main" data-action="${action}" data-id="${entry.item.id}" aria-pressed="${done ? 'true' : 'false'}" aria-label="${label}"><span class="agenda-tile" aria-hidden="true">${badge(work ? entry.item.type : entry.item.title)}</span>${text}<span class="agenda-hour">${when}</span></button>`
@@ -66,7 +69,7 @@ function stepHtml(entry, {parcels, champ}) {
   const more = html`<button type="button" class="home-row-more" data-action="${work ? 'edit-work' : 'edit-task'}" data-id="${entry.item.id}" aria-label="Ouvrir ${title}">···</button>`;
   return champ
     ? html`<div class="${cls}">${main}${more}</div>`
-    : html`<div class="${cls}"><span class="agenda-time${late ? ' is-late' : ''}">${when}</span><span class="agenda-rail" aria-hidden="true"><i class="agenda-dot"></i></span>${main}${more}</div>`;
+    : html`<div class="${cls}"><span class="agenda-time${late ? ' is-late' : ''}">${when}</span><span class="agenda-rail" aria-hidden="true">${number ? html`<i class="agenda-dot is-num">${number}</i>` : html`<i class="agenda-dot"></i>`}</span>${main}${more}</div>`;
 }
 
 /**
@@ -93,7 +96,7 @@ export function agendaListHtml({pending = [], done = []} = {}, parcels = new Map
   const late = rows.late.length;
   const open = late + rows.timed.length + rows.day.length;
   if (!open && !rows.done.length) return '';
-  const ctx = {parcels, champ};
+  const ctx = {parcels, champ, numbers: dayNumbers(pending, id => Boolean(parcels.get(id)?.geometry))};
   const showNow = !champ && Boolean(now);
   const current = showNow ? homeNow(rows, now) : null;
   const timed = rows.timed.flatMap(e => (e === current ? [nowMarkerHtml(now), stepHtml(e, ctx)] : [stepHtml(e, ctx)]));

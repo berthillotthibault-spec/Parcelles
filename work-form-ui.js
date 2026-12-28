@@ -12,6 +12,7 @@ import {draftKey, persistFormDraft} from './form-drafts.js';
 import {weatherSnapshotOf} from './spray-window.js';
 import {workCosts} from './costs.js';
 import {workEntryWarnings, warningsSignature} from './entry-guard.js';
+import {illustrated} from './work-actions.js';
 
 const STATUSES = ['À faire', 'À préparer', 'Prêt', 'En cours', 'Bloqué', 'Terminé', 'En retard', 'Annulé', 'Brouillon'];
 const DOSE_UNITS = ['kg/ha', 'L/ha', 't/ha', 'm³/ha', 'unité/ha', 'graines/ha', 'grains/m²', 'q/ha', 'mm', 'autre'];
@@ -298,7 +299,7 @@ export function createWorkFormUI(ctx) {
     const addPhoto = form.elements.addPhotoAfter.checked;
     ctx.closeModal();
     if (addPhoto) { ctx.openAttachmentForm(saved.parcelId, {photoOnly: true, interventionId: saved.id}); return; }
-    ctx.savedToast('Travail enregistré.', {label: 'Ouvrir', run: () => ctx.openWorkForm(saved)});
+    ctx.savedToast('Travail enregistré.', {label: 'Ouvrir', run: () => ctx.openWorkForm(saved)}, await illustrated(saved));
   }
 
   // Travail groupé : une saisie, un travail relié (batchId) par parcelle ; selected précoche des parcelles (sélection de la carte).

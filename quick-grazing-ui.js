@@ -230,7 +230,7 @@ export function createQuickGrazingUI({store, state, toast, closeModal, todayIso,
   }
 
   function footHtml() {
-    const labels = {parcels: g.entry.parcelIds.length ? 'Continuer' : 'Choisissez au moins un pré', details: g.retry ? 'Enregistrer le reste' : 'Enregistrer', exit: 'Enregistrer la sortie', move: 'Changer de pré'};
+    const labels = {parcels: g.entry.parcelIds.length ? 'Continuer' : 'Choisissez au moins un pré', details: g.retry ? 'Enregistrer le reste' : entryDate() > todayIso() ? 'Planifier l’entrée' : 'Enregistrer l’entrée', exit: 'Enregistrer la sortie', move: 'Changer de pré'};
     const label = labels[g.screen];
     if (!label) return '';
     const off = g.screen === 'parcels' && !g.entry.parcelIds.length;

@@ -7,6 +7,7 @@ import {toggledTheme} from './theme.js';
 import {recordAdviceDismissal, undoAdviceDismissal} from './learning.js';
 import {calendarDue} from './habits.js';
 import {templateToWork} from './templates.js';
+import {WEATHER_FOLD_KEY} from './home-weather-strip.js';
 
 // 10.49 : résultat « partout » de la recherche (search-deep.js). Couche : carte + feuille Couches, élément mis en
 // évidence ; réglage : Paramètres filtrés sur la section. Repli sans data-value si la puce n'existe pas (NDVI…).
@@ -102,6 +103,13 @@ export const todayActions = {
       ctx.parcelFilter='grazing';ctx.switchView('parcels');
       ctx.$$('[data-parcel-filter]').forEach(b=>b.classList.toggle('is-active',b.dataset.parcelFilter==='grazing'));ctx.renderParcels(ctx.state());
     }else{ctx.workTab=target==='overdue'?'overdue':'today';ctx.switchView('work');ctx.renderWork(ctx.state());}
+  },
+  // Ligne météo de l'accueil : déplie ou replie les prévisions, et s'en souvient sur cet appareil.
+  'weather-fold'({control}) {
+    const open=control.getAttribute('aria-expanded')!=='true';
+    control.setAttribute('aria-expanded',String(open));
+    ctx.$('#weather-detail')?.classList.toggle('is-open',open);
+    try{localStorage.setItem(WEATHER_FOLD_KEY,open?'1':'0');}catch{/* stockage indisponible : choix oublié à la fermeture */}
   },
   'palette-map'() { ctx.closeModal(); ctx.switchView('map'); },
   'global-search'() { ctx.openGlobalSearch(); },

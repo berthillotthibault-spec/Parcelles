@@ -16,7 +16,7 @@ export const HELP_CATEGORIES = Object.freeze([
 export const GUIDES = Object.freeze([
   {id: 'premiers-pas', cat: 'debut', title: 'Se repérer dans Parcelles', art: 'tabs', capture: 'aide-accueil.jpg',
     summary: 'La barre du bas mène à tout : Accueil, Carte, le bouton « + », Parcelles et Planning.',
-    steps: ['Accueil montre la météo, les travaux du jour et ce qui demande votre attention.', 'Le bouton « + » au centre ajoute un travail, une observation ou un point.', 'La pastille d’initiales, en haut à droite, ouvre les applis, les réglages et votre compte.'],
+    steps: ['Accueil montre d’abord la prochaine action, avec les parcelles du jour numérotées. La météo tient sur une ligne : touchez-la pour voir les prévisions.', 'Le bouton « + » au centre ajoute un travail, une observation ou un point.', 'La pastille d’initiales, en haut à droite, ouvre les applis, les réglages et votre compte.'],
     action: ['Voir la Découverte', 'open-discovery'], keywords: 'onglets menu navigation barre accueil début'},
   {id: 'parcelles', cat: 'debut', title: 'Ajouter vos parcelles', capture: 'aide-fiche.jpg',
     summary: 'Retrouvez-les sur la carte PAC, importez un fichier ou dessinez-les.',

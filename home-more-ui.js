@@ -82,11 +82,12 @@ export function createHomeMoreUI({doc = globalThis.document, win = globalThis.wi
   const read = () => { try { return storage?.getItem(FOLD_STORAGE_KEY) ?? null; } catch { return null; } };
   const write = value => { try { storage?.setItem(FOLD_STORAGE_KEY, value); } catch { /* stockage indisponible : pas de mémoire */ } };
   const setBlock = (el, shown) => { el.hidden = !shown; delete el.dataset.wideHidden; };
-  // Éléments d’accueil rangés dans « Tout le reste » en une colonne (A : aussi « Maintenant » ; B : « Maintenant » reste en tête).
+  // Éléments d’accueil rangés dans « Tout le reste » en une colonne. « Prochaine action » n’y va plus (10.63.0) :
+  // elle ouvre l’accueil avec le plan du jour (placeLead, wide-layout-ui.js).
   // Un repère (commentaire) remplace l’élément à sa place d’origine, pour le retour en colonnes (wide-layout).
   const PARK_IDS = ['getting-started', 'story-name-prompt', 'home-late', 'today-summary', 'today-quick-actions', 'morning-brief', 'day-review', 'home-custom-empty'];
   // « Ce matin » (style A) : le bloc de portance vit dans la carte météo ; il part dans le repli pour garder la météo courte.
-  const A_ONLY = ['next-action', 'soil-water-home'];
+  const A_ONLY = ['soil-water-home'];
   const parked = new Map();
   function park(id, body) {
     const el = doc.getElementById(id);

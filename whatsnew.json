@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "10.63.0",
+      "date": "2026-12-28",
+      "title": "L’accueil dit quoi faire",
+      "items": [
+        "Téléphone : la prochaine action est en haut de l’accueil, avec Démarrer, Demain et Fait.",
+        "Les parcelles du jour sont numérotées sur un petit plan ; elles se remplissent quand le travail est fait.",
+        "La météo tient sur une ligne : touchez-la pour les prévisions.",
+        "La pastille rouge ne compte que ce qui demande une décision, et revient à zéro une fois lue."
+      ]
+    },
+    {
       "version": "10.62.17",
       "date": "2026-12-27",
       "title": "La bonne culture au semis",

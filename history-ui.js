@@ -42,13 +42,13 @@ export function createHistoryUI({store,state,toast}){
   }
 
   // Toast « Enregistré — Annuler » après un enregistrement de formulaire. `extra` : seconde action (ex. « Ouvrir »).
-  function savedToast(message,extra=null){
+  function savedToast(message,extra=null,options={}){
     const changes=lastBurst({after:consumedSeq,maxAgeMs:15000});
     if(changes.length)consumedSeq=changes[changes.length-1].seq;
     const actions=[];
     if(changes.length)actions.push({label:'Annuler',run:()=>undoChanges(changes)});
     if(extra)actions.push(extra);
-    toast(message,'success',actions.length?actions:null);
+    toast(message,'success',actions.length?actions:null,options);
   }
 
   function undoLast(){
