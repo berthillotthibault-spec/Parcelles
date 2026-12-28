@@ -1,7 +1,7 @@
 // @ts-check
 // Applis dans l'appli (n° 161) : logique pure, sans DOM.
 // Plusieurs applis (Champs, Troupeau, Facturation…) partagent les mêmes données ; chacune a sa barre du bas, ses outils et
-// une couleur pour son icône et son onglet (les boutons ont tous la même, --accent). Un bouton qui relève d'une autre appli
+// une couleur pour son icône, son onglet et son « + » (les autres boutons ont tous la même, --accent). Un bouton qui relève d'une autre appli
 // y bascule et une pastille ramène là où l'on était. Libellé d'un onglet : des mots du titre qu'il ouvre (outils-menu.spec).
 
 /** @typedef {{label: string, icon: string, view?: string, action?: string, tab?: string, shared?: boolean}} AppTab  shared : action commune à plusieurs applis (jamais propriétaire) */

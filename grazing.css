@@ -18,8 +18,8 @@
 .parcel-grazing .panel-heading{flex-wrap:wrap}
 .parcel-grazing h2{font-size:20px}
 .grazing-count{color:var(--color-primary);font-weight:700}
-.leaflet-popup .grazing-map-summary strong{color:var(--c-pine)}
-.leaflet-popup .grazing-map-summary small{color:var(--c-sage-dark)}
+.leaflet-popup .grazing-map-summary strong{color:var(--text-primary)}
+.leaflet-popup .grazing-map-summary small{color:var(--text-secondary)}
 }
 /* n° 153 : dérogations (couche theme) : plus spécifiques que les règles de design-v3.css qu'elles
    contredisent, elles l'emportaient avant les couches ; rangées ici, elles gardent le dessus. */

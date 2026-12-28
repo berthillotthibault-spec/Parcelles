@@ -2,7 +2,7 @@
 
 ## 10.69.0 · La première visite, et les semis remis d’aplomb — 2026-12-28
 
-Suite et fin de l’audit : ce qui restait de la liste (`test-sowing-check.mjs`, `test-startup.mjs`, `test-quick-work.mjs`, `tests-visual/premiere-visite.spec.mjs`, `semis-a-verifier.spec.mjs`, `arrivee.spec.mjs`, `saisie-plus.spec.mjs`).
+Suite et fin de l’audit : ce qui restait de la liste (`test-sowing-check.mjs`, `test-startup.mjs`, `test-quick-work.mjs`, `tests-visual/premiere-visite.spec.mjs`, `semis-a-verifier.spec.mjs`, `carte-fiches.spec.mjs`, `arrivee.spec.mjs`, `saisie-plus.spec.mjs`).
 
 **Première visite**
 
@@ -19,6 +19,13 @@ Suite et fin de l’audit : ce qui restait de la liste (`test-sowing-check.mjs`,
 **Semis à vérifier**
 
 - Les semis notés avec une autre culture que la leur (« Semis blé » noté en soja, possible avant la 10.62.17) sont retrouvés. Une carte de l’accueil le dit, seulement s’il y en a. L’agriculteur choisit, la culture de la parcelle et la rotation suivent, et tout s’annule d’un toucher. Rien n’est corrigé sans son accord.
+
+**Le « + » et le mode sombre**
+
+- Le « + » reprend la couleur de son appli : bleu en Facturation, orange pour le Troupeau, rouge pour le Matériel, vert dans les Champs. De même pour « Ajouter » dans le menu de gauche et « Nouvelle facture » en tête d’appli. Les autres boutons principaux restent verts.
+- Carte, thème sombre et Cabine de nuit : la fiche d’une parcelle PAC s’écrivait en vert foncé sur fond noir (contraste de 1,06, il en faut 4,5). Même défaut corrigé pour « En retard » et « À éviter » dans la fiche d’une parcelle, le résumé de pâturage et trois textes de la Cabine de nuit.
+- Fiche PAC : les deux boutons viennent avant les détails et ne passent plus sous l’échelle ni sous les crédits de la carte, qui suivent aussi le thème. « Ajouter et saisir un travail » redevient un bouton en contour.
+- Un test interdit désormais une encre foncée fixe sur un fond qui change avec le thème.
 
 **Petits écrans (moins de 375 px)**
 

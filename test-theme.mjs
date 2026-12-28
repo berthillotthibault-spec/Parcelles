@@ -83,8 +83,8 @@ test('Épuré : feuille chargée, toutes ses règles scopées, accents des appli
 });
 
 // 10.64.0 : une seule couleur d'action (--accent) dans toutes les applis ; la couleur d'une appli (apps.js) ne marque
-// que son icône et son onglet (--app-accent).
-test('une seule couleur d’action ; couleur d’appli = icône et repère d’onglet', async () => {
+// que son icône, son onglet et, depuis la 10.69.0 (demande de l'exploitant), son bouton « + » (--app-accent).
+test('une seule couleur d’action ; couleur d’appli = icône, repère d’onglet et bouton « + »', async () => {
   const {APPS} = await import('./apps.js');
   const tokens = fs.readFileSync(new URL('./tokens.css', import.meta.url), 'utf8');
   for (const app of APPS) {
@@ -94,7 +94,10 @@ test('une seule couleur d’action ; couleur d’appli = icône et repère d’o
     const accent = tokens.slice(i).match(/--app-accent:(#[0-9a-f]{6})/)[1];
     assert.equal(accent, app.color.toLowerCase(), `${app.id} : accent ${accent} ≠ couleur ${app.color}`);
   }
-  // Aucune feuille ne redonne à une appli son propre bouton.
+  // Le « + » sous ses trois formes (barre du bas, menu de gauche, tête d'appli) prend la couleur de l'appli, et lui seul.
+  assert.match(tokens, /^:is\(\.nav-plus,\.sidebar-new-work,\.app-space-plus\)\{--accent:var\(--app-accent\);/m);
+  assert.equal(tokens.match(/--accent:var\(--app-accent\)/g).length, 1);
+  // Aucune feuille ne redonne à une appli d'autres boutons à sa couleur.
   for (const line of tokens.split('\n').filter(l => /\[data-app="/.test(l))) assert.doesNotMatch(line, /--accent(-hover|-soft|-text)?:|--on-accent:/, line);
   for (const file of fs.readdirSync(new URL('./', import.meta.url)).filter(f => f.endsWith('.css'))) {
     const sheet = fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
@@ -103,4 +106,18 @@ test('une seule couleur d’action ; couleur d’appli = icône et repère d’o
   const css = fs.readFileSync(new URL('./design-v3.css', import.meta.url), 'utf8');
   assert.match(css, /\.app-nav \.nav-item\.is-active \.nav-bar\{background:var\(--app-accent\)\}/);
   assert.doesNotMatch(css, /background:var\(--app-color\);color:var\(--c-white\)/, 'pas de blanc sur une couleur vive');
+});
+
+// 10.69.0 : la fiche PAC de la carte s'écrivait en vert foncé fixe (--c-pine) sur le fond sombre du thème, à 1,06:1.
+// Une encre foncée fixe n'est permise que sur un fond posé par la même règle, ou reprise pour le thème sombre.
+test('aucune encre foncée fixe sur un fond qui change avec le thème', () => {
+  const INK = /(?:^|[;\s])color:var\(--c-(?:pine|sage-dark|forest|ink|slate|umber|graphite|brand|brand-deep|brick|amber|black|app-ink)\)/;
+  const files = fs.readdirSync(new URL('./', import.meta.url)).filter(f => f.endsWith('.css') && !/^(leaflet|admin|tokens)/.test(f));
+  const rules = files.flatMap(file => [...fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(m => ({file, sel: m[1].trim(), body: m[2]})));
+  const dark = rules.filter(r => /theme-dark/.test(r.sel) && /(?:^|[;\s])(?:color|background):/.test(r.body)).map(r => r.sel).join(',');
+  // Posés sur un fond fixe par leur parent : boutons blancs de l'ancien accueil, plein soleil (toujours clair).
+  const LIGHT_PARENT = /quick-action|field-sun-mode/;
+  const bad = rules.filter(r => INK.test(r.body) && !/background/.test(r.body) && !LIGHT_PARENT.test(r.sel)).flatMap(r => r.sel.split(/,(?![^(]*\))/).map(s => s.trim())
+    .filter(s => !/theme-dark|data-style="champ"/.test(s) && !dark.includes(s.split(/\s+/).slice(-2).join(' '))).map(s => `${r.file} : ${s}`));
+  assert.deepEqual(bad, []);
 });

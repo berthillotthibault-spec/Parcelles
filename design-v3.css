@@ -350,7 +350,7 @@ html.theme-dark .small-button.danger{color:var(--danger);border-color:color-mix(
 .crop-overview{cursor:default}
 .crop-overview-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .crop-overview-title,.crop-overview-sort{background:none;border:0;padding:0;min-height:0;font:inherit;font-size:15px;font-weight:600;color:var(--text-secondary);cursor:pointer}
-.crop-overview-sort:hover,.crop-overview-title:hover{color:var(--c-brand)}
+.crop-overview-sort:hover,.crop-overview-title:hover{color:var(--brand)}
 .crop-overview-body{display:flex;flex-direction:column;gap:8px;width:100%;background:none;border:0;padding:0;min-height:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
 /* v3.7 — Parcelles : tuiles sans césure, pastille aux initiales, surface à droite */
 .context-tools .small-button>span,.context-tools .small-button{hyphens:none;overflow-wrap:normal;word-break:normal}
@@ -1768,7 +1768,7 @@ html body :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not
 .slot-note{margin:8px 4px 0;font-size:15px;color:var(--text-secondary)}
 /* n° 12 Ma tournée du jour */
 .day-route-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:56px;margin:0 0 12px;padding:10px 16px;border:0;border-radius:14px;background:var(--brand);color:var(--on-brand,var(--c-white));text-align:left;font:inherit}
-.day-route-entry span{display:grid;gap:2px}.day-route-entry strong{font-size:17px}.day-route-entry small{font-size:15px;opacity:.92}.day-route-entry b{font-size:20px}
+.day-route-entry span{display:grid;gap:2px}.day-route-entry strong{font-size:17px}.day-route-entry small{font-size:15px}.day-route-entry b{font-size:20px}
 .day-route-entry:focus-visible{outline:3px solid var(--text-primary);outline-offset:2px}
 .day-route-card{display:grid;gap:14px}
 .day-route-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.day-route-head h2{margin:2px 0}.day-route-head .icon-button{min-width:44px;min-height:44px;font-size:28px}
