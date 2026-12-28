@@ -52,11 +52,12 @@ test('ma campagne en trente secondes : la carte se remplit, le bilan sans montan
   expect(n).toBeGreaterThan(3); await expect(page.locator('[data-cf="month"]')).toHaveText(/20\d\d$/);
   // Tout tient sans défiler sur téléphone, commandes comprises.
   for (const cible of ['.cf-stage', '[data-cf-play]', '.cf-figures', '[data-cf-share]']) await expect(page.locator(cible)).toBeInViewport({ratio: .98});
-  // Pause : plus rien ne bouge.
-  await page.click('[data-cf-play]'); await page.clock.runFor(5000); expect(await travaux()).toBe(n);
+  // Pause : plus rien ne bouge. Compté après l'appui : le film avance encore pendant les contrôles ci-dessus.
+  await page.click('[data-cf-play]'); await expect(page.locator('[data-cf-play]')).toHaveAttribute('aria-label', 'Lire');
+  const pause = await travaux(); await page.clock.runFor(5000); expect(await travaux()).toBe(pause);
   await page.click('[data-cf-play]'); await page.clock.runFor(31000);
   await expect(page.locator('.cf')).toHaveClass(/is-done/); await expect(page.locator('[data-cf-play]')).toHaveAttribute('aria-label', 'Revoir');
-  expect(await pleines()).toBeGreaterThan(tiers); expect(await travaux()).toBeGreaterThan(n);
+  expect(await pleines()).toBeGreaterThan(tiers); expect(await travaux()).toBeGreaterThan(pause);
   // Aucun montant tant qu'il n'est pas demandé, à l'écran comme sur l'image.
   await expect(page.locator('.cf')).not.toContainText(/\d €/);
   await page.locator('[data-cf-margin]').check(); await expect(page.locator('output[data-cf="margin"]')).toHaveText(/\d €$/);
