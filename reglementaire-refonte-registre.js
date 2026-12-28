@@ -50,7 +50,7 @@ export function registerRulesRowHtml() {
     + `<span class="reg-rules-count">${REGISTER_RULES_COUNT}</span><b aria-hidden="true">›</b></button>`;
 }
 
-/** Corps de la feuille : campagnes en pilules, avertissement « Indicatif » en ambre, liste, règles. */
+/** Corps de la feuille : campagnes en pilules, avertissement « Indicatif » replié, liste, règles. */
 export function registerBodyHtml({campaigns = [], current = '', rows = [], disclaimer = ''} = {}) {
   const models = rows.map(registerRowModel);
   const pills = campaigns.map(c => `<button type="button" class="choice-chip reg-campaign-pill ${c === current ? 'is-on' : ''}" aria-pressed="${c === current}" data-phyto-campaign="${e(c)}">${e(c)}</button>`).join('');
@@ -58,7 +58,7 @@ export function registerBodyHtml({campaigns = [], current = '', rows = [], discl
   return `<div class="phyto-register-view reg-register-view">`
     + `<div class="chip-choices phyto-campaigns reg-campaigns" role="group" aria-label="Campagne">${pills}</div>`
     + `<div class="reg-exports" role="group" aria-label="Autres formats de la campagne"><button type="button" class="button secondary" id="phyto-register-pdf">PDF imprimable</button><button type="button" class="button secondary" id="phyto-register-csv">CSV</button></div>`
-    + `<details class="indicative reg-warning"><summary>Indicatif</summary><p>${e(disclaimer)}</p></details>`
+    + `<details class="indicative"><summary>Indicatif</summary><p>${e(disclaimer)}</p></details>`
     + `<ul class="phyto-register-list reg-register-list">${list}</ul>`
     + registerRulesRowHtml()
     + `</div>`;

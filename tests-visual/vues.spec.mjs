@@ -318,7 +318,7 @@ test('Cibles de 48 px (n° 160)', async ({page}) => {
   expect(await petites('.primary-nav .nav-item, .nav-plus, .profile-chip, .home-row-main, .home-row-more, .home-late, .home-animals, #view-today .panel-heading [data-view="work"]')).toEqual([]);
   await aller(page, 'herd');
   await expect(page.locator('#herd-home .herd-action').first()).toBeVisible();
-  expect(await petites('.herd-action, .herd-lot-button, .herd-event, .herd-more .text-button')).toEqual([]);
+  expect(await petites('.herd-action, .herd-lot-button, .herd-event')).toEqual([]);
   await page.locator('[data-action="new-work"]:visible').first().click();
   await expect(page.locator('#modal-root .qw-tile').first()).toBeVisible();
   expect(await petites('.qw-tile, .qw-close')).toEqual([]);

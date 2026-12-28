@@ -92,7 +92,10 @@ await check('Aujourd’hui', 'case à cocher à gauche du texte : cible 48 px, r
   const r = box.getBoundingClientRect(), ring = getComputedStyle(box, '::before'), text = box.parentElement.querySelector('.home-row-text').getBoundingClientRect();
   return Math.round(r.width) === 48 && Math.round(r.height) === 48 && ring.width === '26px' && ring.borderRadius === '50%' && r.right <= text.left;
 });
-await check('Aujourd’hui', 'pastilles d’échéance', () => document.querySelectorAll('#today-work-list .when-pill').length > 0 || !document.querySelector('#today-work-list .work-row'));
+await check('Aujourd’hui', 'liste : un travail en retard écrit « Retard » en rouge', () => {
+  const late = affiche('#today-work-list .agenda-step.is-late .agenda-time'); if (!late) return false;
+  return /retard/i.test(late.textContent) && getComputedStyle(late).color !== getComputedStyle(late.closest('.agenda-step').querySelector('.home-row-text')).color;
+});
 await check('Aujourd’hui', '« Personnaliser l’accueil »', () => !!affiche('.home-personalize'));
 await check('Aujourd’hui', 'prochaine action et ses boutons visibles sans défiler', () => {
   const boutons = affiche('#next-action .next-done')?.getBoundingClientRect(), barre = affiche('.primary-nav')?.getBoundingClientRect();

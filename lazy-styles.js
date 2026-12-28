@@ -23,6 +23,7 @@ export const LAZY_SHEETS = Object.freeze({
   'duer.css': '3',
   'live-site.css': '3',
   'bsv.css': '2',
+  'campaign-replay.css': '1'
 });
 export const LOAD_TIMEOUT = 2500;
 // Feuille chargée au démarrage avant laquelle les feuilles différées s'insèrent (la dernière d'index.html).

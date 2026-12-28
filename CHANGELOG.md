@@ -1,5 +1,19 @@
 # Changelog
 
+## 10.67.0 · La campagne se rejoue — 2026-12-28
+
+Quatrième et dernier lot de l’audit d’interface (`test-campaign-replay.mjs`, `tests-visual/campagne.spec.mjs`). À ouvrir depuis l’accueil des Champs, le menu ou Pilotage.
+
+- « Rejouer la campagne » : la carte se colore du 1er août à aujourd’hui, parcelle par parcelle. Semis, cultures en place, récoltes hachurées, sol nu ; les travaux font une onde sur leur parcelle. Un curseur va à la date voulue, avec les hectares semés et récoltés à ce jour. Les semaines sans travail passent plus vite.
+- Rien n’est supposé : seuls les travaux notés comme faits sont rejoués. Une culture dont le semis n’est pas noté s’affiche dès le 1er août, et l’écran le dit. En août, le film s’ouvre sur la campagne qui vient de finir.
+- Image : la carte, les chiffres et les cultures, prêts à envoyer. Vidéo : une dizaine de secondes, au format MP4 quand le navigateur sait l’écrire, WebM sinon (l’écran prévient). Rien ne quitte l’appareil avant l’appui sur « Envoyer ».
+- Bilan d’une page : cultures, surfaces, rendements, travaux par mois, dates repères, à imprimer ou en PDF. Aucun montant : la marge reste dans le « Dossier de campagne ».
+- Fonctionne hors connexion. La photo aérienne en fond est en option et demande une connexion.
+- Animations réduites : le film ne part pas seul et « Lire » avance d’un mois à la fois.
+- Remplace le « Replay de campagne » d’Agriculture de précision, qui demandait une date et affichait un texte.
+- Corrigé au passage. Trésorerie, téléphone : « Décaissements prévus » sortait de sa case. Registre phyto : « Indicatif » tient en un mot, comme dans les autres outils. Mes données : les étiquettes SHP et KML débordaient. « 3 travail(aux) prévu(s) » s’écrit « 3 travaux prévus ».
+- Contrôle d’accessibilité étendu à Rejouer la campagne, Pilotage, Azote, PAC, Chiffres verts et Trésorerie.
+
 ## 10.66.0 · Six tailles de texte — 2026-12-28
 
 Dernier volet du troisième lot de l’audit d’interface (`test-type-scale.mjs`).

@@ -93,6 +93,8 @@ One name, one colour, one page (10.64.0, 10.65.0): the title of a window is word
 
 Text sizes (10.66.0): six values only, 13 / 15 / 17 / 20 / 28 / 34 px (`--fs-*` in `tokens.css`), enforced by `test-type-scale.mjs`. 13 px is for labels (badges, counters, overlines in capitals, bottom bar, chart axes, map names); anything one reads is 15 px or more. When the test fails, enlarge the text rather than extend its `LABEL` list.
 
+Campaign replay (10.67.0): `campaign-replay.js` (pure: dated phases per parcel, figures, pace of the film, review data) + `campaign-replay-draw.js` (one canvas renderer for the screen, the 4:5 image and the video; sizes, colours and fonts are arguments) + `campaign-replay-ui.js` (lazy, sheet `campaign-replay.css`, classes `rp-*`) + `campaign-review.js` (one A4 page, HTML and vector PDF, never an amount). Only finished works are replayed; an autumn harvest takes the crop it names, else the previous campaign's rotation, never the crop to come. The video is recorded in real time from the visible canvas (`captureStream` + `MediaRecorder`, MP4 first) and is cancelled when the page is hidden.
+
 Service-worker caching makes stale files likely in a normal browser: use a private window or `Plus › Mes données › Diagnostic` (Mise à jour / Nettoyer cache).
 
 ## Architecture

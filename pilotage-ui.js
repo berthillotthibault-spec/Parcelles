@@ -68,6 +68,7 @@ export function createPilotageUI({state, modal, parts}) {
         {label: 'Et si…', detail: 'Changer un prix ou un rendement, voir la marge', action: 'open-simulator', data: {campaign: p.campaign}},
         {label: 'Rapport PDF', detail: 'Produit, charges et marge de la campagne', action: 'print-pilotage-report', data: {campaign: p.campaign}},
         {label: 'Dossier de campagne', detail: 'Banque, centre de gestion ou coopérative', action: 'open-dossier', data: {campaign: p.campaign}},
+        {label: 'Rejouer la campagne', detail: 'La carte d’août à juillet, en image ou en vidéo', action: 'open-replay', data: {campaign: p.campaign}},
         {label: 'Stocks', detail: 'Valeur, seuils et mouvements', action: 'open-stock'}
       ])}</div>`;
     modal('Pilotage', `Campagne ${p.campaign}`, body, '', 'large');

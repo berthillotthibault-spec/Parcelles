@@ -32,7 +32,7 @@ html[data-style="terroir"] .gr-more .gr-list{margin-left:0}
 html[data-style="terroir"] .gr-other-apps{margin-top:8px}
 html[data-style="terroir"] .gr-cta{margin:12px 0}
 html[data-style="terroir"] .gr-cta .button{width:100%;min-height:48px;border-radius:var(--r-control)}
-@media (max-width:360px){html[data-style="terroir"] .gr-tiles{grid-template-columns:1fr}}
+@media (max-width:430px){html[data-style="terroir"] .gr-tiles{grid-template-columns:1fr}html[data-style="terroir"] .gr-tile{flex-direction:row-reverse;justify-content:space-between;align-items:baseline}}
 }
 
 @layer theme{
