@@ -146,5 +146,5 @@ export function createSatelliteUI({store,sync,map,openParcel,showMap,observe,mod
   let lastUid=sync.user?.uid||null,lastReadOnly=Boolean(store.tabReadOnly);
   store.subscribe(()=>{const uid=sync.user?.uid||null,readOnly=Boolean(store.tabReadOnly);if((uid&&uid!==lastUid)||(lastReadOnly&&!readOnly))idle(()=>autoRefresh(),{timeout:3000});lastUid=uid;lastReadOnly=readOnly;overlaySequence++;map.clearSatelliteOverlay();if(current&&current.scope!==JSON.stringify(service.scope()))cancel();if(bulk&&bulk.scope!==scopeKey())cancelAll();publishNdvi(false);});
   service.init().then(async()=>{try{stamps=await store.storage.get(NDVI_REFRESH_KEY)||{};}catch{stamps={};}try{Object.assign(retryMemo,await store.storage.get(NDVI_RETRY_KEY)||{});for(const key of Object.keys(retryMemo))retryMemo[key]=pruneRetryMemo(retryMemo[key]);}catch{}ready=true;publishNdvi();idle(()=>autoRefresh(),{timeout:3000});scheduleRetries({minDelay:8000});}).catch(()=>{});
-  return{mount,cancel,mapControls,connection,ndviControls,refreshAll,autoRefresh,autoBlocker,cancelAll,publishNdvi};
+  return{mount,source:{service,ready:()=>Boolean(navigator.onLine&&sync.user&&service.endpoint())},cancel,mapControls,connection,ndviControls,refreshAll,autoRefresh,autoBlocker,cancelAll,publishNdvi};
 }

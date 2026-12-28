@@ -38,3 +38,17 @@ test('fiche : bouton Itinéraire sans texte visible, libellé accessible', () =>
   const html=mapSheetHtml(base);
   assert.match(html,/class="button secondary icon-only" data-action="route-parcel" data-id="p1" aria-label="Itinéraire"/);
 });
+
+test('fiche : rien à signaler, ou des animaux déjà décrits : pas de ligne d état', () => {
+  assert.doesNotMatch(mapSheetHtml({...base,etat:etatCarte({})}),/map-sheet-state/);
+  const etat=etatCarte({flags:{today:false,late:false,grazing:true}});
+  assert.doesNotMatch(mapSheetHtml({...base,etat,grazingHtml:'<div>18 animaux au pré</div>'}),/map-sheet-state/);
+  assert.match(mapSheetHtml({...base,etat}),/map-sheet-state/);
+});
+
+test('fiche : « Travail prévu » ne s ajoute pas à la ligne « Prochain » qui le dit déjà', () => {
+  const etat=etatCarte({flags:{today:false,late:false,grazing:false},situation:{next:{date:'2027-01-19'}}});
+  assert.equal(etat.key,'planned');
+  assert.doesNotMatch(mapSheetHtml({...base,etat,contextHtml:'Prochain · <strong>Semis</strong>'}),/map-sheet-state/);
+  assert.match(mapSheetHtml({...base,etat,contextHtml:'Dernier travail'}),/map-sheet-state/);
+});

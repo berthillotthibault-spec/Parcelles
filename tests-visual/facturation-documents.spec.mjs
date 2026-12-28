@@ -223,6 +223,7 @@ test.describe('fiche client', () => {
     await f.locator('[name="discountPct"]').fill('3');
     await page.locator('#save-client').click();
     // Fiche client : boutons Documents et Devis (module chargé à la demande)
+    await page.locator('#modal-root .foot-more summary').click();
     await page.locator('#modal-root [data-bdoc="new"][data-type="devis"]').click();
     await expect(page.locator('.bd-client-card')).toContainText('SCEA des Prés');
     await expect(page.locator('.bd-client-card')).toContainText('compta@scea-pres.fr');

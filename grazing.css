@@ -12,6 +12,9 @@
 .grazing-map-summary{display:grid;gap:4px;margin-top:8px;overflow-wrap:anywhere}
 .grazing-map-summary small{color:var(--text-secondary);font-size:13px;max-height:56px;overflow:auto}
 .grazing-map-summary .text-button{justify-self:start;padding-left:0;font-size:14px}
+.map-bottom-sheet .grazing-map-summary{grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 12px;margin-top:4px}
+.map-bottom-sheet .grazing-map-summary>small{grid-column:1}
+.map-bottom-sheet .grazing-map-summary .text-button{grid-column:2;grid-row:1}
 .parcel-grazing .panel-heading{flex-wrap:wrap}
 .parcel-grazing h2{font-size:20px}
 .grazing-count{color:var(--color-primary);font-weight:700}

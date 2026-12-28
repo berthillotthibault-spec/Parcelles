@@ -12,6 +12,7 @@ export const CROP_COLORS = Object.freeze([
   ['Triticale', /triticale/, '#e3c39a'],
   ['Sarrasin', /sarrasin|ble noir/, '#5b6b80'],
   ['Blé', /\bble\b|epeautre/, '#e8a200'],
+  ['Maïs ensilage', /\bmais\b.*(ensil|fourrag|plante entiere)/, '#f07898'],
   ['Maïs', /\bmais\b/, '#f04e23'],
   ['Colza', /colza|navette|moutarde/, '#f5dd00'],
   ['Tournesol', /tournesol/, '#d6247f'],

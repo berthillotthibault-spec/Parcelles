@@ -17,6 +17,14 @@ export function silhouettePath(geometry,size=44,pad=3){
   const s=(size-2*pad)/span,ox=pad+(size-2*pad-w*s)/2,oy=pad+(size-2*pad-h*s)/2,r1=v=>Math.round(v*10)/10;
   return list.map(r=>{const step=Math.max(1,Math.ceil(r.length/160));const pts=r.filter((_,i)=>i%step===0||i===r.length-1);let last='';const out=[];for(const [x,y] of pts){const p=`${r1(ox+(x-minX)*k*s)} ${r1(oy+(maxY-y)*s)}`;if(p!==last)out.push(p);last=p;}return 'M'+out.join('L')+'Z';}).join('');
 }
+// Contour dans une boîte à sa forme (plus grand côté = `size`), avec de quoi y poser une image géographique : px(lon), py(lat).
+export function silhouetteView(geometry,size=400,pad=4){
+  const d=silhouettePath(geometry,size,pad);if(!d)return null;
+  const all=rings(geometry).flat(),xs=all.map(c=>c[0]).filter(Number.isFinite),ys=all.map(c=>c[1]).filter(Number.isFinite);
+  const bounds=[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)],k=Math.cos((bounds[1]+bounds[3])/2*Math.PI/180);
+  const w=(bounds[2]-bounds[0])*k,h=bounds[3]-bounds[1],s=(size-2*pad)/Math.max(w,h),dx=(size-2*pad-w*s)/2,dy=(size-2*pad-h*s)/2,r1=v=>Math.round(v*10)/10;
+  return{d:d.replace(/([\d.]+) ([\d.]+)/g,(_,x,y)=>`${r1(x-dx)} ${r1(y-dy)}`),width:r1(size-2*dx),height:r1(size-2*dy),bounds,px:lon=>pad+(lon-bounds[0])*k*s,py:lat=>pad+(bounds[3]-lat)*s};
+}
 // Chemin mis en cache par parcelle (invalidé quand la parcelle change de version).
 export function cachedSilhouette(parcel,size=44){
   if(!parcel?.geometry)return '';

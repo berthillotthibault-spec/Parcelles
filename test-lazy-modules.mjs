@@ -233,6 +233,8 @@ const SAFE_WITHOUT_MODULE = [
   /hereUI\?(?:\.(?:pill|sheetHtml)\(|hereUI\.apply\()/, // n° 111 : sans position connue, ni pastille ni parcelle contextuelle
   /(?:\.qw'\)\)|if\()quickWorkUI\?\.(?:back|closing)\?\.\(\)/, // n° 160 : feuille du « + » affichée, donc module chargé
   /voiceNotesUI\?\.renderHome\(\)/, // notes vocales pas encore chargées : rien à afficher, le module rafraîchit l'accueil à son arrivée
+  /lazy\.load\('parcelPhoto'\)\.then\(\(\)=>parcelPhotoUI\?\.mount\(/, // attendu juste avant ; sans le module, la fiche garde le contour coloré
+  /billingHub:\(\)=>billingHubUI/, // accesseur passé à client-detail-ui.js, qui attend le module (lazy.soon)
   /get ([\w$]+)\(\)\{return \1;\}/ // n° 147 : accesseur du contexte partagé ; ses utilisateurs attendent le module (test-actions.mjs)
 ];
 
