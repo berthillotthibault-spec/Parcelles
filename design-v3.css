@@ -350,7 +350,7 @@ html.theme-dark .small-button.danger{color:var(--danger);border-color:color-mix(
 .crop-overview{cursor:default}
 .crop-overview-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
 .crop-overview-title,.crop-overview-sort{background:none;border:0;padding:0;min-height:0;font:inherit;font-size:15px;font-weight:600;color:var(--text-secondary);cursor:pointer}
-.crop-overview-sort:hover,.crop-overview-title:hover{color:var(--c-brand)}
+.crop-overview-sort:hover,.crop-overview-title:hover{color:var(--brand)}
 .crop-overview-body{display:flex;flex-direction:column;gap:8px;width:100%;background:none;border:0;padding:0;min-height:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
 /* v3.7 — Parcelles : tuiles sans césure, pastille aux initiales, surface à droite */
 .context-tools .small-button>span,.context-tools .small-button{hyphens:none;overflow-wrap:normal;word-break:normal}
@@ -1084,8 +1084,7 @@ button.sales-contract:focus-visible{outline:2px solid var(--brand);outline-offse
 .rpg-pick-search{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px}
 .rpg-pick-field{flex:1 1 220px;display:flex;flex-direction:column;gap:4px;font-weight:600;color:var(--text-primary)}
 .rpg-pick-field input{min-height:44px}
-.rpg-pick-search-actions{display:flex;gap:8px;flex-wrap:wrap}
-.rpg-pick-search-actions .button{min-height:44px}
+.rpg-pick-search .button{min-height:44px;gap:8px}
 .rpg-pick-status{margin:0;min-height:1.4em;font-size:15px;line-height:1.4;color:var(--text-secondary)}
 .rpg-pick-status.is-ok{color:var(--success)}
 .rpg-pick-status.is-warn{color:var(--warning)}
@@ -1769,7 +1768,7 @@ html body :is(input:not([type=checkbox]):not([type=radio]):not([type=range]):not
 .slot-note{margin:8px 4px 0;font-size:15px;color:var(--text-secondary)}
 /* n° 12 Ma tournée du jour */
 .day-route-entry{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:56px;margin:0 0 12px;padding:10px 16px;border:0;border-radius:14px;background:var(--brand);color:var(--on-brand,var(--c-white));text-align:left;font:inherit}
-.day-route-entry span{display:grid;gap:2px}.day-route-entry strong{font-size:17px}.day-route-entry small{font-size:15px;opacity:.92}.day-route-entry b{font-size:20px}
+.day-route-entry span{display:grid;gap:2px}.day-route-entry strong{font-size:17px}.day-route-entry small{font-size:15px}.day-route-entry b{font-size:20px}
 .day-route-entry:focus-visible{outline:3px solid var(--text-primary);outline-offset:2px}
 .day-route-card{display:grid;gap:14px}
 .day-route-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.day-route-head h2{margin:2px 0}.day-route-head .icon-button{min-width:44px;min-height:44px;font-size:28px}
@@ -2234,8 +2233,6 @@ button.gs-row{cursor:pointer}button.gs-row:hover{background:var(--surface-second
 .map-empty strong{font-size:17px}
 .map-empty small{font-size:15px;line-height:1.4;color:var(--text-secondary)}
 .map-legend:has(~.map-empty:not([hidden])){display:none}
-.onboarding-links{display:flex;flex-wrap:wrap;gap:4px 16px;margin-top:8px}
-.onboarding-links .text-button{min-height:44px;padding:0}
 
 /* v6c n° 128 : Nouveautés et mise à jour sans perte de saisie */
 .whatsnew{display:grid;gap:16px}
@@ -3196,6 +3193,8 @@ html[data-role="viewer"] [data-action="new-work"]{display:none!important}
 .qw-details{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
 .qw-dates{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .qw-dates .qw-pill{min-height:50px;border-radius:14px;padding:0 8px}
+.qw-when{grid-template-columns:1fr 1fr}
+@media(min-width:600px){.qw-when{grid-template-columns:repeat(4,1fr)}}
 .qw-time{display:grid;gap:6px;font-weight:600}
 .qw-dose{display:flex;align-items:center;gap:10px}
 .qw-step{flex:none;width:60px;height:60px;border:1px solid var(--chip-border);border-radius:16px;background:var(--surface);color:var(--text-primary);font:600 28px/1 var(--font-sans);cursor:pointer;touch-action:manipulation;user-select:none}
@@ -3923,7 +3922,7 @@ input[type=file]::file-selector-button:hover{border-color:var(--brand)}
    de leur bloc (ex. Dates et conditions de la facture) : rendu natif retiré, valeur alignée à gauche comme les autres champs.
    Les fieldsets ne s'élargissent plus à leur contenu. Les listes déroulantes perdent leur aspect natif (plus basses que les
    champs, flèches système) et reçoivent un chevron dessiné. */
-html body input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week]){-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:start}
+html body input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week]):where(:not([hidden])){-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:start}
 html body input:is([type=date],[type=time],[type=datetime-local],[type=month],[type=week])::-webkit-date-and-time-value{text-align:start;margin:0;min-height:1.2em}
 html body fieldset{min-width:0;min-inline-size:0;max-width:100%}
 html body select:not([multiple]):not([size]){-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23787c75' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:18px 18px;padding-inline-end:40px;text-overflow:ellipsis}
@@ -4060,6 +4059,7 @@ html[data-style="terroir"] .nav-plus-label{display:none}
 /* Fiche parcelle, style A « Terroir épuré + » (n° 58). */
 /* Communes aux deux styles : replis natifs, onglet « Plus », carte d’action, grille des replis. */
 .parcel-fold>summary{min-height:52px;display:flex;align-items:center;justify-content:space-between;gap:12px;list-style:none;cursor:pointer}
+.parcel-fold>summary>b{margin-inline-start:auto}
 .parcel-fold>summary::-webkit-details-marker{display:none}
 .parcel-fold>summary:focus-visible{outline:3px solid var(--focus-ring);outline-offset:2px}
 .parcel-fold>summary::after{content:"";width:8px;height:8px;flex:0 0 auto;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-inline-start:4px;transition:transform var(--motion-fast) var(--motion-ease)}
@@ -4094,6 +4094,8 @@ html[data-style="terroir"] .detail-tabs{border-bottom:1px solid var(--line-2);ga
 html[data-style="terroir"] .detail-tabs button{height:48px;min-height:48px;padding:0 4px;flex:1 1 auto;min-width:0;border-radius:0;background:none;color:var(--muted-text);font-size:15px;font-weight:500;position:relative}
 html[data-style="terroir"] .detail-tabs button.is-active{background:none;color:var(--ink);font-weight:600}
 html[data-style="terroir"] .detail-tabs button.is-active::after{content:"";position:absolute;left:50%;bottom:-1px;width:56px;height:3px;border-radius:2px;transform:translateX(-50%);background:var(--brand)}
+/* Très petit écran : les cinq onglets glissent au lieu de se chevaucher, le retour ne garde que sa flèche. */
+@media(max-width:374px){html:is([data-style="terroir"],[data-style="champ"]) .detail-tabs{overflow-x:auto;scrollbar-width:none}html:is([data-style="terroir"],[data-style="champ"]) .detail-tabs button{min-width:max-content;padding:0 8px}html[data-style="terroir"] .detail-tabs button.is-active::after{bottom:0}#view-parcel .back-button{inline-size:44px;padding-inline:12px;gap:24px;overflow:hidden;white-space:nowrap}.nav-item>span{overflow:visible}}
 html[data-style="terroir"] .detail-next{display:flex;flex-direction:column;gap:6px;padding:12px 0}
 html[data-style="terroir"] .detail-next .eyebrow{font-size:13px;font-weight:600;color:var(--muted-text);margin:0}
 html[data-style="terroir"] .detail-next h2{margin:0;font-family:var(--font-serif);font-size:28px;line-height:34px;font-weight:400;color:var(--ink)}

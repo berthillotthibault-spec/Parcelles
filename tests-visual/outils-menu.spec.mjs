@@ -3,7 +3,7 @@
 // d'apps.js : un nouvel outil est contrôlé sans toucher à ce fichier.
 // 10.65.0 : un outil ouvre toujours une page entière avec sa flèche, jamais une feuille ; la feuille sert à saisir.
 // 10.64.0 : le titre qui s'ouvre est mot pour mot le libellé touché, le nom d'un onglet se retrouve en titre, et tous
-// les boutons principaux ont la même couleur dans toutes les applis.
+// les boutons principaux ont la même couleur dans toutes les applis. 10.69.0 : sauf le « + », à la couleur de son appli.
 // Origine : « Matériel », première ligne du menu, plantait depuis la 10.56 sans qu'aucun test ne l'ouvre.
 import {test, expect} from '@playwright/test';
 import {EXTRA_ITEMS, PROFILE_GROUPS, normalizeQuery} from '../profile-menu.js';
@@ -69,10 +69,11 @@ const releve = page => page.evaluate(() => {
   const deborde = b => { const z = document.createRange(); z.selectNodeContents(b); const t = z.getBoundingClientRect(), r = b.getBoundingClientRect(); return t.width > r.width + 1 || t.height > r.height + 1; };
   // Nom de l'écran : son titre, l'onglet intérieur choisi, ou la liste rappelée sous le titre (Planning).
   const titre = modale ? modale.querySelector('#modal-title') : [...(racine?.querySelectorAll('h1, h2') || [])].find(vu);
-  const accent = getComputedStyle(document.querySelector('.nav-plus')).backgroundColor;
+  const jeton = nom => { const z = document.createElement('i'); z.style.color = `var(${nom})`; document.body.append(z); const c = getComputedStyle(z).color; z.remove(); return c; };
+  const accent = jeton('--accent'), appli = jeton('--app-accent'), attendu = b => (b.matches('.nav-plus, .sidebar-new-work, .app-space-plus') ? appli : accent);
   return {
     noms: [titre, ...(racine?.querySelectorAll('[role="tab"][aria-selected="true"], #work-scope .filter-chip') || [])].filter(Boolean).map(e => net(e).replace(/ ×$/, '')),
-    couleurs: [...new Set([...document.querySelectorAll('.button.primary:not([disabled]), .nav-plus')].filter(vu).filter(b => getComputedStyle(b).backgroundColor !== accent).map(net))],
+    couleurs: [...new Set([...document.querySelectorAll('.button.primary:not([disabled]), .nav-plus')].filter(vu).filter(b => getComputedStyle(b).backgroundColor !== attendu(b)).map(net))],
     ouvert: Boolean(modale || pleinEcran) || !document.querySelector('#view-today.is-active'),
     erreurs: [...document.querySelectorAll('#toast-root .toast.error')].map(net).filter(t => !/connexion|réseau|hors ligne/i.test(t)),
     messages: document.querySelectorAll('#toast-root .toast').length,

@@ -10,16 +10,14 @@ const finish = () => ctx.store.setPreferences({onboardingComplete: true});
 const openPacMap = () => ctx.lazy.run('rpgOnboarding', () => ctx.rpgOnboardingUI.open({commune: ctx.state().exploitation.commune || ''}));
 
 export function openWelcome() {
-  ctx.lazy.run('rpgOnboarding', () => {
+  return ctx.lazy.run('rpgOnboarding', () => {
     ctx.rpgOnboardingUI.open({commune: ctx.state().exploitation.commune || '', welcome: {
-      links: '<div class="onboarding-links"><button type="button" class="text-button" data-action="open-demo">Ferme d’exemple</button><button type="button" class="text-button" data-onboarding="discovery">Voir la présentation</button></div>',
       leave: async commune => { if (commune) await ctx.store.setExploitation({commune}); await finish(); }
     }});
-    $('[data-onboarding="discovery"]').onclick = () => { ctx.rpgOnboardingUI.dispose(); ctx.openDiscovery({first: true, onDone: openWelcome}); };
   });
 }
 
-/** Les autres chemins : ouverts depuis la carte PAC (« Autre méthode »). */
+/** Les autres chemins : ouverts depuis la carte PAC (« Autre façon »). */
 export function openChoices() {
   const choice = (attrs, title, detail, cls = '') => `<button class="choice-card${cls}" ${attrs}><strong>${title}</strong><small>${detail}</small></button>`;
   ctx.modal('Ajoutez vos parcelles', 'Depuis un fichier, un autre logiciel ou à la main.', `<div class="onboarding-choices">
@@ -28,8 +26,10 @@ export function openChoices() {
       ${choice('data-action="open-history-import"', 'Je viens d’un autre logiciel', 'Mes Parcelles, Smag, Geofolia… parcelles et historique des travaux')}
       ${choice('id="onboarding-create"', 'Créer à la main', 'Saisir les informations puis dessiner sur la carte')}
       ${choice('data-action="open-demo"', 'Explorer une ferme d’exemple', 'Ferme fictive, à parcourir sans risque · vos données restent à part', ' choice-card-demo')}
+      ${choice('data-onboarding="discovery"', 'Voir la présentation', 'Ce que fait l’appli, en quelques images')}
     </div>`, '<button class="button secondary" data-action="close-modal">Plus tard</button><button class="button primary" id="onboarding-rpg">Carte PAC</button>', 'small');
   $('#onboarding-rpg').onclick = openPacMap;
+  $('[data-onboarding="discovery"]').onclick = () => ctx.openDiscovery({first: true, onDone: openWelcome});
   $('#onboarding-import').onclick = () => { ctx.closeModal(); $('#import-file-input').click(); };
   $('#onboarding-create').onclick = () => { ctx.closeModal(); ctx.openParcelForm(); };
 }

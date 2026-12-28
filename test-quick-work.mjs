@@ -117,6 +117,24 @@ test('date future : travail à faire, aucune tâche cochée ; remarque sans dose
   assert.throws(() => buildQuickWorks({type: 'Semis', parcelIds: [], date: TODAY}, data(), {today: TODAY}), /parcelle/);
 });
 
+test('« Plus tard aujourd’hui » (10.69) : prévu du jour, rien de clos, ni rotation ni culture changée', () => {
+  const draft = {type: 'Semis blé', parcelIds: ['p3'], date: TODAY, startTime: '16:30', later: true, details: {culture: 'Blé'}};
+  const out = buildQuickWorks(draft, data(), {today: TODAY});
+  assert.deepEqual([out.creates[0].status, out.creates[0].plannedDate, out.creates[0].startTime, out.creates[0].culture], ['À faire', TODAY, '16:30', 'Blé']);
+  assert.equal(out.creates[0].actualMetrics, undefined);
+  assert.deepEqual([out.tasks, out.updates, out.rotations, out.parcels], [[], [], [], []]);
+  // Le même passage enregistré comme fait clôt ce qui était prévu ; prévu pour plus tard, il ne touche à rien.
+  const spray = {type: 'Fongicide', parcelIds: ['p1'], date: TODAY, today: TODAY};
+  const now = closingCandidates(data(), spray), later = closingCandidates(data(), {...spray, later: true});
+  assert.ok(now.works.length + now.tasks.length + now.looseWorks.length + now.looseTasks.length > 0, 'la ferme d’essai a un prévu à clore');
+  assert.deepEqual(later, {works: [], tasks: [], looseTasks: [], looseWorks: [], ignored: []});
+  assert.equal(plannedPrefill(data(), {...spray, later: true}), null);
+  // « Plus tard » ne vaut que pour aujourd'hui : une date passée reste un travail fait.
+  assert.equal(buildQuickWorks({...draft, date: '2020-01-01'}, data(), {today: TODAY}).creates[0].status, 'Terminé');
+  assert.deepEqual(dateNotice(TODAY, TODAY, {later: true, time: '16:30'}).messages.map(m => m.text), ['Sera prévu aujourd’hui à 16 h 30, non terminé.']);
+  assert.match(draftSummary(data(), {type: 'Semis', parcelIds: [], date: TODAY, today: TODAY, dateChoice: 'later'}), /plus tard aujourd’hui/);
+});
+
 test('brouillon : seulement des champs simples', () => {
   const fields = draftFields({type: 'Semis', parcelIds: ['p1'], step: 3, extra: () => 1});
   assert.deepEqual(Object.keys(fields).sort(), ['customDate', 'dateChoice', 'dose', 'doseTouched', 'doseUnit', 'equipmentId', 'include', 'kind', 'needReason', 'note', 'parcelIds', 'product',

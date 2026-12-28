@@ -29,10 +29,10 @@ html[data-style="terroir"] .map-sheet-head h2{margin:0;font:400 28px/34px var(--
 html[data-style="terroir"] .map-sheet-head>div:first-child p{margin:2px 0 0;font:400 15px/22px var(--font-sans);color:var(--text-secondary)}
 html[data-style="terroir"] .map-sheet-state{display:flex;align-items:center;gap:10px;min-height:36px;margin:12px 0 0;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--brand-soft) 100%,transparent);color:var(--text-primary);font:500 15px/20px var(--font-sans)}
 html[data-style="terroir"] .map-sheet-state strong{color:var(--brand)}
-html[data-style="terroir"] .map-sheet-state[data-etat="late"]{background:color-mix(in srgb,var(--c-brick) 12%,transparent)}
-html[data-style="terroir"] .map-sheet-state[data-etat="late"] strong{color:var(--c-brick)}
-html[data-style="terroir"] .map-sheet-state[data-etat="avoid"]{background:color-mix(in srgb,var(--c-amber) 12%,transparent)}
-html[data-style="terroir"] .map-sheet-state[data-etat="avoid"] strong{color:var(--c-amber)}
+html[data-style="terroir"] .map-sheet-state[data-etat="late"]{background:color-mix(in srgb,var(--danger) 12%,transparent)}
+html[data-style="terroir"] .map-sheet-state[data-etat="late"] strong{color:var(--danger)}
+html[data-style="terroir"] .map-sheet-state[data-etat="avoid"]{background:color-mix(in srgb,var(--warning) 12%,transparent)}
+html[data-style="terroir"] .map-sheet-state[data-etat="avoid"] strong{color:var(--warning)}
 html[data-style="terroir"] .map-sheet-state-dot{width:12px;height:12px;border-radius:3px;flex:none}
 html[data-style="terroir"] .map-sheet-close{width:48px;height:48px}
 html[data-style="terroir"] .map-sheet-actions{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 48px;gap:10px;margin-top:14px}

@@ -12,7 +12,7 @@ const files = script.match(/test-[\w-]+\.mjs/g) || [];
 const shifts = process.argv.slice(2).map(Number).filter(Number.isFinite);
 let failed = false;
 for (const days of shifts.length ? shifts : [400, 800]) {
-  const run = spawnSync(process.execPath, ['--import', './tools/clock-shift.mjs', '--test', ...files], {cwd: ROOT, env: {...process.env, SHIFT_DAYS: String(days)}, encoding: 'utf8'});
+  const run = spawnSync(process.execPath, ['--import', './tools/clock-shift.mjs', '--test', '--test-reporter=spec', ...files], {cwd: ROOT, env: {...process.env, SHIFT_DAYS: String(days)}, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024});
   const out = `${run.stdout}${run.stderr}`, fails = out.split('\n').filter(l => l.startsWith('✖') && !l.includes('failing tests'));
   const pass = /ℹ pass (\d+)/.exec(out)?.[1] || '?';
   console.log(`Horloge +${days} j : ${pass} réussis, ${fails.length} en échec`);

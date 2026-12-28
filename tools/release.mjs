@@ -121,15 +121,16 @@ export const stylesheets = html => [...html.matchAll(/<link rel="stylesheet" hre
 // Une feuille liée sans ?v= en reçoit un (?v=1) ; un ?v= différent de la référence (déjà monté ou ajouté) est laissé tel quel.
 export function bumpCssVersion(html, baseHtml, sheet = 'design-v3.css') {
   const href = new RegExp(`(href="\\./${sheet.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})(?:\\?v=([\\d.]+))?"`);
+  const every = new RegExp(href.source, 'g'); // la feuille et son annonce en tête de page (tools/modulepreload.mjs)
   const m = html.match(href);
   if (!m) return {html, from: '', to: '', changed: false};
   const cur = m[2] || '';
-  if (!cur) return {html: html.replace(href, '$1?v=1"'), from: '', to: '1', changed: true};
+  if (!cur) return {html: html.replace(every, '$1?v=1"'), from: '', to: '1', changed: true};
   const base = baseHtml ? (baseHtml.match(href) || [])[2] || '' : cur;
   if (base !== cur) return {html, from: cur, to: cur, changed: false};
   const parts = cur.split('.'); parts[parts.length - 1] = String(Number(parts.at(-1)) + 1);
   const to = parts.join('.');
-  return {html: html.replace(href, `$1?v=${to}"`), from: cur, to, changed: true};
+  return {html: html.replace(every, `$1?v=${to}"`), from: cur, to, changed: true};
 }
 
 // Monte le ?v= de chaque feuille liée qui figure dans changed (feuilles modifiées depuis la référence).

@@ -7,6 +7,33 @@
   <meta name="color-scheme" content="light dark">
   <!-- 10.39 : thème posé avant le premier affichage (aucun flash clair en sombre ou en cabine de nuit). -->
   <style>html{background:#f7f5f0}html.theme-dark{background:#0f1411}html[data-look="epure"]{background:#f5f5f7}html[data-look="epure"].theme-dark{background:#000}html[data-style="champ"]{background:#0f1a14}html.theme-night{background:#080a09}</style>
+  <!-- 10.69.0 : l'écran d'attente se dessine seul, sans attendre une feuille de style. Ses règles ne sont qu'ici ; les
+       couleurs suivent celles du thème dès que tokens.css est là. -->
+  <style>
+html{--boot-bg:#f5f5f7;--boot-ink:#1d1d1f;--boot-soft:#e8e8ed;--boot-text:#1d1d1f;--boot-mute:#636366;--boot-track:#ececf0}
+html.theme-dark{--boot-bg:#000;--boot-ink:#f5f5f7;--boot-soft:#2c2c2e;--boot-text:#f5f5f7;--boot-mute:#a1a1a6;--boot-track:#2a2a2c}
+html.theme-night{--boot-bg:#080a09;--boot-ink:#529a76;--boot-soft:#11281d;--boot-text:#c4ccc6;--boot-mute:#8a958d;--boot-track:#19201b}
+.app-boot{position:fixed;inset:0;z-index:45;display:grid;place-items:center;background:var(--bg,var(--boot-bg));color:var(--text-primary,var(--boot-text));padding:24px;font-family:-apple-system,BlinkMacSystemFont,system-ui,'Segoe UI',Roboto,Arial,sans-serif}
+.app-boot[hidden]{display:none}
+.boot-identity{width:min(290px,100%);text-align:center}
+.boot-mark{display:grid;place-items:center;width:88px;height:88px;margin:0 auto 22px;border:1px solid var(--border-subtle,var(--boot-soft));border-radius:28px;background:var(--brand-soft,var(--boot-soft));color:var(--brand,var(--boot-ink));animation:boot-mark .36s ease-out 80ms both}
+.boot-mark svg{width:46px;height:46px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.boot-mark path{stroke-dasharray:100;stroke-dashoffset:0;animation:boot-draw .52s cubic-bezier(.45,0,.2,1) 140ms both}
+.boot-mark path+path{animation-duration:.3s;animation-delay:.52s}
+.app-boot h1{font-weight:600;font-size:34px;line-height:1;letter-spacing:-.03em;margin:0 0 12px;animation:boot-word .38s ease-out .34s both}
+.app-boot p,.boot-note{color:var(--text-secondary,var(--boot-mute));font-size:15px;line-height:1.5}
+.app-boot p{min-height:2.5em;margin:0 0 20px}
+.boot-note{display:block;margin-top:20px}
+.app-boot .motion-track{height:4px;overflow:hidden;border-radius:99px;background:var(--surface-tertiary,var(--boot-track))}
+.app-boot .motion-track>span{display:block;height:100%;border-radius:inherit;background:var(--brand,var(--boot-ink));transform:scaleX(0);transform-origin:left;transition:transform .26s ease-out}
+.app-boot :is(p,.motion-track,.boot-note){animation:boot-fade .2s ease-out .4s both}
+.app-boot.boot-hurry :is(.boot-mark,.boot-mark path,h1,p,.motion-track){animation-duration:.16s;animation-delay:0s}
+@keyframes boot-fade{from{opacity:0}}
+@keyframes boot-mark{from{opacity:0;scale:.92}}
+@keyframes boot-draw{from{stroke-dashoffset:100}}
+@keyframes boot-word{from{opacity:0;clip-path:inset(0 100% 0 0);letter-spacing:-.01em}to{opacity:1;clip-path:inset(0);letter-spacing:-.03em}}
+@media(prefers-reduced-motion:reduce){.app-boot *{animation:none!important;transition:none!important}}
+  </style>
   <script>try{var t=localStorage.getItem('parcelles:theme')||'system',c='terroir',e=true,d=c==='champ'||t==='dark'||t==='night'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches),r=document.documentElement;r.dataset.style=c;if(e)r.dataset.look='epure';r.classList.toggle('theme-dark',d);r.classList.toggle('theme-night',t==='night');r.style.colorScheme=d?'dark':'light';document.querySelector('meta[name="theme-color"]').setAttribute('content',t==='night'?'#0a0d0b':c==='champ'?'#0f1a14':e?(d?'#000000':'#f5f5f7'):d?'#0f1411':'#f7f5f0');}catch(e){}</script>
   <meta name="description" content="Gestion parcellaire agricole, mobile, hors connexion et multi-appareils.">
   <meta name="application-name" content="Parcelles">
@@ -27,7 +54,7 @@
        les plugins et le détournement de <base> ; Firebase, tuiles, météo, Worker et assistant restent libres.
        Les violations sont notées dans Plus › Mes données › Diagnostic. -->
   <meta http-equiv="Content-Security-Policy" content="object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
-  <meta name="parcelles-build" content="2026.12.28-v10.68.0">
+  <meta name="parcelles-build" content="2026.12.28-v10.69.0">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <link rel="manifest" href="./manifest.webmanifest">
@@ -38,32 +65,34 @@
   <link rel="modulepreload" href="./app.js">
   <link rel="preload" href="./instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="./instrument-serif-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./tokens.css?v=14">
-  <link rel="stylesheet" href="./leaflet.min.css?v=1">
-  <link rel="stylesheet" href="./base.css?v=4">
-  <link rel="stylesheet" href="./components.css?v=8">
-  <link rel="stylesheet" href="./map.css?v=11">
-  <link rel="stylesheet" href="./shell.css?v=4">
-  <link rel="stylesheet" href="./screens.css?v=8">
-  <link rel="stylesheet" href="./responsive.css?v=3">
-  <link rel="stylesheet" href="./accessibility.css?v=1">
-  <link rel="stylesheet" href="./assistant-launcher.css?v=2">
-  <link rel="stylesheet" href="./grazing.css?v=4">
-  <link rel="stylesheet" href="./public-works.css?v=7">
-  <link rel="stylesheet" href="./motion.css?v=3">
-  <link rel="stylesheet" href="./personalization.css?v=7">
-  <link rel="stylesheet" href="./style-epure.css?v=8">
-  <link rel="stylesheet" href="./style-carte.css?v=7">
-  <link rel="stylesheet" href="./herd-terroir.css?v=7">
-  <link rel="stylesheet" href="./materiel-terroir.css?v=4">
-  <link rel="stylesheet" href="./gestion-terroir.css?v=7">
-  <link rel="stylesheet" href="./reglementaire-terroir.css?v=5">
-  <link rel="stylesheet" href="./tp-terroir.css?v=4">
-  <link rel="stylesheet" href="./modal-page.css?v=7">
-  <link rel="stylesheet" href="./facturation-terroir.css?v=6">
-  <link rel="stylesheet" href="./reglages-terroir.css?v=5">
-  <link rel="stylesheet" href="./design-v3.css?v=4.60">
   <!-- modulepreload : début (node tools/modulepreload.mjs --write) -->
+  <link rel="preload" as="style" href="./tokens.css?v=15">
+  <link rel="preload" as="style" href="./leaflet.min.css?v=1">
+  <link rel="preload" as="style" href="./base.css?v=4">
+  <link rel="preload" as="style" href="./components.css?v=8">
+  <link rel="preload" as="style" href="./map.css?v=12">
+  <link rel="preload" as="style" href="./shell.css?v=4">
+  <link rel="preload" as="style" href="./screens.css?v=8">
+  <link rel="preload" as="style" href="./responsive.css?v=3">
+  <link rel="preload" as="style" href="./accessibility.css?v=1">
+  <link rel="preload" as="style" href="./assistant-launcher.css?v=2">
+  <link rel="preload" as="style" href="./grazing.css?v=5">
+  <link rel="preload" as="style" href="./public-works.css?v=7">
+  <link rel="preload" as="style" href="./motion.css?v=4">
+  <link rel="preload" as="style" href="./personalization.css?v=8">
+  <link rel="preload" as="style" href="./style-epure.css?v=9">
+  <link rel="preload" as="style" href="./style-carte.css?v=8">
+  <link rel="preload" as="style" href="./herd-terroir.css?v=7">
+  <link rel="preload" as="style" href="./materiel-terroir.css?v=4">
+  <link rel="preload" as="style" href="./gestion-terroir.css?v=7">
+  <link rel="preload" as="style" href="./reglementaire-terroir.css?v=5">
+  <link rel="preload" as="style" href="./tp-terroir.css?v=4">
+  <link rel="preload" as="style" href="./modal-page.css?v=8">
+  <link rel="preload" as="style" href="./facturation-terroir.css?v=6">
+  <link rel="preload" as="style" href="./reglages-terroir.css?v=5">
+  <link rel="preload" as="style" href="./design-v3.css?v=4.61">
+  <link rel="preload" as="script" href="./leaflet.min.js">
+  <link rel="preload" as="script" href="./config.js">
   <link rel="modulepreload" href="./farm-planner.js">
   <link rel="modulepreload" href="./parcel-detail-ui.js">
   <link rel="modulepreload" href="./soil-water.js">
@@ -338,12 +367,55 @@
     </div>
   </div>
   <script>
-    // Works before module download, and releases the recovery UI even if modules fail.
-    document.getElementById('app-boot').hidden=false;
-    document.getElementById('app-boot').dataset.startedAt=String(performance.now());
-    setTimeout(function(){var b=document.querySelector('#app-boot .boot-identity');if(b&&!b.querySelector('.boot-note')){var n=document.createElement('small');n.className='boot-note';n.textContent='Le chargement prend plus de temps que d’habitude…';b.appendChild(n);}},3000);
-    setTimeout(function(){document.getElementById('app-boot')?.remove();document.getElementById('app')?.removeAttribute('inert');document.getElementById('assistant-dock')?.removeAttribute('inert');},9000);
+    // Avant tout module : l'écran d'attente avance avec les fichiers reçus, et ne laisse la place à l'écran de secours
+    // que si plus rien n'arrive pendant 12 s (en réseau lent, tout se charge, mais il faut plus de 9 s).
+    window.parcellesBoot=(function(root){
+      var bar=root.querySelector('[role="progressbar"]').firstElementChild,first=!(navigator.serviceWorker&&navigator.serviceWorker.controller),count=0,last=performance.now(),rescue=[];
+      root.hidden=false;root.dataset.startedAt=String(last);
+      if(first)root.querySelector('[data-boot-label]').textContent='Première ouverture : téléchargement de l’application…';
+      function seen(){return performance.now()-last;}
+      function arrived(n){
+        count+=n;last=performance.now();if(!root.isConnected||root.dataset.step)return;
+        var total=document.querySelectorAll('link[rel="modulepreload"],link[rel="preload"]').length;
+        root.dataset.loaded=String(Math.max(Number(root.dataset.loaded)||0,Math.min(.8,.8*count/Math.max(total,1))));bar.style.transform='scaleX('+root.dataset.loaded+')';
+      }
+      try{new PerformanceObserver(function(list){arrived(list.getEntries().length);}).observe({type:'resource',buffered:true});}catch(e){}
+      setTimeout(function(){var b=root.querySelector('.boot-identity');if(root.isConnected&&!b.querySelector('.boot-note')){var n=document.createElement('small');n.className='boot-note';n.textContent=first?'Une seule fois. Ensuite, Parcelles s’ouvre tout de suite, même sans réseau.':'Le chargement prend plus de temps que d’habitude…';b.appendChild(n);}},3000);
+      rescue.push(function(){document.getElementById('app-boot')?.remove();document.getElementById('app')?.removeAttribute('inert');document.getElementById('assistant-dock')?.removeAttribute('inert');});
+      var watch=setInterval(function(){
+        if(document.documentElement.dataset.appReady==='1'){clearInterval(watch);return;}
+        if(seen()<12000)return;
+        clearInterval(watch);rescue.forEach(function(run){run();});
+      },500);
+      return {onStall:function(run){rescue.push(run);},beat:function(){last=performance.now();}};
+    })(document.getElementById('app-boot'));
   </script>
+  <!-- Feuilles de style après l'écran d'attente : le navigateur l'affiche sans les attendre (10.69.0). L'ordre compte. -->
+  <link rel="stylesheet" href="./tokens.css?v=15">
+  <link rel="stylesheet" href="./leaflet.min.css?v=1">
+  <link rel="stylesheet" href="./base.css?v=4">
+  <link rel="stylesheet" href="./components.css?v=8">
+  <link rel="stylesheet" href="./map.css?v=12">
+  <link rel="stylesheet" href="./shell.css?v=4">
+  <link rel="stylesheet" href="./screens.css?v=8">
+  <link rel="stylesheet" href="./responsive.css?v=3">
+  <link rel="stylesheet" href="./accessibility.css?v=1">
+  <link rel="stylesheet" href="./assistant-launcher.css?v=2">
+  <link rel="stylesheet" href="./grazing.css?v=5">
+  <link rel="stylesheet" href="./public-works.css?v=7">
+  <link rel="stylesheet" href="./motion.css?v=4">
+  <link rel="stylesheet" href="./personalization.css?v=8">
+  <link rel="stylesheet" href="./style-epure.css?v=9">
+  <link rel="stylesheet" href="./style-carte.css?v=8">
+  <link rel="stylesheet" href="./herd-terroir.css?v=7">
+  <link rel="stylesheet" href="./materiel-terroir.css?v=4">
+  <link rel="stylesheet" href="./gestion-terroir.css?v=7">
+  <link rel="stylesheet" href="./reglementaire-terroir.css?v=5">
+  <link rel="stylesheet" href="./tp-terroir.css?v=4">
+  <link rel="stylesheet" href="./modal-page.css?v=8">
+  <link rel="stylesheet" href="./facturation-terroir.css?v=6">
+  <link rel="stylesheet" href="./reglages-terroir.css?v=5">
+  <link rel="stylesheet" href="./design-v3.css?v=4.61">
   <div id="activity-progress" class="activity-progress" hidden>
     <div class="activity-progress-copy"><span class="motion-spinner" aria-hidden="true"></span><span><span data-progress-label role="status" aria-live="polite"></span><small data-progress-count></small></span></div>
     <div class="motion-track is-indeterminate" role="progressbar" aria-label="Opération en cours" aria-valuemin="0" aria-valuemax="100"><span></span></div>
@@ -589,7 +661,7 @@
 
   <script src="./leaflet.min.js"></script>
   <script>window.addEventListener('error',e=>{const el=document.querySelector('#boot-error');if(el)el.textContent=`Erreur : ${e.message} — ${e.filename||''}:${e.lineno||''}`});window.addEventListener('unhandledrejection',e=>{const el=document.querySelector('#boot-error');if(el)el.textContent=`Erreur : ${e.reason?.message||e.reason}`});</script>
-  <script>setTimeout(function(){if(document.documentElement.dataset.appReady==='1')return;var e=document.getElementById('boot-error');if(e){e.className='boot-fallback';e.innerHTML="<strong>Parcelles n’a pas terminé son démarrage.</strong><br><span>Vos données locales ne sont pas supprimées.</span><br><button onclick='location.reload()'>Réessayer</button> <button id='boot-reset'>Réinitialiser cache/PWA</button>";var b=document.getElementById('boot-reset');if(b)b.onclick=async function(){try{if('caches'in window){var ks=await caches.keys();var prefix='parcelles-'+encodeURIComponent(new URL('./',location.href).pathname)+'-';await Promise.all(ks.filter(function(k){return k.indexOf(prefix)===0||/^parcelles-(static|runtime)-/.test(k)}).map(function(k){return caches.delete(k)}));}if('serviceWorker'in navigator){var rs=await navigator.serviceWorker.getRegistrations();var appScope=new URL('./',location.href).href;await Promise.all(rs.filter(function(r){return r.scope===appScope}).map(function(r){return r.unregister()}));}}finally{location.reload();}};}},9000);</script>
+  <script>window.parcellesBoot.onStall(function(){var e=document.getElementById('boot-error');if(e){e.className='boot-fallback';e.innerHTML="<strong>Parcelles n’a pas terminé son démarrage.</strong><br><span>Vos données locales ne sont pas supprimées.</span><br><button onclick='location.reload()'>Réessayer</button> <button id='boot-reset'>Réinitialiser cache/PWA</button>";var b=document.getElementById('boot-reset');if(b)b.onclick=async function(){try{if('caches'in window){var ks=await caches.keys();var prefix='parcelles-'+encodeURIComponent(new URL('./',location.href).pathname)+'-';await Promise.all(ks.filter(function(k){return k.indexOf(prefix)===0||/^parcelles-(static|runtime)-/.test(k)}).map(function(k){return caches.delete(k)}));}if('serviceWorker'in navigator){var rs=await navigator.serviceWorker.getRegistrations();var appScope=new URL('./',location.href).href;await Promise.all(rs.filter(function(r){return r.scope===appScope}).map(function(r){return r.unregister()}));}}finally{location.reload();}};}});</script>
   <script src="./config.js"></script>
   <script type="module" src="./app.js"></script>
 </body>

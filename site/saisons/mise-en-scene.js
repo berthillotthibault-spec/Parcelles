@@ -5,11 +5,11 @@ const RAD = Math.PI / 180, TURN = 360;
 // Écrans du récit, puis celui des téléphones de l'équipe et l'écran d'accueil de la fin. Blocs qui s'en soulèvent : [x0, y0, x1, y1, arrondi, hauteur], en points d'iPhone (402 × 874).
 export const SCREENS = [
   {media: 'video-saisie', video: true, cuts: []},
-  {media: 'facturation', cuts: [[16.3, 473, 385.7, 639.5, 20, 0.5], [16.3, 360.5, 133.8, 458.5, 16, 0.75], [142.3, 360.5, 259.7, 458.5, 16, 0.9], [268, 360.5, 385.7, 458.5, 16, 1]]},
-  {media: 'registre', cuts: [[16.3, 188, 385.7, 590.5, 20, 0.7]]},
-  {media: 'troupeau', cuts: [[20.5, 400.5, 381.5, 497, 20, 0.95], [20.5, 507, 381.5, 603.5, 20, 0.7], [20.5, 614, 381.5, 689.5, 20, 0.45]]},
+  {media: 'facturation', cuts: [[16.3, 495, 385.7, 739.5, 18, 0.5], [16.3, 370, 133.8, 480.5, 16, 0.75], [142.3, 370, 259.7, 480.5, 16, 0.9], [268, 370, 385.7, 480.5, 16, 1]]},
+  {media: 'registre', cuts: [[16.3, 410.5, 385.7, 643, 18, 0.7]]},
+  {media: 'troupeau', cuts: [[20.5, 410.7, 381.5, 511.2, 20, 0.95], [20.5, 521.7, 381.5, 622.2, 20, 0.7], [20.5, 632.7, 381.5, 710.2, 20, 0.45]]},
   {media: 'video-carte', video: true, cuts: []},
-  {media: 'planning', cuts: [[20.5, 206.5, 381.5, 344.5, 20, 0.45], [20.5, 353.5, 381.5, 475.5, 20, 0.7], [20.5, 484.5, 381.5, 590.5, 20, 0.95]]},
+  {media: 'planning', cuts: [[20.5, 206.5, 381.5, 342.5, 20, 0.45], [20.5, 351.5, 381.5, 487.5, 20, 0.7], [20.5, 496.5, 381.5, 613, 20, 0.95]]},
   {media: 'fiche', cuts: []},
   {media: 'planning-equipe', cuts: []},
   {media: 'telephone', cuts: []}

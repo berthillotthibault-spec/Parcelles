@@ -117,12 +117,13 @@ html[data-assistant-dock="hidden"]{--assistant-clearance:0px}
   --bg:#080a09;--surface:#0e1210;--surface-secondary:#131815;--surface-tertiary:#19201b;--text-primary:#c4ccc6;
   --text-secondary:#8a958d;--text-tertiary:#7e8a82;--brand:#529a76;--brand-hover:#61a985;--brand-soft:#11281d;--success:#56996f;
   --accent:#b8823a;--accent-hover:#c6914a;--accent-soft:#2a1f10;--accent-text:#c6914a;--on-accent:#0f0a03;
-  --warning:#a8823f;--danger:#bc6d66;--border-subtle:#1c241f;--border-strong:#2a342e;--chip-border:#252e28;--ink:#c4ccc6;
+  --warning:#a8823f;--danger:#c0716a;--border-subtle:#1c241f;--border-strong:#2a342e;--chip-border:#252e28;--ink:#c4ccc6;
   --warning-soft:#211a0b;--danger-soft:#251311;--muted-text:#8a958d;--color-primary-soft:var(--brand-soft);
   --hero:#0f1f16;--hero-2:#16301f;--hero-ink:#c4ccc6;--warning-line:#3d2f12;--map-hatch-1:#161d18;--map-hatch-2:#131915
 }
-/* 10.64.0 : une seule couleur d’action, la même dans toutes les applis (--accent) : « + », boutons principaux, champs actifs.
-   La couleur propre à une appli (`color` dans apps.js) ne sert plus qu’à la reconnaître : son icône et son repère d’onglet
+/* 10.64.0 : une seule couleur d’action, la même dans toutes les applis (--accent) : boutons principaux, champs actifs.
+   La couleur propre à une appli (`color` dans apps.js) sert à la reconnaître : son icône, son repère d’onglet et, depuis
+   la 10.69.0, son bouton « + » (en bas, dans le menu de gauche, en tête d’appli)
    (--app-accent, même valeur que apps.js, atténuée en Cabine de nuit ; test-theme.mjs le vérifie).
    Texte et icônes posés sur l’accent : --on-accent, presque noir (contraste ≥ 6:1, ≥ 4,5:1 la nuit).
    --accent-text (accent en texte) ≥ 4,5:1 sur toutes les surfaces du thème. */
@@ -145,6 +146,7 @@ html[data-assistant-dock="hidden"]{--assistant-clearance:0px}
 :root.theme-night[data-app="tp"]{--app-accent:#9e7e00}
 :root[data-app="reglages"]{--app-accent:#a1a1a6}
 :root.theme-night[data-app="reglages"]{--app-accent:#79797c}
+:is(.nav-plus,.sidebar-new-work,.app-space-plus){--accent:var(--app-accent);--accent-hover:color-mix(in srgb,var(--app-accent) 85%,#fff);--accent-text:color-mix(in srgb,var(--app-accent) 55%,var(--text-primary))}
 /* Terroir épuré + (style A) : barre basse de 102 px, comme la maquette. */
 html[data-style="terroir"]{--nav-h:102px}
 /* 10.48 · style « Épuré » (<html data-look="epure">, règles dans style-epure.css) : règle 60/30/10 et principes Apple.

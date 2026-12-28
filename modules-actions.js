@@ -51,6 +51,7 @@ export const modulesActions = {
     const {clientId = '', year = null} = control?.dataset || {};
     ctx.lazy.run('legalRegister', () => ctx.lazy.get('legalRegister').openLegalRegister({clientId, year}));
   },
+  'check-sowings'() { ctx.lazy.run('sowingCheck', () => ctx.lazy.get('sowingCheck').openSowingCheck()); },
   'open-duer'() { ctx.lazy.run('duer', () => ctx.lazy.get('duer').openDuer()); },
   'open-bsv'() { ctx.lazy.run('bsv', () => ctx.lazy.get('bsv').openBsv()); },
   'open-machine-sheets'({id}) { ctx.lazy.run('machineSheets', () => ctx.lazy.get('machineSheets').openMachineSheets(id || '')); },

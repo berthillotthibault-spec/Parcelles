@@ -121,7 +121,11 @@ export function updateBoot(step, label) {
   const bar = root.querySelector('[role="progressbar"]');
   bar.setAttribute('aria-valuenow', String(step));
   bar.setAttribute('aria-valuetext', `${step} étapes sur 4 : ${label}`);
-  bar.firstElementChild.style.transform = `scaleX(${step / 4})`;
+  // La barre a déjà avancé avec les fichiers reçus (index.html) : la préparation continue de là, sans reculer.
+  const loaded = Number(root.dataset?.loaded) || 0;
+  if (root.dataset) root.dataset.step = String(step);
+  globalThis.parcellesBoot?.beat();
+  bar.firstElementChild.style.transform = `scaleX(${loaded + (1 - loaded) * step / 4})`;
 }
 
 export function bootRemaining(duration, startedAt, now, reduce = false) {

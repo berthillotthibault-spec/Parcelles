@@ -37,12 +37,25 @@ test.describe('première ouverture', () => {
     await expect(page.locator('#modal-title')).toHaveText('Bienvenue dans Parcelles');
     await expect(page.locator('#modal-root input')).toHaveCount(1);
     await expect(page.locator('#rpg-pick-add')).toBeHidden(); // rien à ajouter : pas de bouton grisé
-    await expect(page.locator('#modal-root [data-action="open-demo"]')).toBeVisible();
+    // Une seule action verte : la position au doigt, la commune à la souris (10.69). Le reste est derrière « Autre façon ».
+    const doigt = await page.evaluate(() => matchMedia('(pointer:coarse)').matches);
+    await expect(page.locator('#modal-root .button.primary:visible')).toHaveText([doigt ? 'Autour de moi' : 'Chercher']);
+    await expect(page.locator('#modal-root [data-action="open-demo"]')).toBeHidden();
     // Tout tient sans défiler, le champ comme les sorties.
     expect(await page.locator('#modal-root .modal-body').evaluate(el => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
     await page.click('.modal-footer [data-rpg-other]');
     await expect(page.locator('#modal-title')).toHaveText('Ajoutez vos parcelles');
-    await expect(page.locator('.onboarding-choices .choice-card')).toHaveCount(5);
+    await expect(page.locator('.onboarding-choices .choice-card')).toHaveCount(6);
+    await page.click('.onboarding-choices [data-onboarding="discovery"]');
+    await expect(page.locator('#modal-title')).not.toHaveText('Ajoutez vos parcelles');
+  });
+
+  test('position refusée : la commune prend le relais, champ prêt', async ({page, context}) => {
+    await context.clearPermissions();
+    await page.click('#rpg-pick-locate');
+    await expect(page.locator('#rpg-pick-status')).toHaveText('Position refusée ou introuvable : donnez votre commune.');
+    await expect(page.locator('#modal-root .button.primary:visible')).toHaveText(['Chercher']);
+    await expect(page.locator('#rpg-pick-commune')).toBeFocused();
   });
 
   test('toucher ses parcelles : chacune prend la couleur de sa culture, le total monte, la ferme est créée', async ({page, context}) => {

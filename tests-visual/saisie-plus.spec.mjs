@@ -229,3 +229,26 @@ test('sans parcelle : état vide dès l’étape 1, avec import, création et ca
   await feuille(page).locator('.qw-noparcel [data-action="new-parcel"]').click();
   await expect(page.locator('#modal-root .modal')).not.toHaveClass(/quick-work-sheet/);
 });
+
+test('plus tard aujourd’hui : prévu avec son heure, rien de terminé, la journée le montre', async ({page}) => {
+  await pret(page);
+  const avant = await lire(page);
+  await plus(page);
+  await tuile(page, 'Semis');
+  if (await feuille(page).locator('.qw-next').isDisabled()) await pre(page, avant.parcels[0].nom); // sinon une parcelle est déjà proposée
+  await suivant(page);
+  const quand = id => feuille(page).locator(`[data-qw="date"][data-date="${id}"]`), date = feuille(page).locator('#qw-custom-date');
+  // Le champ date n'apparaît que pour « Autre date » : resté visible, il montrait le jour même sous « Hier ».
+  await expect(date).toBeHidden();
+  await quand('yesterday').click(); await expect(date).toBeHidden();
+  await quand('later').click(); await expect(date).toBeHidden();
+  await feuille(page).locator('#qw-time').fill('17:30'); await feuille(page).locator('#qw-time').blur();
+  await expect(feuille(page).locator('#qw-date-note')).toHaveText('Sera prévu aujourd’hui à 17 h 30, non terminé.');
+  await expect(feuille(page).locator('.qw-next')).toHaveText('Planifier');
+  await suivant(page);
+  await expect(toasts(page)).toContainText('Prévu aujourd’hui : Semis');
+  const apres = await lire(page), connus = new Set(avant.works.map(w => w.id)), neuf = apres.works.filter(w => !connus.has(w.id));
+  expect(neuf.map(w => [w.status, w.plannedDate, w.startTime])).toEqual([['À faire', '2026-05-12', '17:30']]);
+  expect(apres.works.filter(w => w.status === 'Terminé').length).toBe(avant.works.filter(w => w.status === 'Terminé').length);
+  await expect(page.locator('#view-today')).toContainText('17:30');
+});

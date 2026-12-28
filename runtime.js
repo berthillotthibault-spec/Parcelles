@@ -42,7 +42,7 @@ const REQUIRED_ASSETS = [
   ,/* release */'./onboarding-ui.js'
   ,/* release */'./saved-parcel.js'
   ,/* release */'./pilotage-ui.js','./campaign-replay.js','./campaign-replay-draw.js','./campaign-replay-ui.js','./campaign-review.js','./campaign-replay.css','./result-first.js'
-  ,/* release */'./first-work.js','./client-detail-ui.js','./parcel-photo-ui.js','./parcel-photo.js','./register-gaps.js','./register-catchup.js','./register-catchup-ui.js','./morning-listen-ui.js','./morning-listen.js','./register-home-ui.js'
+  ,/* release */'./first-work.js','./client-detail-ui.js','./parcel-photo-ui.js','./parcel-photo.js','./register-gaps.js','./home-notice.js','./sowing-check.js','./sowing-check-ui.js','./register-catchup.js','./register-catchup-ui.js','./morning-listen-ui.js','./morning-listen.js','./register-home-ui.js'
 ];
 
 function sameOriginUrl(path){return new URL(path, location.href).href;}
@@ -73,13 +73,10 @@ export async function verifyDeployment({timeoutMs=7000,parallel=6}={}){
   return {buildId:BUILD_ID,ok:results.every(x=>x.ok),results,failed:results.filter(x=>!x.ok),slow:results.filter(x=>x.durationMs>1500),checkedAt:Date.now()};
 }
 
-export function installBootWatchdog({timeoutMs=9000,onTimeout}={}){
-  const timer=setTimeout(()=>{
-    if(document.documentElement.dataset.appReady==='1')return;
-    onTimeout?.();
-  },timeoutMs);
-  return ()=>clearTimeout(timer);
-}
+// Première visite : le cache hors connexion (3 Mo) et le préchargement attendent que le premier écran soit affiché.
+// Ils prenaient le réseau à la carte PAC. L'installation du cache vérifie déjà chaque fichier du déploiement.
+export const isFirstVisit=()=>'serviceWorker'in navigator&&!navigator.serviceWorker.controller;
+export const firstScreen=(()=>{let shown;const ready=new Promise(resolve=>shown=resolve);return {ready,shown:()=>shown()};})();
 
 export function markAppReady(){
   document.documentElement.dataset.appReady='1';

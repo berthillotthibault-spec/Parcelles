@@ -19,7 +19,7 @@ import {orderedWorkTypes, typeBadge, doseConfig, parseDose, formatDose, parcelCh
   draftSummary, draftDate, buildQuickWorks, closingCandidates, fullFormLeftovers, draftFields, defaultsFor, isGrazingType,
   isObservationType, WORK_KINDS, workFamily, addRoutes, doseSuggestion, plannedPrefill, quickWorksProblem, missingDose, hedgeBlock, assignWriteIds, writeQuickWorks, writesStarted, prefillHolds,
   freshDetails, productChoices, entryWorks, quickEffects, coversToDestroy, nitrogenHint, harvestDarWarnings, billingProblem, dropForbidden,
-  isSoilBase, SOIL_TYPES, isMowCut, isForageFollowup, isGrainHarvest, HARVEST_UNITS, nextCut, hoursBetween, dateNotice, plannedToday, sownCropChoice} from './quick-work.js';
+  isSoilBase, SOIL_TYPES, isMowCut, isForageFollowup, isGrainHarvest, HARVEST_UNITS, nextCut, hoursBetween, dateNotice, isPlannedEntry, plannedToday, sownCropChoice} from './quick-work.js';
 import {createQuickGrazingUI} from './quick-grazing-ui.js';
 import {worksEntryWarnings, warningsSignature} from './entry-guard.js';
 import {templatesForType, templateSummary} from './templates.js';
@@ -30,7 +30,8 @@ import {isPending} from './home-priorities.js';
 const draftKeyNow = () => draftKey('quick-work', 'nouveau');
 const FROM_MAP = 'parcelles:quick-work:map';
 const TITLES = ['Quel travail ?', 'Sur quelles parcelles ?', 'Les détails'];
-const DATES = [['today', 'Aujourd’hui'], ['yesterday', 'Hier'], ['custom', 'Autre date']];
+// « Plus tard aujourd’hui » : prévu, pas fait (isPlannedEntry).
+const DATES = [['today', 'Aujourd’hui'], ['later', 'Plus tard aujourd’hui'], ['yesterday', 'Hier'], ['custom', 'Autre date']];
 const live = list => (Array.isArray(list) ? list : []).filter(item => item && !item.deletedAt);
 
 export function createQuickWorkUI({store, state, modal, closeModal, toast, savedToast, todayIso, openWorkForm, openBatchWorkForm,
@@ -128,7 +129,7 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     const saved = readDraft(draftKeyNow(), {storage: storage()});
     if (!saved?.fields?.type) return '';
     const f = saved.fields;
-    return html`<div class="qw-resume" role="status"><span><strong>Reprendre la saisie</strong><small>${draftSummary(state(), {...f, date: draftDate(f.dateChoice, todayIso(), f.customDate), today: todayIso()})} · ${draftTimeLabel(saved.savedAt)}</small></span>
+    return html`<div class="qw-resume" role="status"><span><strong>Reprendre la saisie</strong><small>${draftSummary(state(), {...f, date: draftDate(f.dateChoice, todayIso(), f.customDate), today: todayIso(), dateChoice: f.dateChoice})} · ${draftTimeLabel(saved.savedAt)}</small></span>
       <button type="button" class="button primary" data-qw="resume">Reprendre</button><button type="button" class="text-button" data-qw="discard">Ignorer</button></div>`;
   }
 
@@ -216,7 +217,7 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
   // Travaux et tâches prévus que l'enregistrement va clôturer : visibles et décochables (rien n'est fermé en silence).
   function closingHtml() {
     const date = draftDate(s.dateChoice, todayIso(), s.customDate);
-    const {works, tasks, looseTasks, looseWorks, ignored} = closingCandidates(state(), {type: s.type, kind: s.kind, parcelIds: s.parcelIds, date, today: todayIso(), product: cfg().none ? '' : s.product});
+    const {works, tasks, looseTasks, looseWorks, ignored} = closingCandidates(state(), {type: s.type, kind: s.kind, parcelIds: s.parcelIds, date, today: todayIso(), later: isLater(), product: cfg().none ? '' : s.product});
     const items = [...works.map(w => ({id: w.id, label: w.type || 'Travail', kind: 'travail prévu', parcelId: w.parcelId})),
       // Autre type du même genre, ou retard ancien : proposé, jamais coché d'office.
       ...looseWorks.map(w => ({id: w.id, label: w.type || 'Travail', kind: w.overdue ? `en retard depuis le ${String(w.plannedDate || w.date || '').slice(0, 10).split('-').reverse().join('/')}` : 'autre travail prévu', parcelId: w.parcelId, loose: true})),
@@ -256,6 +257,7 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
   // ---------- Étape 3 par famille (lot 3) ----------
   const det = () => s.details || (s.details = freshDetails());
   const dateOf = () => draftDate(s.dateChoice, todayIso(), s.customDate);
+  const isLater = () => s.dateChoice === 'later';
   const family = () => workFamily(s.type, s.kind);
   const line = (text, cls = '') => html`<p class="qw-keep${cls ? ` ${cls}` : ''}">${text}</p>`;
   const num = v => Number(v).toLocaleString('fr-FR', {maximumFractionDigits: 2});
@@ -268,15 +270,15 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
 
   // Date future : travail prévu, pas fait ; année ou campagne inhabituelle signalée (PF-19).
   function dateNoteHtml() {
-    return dateNotice(dateOf(), todayIso()).messages.map(m => line(m.text, m.warn ? 'is-warn' : ''));
+    return dateNotice(dateOf(), todayIso(), {later: isLater(), time: s.startTime}).messages.map(m => line(m.text, m.warn ? 'is-warn' : ''));
   }
-  const isFuture = () => dateOf() > todayIso();
+  const isFuture = () => isPlannedEntry({date: dateOf(), today: todayIso(), later: isLater()});
   // Le bouton dit l'effet (10.63.0) : daté d'aujourd'hui ou avant, le travail est enregistré comme fait.
   const footLabel = () => s.pending ? 'Terminer l’enregistrement' : isFuture() ? 'Planifier' : 'Enregistrer comme fait';
 
   // Traitement : heures de début et de fin visibles (registre) ; ailleurs « + Heure ».
   function timeHtml() {
-    if (!isSpray() && !s.showTime) return html`<button type="button" class="text-button" data-qw="time">+ Heure</button>`;
+    if (!isSpray() && !s.showTime && !isLater()) return html`<button type="button" class="text-button" data-qw="time">+ Heure</button>`;
     return html`<span class="qw-inline qw-times"><label class="qw-time">${isSpray() ? 'Début' : 'Heure'}<input id="qw-time" type="time" value="${s.startTime}"></label>${isSpray() ? html`<label class="qw-time">Fin<input id="qx-endTime" data-qx="endTime" type="time" value="${det().endTime}"></label>` : ''}</span>`;
   }
 
@@ -341,7 +343,7 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     if (!s.parcelIds.length || !s.type) return '';
     let result;
     try { result = buildDraftWorks(); } catch (error) { return line(error.message, 'is-error'); }
-    const data = state(), date = dateOf(), future = date > todayIso(), x = det(), out = [];
+    const data = state(), date = dateOf(), future = isFuture(), x = det(), out = [];
     if (result.changes.length) out.push(line(`Culture : ${[...new Set(result.changes.map(c => `${c.from || 'non renseignée'} → ${c.to}`))].join(', ')} sur ${result.changes.length} parcelle${result.changes.length > 1 ? 's' : ''}`));
     if (result.coverSkipped.length) out.push(line(`Couvert non inscrit (culture de la parcelle inconnue) : ${result.coverSkipped.map(p => p.nom).join(', ')}`));
     if (family() === 'seed' && !String(x.culture || '').trim() && !future) out.push(line('Culture semée non indiquée : la culture de la parcelle ne changera pas.'));
@@ -445,7 +447,7 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     // « Produit, dose, notes » : replié, ouvert de force pour un traitement sans produit (rien ne s'enregistre sans).
     const mustOpen = foldMustOpen({needsProduct: !c.none && isSpray(), product: s.product});
     return html`<div class="qw-details">
-      <div class="qw-field"><span id="qw-when">Quand ?</span><div class="qw-dates" role="group" aria-labelledby="qw-when">${DATES.map(([id, label]) => chip(html`data-qw="date" data-date="${id}"`, label, s.dateChoice === id))}</div>
+      <div class="qw-field"><span id="qw-when">Quand ?</span><div class="qw-dates qw-when" role="group" aria-labelledby="qw-when">${DATES.map(([id, label]) => chip(html`data-qw="date" data-date="${id}"`, label, s.dateChoice === id))}</div>
         <input id="qw-custom-date" type="date" value="${s.customDate || todayIso()}"${s.dateChoice === 'custom' ? '' : raw(' hidden')} aria-label="Date du travail">
         <div id="qw-date-note">${dateNoteHtml()}</div>
         ${timeHtml()}</div>
@@ -517,7 +519,7 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     const c = cfg();
     const dose = c.none ? null : parseDose(s.dose);
     return buildQuickWorks({type: s.type, kind: s.kind, parcelIds: s.parcelIds, date: draftDate(s.dateChoice, todayIso(), s.customDate),
-      product: s.product, dose, doseUnit: s.doseUnit, equipmentId: s.equipmentId, note: s.note, startTime: s.startTime, details: det()}, state(), {today: todayIso(), batchId: uid('batch'), skip: s.skip, include: s.include, catalog: catalog()});
+      product: s.product, dose, doseUnit: s.doseUnit, equipmentId: s.equipmentId, note: s.note, startTime: s.startTime, later: isLater(), details: det()}, state(), {today: todayIso(), batchId: uid('batch'), skip: s.skip, include: s.include, catalog: catalog()});
   }
 
   async function save() {
@@ -582,7 +584,7 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     // Rotation, culture ou lots que le rôle n'écrit pas : retirés, le message suit l'enregistrement.
     const roleNote = dropForbidden(result, op => !store.writeGuard || store.writeGuard(op));
     // Sortie de stock et compteur : décidés ici, appliqués après l'écriture des travaux (applyWorkEffects).
-    const x = det(), date = draftDate(s.dateChoice, todayIso(), s.customDate), future = date > todayIso();
+    const x = det(), future = isFuture();
     const {stockItemId, countMachine} = effectsOf(result, future);
     // Le type part avec l'écriture : la reprise d'une écriture partielle annonce ce qui est réellement écrit.
     return {...assignWriteIds(result, s.writeIds, (prefix = 'work') => uid(prefix)), type: s.type, kind: s.kind, roleNote,
@@ -619,7 +621,7 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     else if (pending.creates.length && !pending.updates.length && pending.creates.every(w => w.status === 'À faire')) {
       // Date future : le travail est prévu, pas fait ; le message le dit (PF-19).
       const due = String(pending.creates[0].plannedDate || pending.creates[0].date || '').slice(0, 10);
-      savedToast(`Prévu le ${due.split('-').reverse().join('/')} : ${type} · ${where}`, null, illustration);
+      savedToast(`Prévu ${due === todayIso() ? 'aujourd’hui' : `le ${due.split('-').reverse().join('/')}`} : ${type} · ${where}`, null, illustration);
     } else savedToast(`Enregistré : ${type} · ${where}`, null, illustration);
     // Une seule proposition par saisie, même sur plusieurs parcelles ; jamais par-dessus un rappel à compléter.
     const finished = [...pending.creates, ...pending.updates].find(w => w.status === 'Terminé');
@@ -682,7 +684,7 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
   // Prévus et tâches cochés que le formulaire complet ne fermerait pas (seul l'unique prévu d'une parcelle est repris).
   function fullLeftovers() {
     const date = draftDate(s.dateChoice, todayIso(), s.customDate);
-    return fullFormLeftovers(closingCandidates(state(), {type: s.type, kind: s.kind, parcelIds: s.parcelIds, date, today: todayIso(), product: cfg().none ? '' : s.product}),
+    return fullFormLeftovers(closingCandidates(state(), {type: s.type, kind: s.kind, parcelIds: s.parcelIds, date, today: todayIso(), later: isLater(), product: cfg().none ? '' : s.product}),
       {skip: s.skip, include: s.include, parcelCount: s.parcelIds.length});
   }
   function fullHtml() {
@@ -697,7 +699,7 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     if (fullLeftovers().length) return; // rien de coché n'est laissé ouvert en silence
     const c = cfg(), dose = c.none ? null : parseDose(s.dose), date = draftDate(s.dateChoice, todayIso(), s.customDate);
     // Même statut que l'enregistrement rapide : une date future reste « À faire » (PF-15, AT-17).
-    const prefill = {type: s.type || '', date, status: date > todayIso() ? 'À faire' : 'Terminé', product: c.none ? '' : s.product,
+    const prefill = {type: s.type || '', date, status: isFuture() ? 'À faire' : 'Terminé', product: c.none ? '' : s.product,
       dose: dose ?? '', doseUnit: dose === null ? '' : s.doseUnit, equipmentId: s.equipmentId, note: c.none ? s.product : s.note, startTime: s.startTime,
       ...(det().endTime ? {endTime: det().endTime} : {}), ...(det().target ? {target: det().target} : {}), ...(det().operator !== null ? {operator: det().operator} : {}),
       ...(family() === 'seed' && det().culture && !det().cover ? {culture: det().culture} : {}),
@@ -707,7 +709,7 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     persist();
     const onSaved = () => removeDraft(draftKeyNow(), {storage: storage()});
     // Une parcelle et un seul travail prévu clôturable : on termine ce prévu, au lieu d'en créer un second à côté.
-    const planned = s.parcelIds.length === 1 && date <= todayIso()
+    const planned = s.parcelIds.length === 1 && !isFuture()
       ? closingCandidates(state(), {type: s.type, kind: s.kind, parcelIds: s.parcelIds, date, today: todayIso(), product: c.none ? '' : s.product}).works.filter(w => !s.skip.includes(w.id)) : [];
     close();
     if (s.parcelIds.length > 1) openBatchWorkForm(s.parcelIds, prefill, {onSaved});
@@ -729,7 +731,7 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     if (cfg().none) return;
     clearPrefill();
     if (s.product.trim() || s.dose !== null) return;
-    const plan = plannedPrefill(state(), {type: s.type, kind: s.kind, parcelIds: s.parcelIds, date: draftDate(s.dateChoice, todayIso(), s.customDate), today: todayIso()});
+    const plan = plannedPrefill(state(), {type: s.type, kind: s.kind, parcelIds: s.parcelIds, date: draftDate(s.dateChoice, todayIso(), s.customDate), today: todayIso(), later: isLater()});
     if (!plan || (!plan.product && plan.dose === null)) return;
     s.prefill = plan;
     s.product = plan.product;
@@ -738,7 +740,7 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
   // Le prévu repris n'est plus clôturé (autre produit, autre date) : sa dose ne part pas sur la nouvelle fiche.
   function checkPrefill() {
     if (!s.prefill || prefillHolds(state(), s.prefill, {type: s.type, kind: s.kind, parcelIds: s.parcelIds,
-      date: draftDate(s.dateChoice, todayIso(), s.customDate), today: todayIso(), product: cfg().none ? '' : s.product})) return;
+      date: draftDate(s.dateChoice, todayIso(), s.customDate), today: todayIso(), later: isLater(), product: cfg().none ? '' : s.product})) return;
     clearPrefill();
     const input = root()?.querySelector('#qw-dose');
     if (input) { input.value = s.dose === null ? '' : formatDose(s.dose, cfg().digits); input.placeholder = dosePlaceholder(); }
@@ -774,7 +776,7 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     if (family() !== 'seed' || det().cover || det().culture) return;
     const date = draftDate(s.dateChoice, todayIso(), s.customDate), campaign = campaignOf(date), data = state();
     // Un semis prévu qui sera clôturé garde sa culture.
-    const planned = closingCandidates(data, {type: s.type, kind: s.kind, parcelIds: s.parcelIds, date, today: todayIso()}).works;
+    const planned = closingCandidates(data, {type: s.type, kind: s.kind, parcelIds: s.parcelIds, date, today: todayIso(), later: isLater()}).works;
     det().culture = sownCropChoice(data, {type: s.type, parcelIds: s.parcelIds, campaign, planned});
   }
   function next() {
@@ -936,7 +938,7 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     else if (id === 'qw-hedge') { s.hedgeOk = event.target.checked; }
     else if (id === 'qw-dose') { s.dose = parseDose(event.target.value); s.doseTouched = true; refreshPhyto(); }
     else if (id === 'qw-custom-date') { s.customDate = event.target.value; checkPrefill(); refreshPhyto(); }
-    else if (id === 'qw-time') { s.startTime = event.target.value; refreshPhyto(); }
+    else if (id === 'qw-time') { s.startTime = event.target.value; setBox('#qw-date-note', dateNoteHtml()); refreshPhyto(); }
     else if (id === 'qw-note') s.note = event.target.value;
     else if (id === 'qw-machine-more') { if (event.type !== 'change' || !event.target.value) return; s.equipmentId = event.target.value; persist(); render({focus: '#qw-machine-more'}); return; }
     else if (event.target.dataset?.qx) {

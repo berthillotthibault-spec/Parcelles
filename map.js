@@ -298,7 +298,10 @@ export class ParcelMap{
     // 10.61 : la rangée légende + boutons prolonge la barre de recherche et cachait le titre des bulles.
     const bars=[...(document.querySelectorAll?.('.map-topbar,.map-controls')||[])].map(el=>el.getBoundingClientRect()).filter(r=>r.height<90).map(r=>r.bottom),bounds=this.map?.getContainer?.()?.getBoundingClientRect?.();
     const top=Math.max(80+inset,bars.length&&bounds?Math.max(...bars)-bounds.top+10:0);
-    return{autoPanPaddingTopLeft:[12,top],autoPanPaddingBottomRight:[12,10]};
+    // 10.69.0 : au téléphone, l'échelle et les crédits passaient par-dessus les boutons du bas ; une fiche plus haute que la place libre défile.
+    const low=bounds&&bounds.width<720?[...(this.map.getContainer().querySelectorAll?.('.leaflet-control-scale,.leaflet-control-attribution')||[])].map(el=>el.getBoundingClientRect()).filter(r=>r.height).map(r=>bounds.bottom-r.top+6):[];
+    const bottom=Math.max(10,...low),room=bounds?.height?Math.max(160,Math.round(bounds.height-top-bottom-48)):null;
+    return{autoPanPaddingTopLeft:[12,top],autoPanPaddingBottomRight:[12,bottom],...(room?{maxHeight:room}:{})};
   }
   bindMapPopup(layer,content,options){
     // Update before Leaflet opens the popup, including after a screen rotation.
@@ -540,8 +543,9 @@ export class ParcelMap{
     return L.geoJSON(data,{pane:'parcelPane',renderer:this.vectorRenderer,style:feature=>({...RPG_STYLE,fillColor:rpgColor(feature)}),onEachFeature:(feature,layer)=>{
       const p=feature.properties||{},id=rpgFeatureId(feature,{year}),code=p.CODE_CULTU||p.code_cultu,culture=code?rpgCultureLabel(code,code):(p.GROUPE_CULTURE||p.groupe_culture||'Culture non renseignée'),surface=p.SURF_PARC??p.surf_parc??p.SURFACE??p.surface;
       // 10.44 : fiche détaillée (champs publics du RPG anonymisé), construite à l'ouverture seulement.
-      const details=()=>`<dl class="rpg-details">${rpgDetails(p,{year}).map(([k,v])=>`<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl>`;
-      this.bindMapPopup(layer,()=>`<div class="rpg-popup"><strong>Parcelle RPG · ${escapeHtml(year)}</strong><small>${escapeHtml(culture)}${surface!==undefined&&surface!==null&&Number(surface)>0?` · ${formatNumber(surface)} ha`:''}</small>${details()}<small class="cadastre-note">Données PAC publiques et anonymisées : le nom de l’exploitant n’est pas publié.</small><button type="button" data-action="add-rpg-parcel" data-id="${escapeHtml(id)}">Ajouter cette parcelle</button><button type="button" class="is-secondary" data-action="add-rpg-parcel" data-then="work" data-id="${escapeHtml(id)}">Ajouter et saisir un travail</button></div>`,{maxWidth:320,className:'map-pan-popup'});
+      // 10.69.0 : les deux actions avant les détails (une petite carte coupe la fiche), sans les lignes déjà dites par le titre.
+      const details=()=>`<dl class="rpg-details">${rpgDetails(p,{year}).filter(([k])=>!['Culture principale','Surface déclarée','Millésime'].includes(k)).map(([k,v])=>`<dt>${escapeHtml(k)}</dt><dd>${escapeHtml(v)}</dd>`).join('')}</dl>`;
+      this.bindMapPopup(layer,()=>`<div class="rpg-popup"><strong>Parcelle RPG · ${escapeHtml(year)}</strong><small>${escapeHtml(culture)}${code&&culture!==code?` (${escapeHtml(code)})`:''}${surface!==undefined&&surface!==null&&Number(surface)>0?` · ${formatNumber(surface)} ha`:''}</small><button type="button" data-action="add-rpg-parcel" data-id="${escapeHtml(id)}">Ajouter cette parcelle</button><button type="button" class="is-secondary" data-action="add-rpg-parcel" data-then="work" data-id="${escapeHtml(id)}">Ajouter et saisir un travail</button>${details()}<small class="cadastre-note">Données PAC publiques et anonymisées : le nom de l’exploitant n’est pas publié.</small></div>`,{maxWidth:320,className:'map-pan-popup'});
       layer.on('mouseover',()=>layer.setStyle({weight:4,fillOpacity:.7}));layer.on('mouseout',()=>layer.setStyle(RPG_STYLE));
     }});
   }

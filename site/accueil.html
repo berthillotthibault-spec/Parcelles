@@ -22,9 +22,9 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Parcelles","url":"https://berthillotthibault-spec.github.io/Parcelles/","image":"https://berthillotthibault-spec.github.io/Parcelles/site/partage.jpg","applicationCategory":"BusinessApplication","operatingSystem":"iOS, Android, Windows, macOS (navigateur web)","inLanguage":"fr","description":"Gestion agricole au champ et sans réseau : parcelles, travaux, troupeau, factures, registre phytosanitaire, plan azote.","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}</script>
   <link rel="preload" href="../instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./saisons/saisons.css?v=14">
+  <link rel="stylesheet" href="./saisons/saisons.css?v=15">
   <!-- Une seule version pour tous les modules : un ancien fichier gardé en cache ne se mélange jamais aux nouveaux. -->
-  <script type="importmap">{"imports":{"./saisons/annee.js":"./saisons/annee.js?v=14","./saisons/cadence.js":"./saisons/cadence.js?v=14","./saisons/carte.js":"./saisons/carte.js?v=14","./saisons/donnees.js":"./saisons/donnees.js?v=14","./saisons/gl.js":"./saisons/gl.js?v=14","./saisons/mise-en-scene.js":"./saisons/mise-en-scene.js?v=14","./saisons/modeles.js":"./saisons/modeles.js?v=14","./saisons/nuanceurs.js":"./saisons/nuanceurs.js?v=14","./saisons/pas.js":"./saisons/pas.js?v=14","./saisons/scene.js":"./saisons/scene.js?v=14","./saisons/vitrine.js":"./saisons/vitrine.js?v=14","../pricing.js":"../pricing.js?v=14","../apps.js":"../apps.js?v=14","../ui.js":"../ui.js?v=14","../safe-html.js":"../safe-html.js?v=14"}}</script>
+  <script type="importmap">{"imports":{"./saisons/annee.js":"./saisons/annee.js?v=15","./saisons/cadence.js":"./saisons/cadence.js?v=15","./saisons/carte.js":"./saisons/carte.js?v=15","./saisons/donnees.js":"./saisons/donnees.js?v=15","./saisons/gl.js":"./saisons/gl.js?v=15","./saisons/mise-en-scene.js":"./saisons/mise-en-scene.js?v=15","./saisons/modeles.js":"./saisons/modeles.js?v=15","./saisons/nuanceurs.js":"./saisons/nuanceurs.js?v=15","./saisons/pas.js":"./saisons/pas.js?v=15","./saisons/scene.js":"./saisons/scene.js?v=15","./saisons/vitrine.js":"./saisons/vitrine.js?v=15","../pricing.js":"../pricing.js?v=15","../apps.js":"../apps.js?v=15","../ui.js":"../ui.js?v=15","../safe-html.js":"../safe-html.js?v=15"}}</script>
   <!-- La scène 3D ne s'active qu'avec WebGL2, sans demande de réduction des animations ni contraste forcé ; sinon la page
        reste immobile, avec les captures. « js » est posé tout de suite : rien ne change de hauteur après l'affichage. -->
   <script>
@@ -40,22 +40,22 @@
     }
   </script>
   <!-- Tous les modules sont demandés ensemble : sinon chacun attend que le précédent soit lu pour nommer les siens. -->
-  <link rel="modulepreload" href="./saisons/scene.js?v=14">
-  <link rel="modulepreload" href="./saisons/nuanceurs.js?v=14">
-  <link rel="modulepreload" href="./saisons/gl.js?v=14">
-  <link rel="modulepreload" href="./saisons/modeles.js?v=14">
-  <link rel="modulepreload" href="./saisons/mise-en-scene.js?v=14">
-  <link rel="modulepreload" href="./saisons/annee.js?v=14">
-  <link rel="modulepreload" href="./saisons/cadence.js?v=14">
-  <link rel="modulepreload" href="./saisons/pas.js?v=14">
-  <link rel="modulepreload" href="./saisons/vitrine.js?v=14">
-  <link rel="modulepreload" href="./saisons/carte.js?v=14">
-  <link rel="modulepreload" href="./saisons/donnees.js?v=14">
-  <link rel="modulepreload" href="../pricing.js?v=14">
-  <link rel="modulepreload" href="../apps.js?v=14">
-  <link rel="modulepreload" href="../ui.js?v=14">
-  <link rel="modulepreload" href="../safe-html.js?v=14">
-  <script type="module" src="./saisons/page.js?v=14" onerror="document.documentElement.classList.remove('vivant', 'js')"></script>
+  <link rel="modulepreload" href="./saisons/scene.js?v=15">
+  <link rel="modulepreload" href="./saisons/nuanceurs.js?v=15">
+  <link rel="modulepreload" href="./saisons/gl.js?v=15">
+  <link rel="modulepreload" href="./saisons/modeles.js?v=15">
+  <link rel="modulepreload" href="./saisons/mise-en-scene.js?v=15">
+  <link rel="modulepreload" href="./saisons/annee.js?v=15">
+  <link rel="modulepreload" href="./saisons/cadence.js?v=15">
+  <link rel="modulepreload" href="./saisons/pas.js?v=15">
+  <link rel="modulepreload" href="./saisons/vitrine.js?v=15">
+  <link rel="modulepreload" href="./saisons/carte.js?v=15">
+  <link rel="modulepreload" href="./saisons/donnees.js?v=15">
+  <link rel="modulepreload" href="../pricing.js?v=15">
+  <link rel="modulepreload" href="../apps.js?v=15">
+  <link rel="modulepreload" href="../ui.js?v=15">
+  <link rel="modulepreload" href="../safe-html.js?v=15">
+  <script type="module" src="./saisons/page.js?v=15" onerror="document.documentElement.classList.remove('vivant', 'js')"></script>
 </head>
 <body>
 <a class="evite" href="#contenu">Aller au contenu</a>
@@ -103,7 +103,7 @@
         <p>Vous choisissez le travail et la parcelle, puis vous enregistrez. Le semis des Noues est au carnet avant que vous ne quittiez le champ.</p>
         <a class="essai" href="../?ouvrir=exemple&amp;ecran=saisie">Essayer la saisie<span class="lu"> dans la ferme d’exemple</span></a>
       </div>
-      <figure class="capture iphone"><img src="./ecrans/video-saisie.webp" alt="Accueil de l’appli le 14 octobre : météo du matin et semis des Noues à faire" loading="lazy" width="804" height="1748"></figure>
+      <figure class="capture iphone"><img src="./ecrans/video-saisie.webp" alt="Accueil de l’appli le 14 octobre : la parcelle du jour sur la carte et le semis des Noues à faire" loading="lazy" width="804" height="1748"></figure>
     </div>
   </section>
 
@@ -114,7 +114,7 @@
         <p>Les travaux terminés pour un client attendent dans la liste à facturer&nbsp;: vous les ajoutez à la facture sans les ressaisir. Les relances se suivent au même endroit, la trésorerie et les marges dans Gestion.</p>
         <a class="essai" href="../?ouvrir=exemple&amp;ecran=facturation">Essayer la facturation<span class="lu"> dans la ferme d’exemple</span></a>
       </div>
-      <figure class="capture iphone"><img src="./ecrans/facturation.webp" alt="Suivi des factures : montants facturé, encaissé et en retard, deux factures à relancer" loading="lazy" width="804" height="1748"></figure>
+      <figure class="capture iphone"><img src="./ecrans/facturation.webp" alt="Facturation : montants facturé, encaissé et en retard, deux factures à relancer" loading="lazy" width="804" height="1748"></figure>
     </div>
   </section>
 
@@ -125,7 +125,7 @@
         <p>Vos travaux remplissent le registre phytosanitaire, au format officiel 2027, et le plan azote. Parcelles signale les champs à compléter, puis exporte le registre.</p>
         <a class="essai" href="../?ouvrir=exemple&amp;ecran=registre">Essayer le registre<span class="lu"> dans la ferme d’exemple</span></a>
       </div>
-      <figure class="capture iphone"><img src="./ecrans/registre.webp" alt="Registre phytosanitaire 2027 : quatre traitements prêts, un numéro AMM à compléter, exports CSV, XML, JSON et PDF" loading="lazy" width="804" height="1748"></figure>
+      <figure class="capture iphone"><img src="./ecrans/registre.webp" alt="Registre officiel 2027 : quatre traitements prêts sur cinq, un numéro AMM à compléter, export du registre" loading="lazy" width="804" height="1748"></figure>
     </div>
   </section>
 
@@ -177,7 +177,7 @@
         <p>Semis, traitements, récoltes et pâtures restent sur la fiche de la parcelle, avec sa surface et sa culture. De quoi préparer la rotation suivante.</p>
         <a class="essai" href="../?ouvrir=exemple&amp;ecran=parcelle">Voir la fiche des Noues<span class="lu"> dans la ferme d’exemple</span></a>
       </div>
-      <figure class="capture iphone"><img src="./ecrans/fiche.webp" alt="Fiche des Noues, 6,8 hectares : historique du déchaumage, du pressage et de la récolte" loading="lazy" width="804" height="1748"></figure>
+      <figure class="capture iphone"><img src="./ecrans/fiche.webp" alt="Fiche des Noues, 6,8 hectares : contour de la parcelle, historique du déchaumage et du pressage" loading="lazy" width="804" height="1748"></figure>
     </div>
   </section>
 
