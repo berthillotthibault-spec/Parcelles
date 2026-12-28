@@ -72,6 +72,34 @@ test.describe('première ouverture', () => {
       .toEqual(['GAEC du Test', 'Villefictive', true, 2]);
   });
 
+  // 10.64 : « Qu'avez-vous fait hier ? ». Le premier travail se note dans la foulée, en quatre touchers.
+  test('après la carte : un travail d’hier en quatre touchers, puis la question ne revient plus', async ({page, context}) => {
+    await ign(context);
+    await page.fill('#rpg-pick-commune', 'Villefictive');
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#rpg-pick-status')).toHaveText('4 parcelles PAC 2024 : touchez les vôtres.');
+    for (const i of [0, 1]) await page.locator('#rpg-pick-map path.leaflet-interactive').nth(i).click();
+    await page.click('#rpg-pick-add');
+    const tuiles = page.locator('#modal-root [data-first-work]');
+    await expect(page.locator('#rpg-first-title')).toHaveText('Et hier, qu’avez-vous fait ?');
+    expect(await tuiles.count()).toBeGreaterThanOrEqual(3);
+    // La question et ses réponses sont à l'écran avec la carte, sans défiler.
+    for (const cible of ['#rpg-done-map', '#rpg-first-title', '#modal-root [data-first-work] >> nth=0', '#rpg-done-map-button']) await expect(page.locator(cible)).toBeInViewport({ratio: .98});
+    const type = await tuiles.first().getAttribute('data-first-work');
+    await tuiles.first().click(); // 1
+    await expect(page.locator('#modal-root .qw')).toHaveAttribute('data-step', '2');
+    await page.locator('#modal-root .qw-parcel').first().click(); // 2
+    await page.locator('#modal-root [data-qw="next"]').click(); // 3
+    await page.locator('#modal-root [data-qw="next"]').click(); // 4
+    await expect(page.locator('#modal-root .modal')).toHaveCount(0);
+    const [works, hier, reste] = await page.evaluate(async () => {
+      const {ctx} = await import('./app-context.js'), {asksFirstWork} = await import('./first-work.js'), d = new Date(); d.setDate(d.getDate() - 1);
+      return [ctx.state().interventions.map(w => ({type: w.type, date: w.date, status: w.status, parcelle: Boolean(w.parcelId)})), new Intl.DateTimeFormat('sv').format(d), asksFirstWork(ctx.state())];
+    });
+    expect(works).toEqual([{type, date: hier, status: 'Terminé', parcelle: true}]);
+    expect(reste).toBe(false);
+  });
+
   test('sans réseau : la carte le dit et propose un fichier', async ({page, context}) => {
     await context.setOffline(true);
     await page.fill('#rpg-pick-commune', 'Villefictive');

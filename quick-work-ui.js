@@ -1011,7 +1011,8 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     openObservationForm(null, {parcelId, useGps: true});
   }
 
-  function open({parcelIds = [], fromMap = false} = {}) {
+  // type et date ('yesterday') : déjà donnés par l'écran d'origine (« Et hier, qu'avez-vous fait ? ») ; on passe aux parcelles.
+  function open({parcelIds = [], fromMap = false, type = '', date = 'today'} = {}) {
     grazing.stop();
     if (tabBlocked()) return;
     // Le rôle se contrôle avant la saisie, pas à l'enregistrement (firestore.rules reste la barrière).
@@ -1033,6 +1034,7 @@ export function createQuickWorkUI({store, state, modal, closeModal, toast, saved
     if (!mount()) return;
     if (saved?.grazing) grazing.start({type: saved.type, entry: saved.grazing.entry, screen: saved.grazing.screen, workId: saved.grazing.workId});
     else if (saved?.type && isGrazingType(saved.type)) grazing.start({type: saved.type, parcelIds: s.parcelIds});
+    else if (type) { s.dateChoice = date; setType(type); afterType(); }
     else render();
   }
 
