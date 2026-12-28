@@ -113,3 +113,13 @@ test('fichiers servis et accroches',()=>{
   const ui=read('invoices-ui.js');assert.match(ui,/Partager \/ imprimer le PDF/);assert.match(ui,/Télécharger le PDF/);assert.match(ui,/Retirer le logo/);
   assert.match(read('dossier-ui.js'),/data-dossier="viewer-pdf"/);assert.match(read('design-v3.css'),/Factures v2/);
 });
+
+test('flowPdf : le plan des parcelles est dessiné, à l’échelle de la page', () => {
+  const texte = blocks => Buffer.from(flowPdf(blocks)).toString('latin1');
+  const plan = {type: 'plan', width: 640, height: 420, paths: ['M10 10L630 10L630 410L10 410Z', 'M100 100L200 100L200 200Z']};
+  const pdf = texte([{type: 'h2', text: 'Parcellaire'}, plan, {type: 'p', text: 'Suite'}]);
+  assert.equal((pdf.match(/ h B Q/g) || []).length, 2, 'un tracé fermé par parcelle');
+  const x = [...pdf.matchAll(/([\d.]+) [\d.]+ [ml]\b/g)].map(m => Number(m[1]));
+  assert.ok(Math.max(...x) <= 595 - 42 && Math.min(...x) >= 42, 'dans les marges');
+  assert.doesNotThrow(() => texte([{type: 'plan', width: 0, height: 0, paths: []}]));
+});

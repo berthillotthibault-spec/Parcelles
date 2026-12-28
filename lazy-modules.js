@@ -89,6 +89,7 @@ export const LAZY_MODULES = Object.freeze({
   rpgLive: () => import('./rpg-live.js'), // 10.61 : parcelles PAC au fil de la carte, image des cultures
   teamPush: () => import('./team-push.js'), // 10.61 : notifications de l'équipe
   legalRegister: () => import('./phyto-register-ui.js'), // 10.62 : registre phyto au format officiel (2027)
+  registerHome: () => import('./register-home-ui.js'), // accueil : ce qui manque au registre de l'année
   fieldAccess: () => import('./field-access-ui.js'), // 10.62 : accès par code d'un salarié sans compte, retours du terrain
   machineSheets: () => import('./machine-sheets-ui.js'), // 10.62 : fiches et consignes par machine, page du QR
   duer: () => import('./duer-ui.js'), // 10.62 : document unique d'évaluation des risques

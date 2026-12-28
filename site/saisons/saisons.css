@@ -74,6 +74,7 @@ section[id]{scroll-margin-top:0}
 .ouverture-texte>p:first-of-type{max-width:33rem;margin-top:1.4rem;font-size:1.125rem}
 .ouverture .actions{margin-top:1.4rem}
 .gratuit{margin-top:.9rem;font-size:.95rem;color:#c9d8ce}
+.gratuit a{color:inherit;text-underline-offset:.22em;padding-block:.75rem}
 .legende{max-width:13rem;font-size:.875rem;line-height:1.4;color:#b9cbbf}
 .mois{position:absolute;inset:auto 0 0;z-index:3;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));align-items:end;height:100svh;pointer-events:none}
 .mois a{position:relative;display:flex;flex-direction:column;justify-content:flex-end;height:calc(var(--h,.3)*var(--part,1)*100svh);margin:0 2px;border-radius:8px 8px 0 0;pointer-events:auto;color:var(--craie);text-decoration:none;background:linear-gradient(200deg,var(--c3),var(--c2) 34%,var(--c1) 88%)}

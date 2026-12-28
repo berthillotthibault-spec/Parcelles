@@ -64,6 +64,7 @@ test('registre phyto : champs essentiels manquants → à corriger, avec lien ve
   assert.match(c.detail,/1 traitement incomplet sur 2/);
   assert.deepEqual(c.items.map(i=>[i.action,i.id]),[['edit-work','w2']]);
   assert.match(c.items[0].note,/nom du produit/);
+  assert.deepEqual(c.action,{type:'legalRegister',label:'Compléter'},'chaque manque se corrige dans le registre, sans ouvrir les fiches une à une');
   // Opérateurs et Certiphyto
   assert.deepEqual(phytoOperators(s,TODAY),['Paul']);
   let cert=byId(complianceChecks(s,{today:TODAY}),'certiphyto');

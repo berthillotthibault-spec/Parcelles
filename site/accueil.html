@@ -22,9 +22,9 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Parcelles","url":"https://berthillotthibault-spec.github.io/Parcelles/","image":"https://berthillotthibault-spec.github.io/Parcelles/site/partage.jpg","applicationCategory":"BusinessApplication","operatingSystem":"iOS, Android, Windows, macOS (navigateur web)","inLanguage":"fr","description":"Gestion agricole au champ et sans réseau : parcelles, travaux, troupeau, factures, registre phytosanitaire, plan azote.","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}</script>
   <link rel="preload" href="../instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./saisons/saisons.css?v=13">
+  <link rel="stylesheet" href="./saisons/saisons.css?v=14">
   <!-- Une seule version pour tous les modules : un ancien fichier gardé en cache ne se mélange jamais aux nouveaux. -->
-  <script type="importmap">{"imports":{"./saisons/annee.js":"./saisons/annee.js?v=13","./saisons/cadence.js":"./saisons/cadence.js?v=13","./saisons/carte.js":"./saisons/carte.js?v=13","./saisons/donnees.js":"./saisons/donnees.js?v=13","./saisons/gl.js":"./saisons/gl.js?v=13","./saisons/mise-en-scene.js":"./saisons/mise-en-scene.js?v=13","./saisons/modeles.js":"./saisons/modeles.js?v=13","./saisons/nuanceurs.js":"./saisons/nuanceurs.js?v=13","./saisons/pas.js":"./saisons/pas.js?v=13","./saisons/scene.js":"./saisons/scene.js?v=13","./saisons/vitrine.js":"./saisons/vitrine.js?v=13","../pricing.js":"../pricing.js?v=13","../apps.js":"../apps.js?v=13","../ui.js":"../ui.js?v=13","../safe-html.js":"../safe-html.js?v=13"}}</script>
+  <script type="importmap">{"imports":{"./saisons/annee.js":"./saisons/annee.js?v=14","./saisons/cadence.js":"./saisons/cadence.js?v=14","./saisons/carte.js":"./saisons/carte.js?v=14","./saisons/donnees.js":"./saisons/donnees.js?v=14","./saisons/gl.js":"./saisons/gl.js?v=14","./saisons/mise-en-scene.js":"./saisons/mise-en-scene.js?v=14","./saisons/modeles.js":"./saisons/modeles.js?v=14","./saisons/nuanceurs.js":"./saisons/nuanceurs.js?v=14","./saisons/pas.js":"./saisons/pas.js?v=14","./saisons/scene.js":"./saisons/scene.js?v=14","./saisons/vitrine.js":"./saisons/vitrine.js?v=14","../pricing.js":"../pricing.js?v=14","../apps.js":"../apps.js?v=14","../ui.js":"../ui.js?v=14","../safe-html.js":"../safe-html.js?v=14"}}</script>
   <!-- La scène 3D ne s'active qu'avec WebGL2, sans demande de réduction des animations ni contraste forcé ; sinon la page
        reste immobile, avec les captures. « js » est posé tout de suite : rien ne change de hauteur après l'affichage. -->
   <script>
@@ -40,22 +40,22 @@
     }
   </script>
   <!-- Tous les modules sont demandés ensemble : sinon chacun attend que le précédent soit lu pour nommer les siens. -->
-  <link rel="modulepreload" href="./saisons/scene.js?v=13">
-  <link rel="modulepreload" href="./saisons/nuanceurs.js?v=13">
-  <link rel="modulepreload" href="./saisons/gl.js?v=13">
-  <link rel="modulepreload" href="./saisons/modeles.js?v=13">
-  <link rel="modulepreload" href="./saisons/mise-en-scene.js?v=13">
-  <link rel="modulepreload" href="./saisons/annee.js?v=13">
-  <link rel="modulepreload" href="./saisons/cadence.js?v=13">
-  <link rel="modulepreload" href="./saisons/pas.js?v=13">
-  <link rel="modulepreload" href="./saisons/vitrine.js?v=13">
-  <link rel="modulepreload" href="./saisons/carte.js?v=13">
-  <link rel="modulepreload" href="./saisons/donnees.js?v=13">
-  <link rel="modulepreload" href="../pricing.js?v=13">
-  <link rel="modulepreload" href="../apps.js?v=13">
-  <link rel="modulepreload" href="../ui.js?v=13">
-  <link rel="modulepreload" href="../safe-html.js?v=13">
-  <script type="module" src="./saisons/page.js?v=13" onerror="document.documentElement.classList.remove('vivant', 'js')"></script>
+  <link rel="modulepreload" href="./saisons/scene.js?v=14">
+  <link rel="modulepreload" href="./saisons/nuanceurs.js?v=14">
+  <link rel="modulepreload" href="./saisons/gl.js?v=14">
+  <link rel="modulepreload" href="./saisons/modeles.js?v=14">
+  <link rel="modulepreload" href="./saisons/mise-en-scene.js?v=14">
+  <link rel="modulepreload" href="./saisons/annee.js?v=14">
+  <link rel="modulepreload" href="./saisons/cadence.js?v=14">
+  <link rel="modulepreload" href="./saisons/pas.js?v=14">
+  <link rel="modulepreload" href="./saisons/vitrine.js?v=14">
+  <link rel="modulepreload" href="./saisons/carte.js?v=14">
+  <link rel="modulepreload" href="./saisons/donnees.js?v=14">
+  <link rel="modulepreload" href="../pricing.js?v=14">
+  <link rel="modulepreload" href="../apps.js?v=14">
+  <link rel="modulepreload" href="../ui.js?v=14">
+  <link rel="modulepreload" href="../safe-html.js?v=14">
+  <script type="module" src="./saisons/page.js?v=14" onerror="document.documentElement.classList.remove('vivant', 'js')"></script>
 </head>
 <body>
 <a class="evite" href="#contenu">Aller au contenu</a>
@@ -63,7 +63,7 @@
 
 <header class="barre">
   <a class="marque" href="#haut"><img src="../parcelles.svg" alt="" width="28" height="28">Parcelles</a>
-  <nav id="sections" aria-label="Sections du site"><a href="#octobre">L’année</a><a href="#applis">Les applis</a><a href="#demarrer">Démarrer</a><a href="#tarifs">Tarifs</a><a href="#donnees">Vos données</a><a href="#questions">Questions</a></nav>
+  <nav id="sections" aria-label="Sections du site"><a href="#octobre">L’année</a><a href="#applis">Les applis</a><a href="#tarifs">Tarifs</a><a href="#demarrer">Démarrer</a><a href="#donnees">Vos données</a><a href="#questions">Questions</a></nav>
   <button class="pause" type="button" aria-pressed="false" aria-label="Mettre les animations en pause" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path class="p" d="M7.5 5.5h3v13h-3zM13.5 5.5h3v13h-3z"/><path class="l" d="M8 5.2v13.6l11-6.8z"/></svg></button>
   <a class="bouton petit" href="../">Ouvrir<span class="long">&nbsp;l’appli</span></a>
   <button class="menu" type="button" aria-expanded="false" aria-controls="sections" aria-label="Menu"><i></i><i></i></button>
@@ -73,9 +73,9 @@
   <section class="ouverture" id="haut" data-etape="0">
     <div class="ouverture-texte">
       <h1 data-lumiere>Douze mois de&nbsp;ferme dans la poche</h1>
-      <p>L’appli de gestion agricole qui suit vos parcelles, vos travaux, votre troupeau, vos factures et votre registre phytosanitaire. Au champ, même sans réseau.</p>
+      <p>L’appli de gestion agricole qui note un travail en quatre touchers, même sans réseau, et sort votre registre phytosanitaire 2027 au format officiel.</p>
       <p class="actions"><a class="bouton" href="../">Ouvrir l’appli</a><a class="lien" href="../?ouvrir=exemple"><span class="long">Voir une ferme d’exemple</span><span class="court">Voir un exemple</span></a></p>
-      <p class="gratuit">Gratuite aujourd’hui, sans compte ni carte bancaire.</p>
+      <p class="gratuit">Gratuite aujourd’hui, sans carte bancaire. Voir <a href="#avril">le&nbsp;registre</a> et <a href="#tarifs">les&nbsp;tarifs</a>.</p>
     </div>
     <p class="legende">Plus le jour est long, plus la lamelle est haute. Écrans d’une ferme d’exemple.</p>
     <!-- Frise des mois : elle étiquette les lamelles de l'ouverture, puis sert de repère et de raccourci au fil des chapitres. -->
@@ -202,6 +202,54 @@
     <p class="applis-note">Ferme d’exemple&nbsp;: parcelles, noms, montants et cours sont fictifs.</p>
   </section>
 
+  <section class="tarifs" id="tarifs" aria-labelledby="tarifs-titre">
+    <div class="aujourdhui">
+      <div class="offre">
+        <h2 id="tarifs-titre">Gratuit aujourd’hui</h2>
+        <p>Le paiement n’est pas encore ouvert&nbsp;: rien n’est facturé et toutes les fonctions sont accessibles, sans carte bancaire.</p>
+        <p class="actions"><a class="bouton" href="../">Ouvrir l’appli</a></p>
+      </div>
+      <!-- Une lamelle, une personne : toucher la quatrième, c'est être quatre. Au clavier, c'est un curseur ordinaire. -->
+      <div class="combien">
+        <p class="combien-dit"><label for="personnes">Et ensuite, combien serez-vous&nbsp;?</label><output for="personnes" data-combien>Une lamelle par personne</output></p>
+        <span class="barres" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        <input id="personnes" type="range" min="1" max="12" step="1" value="1" aria-valuetext="Pas encore choisi">
+      </div>
+    </div>
+    <div class="tarifs-tete">
+      <h3>Trois forfaits ensuite</h3>
+      <p class="chapeau">Prix provisoires, pour toute l’exploitation. À l’ouverture du paiement, chaque forfait commencera par trois mois d’essai.</p>
+      <div class="rythme" role="group" aria-label="Rythme de paiement"><button type="button" aria-pressed="true" data-rythme="monthly">Au mois</button><button type="button" aria-pressed="false" data-rythme="annual">À l’année</button></div>
+    </div>
+    <div class="forfaits">
+      <article data-plan="solo">
+        <div class="places" aria-hidden="true"><i></i></div>
+        <h4>Solo</h4>
+        <p class="pour">Pour l’exploitant qui travaille seul, sur tous ses appareils.</p>
+        <p class="prix"><span data-price="solo">12 €</span> <small>par mois</small></p>
+        <p class="note" data-note="solo">Payé chaque mois après l’essai</p>
+        <ul><li>Parcelles, carte et travaux sans limite</li><li>Synchronisation sur vos appareils</li><li>Hors connexion, import PAC, SHP et Excel</li><li>Export et sauvegardes complètes</li></ul>
+      </article>
+      <article data-plan="team">
+        <div class="places" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <h4>Équipe</h4>
+        <p class="pour">Pour travailler à plusieurs sur une exploitation.</p>
+        <p class="prix"><span data-price="team">29 €</span> <small>par mois</small></p>
+        <p class="note" data-note="team">Payé chaque mois après l’essai</p>
+        <ul><li>Tout Solo</li><li>Jusqu’à 5 utilisateurs</li><li>Grades, consignes et journal d’activité</li><li>Devis, factures et relances</li></ul>
+      </article>
+      <article data-plan="pro">
+        <div class="places" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <h4>ETA</h4>
+        <p class="pour">Pour les ETA, les CUMA et les très grandes exploitations.</p>
+        <p class="prix"><span data-price="pro">59 €</span> <small>par mois</small></p>
+        <p class="note" data-note="pro">Payé chaque mois après l’essai</p>
+        <ul><li>Tout Équipe</li><li>Utilisateurs sans limite</li><li>Plusieurs exploitations et clients</li><li>Demandes de vos clients en temps réel</li><li>Travaux publics et facturation des prestations</li><li>Assistance prioritaire</li></ul>
+      </article>
+    </div>
+    <p class="conditions">En paiement annuel, 10 mois payés pour 12. Une carte bancaire sera demandée au début de l’essai, sans débit avant la fin des trois mois. Résiliable sans frais jusque-là, avec un rappel 7 jours avant. Sans résiliation, l’engagement est d’un an à partir du début de l’essai. <a href="../?ouvrir=forfaits">Comparer les forfaits dans l’appli</a></p>
+  </section>
+
   <section class="demarrer" id="demarrer" aria-labelledby="demarrer-titre">
     <div class="carte">
       <!-- Parcellaire imaginaire, dessiné par tools/make-parcellaire.mjs. carte.js le rend sensible au toucher. -->
@@ -313,54 +361,6 @@
       </ol>
       <p class="exemple">Envie de regarder d’abord&nbsp;? Ouvrez <a href="../?ouvrir=exemple">une ferme d’exemple</a>, déjà remplie et à part de vos données, ou <a href="../?ouvrir=decouverte">la Découverte</a>, qui présente l’appli.</p>
     </div>
-  </section>
-
-  <section class="tarifs" id="tarifs" aria-labelledby="tarifs-titre">
-    <div class="aujourdhui">
-      <div class="offre">
-        <h2 id="tarifs-titre">Gratuit aujourd’hui</h2>
-        <p>Le paiement n’est pas encore ouvert&nbsp;: rien n’est facturé et toutes les fonctions sont accessibles, sans carte bancaire.</p>
-        <p class="actions"><a class="bouton" href="../">Ouvrir l’appli</a></p>
-      </div>
-      <!-- Une lamelle, une personne : toucher la quatrième, c'est être quatre. Au clavier, c'est un curseur ordinaire. -->
-      <div class="combien">
-        <p class="combien-dit"><label for="personnes">Et ensuite, combien serez-vous&nbsp;?</label><output for="personnes" data-combien>Une lamelle par personne</output></p>
-        <span class="barres" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-        <input id="personnes" type="range" min="1" max="12" step="1" value="1" aria-valuetext="Pas encore choisi">
-      </div>
-    </div>
-    <div class="tarifs-tete">
-      <h3>Trois forfaits ensuite</h3>
-      <p class="chapeau">Prix provisoires, pour toute l’exploitation. À l’ouverture du paiement, chaque forfait commencera par trois mois d’essai.</p>
-      <div class="rythme" role="group" aria-label="Rythme de paiement"><button type="button" aria-pressed="true" data-rythme="monthly">Au mois</button><button type="button" aria-pressed="false" data-rythme="annual">À l’année</button></div>
-    </div>
-    <div class="forfaits">
-      <article data-plan="solo">
-        <div class="places" aria-hidden="true"><i></i></div>
-        <h4>Solo</h4>
-        <p class="pour">Pour l’exploitant qui travaille seul, sur tous ses appareils.</p>
-        <p class="prix"><span data-price="solo">12 €</span> <small>par mois</small></p>
-        <p class="note" data-note="solo">Payé chaque mois après l’essai</p>
-        <ul><li>Parcelles, carte et travaux sans limite</li><li>Synchronisation sur vos appareils</li><li>Hors connexion, import PAC, SHP et Excel</li><li>Export et sauvegardes complètes</li></ul>
-      </article>
-      <article data-plan="team">
-        <div class="places" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <h4>Équipe</h4>
-        <p class="pour">Pour travailler à plusieurs sur une exploitation.</p>
-        <p class="prix"><span data-price="team">29 €</span> <small>par mois</small></p>
-        <p class="note" data-note="team">Payé chaque mois après l’essai</p>
-        <ul><li>Tout Solo</li><li>Jusqu’à 5 utilisateurs</li><li>Grades, consignes et journal d’activité</li><li>Devis, factures et relances</li></ul>
-      </article>
-      <article data-plan="pro">
-        <div class="places" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        <h4>ETA</h4>
-        <p class="pour">Pour les ETA, les CUMA et les très grandes exploitations.</p>
-        <p class="prix"><span data-price="pro">59 €</span> <small>par mois</small></p>
-        <p class="note" data-note="pro">Payé chaque mois après l’essai</p>
-        <ul><li>Tout Équipe</li><li>Utilisateurs sans limite</li><li>Plusieurs exploitations et clients</li><li>Demandes de vos clients en temps réel</li><li>Travaux publics et facturation des prestations</li><li>Assistance prioritaire</li></ul>
-      </article>
-    </div>
-    <p class="conditions">En paiement annuel, 10 mois payés pour 12. Une carte bancaire sera demandée au début de l’essai, sans débit avant la fin des trois mois. Résiliable sans frais jusque-là, avec un rappel 7 jours avant. Sans résiliation, l’engagement est d’un an à partir du début de l’essai. <a href="../?ouvrir=forfaits">Comparer les forfaits dans l’appli</a></p>
   </section>
 
   <section class="donnees" id="donnees" aria-labelledby="donnees-titre">

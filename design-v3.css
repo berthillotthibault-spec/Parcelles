@@ -1160,9 +1160,10 @@ button.sales-contract:focus-visible{outline:2px solid var(--brand);outline-offse
 .compliance-item-text small{font-size:12.5px;color:var(--text-secondary);line-height:1.35}
 .compliance-more{font-size:13px!important}
 .compliance-fix{align-self:flex-start;min-height:44px}
-.modal-footer:has(.compliance-dossier),.modal-footer:has(.compliance-save){flex-wrap:wrap}
-.modal-footer .button.primary.compliance-dossier,.modal-footer .button.primary.compliance-save{flex:1 1 100%;height:auto;min-height:48px;order:-1}
-.modal-footer .compliance-settings-link{flex:1 1 100%;min-height:44px;justify-content:center}
+.modal-footer:has(.compliance-save){flex-wrap:wrap}
+.modal-footer .button.primary.compliance-save{flex:1 1 100%;height:auto;min-height:48px;order:-1}
+.compliance-rest>summary{min-height:48px;display:flex;align-items:center;gap:8px;font-weight:600;cursor:pointer}
+.compliance-rest[open]>summary{margin-bottom:6px}
 .modal-footer [data-compliance-back]{flex:1 1 100%;min-height:44px}
 .compliance-form-modal .choice-chip{height:44px;min-height:44px}
 .compliance-form-modal input{min-height:44px}
@@ -3907,10 +3908,10 @@ input[type=file]::file-selector-button:hover{border-color:var(--brand)}
 .modal-footer .button.primary{flex:1 0 auto}
 @media(max-width:620px){
   /* n° 162 : secondaires deux par rangée, principal sur toute la largeur : le pied ne mange plus la feuille ; un libellé long passe sur deux lignes au lieu d’être coupé par « … ». */
-  .modal-footer:not(:has(.rpg-pick-alt,.compliance-settings-link,.team-wide)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-  .modal-footer:not(:has(.rpg-pick-alt,.compliance-settings-link,.team-wide)) .button{min-width:0;height:auto;min-height:44px;padding:6px 8px;font-size:14px;line-height:1.2;white-space:normal;text-align:center;overflow-wrap:break-word;justify-content:center}
-  .modal-footer:not(:has(.rpg-pick-alt,.compliance-settings-link,.team-wide)) :is(.button.primary,.button:only-child,.button:not(.primary):nth-last-child(2):nth-child(odd),.button:last-child:nth-child(odd)){grid-column:1/-1}
-  .modal-footer:not(:has(.rpg-pick-alt,.compliance-settings-link,.team-wide)) .button.primary{height:auto;min-height:48px;font-size:15px}
+  .modal-footer:not(:has(.rpg-pick-alt,.team-wide)){display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  .modal-footer:not(:has(.rpg-pick-alt,.team-wide)) .button{min-width:0;height:auto;min-height:44px;padding:6px 8px;font-size:14px;line-height:1.2;white-space:normal;text-align:center;overflow-wrap:break-word;justify-content:center}
+  .modal-footer:not(:has(.rpg-pick-alt,.team-wide)) :is(.button.primary,.button:only-child,.button:not(.primary):nth-last-child(2):nth-child(odd),.button:last-child:nth-child(odd)){grid-column:1/-1}
+  .modal-footer:not(:has(.rpg-pick-alt,.team-wide)) .button.primary{height:auto;min-height:48px;font-size:15px}
 }
 @media (pointer:coarse),(max-width:1023px){
   /* n° 162 : l’anneau de focus de la croix épouse le rond de 32 px, pas la zone tactile de 44 px. */

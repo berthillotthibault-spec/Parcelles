@@ -17,7 +17,7 @@ export const LAZY_SHEETS = Object.freeze({
   'team-plan.css': '3',
   'bale-stacks.css': '1',
   'herd-lot.css': '1',
-  'phyto-register.css': '2',
+  'phyto-register.css': '3',
   'field-access.css': '2',
   'machine-sheets.css': '2',
   'duer.css': '2',

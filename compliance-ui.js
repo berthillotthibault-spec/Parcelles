@@ -5,10 +5,12 @@ import {
   COMPLIANCE_DISCLAIMER,complianceChecks,complianceSettings,complianceSummary,controlDossierHtml,phytoOperators,sprayers
 } from './compliance.js';
 import {active} from './farm-memory.js';
+import {genericPdf} from './dossier-ui.js';
+import {isTouchDevice,pdfFile,sharePdf} from './pdf-lite.js';
 
 const e=escapeHtml;
 // Actions globales existantes (gestionnaire délégué d’app.js).
-const GLOBAL_ACTIONS={phytoRegister:'open-phyto-register',register:'open-traceability',documents:'open-documents',rotations:'open-rotations',nitrogen:'open-nitrogen',pac:'open-pac',covers:'open-covers',herdHealth:'open-herd-health',herd:'open-herd',regulated:'open-regulated-ops',duer:'open-duer'};
+const GLOBAL_ACTIONS={legalRegister:'open-legal-register',phytoRegister:'open-phyto-register',register:'open-traceability',documents:'open-documents',rotations:'open-rotations',nitrogen:'open-nitrogen',pac:'open-pac',covers:'open-covers',herdHealth:'open-herd-health',herd:'open-herd',regulated:'open-regulated-ops',duer:'open-duer'};
 const ITEMS_SHOWN=5;
 
 export function createComplianceUI({store,modal,closeModal,toast,bindChipChoices,openPrintableReport,zvAuto}){
@@ -41,14 +43,18 @@ export function createComplianceUI({store,modal,closeModal,toast,bindChipChoices
 
   function open(){
     const data=store.state,checks=complianceChecks(data,{today:today(),zvAuto}),summary=complianceSummary(checks),c=summary.counts;
+    // Ce qui est à faire d’abord ; le reste se déplie. Le verdict de chaque obligation ne change pas.
+    const todo=[...checks.filter(k=>k.status==='ko'),...checks.filter(k=>k.status==='warn')];
+    const rest=(statuses,title)=>{const list=checks.filter(k=>statuses.includes(k.status));return list.length?`<details class="compliance-rest"><summary>${title} <b>${list.length}</b></summary><ul class="compliance-list">${list.map(row).join('')}</ul></details>`:'';};
     const chips=[['ko','à corriger'],['warn','à vérifier'],['unknown','non suivi'+(c.unknown>1?'s':'')],['ok','à jour']].map(([k,l])=>`<span class="compliance-count is-${k}"><b>${c[k]}</b> ${l}</span>`).join('');
     modal('Prêt pour un contrôle ?','Registres, certificats et règles de culture, d’après vos saisies.',
       `<div class="compliance">
         <div class="compliance-summary is-${summary.status}" role="status"><strong>${e(summary.headline)}</strong><div class="compliance-counts">${chips}</div></div>
+        ${todo.length?`<ul class="compliance-list">${todo.map(row).join('')}</ul>`:''}
+        ${rest(['unknown','na'],'Non suivi ou non concerné')}${rest(['ok'],'À jour')}
         <p class="compliance-disclaimer"><strong>Indicatif.</strong> ${e(COMPLIANCE_DISCLAIMER)}</p>
-        <ul class="compliance-list">${checks.map(row).join('')}</ul>
       </div>`,
-      `<button class="button primary compliance-dossier" id="compliance-dossier">Dossier de contrôle</button><button class="text-button compliance-settings-link" type="button" data-compliance="settings">Réglages de la conformité</button>`,
+      `<button class="button primary" id="compliance-pdf">Dossier PDF</button><button class="button secondary" id="compliance-dossier">Imprimer le dossier</button><button class="button secondary" type="button" data-compliance="settings">Réglages</button>`,
       'compliance-modal');
     bind();
   }
@@ -59,6 +65,7 @@ export function createComplianceUI({store,modal,closeModal,toast,bindChipChoices
       if(type==='settings')openSettings();else if(type==='sprayer')openSprayer();else if(type==='certiphyto')openCertiphyto();
     };
     const dossier=$('#compliance-dossier');if(dossier)dossier.onclick=printDossier;
+    const pdf=$('#compliance-pdf');if(pdf)pdf.onclick=pdfDossier;
   }
 
   // window.open(…,'noopener') renvoie toujours null : on ne peut pas savoir si l’onglet a été
@@ -69,6 +76,13 @@ export function createComplianceUI({store,modal,closeModal,toast,bindChipChoices
     catch(error){toast(`Dossier impossible : ${error.message}`,'error');return;}
     let win=false;try{win=openPrintableReport(html);}catch{}
     toast(win?'Dossier de contrôle ouvert dans un nouvel onglet : « Imprimer / PDF ».':'Dossier de contrôle prêt : imprimez-le ou obtenez le PDF.','success',{label:'Télécharger',run:()=>download(html)});
+  }
+  // Un vrai fichier PDF, préparé dans le geste (exigence d’iPhone pour le partage) : à envoyer, imprimer ou garder.
+  function pdfDossier(){
+    let file;
+    try{file=pdfFile(genericPdf(controlDossierHtml(store.state,{today:today()}),`Dossier de contrôle ${store.state.exploitation?.nom||''}`.trim()),`dossier-controle-${today()}`);}
+    catch(error){toast(`Dossier impossible : ${error.message}`,'error');return;}
+    sharePdf(file,{title:'Dossier de contrôle',preferShare:isTouchDevice()}).then(how=>{if(how==='downloaded')toast(`PDF téléchargé : ${file.name}`,'success');}).catch(()=>toast('Partage du PDF impossible.','error'));
   }
   function download(html){
     const url=URL.createObjectURL(new Blob([html],{type:'text/html;charset=utf-8'})),a=document.createElement('a');
