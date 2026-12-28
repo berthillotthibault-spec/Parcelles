@@ -41,6 +41,11 @@ function levenshtein(a, b) {
   return prev[b.length];
 }
 
+// Noms d'avant un renommage ou une réunion d'écrans : cherchés, jamais affichés.
+/** @type {Record<string, string>} */
+export const OLD_NAMES = {'open-itinerary': 'itinéraire de la campagne suivante', 'open-machine-costs': 'coût réel du matériel', 'open-live-sites': 'chantier en direct',
+  'open-bsv': 'bulletin de santé du végétal', 'open-calendar': 'calendrier & tâches', 'open-legal-register': 'registre phytosanitaire officiel', 'open-replay': 'replay de campagne'};
+
 // Score d'un mot cherché dans un texte : préfixe > inclusion > une faute (mots de 5 lettres et plus :
 // à 4 lettres, « maïs » trouvait « 3 mois offerts » avant la parcelle de maïs).
 function wordScore(words, hay, token) {
@@ -61,7 +66,7 @@ export function buildCommandIndex(categories = {}, actions = SPOTLIGHT_ACTIONS) 
   for (const [key, category] of Object.entries(categories)) {
     for (const [title, description, action, iconName] of category.items || []) {
       if (seen.has(action)) continue; seen.add(action);
-      out.push({label: title, action, description: description || '', icon: iconName, kind: 'tool', category: category.title || key, text: normalize(`${title} ${description || ''} ${category.title || ''}`)});
+      out.push({label: title, action, description: description || '', icon: iconName, kind: 'tool', category: category.title || key, text: normalize(`${title} ${description || ''} ${category.title || ''} ${OLD_NAMES[action] || ''}`)});
     }
   }
   return out;

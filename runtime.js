@@ -42,6 +42,7 @@ const REQUIRED_ASSETS = [
   ,/* release */'./onboarding-ui.js'
   ,/* release */'./saved-parcel.js'
   ,/* release */'./pilotage-ui.js','./campaign-replay.js','./campaign-replay-draw.js','./campaign-replay-ui.js','./campaign-review.js','./campaign-replay.css','./result-first.js'
+  ,/* release */'./first-work.js','./client-detail-ui.js','./parcel-photo-ui.js','./parcel-photo.js','./register-gaps.js','./register-catchup.js','./register-catchup-ui.js','./morning-listen-ui.js','./morning-listen.js','./register-home-ui.js'
 ];
 
 function sameOriginUrl(path){return new URL(path, location.href).href;}

@@ -206,3 +206,30 @@ test('menu de gauche dans un outil : on change d’outil ou d’appli d’un cli
   await ouvrir(page, 'new-equipment');
   await expect(page.locator('#modal-root .desktop-sidebar')).toHaveCount(0);
 });
+
+// 10.68 : en-tête des outils sur une ligne, le message posé en haut recouvrait les onglets de la Facturation.
+test('téléphone : un message dans un outil ne couvre ni les onglets, ni le bouton principal, ni la barre', async ({page}, info) => {
+  test.skip(!info.project.name.startsWith('iphone14'), 'téléphone seulement');
+  for (const [id, dessous] of [['open-invoices', '.bh-tabs'], ['open-legal-register', '.modal-footer > .button']]) {
+    await ouvrir(page, id);
+    await expect(page.locator(`#modal-root ${dessous}`).first()).toBeVisible();
+    await page.evaluate(async () => { const {ctx} = await import('./app-context.js'); ctx.toast('Réglages enregistrés.'); });
+    const message = page.locator('.toast-region > *').first();
+    await expect(message).toBeInViewport({ratio: .98});
+    const couverts = await message.evaluate((el, cible) => { const m = el.getBoundingClientRect();
+      return ['.modal-header', cible, '.primary-nav', '.app-nav'].filter(s => [...document.querySelectorAll(`#modal-root ${s}`)].some(x => { const r = x.getBoundingClientRect(); return x.checkVisibility() && r.height && r.top < m.bottom && r.bottom > m.top; })); }, dessous);
+    expect(couverts, id).toEqual([]);
+  }
+});
+
+// Seuls boutons de cette fenêtre : l'astuce du jour et l'aide repliée. Ils passaient pour des commandes, puis disparaissaient.
+test('une fenêtre sans commande défile au clavier, avec ou sans l’astuce du jour', async ({page}) => {
+  for (const passage of ['première ouverture', 'astuce déjà vue']) {
+    await ouvrir(page, 'open-sync');
+    const corps = page.locator('#modal-root .modal-body');
+    await expect(corps, passage).toHaveAttribute('tabindex', '0');
+    await corps.evaluate(el => { el.style.maxHeight = '120px'; el.focus(); });
+    await page.keyboard.press('End');
+    await expect.poll(() => corps.evaluate(el => el.scrollTop), {message: passage}).toBeGreaterThan(0);
+  }
+});

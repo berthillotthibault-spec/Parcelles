@@ -4,6 +4,8 @@
 // avec une recherche. Chaque ligne déclenche la même action qu'aujourd'hui.
 // 10.62.16 : le menu s'ouvre sur une douzaine de lignes (compactMenu) ; les groupes complets sont repliés dessous.
 
+import {OLD_NAMES} from './spotlight.js';
+
 /** @typedef {[string, string, string, string]} CatalogItem  libellé, sous-titre, data-action, icône */
 /** @typedef {{id: string, title: string, desc: string, action?: string, view?: string, focus?: string, icon: string}} MenuItem  focus : réglage à montrer */
 /** @typedef {{id: string, title: string, items: MenuItem[]}} MenuGroup */
@@ -67,7 +69,7 @@ export function buildProfileMenu(catalog, {visible = items => items, query = ''}
   if (others.length) groups.push({id: 'others', title: 'Autres outils', items: others});
   const q = normalizeQuery(query);
   const result = q ? groups.map(group => ({...group, items: group.items.filter(item =>
-    q.split(' ').every(word => normalizeQuery(`${item.title} ${item.desc} ${group.title}`).includes(word)))})) : groups;
+    q.split(' ').every(word => normalizeQuery(`${item.title} ${item.desc} ${group.title} ${OLD_NAMES[item.action || ''] || ''}`).includes(word)))})) : groups;
   return result.filter(group => group.items.length);
 }
 

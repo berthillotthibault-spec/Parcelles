@@ -25,7 +25,9 @@ for (const [nom, taille] of [['téléphone courant', {width: 390, height: 664}],
     await ouvrir(page);
     const barre = await boite(page.locator('.primary-nav').locator('visible=true'));
     expect(await page.evaluate(() => scrollY)).toBe(0);
-    for (const bouton of await page.locator('#next-action .next-action-buttons button').locator('visible=true').all()) {
+    const boutons = await page.locator('#next-action .cockpit-actions button').locator('visible=true').all();
+    expect(boutons.length).toBeGreaterThanOrEqual(2);
+    for (const bouton of boutons) {
       const b = await boite(bouton);
       expect(b.bas, await bouton.textContent()).toBeLessThanOrEqual(barre.haut);
       expect(b.hauteur).toBeGreaterThanOrEqual(44);

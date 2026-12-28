@@ -85,7 +85,7 @@ test('registre : le format officiel annoncé est celui que l’appli applique, a
   const rules = read('phyto-register.js'), screen = read('phyto-register-ui.js');
   assert.match(html, /au format officiel 2027/); assert.match(html, /règlement \(UE\) 2023\/564, arrêté du 24 décembre 2025/); assert.match(html, /ne le certifie pas/);
   assert.match(rules, /LEGAL_SOURCE='[^']*arrêté du 24\/12\/2025, règlement \(UE\) 2023\/564/); assert.match(rules, /LEGAL_FORMAT_DATE='2027-/);
-  for (const kind of ['csv', 'xml', 'json', 'pdf']) assert.ok(screen.includes(`data-pr-export="${kind}"`), kind);
+  for (const kind of ['csv', 'xml', 'json', 'pdf']) assert.ok(new RegExp(`(button|row)\\('${kind}', `).test(screen), kind);
 });
 
 test('combien serez-vous : douze lamelles, douze personnes, un curseur nommé ; les limites restent celles de pricing.js', () => {
@@ -376,4 +376,14 @@ test('netteté : aucun grain sur les écrans, pleine définition à l’arrêt, 
   const scene = read('site/saisons/scene.js'), draw = scene.slice(scene.indexOf('function render(st)'));
   assert.ok(draw.indexOf('breeze(st') < draw.indexOf('drawScreens(seen'), 'l’air du mois se dessine avant les écrans');
   assert.match(page, /going \? drive\.value : idle \? 1 : poise\.value/); assert.match(page, /Math\.max\(0, spans\[last\]\.rest - y\)/);
+});
+
+test('le registre 2027 et les tarifs se trouvent dès l’ouverture, et les tarifs suivent les applis', () => {
+  const opening = html.slice(html.indexOf('id="haut"'), html.indexOf('class="mois"'));
+  assert.match(opening, /registre phytosanitaire 2027/i); assert.match(opening, /quatre touchers/);
+  assert.match(opening, /<a href="#avril">/); assert.match(opening, /<a href="#tarifs">/);
+  const order = [...html.matchAll(/<section class="(\w+)" id/g)].map(m => m[1]).filter(c => c !== 'chapitre');
+  assert.deepEqual(order, ['ouverture', 'applis', 'tarifs', 'demarrer', 'donnees', 'questions', 'fin']);
+  const nav = [...html.slice(html.indexOf('id="sections"'), html.indexOf('</nav>')).matchAll(/href="#(\w+)"/g)].map(m => m[1]);
+  assert.ok(nav.indexOf('tarifs') < nav.indexOf('demarrer'), 'le menu suit la page');
 });

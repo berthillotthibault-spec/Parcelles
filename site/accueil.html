@@ -22,9 +22,9 @@
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"SoftwareApplication","name":"Parcelles","url":"https://berthillotthibault-spec.github.io/Parcelles/","image":"https://berthillotthibault-spec.github.io/Parcelles/site/partage.jpg","applicationCategory":"BusinessApplication","operatingSystem":"iOS, Android, Windows, macOS (navigateur web)","inLanguage":"fr","description":"Gestion agricole au champ et sans réseau : parcelles, travaux, troupeau, factures, registre phytosanitaire, plan azote.","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"}}</script>
   <link rel="preload" href="../instrument-sans-latin.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="./saisons/saisons.css?v=13">
+  <link rel="stylesheet" href="./saisons/saisons.css?v=14">
   <!-- Une seule version pour tous les modules : un ancien fichier gardé en cache ne se mélange jamais aux nouveaux. -->
-  <script type="importmap">{"imports":{"./saisons/annee.js":"./saisons/annee.js?v=13","./saisons/cadence.js":"./saisons/cadence.js?v=13","./saisons/carte.js":"./saisons/carte.js?v=13","./saisons/donnees.js":"./saisons/donnees.js?v=13","./saisons/gl.js":"./saisons/gl.js?v=13","./saisons/mise-en-scene.js":"./saisons/mise-en-scene.js?v=13","./saisons/modeles.js":"./saisons/modeles.js?v=13","./saisons/nuanceurs.js":"./saisons/nuanceurs.js?v=13","./saisons/pas.js":"./saisons/pas.js?v=13","./saisons/scene.js":"./saisons/scene.js?v=13","./saisons/vitrine.js":"./saisons/vitrine.js?v=13","../pricing.js":"../pricing.js?v=13","../apps.js":"../apps.js?v=13","../ui.js":"../ui.js?v=13","../safe-html.js":"../safe-html.js?v=13"}}</script>
+  <script type="importmap">{"imports":{"./saisons/annee.js":"./saisons/annee.js?v=14","./saisons/cadence.js":"./saisons/cadence.js?v=14","./saisons/carte.js":"./saisons/carte.js?v=14","./saisons/donnees.js":"./saisons/donnees.js?v=14","./saisons/gl.js":"./saisons/gl.js?v=14","./saisons/mise-en-scene.js":"./saisons/mise-en-scene.js?v=14","./saisons/modeles.js":"./saisons/modeles.js?v=14","./saisons/nuanceurs.js":"./saisons/nuanceurs.js?v=14","./saisons/pas.js":"./saisons/pas.js?v=14","./saisons/scene.js":"./saisons/scene.js?v=14","./saisons/vitrine.js":"./saisons/vitrine.js?v=14","../pricing.js":"../pricing.js?v=14","../apps.js":"../apps.js?v=14","../ui.js":"../ui.js?v=14","../safe-html.js":"../safe-html.js?v=14"}}</script>
   <!-- La scène 3D ne s'active qu'avec WebGL2, sans demande de réduction des animations ni contraste forcé ; sinon la page
        reste immobile, avec les captures. « js » est posé tout de suite : rien ne change de hauteur après l'affichage. -->
   <script>
@@ -40,22 +40,22 @@
     }
   </script>
   <!-- Tous les modules sont demandés ensemble : sinon chacun attend que le précédent soit lu pour nommer les siens. -->
-  <link rel="modulepreload" href="./saisons/scene.js?v=13">
-  <link rel="modulepreload" href="./saisons/nuanceurs.js?v=13">
-  <link rel="modulepreload" href="./saisons/gl.js?v=13">
-  <link rel="modulepreload" href="./saisons/modeles.js?v=13">
-  <link rel="modulepreload" href="./saisons/mise-en-scene.js?v=13">
-  <link rel="modulepreload" href="./saisons/annee.js?v=13">
-  <link rel="modulepreload" href="./saisons/cadence.js?v=13">
-  <link rel="modulepreload" href="./saisons/pas.js?v=13">
-  <link rel="modulepreload" href="./saisons/vitrine.js?v=13">
-  <link rel="modulepreload" href="./saisons/carte.js?v=13">
-  <link rel="modulepreload" href="./saisons/donnees.js?v=13">
-  <link rel="modulepreload" href="../pricing.js?v=13">
-  <link rel="modulepreload" href="../apps.js?v=13">
-  <link rel="modulepreload" href="../ui.js?v=13">
-  <link rel="modulepreload" href="../safe-html.js?v=13">
-  <script type="module" src="./saisons/page.js?v=13" onerror="document.documentElement.classList.remove('vivant', 'js')"></script>
+  <link rel="modulepreload" href="./saisons/scene.js?v=14">
+  <link rel="modulepreload" href="./saisons/nuanceurs.js?v=14">
+  <link rel="modulepreload" href="./saisons/gl.js?v=14">
+  <link rel="modulepreload" href="./saisons/modeles.js?v=14">
+  <link rel="modulepreload" href="./saisons/mise-en-scene.js?v=14">
+  <link rel="modulepreload" href="./saisons/annee.js?v=14">
+  <link rel="modulepreload" href="./saisons/cadence.js?v=14">
+  <link rel="modulepreload" href="./saisons/pas.js?v=14">
+  <link rel="modulepreload" href="./saisons/vitrine.js?v=14">
+  <link rel="modulepreload" href="./saisons/carte.js?v=14">
+  <link rel="modulepreload" href="./saisons/donnees.js?v=14">
+  <link rel="modulepreload" href="../pricing.js?v=14">
+  <link rel="modulepreload" href="../apps.js?v=14">
+  <link rel="modulepreload" href="../ui.js?v=14">
+  <link rel="modulepreload" href="../safe-html.js?v=14">
+  <script type="module" src="./saisons/page.js?v=14" onerror="document.documentElement.classList.remove('vivant', 'js')"></script>
 </head>
 <body>
 <a class="evite" href="#contenu">Aller au contenu</a>
@@ -63,7 +63,7 @@
 
 <header class="barre">
   <a class="marque" href="#haut"><img src="../parcelles.svg" alt="" width="28" height="28">Parcelles</a>
-  <nav id="sections" aria-label="Sections du site"><a href="#octobre">L’année</a><a href="#applis">Les applis</a><a href="#demarrer">Démarrer</a><a href="#tarifs">Tarifs</a><a href="#donnees">Vos données</a><a href="#questions">Questions</a></nav>
+  <nav id="sections" aria-label="Sections du site"><a href="#octobre">L’année</a><a href="#applis">Les applis</a><a href="#tarifs">Tarifs</a><a href="#demarrer">Démarrer</a><a href="#donnees">Vos données</a><a href="#questions">Questions</a></nav>
   <button class="pause" type="button" aria-pressed="false" aria-label="Mettre les animations en pause" hidden><svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true"><path class="p" d="M7.5 5.5h3v13h-3zM13.5 5.5h3v13h-3z"/><path class="l" d="M8 5.2v13.6l11-6.8z"/></svg></button>
   <a class="bouton petit" href="../">Ouvrir<span class="long">&nbsp;l’appli</span></a>
   <button class="menu" type="button" aria-expanded="false" aria-controls="sections" aria-label="Menu"><i></i><i></i></button>
@@ -73,9 +73,9 @@
   <section class="ouverture" id="haut" data-etape="0">
     <div class="ouverture-texte">
       <h1 data-lumiere>Douze mois de&nbsp;ferme dans la poche</h1>
-      <p>L’appli de gestion agricole qui suit vos parcelles, vos travaux, votre troupeau, vos factures et votre registre phytosanitaire. Au champ, même sans réseau.</p>
+      <p>L’appli de gestion agricole qui note un travail en quatre touchers, même sans réseau, et sort votre registre phytosanitaire 2027 au format officiel.</p>
       <p class="actions"><a class="bouton" href="../">Ouvrir l’appli</a><a class="lien" href="../?ouvrir=exemple"><span class="long">Voir une ferme d’exemple</span><span class="court">Voir un exemple</span></a></p>
-      <p class="gratuit">Gratuite aujourd’hui, sans compte ni carte bancaire.</p>
+      <p class="gratuit">Gratuite aujourd’hui, sans carte bancaire. Voir <a href="#avril">le&nbsp;registre</a> et <a href="#tarifs">les&nbsp;tarifs</a>.</p>
     </div>
     <p class="legende">Plus le jour est long, plus la lamelle est haute. Écrans d’une ferme d’exemple.</p>
     <!-- Frise des mois : elle étiquette les lamelles de l'ouverture, puis sert de repère et de raccourci au fil des chapitres. -->
@@ -202,6 +202,54 @@
     <p class="applis-note">Ferme d’exemple&nbsp;: parcelles, noms, montants et cours sont fictifs.</p>
   </section>
 
+  <section class="tarifs" id="tarifs" aria-labelledby="tarifs-titre">
+    <div class="aujourdhui">
+      <div class="offre">
+        <h2 id="tarifs-titre">Gratuit aujourd’hui</h2>
+        <p>Le paiement n’est pas encore ouvert&nbsp;: rien n’est facturé et toutes les fonctions sont accessibles, sans carte bancaire.</p>
+        <p class="actions"><a class="bouton" href="../">Ouvrir l’appli</a></p>
+      </div>
+      <!-- Une lamelle, une personne : toucher la quatrième, c'est être quatre. Au clavier, c'est un curseur ordinaire. -->
+      <div class="combien">
+        <p class="combien-dit"><label for="personnes">Et ensuite, combien serez-vous&nbsp;?</label><output for="personnes" data-combien>Une lamelle par personne</output></p>
+        <span class="barres" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+        <input id="personnes" type="range" min="1" max="12" step="1" value="1" aria-valuetext="Pas encore choisi">
+      </div>
+    </div>
+    <div class="tarifs-tete">
+      <h3>Trois forfaits ensuite</h3>
+      <p class="chapeau">Prix provisoires, pour toute l’exploitation. À l’ouverture du paiement, chaque forfait commencera par trois mois d’essai.</p>
+      <div class="rythme" role="group" aria-label="Rythme de paiement"><button type="button" aria-pressed="true" data-rythme="monthly">Au mois</button><button type="button" aria-pressed="false" data-rythme="annual">À l’année</button></div>
+    </div>
+    <div class="forfaits">
+      <article data-plan="solo">
+        <div class="places" aria-hidden="true"><i></i></div>
+        <h4>Solo</h4>
+        <p class="pour">Pour l’exploitant qui travaille seul, sur tous ses appareils.</p>
+        <p class="prix"><span data-price="solo">12 €</span> <small>par mois</small></p>
+        <p class="note" data-note="solo">Payé chaque mois après l’essai</p>
+        <ul><li>Parcelles, carte et travaux sans limite</li><li>Synchronisation sur vos appareils</li><li>Hors connexion, import PAC, SHP et Excel</li><li>Export et sauvegardes complètes</li></ul>
+      </article>
+      <article data-plan="team">
+        <div class="places" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
+        <h4>Équipe</h4>
+        <p class="pour">Pour travailler à plusieurs sur une exploitation.</p>
+        <p class="prix"><span data-price="team">29 €</span> <small>par mois</small></p>
+        <p class="note" data-note="team">Payé chaque mois après l’essai</p>
+        <ul><li>Tout Solo</li><li>Jusqu’à 5 utilisateurs</li><li>Grades, consignes et journal d’activité</li><li>Devis, factures et relances</li></ul>
+      </article>
+      <article data-plan="pro">
+        <div class="places" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <h4>ETA</h4>
+        <p class="pour">Pour les ETA, les CUMA et les très grandes exploitations.</p>
+        <p class="prix"><span data-price="pro">59 €</span> <small>par mois</small></p>
+        <p class="note" data-note="pro">Payé chaque mois après l’essai</p>
+        <ul><li>Tout Équipe</li><li>Utilisateurs sans limite</li><li>Plusieurs exploitations et clients</li><li>Demandes de vos clients en temps réel</li><li>Travaux publics et facturation des prestations</li><li>Assistance prioritaire</li></ul>
+      </article>
+    </div>
+    <p class="conditions">En paiement annuel, 10 mois payés pour 12. Une carte bancaire sera demandée au début de l’essai, sans débit avant la fin des trois mois. Résiliable sans frais jusque-là, avec un rappel 7 jours avant. Sans résiliation, l’engagement est d’un an à partir du début de l’essai. <a href="../?ouvrir=forfaits">Comparer les forfaits dans l’appli</a></p>
+  </section>
+
   <section class="demarrer" id="demarrer" aria-labelledby="demarrer-titre">
     <div class="carte">
       <!-- Parcellaire imaginaire, dessiné par tools/make-parcellaire.mjs. carte.js le rend sensible au toucher. -->
@@ -219,12 +267,12 @@
           <path d="M331 613L310 650L290 687L245 680L200 672L154 663L107 654L120 609L133 565L175 576L216 586L256 596L294 605Z" data-ha="4.9" data-culture="Soja" data-au="216 630" data-sens="10" style="--c:#6a3fc7"/>
           <path d="M170 434L212 443L254 451L296 458L293 506L288 553L281 598L234 587L185 575L134 562L146 519L158 477Z" data-ha="5.6" data-culture="Colza" data-au="222 518" data-sens="-170" style="--c:#f5dd00"/>
           <path d="M300 459L353 467L405 473L382 521L358 566L333 610L284 599L291 553L296 507Z" data-ha="3.2" data-culture="Colza" data-au="335 530" data-sens="110" style="--c:#f5dd00"/>
-          <path d="M1127 998L1083 998L1039 999L994 999L988 955L983 909L980 862L980 814L983 765L990 716L1035 708L1043 757L1054 806L1070 854L1089 903L1108 951Z" data-ha="7.5" data-culture="Maïs ensilage" data-au="1029 879" data-sens="78" style="--c:#f04e23"/>
+          <path d="M1127 998L1083 998L1039 999L994 999L988 955L983 909L980 862L980 814L983 765L990 716L1035 708L1043 757L1054 806L1070 854L1089 903L1108 951Z" data-ha="7.5" data-culture="Maïs ensilage" data-au="1029 879" data-sens="78" style="--c:#f07898"/>
           <path d="M918 730L952 723L986 716L980 766L977 816L976 864L924 859L874 853L888 813L902 772Z" data-ha="3.3" data-culture="Prairie permanente" data-au="936 796" data-sens="94" style="--c:#14803c"/>
           <path d="M794 845L801 800L808 753L862 741L915 730L899 772L885 813L871 853L832 849Z" data-ha="2.8" data-culture="Soja" data-au="849 794" data-sens="109" style="--c:#6a3fc7"/>
           <path d="M781 1007L739 1010L698 1014L692 974L688 935L685 896L682 857L678 817L673 777L718 770L762 762L805 753L798 798L792 842L786 884L782 925L781 966Z" data-ha="7.3" data-culture="Tournesol" data-au="736 881" data-sens="96" style="--c:#d6247f"/>
-          <path d="M578 790L624 784L670 778L675 817L679 855L682 894L624 909L611 870L595 830Z" data-ha="2.6" data-culture="Maïs ensilage" data-au="639 840" data-sens="-107" style="--c:#f04e23"/>
-          <path d="M506 942L508 893L509 845L510 798L574 791L592 831L607 870L621 910L583 921L545 931Z" data-ha="3.6" data-culture="Maïs ensilage" data-au="555 867" data-sens="-83" style="--c:#f04e23"/>
+          <path d="M578 790L624 784L670 778L675 817L679 855L682 894L624 909L611 870L595 830Z" data-ha="2.6" data-culture="Maïs ensilage" data-au="639 840" data-sens="-107" style="--c:#f07898"/>
+          <path d="M506 942L508 893L509 845L510 798L574 791L592 831L607 870L621 910L583 921L545 931Z" data-ha="3.6" data-culture="Maïs ensilage" data-au="555 867" data-sens="-83" style="--c:#f07898"/>
           <path d="M496 1036L444 1041L391 1047L384 998L377 949L368 902L360 856L354 811L405 807L455 803L507 798L506 843L505 889L503 937L500 985Z" data-ha="8.9" data-culture="Colza" data-au="439 914" data-sens="97" style="--c:#f5dd00"/>
           <path d="M221 903L232 860L245 819L297 815L351 811L356 854L364 897L372 942L321 930L271 917Z" data-ha="4.0" data-culture="Blé tendre" data-au="299 872" data-sens="-163" style="--c:#e8a200"/>
           <path d="M755 487L809 488L864 490L861 536L857 582L854 629L849 676L843 723L808 730L773 737L770 688L765 638L761 588L757 537Z" data-ha="6.4" data-culture="Maïs grain" data-au="809 602" data-sens="-94" style="--c:#f04e23"/>
@@ -234,7 +282,7 @@
           <path d="M395 652L428 668L464 683L502 698L504 738L509 777L463 781L416 785L405 741L398 697Z" data-ha="3.1" data-culture="Colza" data-au="447 726" data-sens="-101" style="--c:#f5dd00"/>
           <path d="M253 796L271 751L292 708L314 666L338 623L364 637L391 651L394 696L401 741L413 785L358 789L305 793Z" data-ha="4.9" data-culture="Prairie permanente" data-au="339 724" data-sens="-70" style="--c:#14803c"/>
           <path d="M364 577L391 527L417 475L455 478L491 481L528 483L520 521L513 558L463 566L414 573Z" data-ha="3.3" data-culture="Blé tendre" data-au="452 527" data-sens="177" style="--c:#e8a200"/>
-          <path d="M339 620L362 580L412 576L462 570L513 562L506 607L503 651L502 694L457 677L416 659L377 640Z" data-ha="4.0" data-culture="Maïs ensilage" data-au="438 620" data-sens="-155" style="--c:#f04e23"/>
+          <path d="M339 620L362 580L412 576L462 570L513 562L506 607L503 651L502 694L457 677L416 659L377 640Z" data-ha="4.0" data-culture="Maïs ensilage" data-au="438 620" data-sens="-155" style="--c:#f07898"/>
           <path d="M1083 847L1068 800L1056 753L1049 706L1100 700L1153 696L1207 694L1214 739L1224 784L1235 830L1184 835L1133 840Z" data-ha="6.4" data-culture="Prairie permanente" data-au="1139 766" data-sens="-4" style="--c:#14803c"/>
           <path d="M1211 694L1257 695L1304 696L1317 739L1332 782L1346 826L1293 827L1238 830L1227 784L1218 739Z" data-ha="3.9" data-culture="Prairie permanente" data-au="1274 761" data-sens="-96" style="--c:#14803c"/>
           <path d="M1389 1004L1349 1002L1309 1000L1268 999L1227 998L1185 998L1141 998L1123 949L1103 900L1084 851L1137 844L1190 838L1243 833L1295 830L1347 829L1360 872L1370 915L1380 959Z" data-ha="12.2" data-culture="Triticale" data-au="1248 917" data-sens="180" style="--c:#e3c39a"/>
@@ -250,22 +298,22 @@
           <path d="M193 185L152 189L110 192L117 147L122 102L124 56L123 11L165 20L207 28L206 80L201 132Z" data-ha="4.0" data-culture="Maïs grain" data-au="162 105" data-sens="-85" style="--c:#f04e23"/>
           <path d="M-24 273L-23 235L-25 196L24 197L72 197L119 195L111 249L101 302L59 293L18 283Z" data-ha="3.6" data-culture="Tournesol" data-au="48 243" data-sens="-6" style="--c:#d6247f"/>
           <path d="M85 398L45 386L7 374L-31 362L-27 319L-24 276L17 287L59 296L100 305L92 352Z" data-ha="3.2" data-culture="Tournesol" data-au="33 336" data-sens="5" style="--c:#d6247f"/>
-          <path d="M280 178L272 226L265 273L259 321L206 313L155 304L106 293L115 245L122 195L162 192L201 188L240 184Z" data-ha="5.4" data-culture="Maïs ensilage" data-au="195 249" data-sens="-6" style="--c:#f04e23"/>
+          <path d="M280 178L272 226L265 273L259 321L206 313L155 304L106 293L115 245L122 195L162 192L201 188L240 184Z" data-ha="5.4" data-culture="Maïs ensilage" data-au="195 249" data-sens="-6" style="--c:#f07898"/>
           <path d="M146 414L88 399L96 349L105 297L164 309L154 363Z" data-ha="1.8" data-culture="Triticale" data-au="125 355" data-sens="94" style="--c:#e3c39a"/>
-          <path d="M258 324L253 381L248 436L198 426L150 415L157 363L167 310L212 318Z" data-ha="3.0" data-culture="Maïs ensilage" data-au="204 373" data-sens="94" style="--c:#f04e23"/>
-          <path d="M299 -93L343 -91L386 -90L427 -89L437 -50L443 -10L449 29L454 69L459 109L419 92L380 74L342 55L302 35L304 -8L303 -51Z" data-ha="6.6" data-culture="Maïs ensilage" data-au="382 -5" data-sens="80" style="--c:#f04e23"/>
+          <path d="M258 324L253 381L248 436L198 426L150 415L157 363L167 310L212 318Z" data-ha="3.0" data-culture="Maïs ensilage" data-au="204 373" data-sens="94" style="--c:#f07898"/>
+          <path d="M299 -93L343 -91L386 -90L427 -89L437 -50L443 -10L449 29L454 69L459 109L419 92L380 74L342 55L302 35L304 -8L303 -51Z" data-ha="6.6" data-culture="Maïs ensilage" data-au="382 -5" data-sens="80" style="--c:#f07898"/>
           <path d="M431 -89L477 -90L523 -92L568 -95L612 -99L599 -58L585 -18L571 21L558 59L544 98L530 137L496 124L463 111L457 70L452 30L447 -10L440 -49Z" data-ha="7.7" data-culture="Maïs grain" data-au="514 0" data-sens="110" style="--c:#f04e23"/>
           <path d="M355 222L317 206L281 190L289 138L297 88L302 39L345 60L388 81L431 101L406 140L381 180Z" data-ha="4.6" data-culture="Triticale" data-au="344 131" data-sens="24" style="--c:#e3c39a"/>
           <path d="M529 140L515 181L501 224L486 268L442 254L400 239L358 223L384 182L409 141L433 102L480 121Z" data-ha="4.8" data-culture="Triticale" data-au="449 185" data-sens="-58" style="--c:#e3c39a"/>
           <path d="M456 351L435 406L412 459L360 453L306 446L251 437L257 368L307 366L357 362L407 357Z" data-ha="4.6" data-culture="Blé tendre" data-au="351 406" data-sens="-2" style="--c:#e8a200"/>
-          <path d="M485 271L472 309L458 347L408 354L358 359L308 362L258 364L262 322L267 280L274 237L280 194L318 210L357 227L398 242L441 257Z" data-ha="7.4" data-culture="Maïs ensilage" data-au="355 293" data-sens="23" style="--c:#f04e23"/>
+          <path d="M485 271L472 309L458 347L408 354L358 359L308 362L258 364L262 322L267 280L274 237L280 194L318 210L357 227L398 242L441 257Z" data-ha="7.4" data-culture="Maïs ensilage" data-au="355 293" data-sens="23" style="--c:#f07898"/>
           <path d="M750 -119L796 -126L842 -133L889 -140L908 -92L927 -45L944 3L957 49L905 74L852 97L833 55L812 13L790 -31L769 -75Z" data-ha="8.2" data-culture="Triticale" data-au="861 -29" data-sens="-108" style="--c:#e3c39a"/>
           <path d="M795 121L749 140L701 158L654 177L606 196L558 216L510 237L525 191L540 146L555 103L569 61L613 74L658 86L704 98L750 109Z" data-ha="6.1" data-culture="Soja" data-au="625 138" data-sens="160" style="--c:#6a3fc7"/>
           <path d="M775 -54L794 -15L814 24L832 61L849 99L800 119L755 107L708 95L661 83L615 71L570 58L591 0L636 -12L682 -25L728 -39Z" data-ha="8.2" data-culture="Colza" data-au="715 38" data-sens="-160" style="--c:#f5dd00"/>
           <path d="M978 271L982 305L987 338L946 349L905 361L864 374L848 324L891 306L935 288Z" data-ha="2.3" data-culture="Soja" data-au="921 325" data-sens="-22" style="--c:#6a3fc7"/>
           <path d="M976 242L978 268L934 285L891 303L847 321L836 278L825 236L862 237L900 238L938 240Z" data-ha="2.3" data-culture="Soja" data-au="893 268" data-sens="5" style="--c:#6a3fc7"/>
           <path d="M861 375L807 395L754 416L769 369L786 323L802 279L817 236L821 236L830 270L839 305L849 340Z" data-ha="2.5" data-culture="Colza" data-au="810 339" data-sens="-81" style="--c:#f5dd00"/>
-          <path d="M958 53L967 105L972 155L926 165L880 174L833 184L843 143L850 102L904 78Z" data-ha="3.3" data-culture="Maïs ensilage" data-au="908 126" data-sens="172" style="--c:#f04e23"/>
+          <path d="M958 53L967 105L972 155L926 165L880 174L833 184L843 143L850 102L904 78Z" data-ha="3.3" data-culture="Maïs ensilage" data-au="908 126" data-sens="172" style="--c:#f07898"/>
           <path d="M972 159L974 199L976 239L936 237L897 235L858 234L818 232L832 187L879 178L926 168Z" data-ha="2.7" data-culture="Triticale" data-au="907 204" data-sens="-175" style="--c:#e3c39a"/>
           <path d="M726 160L735 203L740 246L742 289L741 334L740 379L696 369L652 358L674 306L694 256L711 208Z" data-ha="2.9" data-culture="Blé tendre" data-au="712 297" data-sens="79" style="--c:#e8a200"/>
           <path d="M481 320L495 280L508 241L552 222L595 204L638 187L681 170L724 153L724 153L713 192L700 232L685 273L668 314L649 358L610 349L569 339L526 330Z" data-ha="7.7" data-culture="Blé tendre" data-au="611 264" data-sens="-20" style="--c:#e8a200"/>
@@ -313,54 +361,6 @@
       </ol>
       <p class="exemple">Envie de regarder d’abord&nbsp;? Ouvrez <a href="../?ouvrir=exemple">une ferme d’exemple</a>, déjà remplie et à part de vos données, ou <a href="../?ouvrir=decouverte">la Découverte</a>, qui présente l’appli.</p>
     </div>
-  </section>
-
-  <section class="tarifs" id="tarifs" aria-labelledby="tarifs-titre">
-    <div class="aujourdhui">
-      <div class="offre">
-        <h2 id="tarifs-titre">Gratuit aujourd’hui</h2>
-        <p>Le paiement n’est pas encore ouvert&nbsp;: rien n’est facturé et toutes les fonctions sont accessibles, sans carte bancaire.</p>
-        <p class="actions"><a class="bouton" href="../">Ouvrir l’appli</a></p>
-      </div>
-      <!-- Une lamelle, une personne : toucher la quatrième, c'est être quatre. Au clavier, c'est un curseur ordinaire. -->
-      <div class="combien">
-        <p class="combien-dit"><label for="personnes">Et ensuite, combien serez-vous&nbsp;?</label><output for="personnes" data-combien>Une lamelle par personne</output></p>
-        <span class="barres" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
-        <input id="personnes" type="range" min="1" max="12" step="1" value="1" aria-valuetext="Pas encore choisi">
-      </div>
-    </div>
-    <div class="tarifs-tete">
-      <h3>Trois forfaits ensuite</h3>
-      <p class="chapeau">Prix provisoires, pour toute l’exploitation. À l’ouverture du paiement, chaque forfait commencera par trois mois d’essai.</p>
-      <div class="rythme" role="group" aria-label="Rythme de paiement"><button type="button" aria-pressed="true" data-rythme="monthly">Au mois</button><button type="button" aria-pressed="false" data-rythme="annual">À l’année</button></div>
-    </div>
-    <div class="forfaits">
-      <article data-plan="solo">
-        <div class="places" aria-hidden="true"><i></i></div>
-        <h4>Solo</h4>
-        <p class="pour">Pour l’exploitant qui travaille seul, sur tous ses appareils.</p>
-        <p class="prix"><span data-price="solo">12 €</span> <small>par mois</small></p>
-        <p class="note" data-note="solo">Payé chaque mois après l’essai</p>
-        <ul><li>Parcelles, carte et travaux sans limite</li><li>Synchronisation sur vos appareils</li><li>Hors connexion, import PAC, SHP et Excel</li><li>Export et sauvegardes complètes</li></ul>
-      </article>
-      <article data-plan="team">
-        <div class="places" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></div>
-        <h4>Équipe</h4>
-        <p class="pour">Pour travailler à plusieurs sur une exploitation.</p>
-        <p class="prix"><span data-price="team">29 €</span> <small>par mois</small></p>
-        <p class="note" data-note="team">Payé chaque mois après l’essai</p>
-        <ul><li>Tout Solo</li><li>Jusqu’à 5 utilisateurs</li><li>Grades, consignes et journal d’activité</li><li>Devis, factures et relances</li></ul>
-      </article>
-      <article data-plan="pro">
-        <div class="places" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-        <h4>ETA</h4>
-        <p class="pour">Pour les ETA, les CUMA et les très grandes exploitations.</p>
-        <p class="prix"><span data-price="pro">59 €</span> <small>par mois</small></p>
-        <p class="note" data-note="pro">Payé chaque mois après l’essai</p>
-        <ul><li>Tout Équipe</li><li>Utilisateurs sans limite</li><li>Plusieurs exploitations et clients</li><li>Demandes de vos clients en temps réel</li><li>Travaux publics et facturation des prestations</li><li>Assistance prioritaire</li></ul>
-      </article>
-    </div>
-    <p class="conditions">En paiement annuel, 10 mois payés pour 12. Une carte bancaire sera demandée au début de l’essai, sans débit avant la fin des trois mois. Résiliable sans frais jusque-là, avec un rappel 7 jours avant. Sans résiliation, l’engagement est d’un an à partir du début de l’essai. <a href="../?ouvrir=forfaits">Comparer les forfaits dans l’appli</a></p>
   </section>
 
   <section class="donnees" id="donnees" aria-labelledby="donnees-titre">

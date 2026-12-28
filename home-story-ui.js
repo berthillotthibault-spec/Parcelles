@@ -214,11 +214,12 @@ export function createHomeStoryUI({store, modal, closeModal, toast, refreshWeath
   }
 
   function setListenButton(speaking) {
-    const button = document.querySelector('[data-story="listen"]');
-    if (!button) return;
-    button.setAttribute('aria-pressed', String(speaking));
-    button.setAttribute('aria-label', speaking ? 'Arrêter la lecture du briefing' : 'Écouter le briefing');
-    button.innerHTML = `${speaking ? STOP : SPEAKER}<span>${speaking ? 'Arrêter' : 'Écouter'}</span>`;
+    for (const button of document.querySelectorAll('[data-story="listen"]')) {
+      button.setAttribute('aria-pressed', String(speaking));
+      if (button.matches('.home-listen')) continue; // le grand bouton du matin garde son texte (morning-listen-ui.js)
+      button.setAttribute('aria-label', speaking ? 'Arrêter la lecture du briefing' : 'Écouter le briefing');
+      button.innerHTML = `${speaking ? STOP : SPEAKER}<span>${speaking ? 'Arrêter' : 'Écouter'}</span>`;
+    }
   }
   function listen() {
     if (!canSpeak()) return toast('Lecture vocale non disponible sur cet appareil.', 'error');
@@ -284,5 +285,6 @@ export function createHomeStoryUI({store, modal, closeModal, toast, refreshWeath
   globalThis.addEventListener?.('pagehide', () => {if (canSpeak()) globalThis.speechSynthesis.cancel();});
 
   // Décisions du dernier rendu de l'accueil, reprises dans le résumé envoyé à l'assistant distant.
-  return {renderBrief, weatherEmpty, decisions: () => [...shownDecisions.values()]};
+  // Le matin, la version écrite pour l'oreille (morning-listen.js) remplace les phrases de la carte.
+  return {renderBrief, speech: text => {lastSpeech = text;}, weatherEmpty, decisions: () => [...shownDecisions.values()]};
 }

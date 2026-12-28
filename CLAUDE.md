@@ -95,6 +95,14 @@ Text sizes (10.66.0): six values only, 13 / 15 / 17 / 20 / 28 / 34 px (`--fs-*` 
 
 Campaign replay (10.67.0): `campaign-replay.js` (pure: dated phases per parcel, figures, pace of the film, review data) + `campaign-replay-draw.js` (one canvas renderer for the screen, the 4:5 image and the video; sizes, colours and fonts are arguments) + `campaign-replay-ui.js` (lazy, sheet `campaign-replay.css`, classes `rp-*`) + `campaign-review.js` (one A4 page, HTML and vector PDF, never an amount). Only finished works are replayed; an autumn harvest takes the crop it names, else the previous campaign's rotation, never the crop to come. The video is recorded in real time from the visible canvas (`captureStream` + `MediaRecorder`, MP4 first) and is cancelled when the page is hidden.
 
+Old names (10.68.0): when a screen is renamed or merged, add its old name to `OLD_NAMES` (`spotlight.js`), read by the three tool searches (profile menu, spotlight, Modules page). A confirmation message shown inside a tool sits above the docked bar (`modal-page.css`), never on the header or the tabs.
+
+Parcel photo (10.68.0): `parcel-photo.js` (pure: IGN tiles for a contour, 16 at most) + `parcel-photo-ui.js` (lazy) fill the silhouette of the parcel sheet; the coloured outline stays underneath, so nothing moves offline. Client sheets live in `client-detail-ui.js` (lazy).
+
+Register 2027 (10.68.0): the official rules stay in `phyto-register.js` (`legalRows`); `register-gaps.js` only says where each gap is fixed, applies one answer to every treatment concerned, and feeds the home card (`register-home-ui.js`, hidden when nothing is left to do). `register-catchup.js` + `-ui` copy a paper register: one work per parcel, `copiedFrom:'papier'`, never a stock movement. `preferences.registerExports[year]` = last official export. The control file is a PDF; `pdf-lite.js` draws an `svg.plan` as a `plan` block.
+
+First work and morning (10.68.0): `first-work.js` (seasonal types offered at the end of the PAC arrival), `morning-listen.js` + `-ui` (5 to 11 a.m., below 1100 px; sentences written for the ear, spoken by `speech()` of `home-story-ui.js`). Site page order: apps, prices, then getting started; the menu follows the same order.
+
 Service-worker caching makes stale files likely in a normal browser: use a private window or `Plus › Mes données › Diagnostic` (Mise à jour / Nettoyer cache).
 
 ## Architecture

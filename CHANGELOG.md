@@ -1,5 +1,37 @@
 # Changelog
 
+## 10.68.0 · La parcelle en photo, le registre qui se complète — 2026-12-28
+
+Suite de l’audit complet (`test-parcel-photo.mjs`, `test-register-gaps.mjs`, `test-register-catchup.mjs`, `test-first-work.mjs`, `test-morning-listen.mjs`, `tests-visual/parcelle-carte.spec.mjs`, `registre-2027.spec.mjs`, `moments-forts.spec.mjs`).
+
+**Parcelle et carte**
+
+- Fiche parcelle : la photo aérienne IGN de la parcelle, découpée à son contour. S’il existe des images satellite, le doigt sur la photo passe d’une date à l’autre. Sans réseau, le contour coloré reste à la même place.
+- Carte : la parcelle choisie reste entière au-dessus de sa fiche.
+- Maïs ensilage et maïs grain ont chacun leur couleur.
+
+**Registre phytosanitaire 2027**
+
+- Accueil : une carte « Registre 2027 », seulement quand il reste quelque chose à faire.
+- Registre officiel 2027 : l’état d’abord, puis une question par information manquante. Une réponse complète tous les traitements concernés. XML et JSON passent en fin de page.
+- Recopier un cahier papier : une ligne à la fois, plusieurs parcelles d’un coup. Rien n’est retiré du stock.
+- Conformité : ce qui est à faire d’abord, le reste replié, et un dossier PDF avec le plan des parcelles.
+
+**Deux moments**
+
+- Première ouverture : une fois les parcelles choisies, « Et hier, qu’avez-vous fait ? » propose les travaux de saison. Le premier travail se note en quatre touchers.
+- Le matin, de 5 h à 11 h, sur téléphone : « Écouter ma journée ». La météo, trois travaux au plus et un créneau de traitement, lus à voix haute. Avec le mode gants, le bouton se place sous la prochaine action, qui reste entière à l’écran.
+
+**Corrections**
+
+- Recherche : les outils renommés en 10.64.0 se retrouvent aussi par leur ancien nom (« coût réel du matériel », « campagne suivante », « bulletin de santé »).
+- Téléphone, dans un outil : le message de confirmation se pose au-dessus de la barre du bas. Il couvrait l’en-tête et les onglets.
+- Une fenêtre sans bouton se fait défiler au clavier, que l’astuce du jour soit affichée ou non.
+
+**Site**
+
+- Le registre 2027 et les tarifs sont accessibles dès l’ouverture ; les tarifs suivent les applis.
+
 ## 10.67.0 · La campagne se rejoue — 2026-12-28
 
 Quatrième et dernier lot de l’audit d’interface (`test-campaign-replay.mjs`, `tests-visual/campagne.spec.mjs`). À ouvrir depuis l’accueil des Champs, le menu ou Pilotage.

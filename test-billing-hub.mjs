@@ -249,7 +249,7 @@ test('branchements : module différé, relais historique, CORE, REQUIRED_ASSETS,
   assert.match(app, /get billingHubUI\(\)\{return billingHubUI;\}/);
   assert.match(app, /lazy\.onLoad\('billingHub',m=>billingHubUI=m\.createBillingHubUI\(/);
   assert.match(app, /'Facturation','Devis, factures, relances, catalogue et suivi','open-invoices'/);
-  assert.match(app, /id="client-billing"/);
+  assert.match(read('client-detail-ui.js'), /id="client-billing"/);
   assert.doesNotMatch(app, /from '\.\/billing-hub/, 'jamais dans le graphe statique');
   const ui = read('invoices-ui.js');
   assert.match(ui, /legacyOpen:open/);

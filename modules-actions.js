@@ -48,7 +48,8 @@ export const modulesActions = {
   'open-regulated-ops'() { ctx.closeModal(); ctx.regulatedOps().open(); },
   // 10.62 : registre officiel, document unique, bulletin régional, fiches machine, accès par code, chantier en direct.
   'open-legal-register'({control}) {
-    ctx.lazy.run('legalRegister', () => ctx.lazy.get('legalRegister').openLegalRegister({clientId: control?.dataset?.clientId || ''}));
+    const {clientId = '', year = null} = control?.dataset || {};
+    ctx.lazy.run('legalRegister', () => ctx.lazy.get('legalRegister').openLegalRegister({clientId, year}));
   },
   'open-duer'() { ctx.lazy.run('duer', () => ctx.lazy.get('duer').openDuer()); },
   'open-bsv'() { ctx.lazy.run('bsv', () => ctx.lazy.get('bsv').openBsv()); },

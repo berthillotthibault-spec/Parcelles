@@ -79,7 +79,7 @@ function phytoCheck(state,campaign){
   const core=incomplete.filter(r=>r.missing.some(m=>CORE_PHYTO_FIELDS.includes(m)));
   const status=core.length?'ko':incomplete.length?'warn':'ok';
   const detail=incomplete.length?`${plural(incomplete.length,'traitement incomplet','traitements incomplets')} sur ${rows.length}${core.length?` (dont ${formatNumber(core.length)} sans produit, dose, date, lieu)`:''}.`:`${plural(rows.length,'traitement complet','traitements complets')} pour la campagne ${campaign}.`;
-  return check('phyto','Registre phytosanitaire',status,detail,{items:incomplete.map(r=>({label:`${localDate(r.work.date)} · ${r.parcel?.nom||'Parcelle inconnue'} · ${r.work.product||r.work.type||'Traitement'}`,note:`Manque : ${r.missing.join(', ')}`,action:'edit-work',id:r.work.id})),action:incomplete.length?null:{type:'register',label:'Voir la traçabilité'}});
+  return check('phyto','Registre phytosanitaire',status,detail,{items:incomplete.map(r=>({label:`${localDate(r.work.date)} · ${r.parcel?.nom||'Parcelle inconnue'} · ${r.work.product||r.work.type||'Traitement'}`,note:`Manque : ${r.missing.join(', ')}`,action:'edit-work',id:r.work.id})),action:incomplete.length?{type:'legalRegister',label:'Compléter'}:{type:'register',label:'Voir la traçabilité'}});
 }
 
 function nitrogenCheck(state,campaign,settings,today){

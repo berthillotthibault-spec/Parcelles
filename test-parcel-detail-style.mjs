@@ -37,9 +37,10 @@ test('module fiche : attributs de rafraîchissement des cartes absents du module
   assert.match(read('sowing-ui.js'), /data-sowing-card/);
 });
 
-test('hero : taille paramétrable (84 A, 96 B) et frise séparable', () => {
-  assert.match(hero, /function mount\(hero,p,data,\{size=120,rotation=true\}=\{\}\)/);
-  assert.match(hero, /cachedSilhouette\(p,size\)/);
+test('hero : contour en grand, photo gardée d’un rendu à l’autre, frise séparable', () => {
+  assert.match(hero, /function mount\(hero,p,data,\{rotation=true\}=\{\}\)/);
+  assert.match(hero, /silhouetteView\(p\.geometry\)/);
+  assert.match(hero, /shape\.dataset\.shape!==p\.id\+d/);
   assert.match(hero, /friezeHtml/);
 });
 

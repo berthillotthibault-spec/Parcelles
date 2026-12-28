@@ -124,4 +124,6 @@ html[data-view="parcel"] .app-header{padding-left:calc(var(--sidebar-w) + var(--
 .margin-headline{margin:0;padding:10px 12px;border-radius:12px;background:var(--surface-secondary);color:var(--text-primary)}
 .settings-searchable:has(>.fold){margin:0;padding:0;border:0}
 .lead-figure .why-button{margin-left:6px;vertical-align:middle}
+/* Message de confirmation dans un outil : au-dessus de la barre et du bouton principal, jamais sur les onglets du haut. */
+@media (max-width:1023px){#modal-root[data-nav] .toast-region{top:auto;bottom:calc(var(--dock) + 20px)}#modal-root[data-nav]:has(.modal-footer:not(:empty)) .toast-region{bottom:calc(var(--dock) + 84px)}}
 }

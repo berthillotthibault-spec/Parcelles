@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "10.68.0",
+      "date": "2026-12-28",
+      "title": "La parcelle en photo, le registre qui se complète",
+      "items": [
+        "Fiche parcelle : la photo aérienne de la parcelle, découpée à son contour.",
+        "Registre 2027 : l’appli dit ce qui manque et le complète d’un coup.",
+        "Vous pouvez aussi recopier votre cahier papier, plusieurs parcelles à la fois.",
+        "Le matin sur téléphone, écoutez votre journée : météo, travaux et créneau de traitement."
+      ]
+    },
+    {
       "version": "10.67.0",
       "date": "2026-12-28",
       "title": "Rejouez votre campagne",

@@ -426,7 +426,9 @@ export class ParcelMap{
   // Bande du haut cachée par la recherche et la légende : les cadrages la laissent libre.
   legendInsets(){
     const box=this.map.getContainer().getBoundingClientRect(),lg=document.getElementById('map-legend')?.getBoundingClientRect();
-    return {paddingTopLeft:[0,lg?.width>box.width*.5?Math.max(0,lg.bottom-box.top):0]};
+    const sheet=document.getElementById('map-parcel-sheet')?.getBoundingClientRect(),covers=sheet?.width>box.width*.5&&sheet.top>box.top;
+    const bar=document.querySelector('.map-topbar')?.getBoundingClientRect(),wide=r=>r?.width>box.width*.5&&r.top<box.top+box.height/2?r.bottom-box.top:0;
+    return {paddingTopLeft:[0,Math.max(0,wide(bar),wide(lg))],paddingBottomRight:[0,covers?Math.max(0,box.bottom-sheet.top):0]};
   }
   isolateLegend(label){
     this.legendFocus=label??null;this.render(this.lastState);
@@ -457,8 +459,18 @@ export class ParcelMap{
     if(this.satelliteOverlay&&this.satelliteParcelId!==id)this.clearSatelliteOverlay();
     this.selectedId=id;const parcel=(this.lastState.parcelles||[]).find(item=>item.id===id&&!item.deletedAt);if(!parcel)return;
     this.render(this.lastState);
-    if(zoom&&parcel.geometry){try{const bounds=L.geoJSON(parcel.geometry).getBounds();if(bounds.isValid())this.map.fitBounds(bounds.pad(.18),{maxZoom:17,...this.legendInsets()});}catch{}}
-    this.onSelect?.(parcel);
+    // La fiche du bas se pose d'abord : le cadrage tient compte de la place qu'elle prend.
+    this.onSelect?.(parcel);if(parcel.geometry)this.frameParcel(parcel,zoom);
+  }
+
+  // Parcelle choisie au doigt : la carte ne bouge que si la fiche ou un bord en cache une partie.
+  frameParcel(parcel,zoom=true){
+    try{
+      const bounds=L.geoJSON(parcel.geometry).getBounds();if(!bounds.isValid())return;
+      const insets=this.legendInsets(),size=this.map.getSize(),a=this.map.latLngToContainerPoint(bounds.getNorthWest()),b=this.map.latLngToContainerPoint(bounds.getSouthEast());
+      const [left,top]=insets.paddingTopLeft,[right,bottom]=insets.paddingBottomRight;
+      if(zoom||a.x<left||a.y<top||b.x>size.x-right||b.y>size.y-bottom)this.map.fitBounds(bounds.pad(zoom?.18:.06),{maxZoom:zoom?17:this.map.getZoom(),...insets});
+    }catch{}
   }
 
   fitParcels(){

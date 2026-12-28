@@ -390,8 +390,8 @@ test('rôles : lecteur et opérateur terrain n’ouvrent ni la liste ni la fiche
       assert.deepEqual(toasts.map(t => t[0]), Array(2).fill('La facturation est réservée à la gestion et à la comptabilité.'), role);
     }
   } finally { if (had) globalThis.document = was; else delete globalThis.document; }
-  const app = fs.readFileSync(new URL('./app.js', import.meta.url), 'utf8'), at = app.indexOf('function openClientDetail('), detail = app.slice(at, app.indexOf('\n', at));
-  assert.match(detail, /const billing=canSeeBilling\(cloudRole\(\)\)/);
+  const app = fs.readFileSync(new URL('./client-detail-ui.js', import.meta.url), 'utf8'), at = app.indexOf('function openClientDetail('), detail = app.slice(at, app.indexOf('\n', at));
+  assert.match(detail, /const billing=canSeeBilling\(role\(\)\)/);
   assert.match(detail, /\$\{billing\?`<button class="button secondary" data-bdoc="list"[^`]*Facturer<\/button>`:''\}/);
   assert.match(detail, /if\(billing&&!lazy\.soon\('billingHub'/);
 });

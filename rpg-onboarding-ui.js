@@ -6,6 +6,11 @@ import {baseLayerDefinition} from './basemaps.js';
 import {rollbackImportSession} from './import-export.js';
 import {DUR,haptic} from './motion.js';
 import {cultureColor} from './crop-colors.js';
+import {html,raw} from './safe-html.js';
+import {asksFirstWork,firstWorkTypes} from './first-work.js';
+import {typeBadge} from './quick-work.js';
+import {GLYPHS} from './quick-entry-ui.js';
+import {localDay} from './home-priorities.js';
 import {
   ONBOARDING_RPG_RADIUS_KM,BATCH_LIMIT,addRpgParcelsBatch,countLabel,cropLegend,farmSummary,farmSummaryLabel,featureCrop,
   geocodeUrl,onboardingRpgYears,parseGeocode,selectionSummary
@@ -31,7 +36,14 @@ const FAILURES={
   silent:['L’IGN ne répond pas.','Son service est occupé ou en panne, ou votre réseau est faible. Réessayez dans un instant, ou importez un fichier (telepac, SHP, Excel…).']
 };
 
-export function createRpgOnboardingUI({store,modal,closeModal,toast,importFile,otherWays=importFile,onChanged,showMap}){
+// « Et hier, qu'avez-vous fait ? » : les travaux de saison de first-work.js, en tuiles comme dans « + ».
+function firstWorkHTML(state){
+  const tile=(type,label,family)=>html`<button type="button" class="qw-tile" data-first-work="${type}"><span class="wk-badge" data-family="${family}" aria-hidden="true">${raw(GLYPHS[family]||GLYPHS.other)}</span><b>${label}</b></button>`;
+  return String(html`<section class="rpg-first" aria-labelledby="rpg-first-title"><h3 id="rpg-first-title">Et hier, qu’avez-vous fait ?</h3>
+    <div class="qw-tiles">${firstWorkTypes(state,localDay()).map(type=>tile(type,type,typeBadge(type).family))}${tile('','Autre travail','other')}</div></section>`);
+}
+
+export function createRpgOnboardingUI({store,modal,closeModal,toast,importFile,otherWays=importFile,onChanged,showMap,noteWork=null}){
   let pickMap=null,doneMap=null,controller=null,year=null,welcome=null,place='',shownHa=0,climbing=0,again=null;
   const selected=new Map();let loaded=new Map(),layer=null;
   const $=selector=>document.querySelector(selector);
@@ -220,13 +232,16 @@ export function createRpgOnboardingUI({store,modal,closeModal,toast,importFile,o
   }
 
   function showDone(result){
+    // Premier travail dans la foulée : la surface de la ferme est à l'écran, il ne manque qu'un geste pour ouvrir le carnet.
+    const first=noteWork&&asksFirstWork(store.state)?firstWorkHTML(store.state):'';
     const summary=farmSummary(store.state.parcelles),farm=store.state.exploitation,unnamed=!farm?.nom||farm.nom==='Mon exploitation';
-    modal('Votre exploitation est sur la carte',`${result.created} parcelle${result.created>1?'s':''} ajoutée${result.created>1?'s':''} depuis le RPG${result.skipped?` · ${result.skipped} déjà présente${result.skipped>1?'s':''}`:''}.`,
-      `<div class="rpg-done"><p class="rpg-done-title">Votre exploitation : <strong>${escapeHtml(farmSummaryLabel(summary))}</strong></p><div id="rpg-done-map" class="rpg-done-map" role="img" aria-label="Aperçu de vos parcelles sur la carte"></div>${unnamed?'<label class="field-label">Nom de l’exploitation (facultatif)<input id="rpg-done-nom" name="nom" maxlength="120" placeholder="Mon exploitation" autocomplete="organization"></label>':''}<p class="form-note">Noms provisoires et cultures déduites du code PAC : ouvrez une fiche pour les corriger.</p></div>`,
-      `<button class="button primary rpg-pick-add" id="rpg-done-map-button">Voir sur la carte</button><button class="text-button rpg-pick-alt" type="button" id="rpg-done-undo">Annuler cet ajout</button>`,'small rpg-done-modal');
+    modal('Votre exploitation est sur la carte',first?`${farmSummaryLabel(summary)}.`:`${result.created} parcelle${result.created>1?'s':''} ajoutée${result.created>1?'s':''} depuis la carte PAC${result.skipped?` · ${result.skipped} déjà présente${result.skipped>1?'s':''}`:''}.`,
+      `<div class="rpg-done">${first?'':`<p class="rpg-done-title">Votre exploitation : <strong>${escapeHtml(farmSummaryLabel(summary))}</strong></p>`}<div id="rpg-done-map" class="rpg-done-map" role="img" aria-label="Aperçu de vos parcelles sur la carte"></div>${first}${unnamed?'<label class="field-label">Nom de l’exploitation (facultatif)<input id="rpg-done-nom" name="nom" maxlength="120" placeholder="Mon exploitation" autocomplete="organization"></label>':''}<p class="form-note">Noms provisoires et cultures déduites du code PAC : ouvrez une fiche pour les corriger.</p></div>`,
+      `<button class="button ${first?'secondary':'primary rpg-pick-add'}" id="rpg-done-map-button">Voir sur la carte</button><button class="text-button${first?'':' rpg-pick-alt'}" type="button" id="rpg-done-undo">Annuler cet ajout</button>`,'small rpg-done-modal');
     const nom=$('#rpg-done-nom');
     if(nom){nom.onchange=()=>{if(nom.value.trim())store.setExploitation({nom:nom.value.trim()}).catch(error=>toast(error.message,'error'));};nom.onkeydown=event=>{if(event.key==='Enter'){event.preventDefault();$('#rpg-done-map-button').focus();}};}
     $('#rpg-done-map-button').onclick=()=>{dispose();closeModal();showMap?.();};
+    for(const tile of document.querySelectorAll('#modal-root [data-first-work]'))tile.onclick=()=>{dispose();closeModal();noteWork({type:tile.dataset.firstWork,date:tile.dataset.firstWork?'yesterday':'today'});};
     $('#rpg-done-undo').onclick=()=>undo(result.sessionId);
     const el=$('#rpg-done-map');if(!el||typeof L==='undefined')return;
     try{
