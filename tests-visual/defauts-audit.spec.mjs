@@ -77,6 +77,7 @@ test('défaut 1 : le formulaire complet suit le type et la parcelle tant que la 
   await action(page, {action: 'new-work'});
   const feuille = page.locator('#modal-root .qw');
   await feuille.locator('.qw-tile').first().click();
+  await expect(feuille.locator('.qw-parcel').first()).toBeVisible(); // l'étape 2 arrive par une minuterie : compter avant elle, c'est désélectionner la parcelle suggérée
   if (!await feuille.locator('.qw-parcel[aria-checked="true"]').count()) await feuille.locator('.qw-parcel').first().click();
   await feuille.locator('.qw-next').click();
   await feuille.locator('[data-qw="full"]').click();
