@@ -3,7 +3,6 @@
 import {escapeHtml,formatNumber} from './utils.js';
 import {fetchRpgFeatures,rpgFeatureId} from './rpg.js';
 import {baseLayerDefinition} from './basemaps.js';
-import {rollbackImportSession} from './import-export.js';
 import {DUR,haptic} from './motion.js';
 import {cultureColor} from './crop-colors.js';
 import {html,raw} from './safe-html.js';
@@ -161,31 +160,35 @@ export function createRpgOnboardingUI({store,modal,closeModal,toast,importFile,o
     controller?.abort();controller=null;setStatus('Localisation en cours…','busy');
     navigator.geolocation.getCurrentPosition(position=>{
       if(!alive())return;const {latitude,longitude}=position.coords;place='';pickMap.setView([latitude,longitude],15);loadAround(latitude,longitude);
-    },()=>setStatus('Position refusée ou introuvable : saisissez plutôt votre commune.','error'),{enableHighAccuracy:false,timeout:15000,maximumAge:300000});
+    },()=>{
+      setStatus('Position refusée ou introuvable : donnez votre commune.','error');
+      $('#rpg-pick-locate')?.classList.replace('primary','secondary');$('#rpg-pick-search [type="submit"]')?.classList.replace('secondary','primary');$('#rpg-pick-commune')?.focus();
+    },{enableHighAccuracy:false,timeout:15000,maximumAge:300000});
   }
 
   /**
-   * `first` : premier écran de l’appli (onboarding-ui.js). `first.links` = liens sous la carte tant qu’aucune parcelle
-   * n’est chargée ; `first.leave(commune)` est attendu avant toute sortie vers la suite.
+   * `first` : premier écran de l’appli (onboarding-ui.js) ; `first.leave(commune)` est attendu avant toute sortie vers la suite.
    */
   function open({commune='',welcome:first=null}={}){
     dispose();selected.clear();loaded=new Map();year=null;welcome=first;place='';shownHa=0;again=null;
     const leave=async()=>{const name=place||$('#rpg-pick-commune')?.value.trim()||'';dispose();await first?.leave(name);};
-    modal(first?'Bienvenue dans Parcelles':'Retrouver mes parcelles PAC',first?'Donnez votre commune, puis touchez vos parcelles : elles se colorent.':'Touchez vos parcelles sur la carte : elles se colorent. Rien n’est enregistré avant de valider.',
+    // Au téléphone, la position suffit : c'est l'action principale. À l'ordinateur, elle tombe souvent à côté : la commune d'abord.
+    const here=!commune.trim()&&Boolean(globalThis.matchMedia?.('(pointer:coarse)').matches),locateButton=`<button class="button ${here?'primary':'secondary'}" type="button" id="rpg-pick-locate"><svg class="ui-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg>Autour de moi</button>`;
+    modal(first?'Bienvenue dans Parcelles':'Retrouver mes parcelles PAC',first?'Trouvez l’endroit, puis touchez vos parcelles : elles se colorent.':'Touchez vos parcelles sur la carte : elles se colorent. Rien n’est enregistré avant de valider.',
       `<div class="rpg-pick is-start">
-        <form id="rpg-pick-search" class="rpg-pick-search" novalidate>
-          <label class="rpg-pick-field field-label"><span>Commune *</span><input id="rpg-pick-commune" name="commune" value="${escapeHtml(commune)}" autocomplete="address-level2" placeholder="Ex. : Louhans" maxlength="120"></label>
-          <div class="rpg-pick-search-actions"><button class="button secondary" type="submit">Chercher</button><button class="button secondary" type="button" id="rpg-pick-locate">Autour de moi</button></div>
+        <form id="rpg-pick-search" class="rpg-pick-search${here?' is-here':''}" novalidate>
+          ${here?locateButton:''}
+          <label class="rpg-pick-field field-label"><span>${here?'Ou votre commune':'Commune *'}</span><input id="rpg-pick-commune" name="commune" value="${escapeHtml(commune)}" autocomplete="address-level2" placeholder="Ex. : Louhans" maxlength="120"></label>
+          <button class="button ${here?'secondary':'primary'}" type="submit">Chercher</button>${here?'':locateButton}
         </form>
         <p id="rpg-pick-status" class="rpg-pick-status" role="status" aria-live="polite"></p>
-        <div id="rpg-pick-offline" class="rpg-pick-offline" hidden><p id="rpg-pick-why"></p><div class="rpg-pick-offline-actions"><button class="button secondary" type="button" id="rpg-pick-retry">Réessayer</button><button class="button secondary" type="button" data-rpg-import>Importer un fichier</button></div></div>
+        <div id="rpg-pick-offline" class="rpg-pick-offline" hidden><p id="rpg-pick-why"></p><div class="rpg-pick-offline-actions"><button class="button secondary" type="button" id="rpg-pick-retry">Réessayer</button><button class="button secondary" type="button" data-rpg-import>Importer un fichier</button>${first?'<button class="button secondary" type="button" data-action="open-demo">Ferme d’exemple</button>':''}</div></div>
         <div class="rpg-pick-bar"><strong id="rpg-pick-count" class="rpg-pick-count">0 parcelle · 0 ha</strong><button class="text-button" type="button" id="rpg-pick-here" title="Charger les parcelles PAC de la zone affichée">Charger ici</button></div>
         <div id="rpg-pick-map" class="rpg-pick-map" role="application" aria-label="Carte des parcelles PAC : touchez une parcelle pour la sélectionner"></div>
         <div class="rpg-pick-legend"><ul id="rpg-pick-crops" class="rpg-pick-crops" aria-label="Cultures choisies"></ul><button class="text-button" type="button" id="rpg-pick-clear" title="Tout désélectionner" hidden>Effacer</button></div>
-        ${first?.links||''}
         <p class="form-note rpg-pick-note">Registre parcellaire graphique <span id="rpg-pick-year">${onboardingRpgYears()[0]}</span> publié par l’IGN, anonyme. Surfaces et cultures indicatives, à vérifier avec votre déclaration.</p>
       </div>`,
-      `<button class="button primary rpg-pick-add" id="rpg-pick-add" disabled${first?' hidden':''}>Ajouter ces parcelles</button><button class="text-button rpg-pick-alt" type="button" data-rpg-other>Autre méthode</button>${first?'<button class="text-button rpg-pick-alt" type="button" id="onboarding-skip">Plus tard</button>':''}`,
+      `<button class="button primary rpg-pick-add" id="rpg-pick-add" disabled${first?' hidden':''}>Ajouter ces parcelles</button><button class="text-button rpg-pick-alt" type="button" data-rpg-other>Autre façon</button>${first?'<button class="text-button rpg-pick-alt" type="button" id="onboarding-skip">Plus tard</button>':''}`,
       'large rpg-pick-modal');
     const el=$('#rpg-pick-map');
     for(const button of document.querySelectorAll('[data-rpg-import]'))button.onclick=()=>{leave();closeModal();importFile?.();}; // sans attendre : le sélecteur de fichier veut le geste
@@ -227,7 +230,7 @@ export function createRpgOnboardingUI({store,modal,closeModal,toast,importFile,o
 
   async function undo(sessionId){
     if(!sessionId)return;
-    try{await rollbackImportSession(store,sessionId);dispose();closeModal();onChanged?.();toast('Ajout annulé : l’état précédent a été restauré.');}
+    try{const {rollbackImportSession}=await import('./import-export.js');await rollbackImportSession(store,sessionId);dispose();closeModal();onChanged?.();toast('Ajout annulé : l’état précédent a été restauré.');}
     catch(error){toast(error.message,'error');}
   }
 

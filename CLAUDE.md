@@ -103,6 +103,12 @@ Register 2027 (10.68.0): the official rules stay in `phyto-register.js` (`legalR
 
 First work and morning (10.68.0): `first-work.js` (seasonal types offered at the end of the PAC arrival), `morning-listen.js` + `-ui` (5 to 11 a.m., below 1100 px; sentences written for the ear, spoken by `speech()` of `home-story-ui.js`). Site page order: apps, prices, then getting started; the menu follows the same order.
 
+First visit (10.69.0): the stylesheets are linked in `<body>`, right after the waiting screen, so that it paints without them; its rules live only in the inline `<style>` of `index.html` (never in a sheet) and the generated head block announces every sheet (`tools/modulepreload.mjs`, `bodyPreloads`). `window.parcellesBoot` (inline) owns the progress and the rescue screen: it shows only after 12 s without any file arriving. On a first visit (`isFirstVisit()` in `runtime.js`) the service worker, `lazy.prefetch()` and `verifyDeployment()` wait for `firstScreen.ready`: anything new that downloads files at startup must wait for it too. First screen: exactly one green button (`Autour de moi` on a touch screen, `Chercher` with a mouse), every other way in behind « Autre façon ».
+
+Sowings to check (10.69.0): `sowing-check.js` (pure: `wrongSowings`, `sowingFixes`) + `sowing-check-ui.js` (lazy, home card and window). Never corrects by itself; « Garder » writes `cropChecked` on the work so it is not reported again. Home « to do » cards share `renderHomeNotice` (`home-notice.js`): hidden when there is nothing to do, « Plus tard » hides them for a week. « Plus tard aujourd'hui » in the « + » = `isPlannedEntry({date, today, later})`: pass `later` to every function that decides between planned and done.
+
+Site captures: `node tools/make-site-media.mjs --ecran <names>` after any visible change to a screen the site shows, then realign `cuts` in `mise-en-scene.js` (tested by `site-recit.spec.mjs`). `carte` and `video-carte` need the IGN tiles (`data.geopf.fr`). On Linux it uses the system ffmpeg (`FFMPEG` overrides it).
+
 Service-worker caching makes stale files likely in a normal browser: use a private window or `Plus › Mes données › Diagnostic` (Mise à jour / Nettoyer cache).
 
 ## Architecture

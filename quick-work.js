@@ -234,14 +234,15 @@ export function parcelFilters(data) {
 
 /**
  * Récapitulatif sous le titre : « Traitement · 2 parcelles · 14,2 ha », puis la date si ce n'est pas aujourd'hui (PF-19).
- * @param {any} data @param {{type?: string|null, parcelIds?: string[], date?: string, today?: string}} draft
+ * @param {any} data @param {{type?: string|null, parcelIds?: string[], date?: string, today?: string, dateChoice?: string}} draft
  */
-export function draftSummary(data, {type, parcelIds = [], date = '', today = ''}) {
+export function draftSummary(data, {type, parcelIds = [], date = '', today = '', dateChoice = ''}) {
   const parcels = live(data?.parcelles).filter(p => parcelIds.includes(p.id));
   const area = parcels.reduce((sum, p) => sum + (Number(p.surfaceHa) || 0), 0);
   const parts = [type || ''];
   if (parcels.length) parts.push(`${parcels.length === 1 && parcels[0].nom ? parcels[0].nom : `${parcels.length} parcelle${parcels.length > 1 ? 's' : ''}`} · ${area.toLocaleString('fr-FR', {maximumFractionDigits: 1})} ha`);
-  if (date && today && date !== today) parts.push(date === shiftIso(today, -1) ? 'hier' : `le ${frDate(date)}`);
+  if (dateChoice === 'later') parts.push('plus tard aujourd’hui');
+  else if (date && today && date !== today) parts.push(date === shiftIso(today, -1) ? 'hier' : `le ${frDate(date)}`);
   return parts.filter(Boolean).join(' · ');
 }
 
@@ -249,22 +250,25 @@ const frDate = iso => String(iso || '').slice(0, 10).split('-').reverse().join('
 
 /**
  * Date choisie à l'étape 3 (PF-19) : future = travail « À faire » ; plus d'un an d'écart = faute de frappe probable ;
- * autre campagne que celle du jour = à signaler. Messages non bloquants.
- * @param {string} date @param {string} today
+ * autre campagne que celle du jour = à signaler. Messages non bloquants. later = prévu plus tard aujourd'hui.
+ * @param {string} date @param {string} today @param {{later?: boolean, time?: string}} [options]
  */
-export function dateNotice(date, today) {
+export function dateNotice(date, today, {later = false, time = ''} = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date || '')) || !today) return {future: false, far: false, messages: []};
-  const future = date > today;
+  const future = isPlannedEntry({date, today, later});
   const days = Math.round((Date.parse(`${date}T12:00:00Z`) - Date.parse(`${today}T12:00:00Z`)) / 86400000);
   const far = Math.abs(days) > 365;
   const messages = [];
-  if (future) messages.push({text: `Sera prévu le ${frDate(date)}, non terminé.`, warn: false});
+  if (future) messages.push({text: `Sera prévu ${date > today ? `le ${frDate(date)}` : `aujourd’hui${time ? ` à ${time.replace(':', ' h ')}` : ''}`}, non terminé.`, warn: false});
   if (far) messages.push({text: `Date à plus d’un an d’aujourd’hui (${frDate(date)}) : vérifiez l’année.`, warn: true});
   if (campaignFor(date) !== campaignFor(today)) messages.push({text: `Campagne ${campaignFor(date)}, pas celle en cours (${campaignFor(today)}).`, warn: far});
   return {future, far, messages};
 }
 
-/** Date choisie : Aujourd'hui, Hier ou une date libre. @param {string} choice @param {string} today @param {string} [custom] */
+/** Travail à prévoir plutôt que fait : une date à venir, ou « Plus tard aujourd'hui ». @param {{date: string, today: string, later?: boolean}} entry */
+export const isPlannedEntry = ({date, today, later = false}) => date > today || (later && date === today);
+
+/** Date choisie : Aujourd'hui (fait ou plus tard), Hier ou une date libre. @param {string} choice @param {string} today @param {string} [custom] */
 export function draftDate(choice, today, custom = '') {
   if (choice === 'yesterday') return shiftIso(today, -1);
   if (choice === 'custom' && /^\d{4}-\d{2}-\d{2}$/.test(custom)) return custom;
@@ -278,10 +282,11 @@ export function draftDate(choice, today, custom = '') {
  * looseWorks et looseTasks : même genre mais autre type, ou retard hors fenêtre, proposés décochés (include).
  * ignored : prévus de la même parcelle qui restent ouverts, à signaler (autre produit, second prévu).
  * kind : genre choisi sous « Autre… » ; il décide, comme à l'enregistrement, si le produit compte.
- * @param {any} data @param {{type: string, kind?: string, parcelIds: string[], date: string, today: string, product?: string}} options
+ * later : travail prévu plus tard aujourd'hui, il ne clôture rien non plus.
+ * @param {any} data @param {{type: string, kind?: string, parcelIds: string[], date: string, today: string, product?: string, later?: boolean}} options
  */
-export function closingCandidates(data, {type, kind = '', parcelIds, date, today, product = ''}) {
-  if (!type || !parcelIds?.length || date > today) return {works: [], tasks: [], looseTasks: [], looseWorks: [], ignored: []};
+export function closingCandidates(data, {type, kind = '', parcelIds, date, today, product = '', later = false}) {
+  if (!type || !parcelIds?.length || isPlannedEntry({date, today, later})) return {works: [], tasks: [], looseTasks: [], looseWorks: [], ignored: []};
   const {from, to} = windowOf(date);
   const near = iso => Boolean(iso) && iso >= from && iso <= to;
   const distance = iso => Math.abs(Date.parse(`${iso}T12:00:00Z`) - Date.parse(`${date}T12:00:00Z`));
@@ -320,12 +325,12 @@ export function fullFormLeftovers({works = [], tasks = [], looseTasks = [], loos
 
 /**
  * Reprise du travail prévu à l'étape 3 : une seule parcelle et un seul prévu, sinon rien (la valeur irait à d'autres).
- * @param {any} data @param {{type: string, kind?: string, parcelIds: string[], date: string, today: string}} options
+ * @param {any} data @param {{type: string, kind?: string, parcelIds: string[], date: string, today: string, later?: boolean}} options
  * @returns {{workId: string, product: string, dose: number|null, doseUnit: string}|null}
  */
-export function plannedPrefill(data, {type, kind = '', parcelIds, date, today}) {
+export function plannedPrefill(data, {type, kind = '', parcelIds, date, today, later = false}) {
   if (parcelIds?.length !== 1) return null;
-  const {works} = closingCandidates(data, {type, kind, parcelIds, date, today});
+  const {works} = closingCandidates(data, {type, kind, parcelIds, date, today, later});
   if (works.length !== 1) return null;
   const w = works[0], dose = parseDose(w.dose);
   return {workId: w.id, product: String(w.product || ''), dose, doseUnit: dose === null ? '' : String(w.doseUnit || '')};
@@ -335,7 +340,7 @@ export function plannedPrefill(data, {type, kind = '', parcelIds, date, today}) 
  * La reprise du prévu tient-elle encore ? Faux si le produit ou la date saisis font que ce prévu ne serait plus clôturé :
  * sa dose ne doit alors pas partir sur la nouvelle fiche.
  * @param {any} data @param {{workId: string}|null} prefill
- * @param {{type: string, kind?: string, parcelIds: string[], date: string, today: string, product?: string}} options
+ * @param {{type: string, kind?: string, parcelIds: string[], date: string, today: string, product?: string, later?: boolean}} options
  */
 export function prefillHolds(data, prefill, options) {
   if (!prefill) return false;
@@ -570,7 +575,7 @@ export const harvestDarWarnings = (data, {parcelIds, date, catalog = null}) => p
  * Rien n'est écrit sans saisie : pas de dose par défaut, et un prévu garde sa dose si elle n'est pas retouchée.
  * details (lot 3) : champs de l'étape 3 par famille ; ils ajoutent les lots de récolte et de fourrage (records),
  * la rotation et la culture de la parcelle (rotations, parcels), et la destruction d'un couvert.
- * @param {{type: string, kind?: string, parcelIds: string[], date: string, product?: string, dose?: number|null, doseUnit?: string, equipmentId?: string, note?: string, startTime?: string, details?: Record<string, any>}} draft
+ * @param {{type: string, kind?: string, parcelIds: string[], date: string, product?: string, dose?: number|null, doseUnit?: string, equipmentId?: string, note?: string, startTime?: string, later?: boolean, details?: Record<string, any>}} draft
  * @param {any} data @param {{today: string, batchId?: string, skip?: Set<string>|string[], include?: Set<string>|string[], catalog?: any, now?: number}} options
  */
 export function buildQuickWorks(draft, data, {today, batchId = '', skip = [], include = [], catalog = null, now = Date.now()}) {
@@ -580,7 +585,7 @@ export function buildQuickWorks(draft, data, {today, batchId = '', skip = [], in
   const parcels = live(data?.parcelles).filter(p => !p.archived && (draft.parcelIds || []).includes(p.id));
   if (!parcels.length) throw new Error('Choisissez au moins une parcelle.');
   const date = /^\d{4}-\d{2}-\d{2}$/.test(draft.date) ? draft.date : today;
-  const future = date > today;
+  const later = Boolean(draft.later), future = isPlannedEntry({date, today, later});
   const kind = String(draft.kind || '');
   const family = workFamily(type, kind);
   const spray = family === 'spray';
@@ -630,7 +635,7 @@ export function buildQuickWorks(draft, data, {today, batchId = '', skip = [], in
     ...(x.billable === false && clientOf(parcel) ? {billable: false} : {})
   });
   const skipped = new Set(skip), included = new Set(include);
-  const planned = closingCandidates(data, {type, kind, parcelIds: parcels.map(p => p.id), date, today, product: fields.product});
+  const planned = closingCandidates(data, {type, kind, parcelIds: parcels.map(p => p.id), date, today, later, product: fields.product});
   /** @type {Record<string, any>[]} */
   const creates = [];
   /** @type {Record<string, any>[]} */
@@ -714,7 +719,7 @@ export function buildQuickWorks(draft, data, {today, batchId = '', skip = [], in
       records.push({farmKind: FORAGE_KIND, format: 'Parcelles', recordVersion: 1, ...res.value, name: `${label} ${res.value.date}`});
     });
   }
-  const sown = sowing ? sowingWrites(data, {parcels, culture: String(x.culture || '').trim(), cover: Boolean(x.cover), date, today}) : {rotations: [], parcels: [], changes: [], skipped: []};
+  const sown = sowing && !future ? sowingWrites(data, {parcels, culture: String(x.culture || '').trim(), cover: Boolean(x.cover), date, today}) : {rotations: [], parcels: [], changes: [], skipped: []};
   const rotations = [...sown.rotations];
   // Destruction du couvert (AT-12) : cochée, passage terminé.
   if (x.destroyCover && !future) for (const {rotation, ic, mode} of coversToDestroy(data, {type, kind, parcelIds: parcels.map(p => p.id), date})) {

@@ -65,10 +65,10 @@ html[data-view="parcel"] .app-header{padding-left:calc(var(--sidebar-w) + var(--
 .rpg-pick-modal .modal-body{display:flex;flex:1 1 auto;min-height:0}
 .rpg-pick{flex:1;min-width:0;min-height:min-content}
 .rpg-pick .rpg-pick-map{flex:1 1 180px;height:auto;min-height:180px}
-.rpg-pick.is-start :is(.rpg-pick-bar,.rpg-pick-legend,.rpg-pick-note),.rpg-pick.is-loaded .onboarding-links,.modal-footer .rpg-pick-add[hidden]{display:none}
+.rpg-pick.is-start :is(.rpg-pick-bar,.rpg-pick-legend,.rpg-pick-note),.modal-footer .rpg-pick-add[hidden]{display:none}
 .rpg-pick-status:empty{min-height:0}
+.rpg-pick.is-start:has(.rpg-pick-offline:not([hidden])){gap:6px}
 .rpg-pick.is-start:has(.rpg-pick-offline:not([hidden])) .rpg-pick-map{display:none}
-.rpg-pick .onboarding-links{margin-top:0}
 .rpg-pick-map path{transition:fill var(--motion-base) var(--motion-ease),fill-opacity var(--motion-base) var(--motion-ease)}
 .rpg-pick-map .leaflet-control-attribution a{text-decoration:underline}
 .rpg-pick-count{font-size:20px;line-height:28px}
@@ -77,12 +77,18 @@ html[data-view="parcel"] .app-header{padding-left:calc(var(--sidebar-w) + var(--
 .rpg-pick-crops li{display:flex;align-items:center;gap:6px;white-space:nowrap}
 .rpg-pick-crops i{width:12px;height:12px;border-radius:4px;background:var(--text-secondary)}
 .rpg-pick-legend .text-button{flex:none}
+/* Très petit écran : une ligne de liste passe à la ligne au lieu de se réduire à « … ». */
+@media (max-width:374px){.modal .row-main strong{white-space:normal;text-wrap:balance}.modal .list-row{flex-wrap:wrap}.modal .list-row>:first-child:not(:only-child){flex:1 1 60%}}
+.sowing-check{gap:20px}
+.sowing-row{display:grid;gap:8px}
+.sowing-row p{display:grid;gap:2px;margin:0}
+.sowing-row small{font-size:15px;color:var(--text-secondary)}
+.rpg-pick-search.is-here #rpg-pick-locate{flex:1 1 100%;min-height:52px}
+.rpg-pick.is-loaded #rpg-pick-locate{display:none}
 .modal-footer:has(#onboarding-skip) .rpg-pick-alt{flex:1 1 40%}
 @media (max-width:600px){
-  .rpg-pick-field{flex-basis:180px}
-  .rpg-pick-search-actions{display:contents}
-  #rpg-pick-locate{flex:1 1 100%}
-  .rpg-pick.is-loaded #rpg-pick-locate,.rpg-pick-modal:has(.is-loaded) #modal-description{display:none}
+  .rpg-pick-field{flex-basis:120px}
+  .rpg-pick-modal:has(.is-loaded) #modal-description{display:none}
   .rpg-pick.is-loaded .rpg-pick-field span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
 @media (prefers-reduced-motion:reduce){.rpg-pick-map path{transition:none}}

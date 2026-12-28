@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {test,mock,after} from 'node:test';
+import {readFileSync} from 'node:fs';
 
 class Target extends EventTarget{}
 const preference=new Target();preference.matches=false;
@@ -38,3 +39,20 @@ test('reduced motion skips the delay and reacts to live preference changes',asyn
   preference.matches=false;const live=fixture(),done=finishBoot({duration:3500});preference.matches=true;const event=new Event('change');event.matches=true;preference.dispatchEvent(event);await done;assert.equal(live.removed,true);preference.matches=false;
 });
 after(()=>{mock.timers.reset();mock.restoreAll();delete globalThis.document;delete globalThis.matchMedia;});
+
+// Première visite (10.69) : l'écran d'attente se suffit à lui-même, les feuilles de style viennent après lui.
+test('écran d’attente : style dans la page, feuilles après lui, toutes annoncées d’avance dans l’ordre',()=>{
+  const html=readFileSync('index.html','utf8'),[head,body]=html.split('</head>');
+  assert.doesNotMatch(head,/<link rel="stylesheet"/,'une feuille dans l’en-tête retarde le premier affichage');
+  for(const rule of ['.app-boot{','.boot-identity{','.boot-mark{','.boot-note{','.app-boot .motion-track{'])assert.ok(head.includes(rule),rule);
+  const sheets=[...body.matchAll(/<link rel="stylesheet" href="([^"]+)"/g)].map(m=>m[1]);
+  assert.ok(sheets.length>=25);assert.ok(body.indexOf('id="app-boot"')<body.indexOf(sheets[0]));assert.ok(body.indexOf(sheets.at(-1))<body.indexOf('id="app"'));
+  assert.match(sheets.at(-1),/design-v3\.css/);
+  assert.deepEqual([...head.matchAll(/<link rel="preload" as="style" href="([^"]+)"/g)].map(m=>m[1]),sheets);
+  for(const file of ['motion.css','personalization.css','style-epure.css'])assert.doesNotMatch(readFileSync(file,'utf8').replace(/\/\*[\s\S]*?\*\//g,'').replace('.app-boot *,',''),/\.boot-|\.app-boot/,`${file} : l'écran d'attente n'a qu'une feuille, celle de la page`);
+});
+test('changer la version d’une feuille la change partout, annonce comprise',async()=>{
+  const {bumpCssVersion}=await import('./tools/release.mjs');
+  const page='<link rel="preload" as="style" href="./a.css?v=4.60"><link rel="stylesheet" href="./a.css?v=4.60">',text=bumpCssVersion(page,page,'a.css').html;
+  assert.equal(new Set(text.match(/v=[\d.]+/g)).size,1);assert.doesNotMatch(text,/v=4\.60/);
+});

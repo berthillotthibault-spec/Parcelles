@@ -6,7 +6,7 @@
 // passent ; toute autre requête externe est interceptée (réponse simulée) ou bloquée.
 // Sortie : site/ecrans/<nom>.webp (804 x 1748) ; vidéos <nom>.webm et leur affiche <nom>.webp ; image de partage site/partage.jpg. Profil de navigateur neuf, service worker bloqué.
 // Captures à l'échelle 3 (1206 x 2622), réduites à 804 x 1748 et encodées en WebP par le navigateur. Vidéos : images de Page.startScreencast
-// (Chrome), encodées en VP9 à 30 images par seconde par le ffmpeg livré avec Playwright.
+// (Chrome), encodées en VP9 à 30 images par seconde par le ffmpeg livré avec Playwright (celui du système sous Linux).
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -113,13 +113,12 @@ const SCENES = {
   // Registre officiel : la liste des traitements, ce qui manque et les exports.
   registre: async page => {
     await appScene('reglementaire', '[data-action="open-phyto-register"]')(page);
-    await tapText(page, 'dialog button, #modal-root button', 'Registre 2027');
-    await wait(900);
-    await scrollTo(page, '.pr-table-wrap', 60);
+    await page.evaluate(() => { const b = Object.assign(document.createElement('button'), {hidden: true}); b.dataset.action = 'open-legal-register'; document.body.append(b); b.click(); b.remove(); });
+    await wait(1500);
   },
   azote: async page => {
     await appScene('reglementaire', '[data-action="open-nitrogen"]')(page);
-    await scrollTo(page, '.nz-cards', 70);
+    await scrollTo(page, '.nz-cards', 56);
   },
   troupeau: appScene('troupeau'),
   'troupeau-sante': appScene('troupeau', '[data-action="open-herd-health"]'),
@@ -127,7 +126,7 @@ const SCENES = {
   gestion: appScene('gestion', '[data-action="open-treasury"]'),
   'travaux-publics': async page => {
     await appScene('tp', '[data-action="open-public-works"]')(page);
-    await scrollTo(page, '#tp-project-list', 16);
+    await scrollTo(page, '#tp-project-list', -20);
   },
   carte: async page => {
     await tap(page, 'button[data-view="map"]');
@@ -260,7 +259,8 @@ async function prepare(browser, server, screen, name, film = false) {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await page.clock.setFixedTime(new Date(`${screen.ref}T${screen.time}:00${screen.offset}`));
-  await page.goto(`${server.origin}/index.html`, {waitUntil: 'load'});
+  // Données écrites avant d'ouvrir l'appli : ouverte, elle écrirait en même temps (StaleStateError).
+  await page.goto(`${server.origin}/cgu.html`, {waitUntil: 'load'});
   const farm = buildSiteFarm(screen.ref);
   // Saisie filmée : travaux nommés comme les tuiles de base (Semis, Récolte…), sans la culture.
   if (screen.plain) farm.interventions = farm.interventions.map(w => ({...w, type: w.type.replace(/^(Semis|Récolte) .*/, '$1')}));
@@ -278,7 +278,7 @@ async function prepare(browser, server, screen, name, film = false) {
     await s.replaceState(state, 'Ferme fictive du site');
     await s.setPreferences(prefs);
   }, [farm, cfg]);
-  await page.reload({waitUntil: 'load'});
+  await page.goto(`${server.origin}/index.html`, {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 20000});
   // Pastille des notifications masquée. Captures : aucune animation, aucun message passager, tuiles de carte opaques.
   await page.addStyleTag({content: `.profile-chip .header-sync-dot{display:none!important}.profile-chip::after,.profile-chip::before{content:none!important}.leaflet-tile{opacity:1!important}${film ? '' : '*,*::before,*::after{animation:none!important;transition:none!important;caret-color:transparent!important}#toast-root{display:none!important}'}`});
@@ -383,17 +383,20 @@ const OPENING = {
   }
 };
 
-// ffmpeg livré avec Playwright (décode et encode le VP9, écrit le PNG) : pas d'outil à installer.
-function playwrightFfmpeg() {
-  const cache = path.join(os.homedir(), 'Library', 'Caches', 'ms-playwright');
-  const dir = fs.readdirSync(cache).filter(d => d.startsWith('ffmpeg-')).sort().at(-1);
+// Mac : le ffmpeg livré avec Playwright (décode et encode le VP9, écrit le PNG). Sous Linux, le sien n'a que le VP8 : on
+// prend celui du système. La variable FFMPEG impose un autre chemin.
+function findFfmpeg() {
+  if (process.env.FFMPEG) return process.env.FFMPEG;
+  if (process.platform !== 'darwin') return 'ffmpeg';
+  const cache = process.env.PLAYWRIGHT_BROWSERS_PATH || path.join(os.homedir(), 'Library', 'Caches', 'ms-playwright');
+  const dir = fs.existsSync(cache) ? fs.readdirSync(cache).filter(d => d.startsWith('ffmpeg-')).sort().at(-1) : '';
   const bin = dir && path.join(cache, dir, 'ffmpeg-mac');
   if (!bin || !fs.existsSync(bin)) throw new Error('ffmpeg de Playwright introuvable (npx playwright install ffmpeg)');
   return bin;
 }
 
 async function record(browser, server, name) {
-  const screen = FILMS[name], ffmpeg = playwrightFfmpeg(), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'site-film-'));
+  const screen = FILMS[name], ffmpeg = findFfmpeg(), tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'site-film-'));
   let env = null;
   try {
     env = await prepare(browser, server, screen, name, true);

@@ -1,5 +1,40 @@
 # Changelog
 
+## 10.69.0 · La première visite, et les semis remis d’aplomb — 2026-12-28
+
+Suite et fin de l’audit : ce qui restait de la liste (`test-sowing-check.mjs`, `test-startup.mjs`, `test-quick-work.mjs`, `tests-visual/premiere-visite.spec.mjs`, `semis-a-verifier.spec.mjs`, `arrivee.spec.mjs`, `saisie-plus.spec.mjs`).
+
+**Première visite**
+
+- L’écran d’attente s’affiche tout de suite, avec ce qui se télécharge et où on en est. Mesuré en campagne simulée (1,6 Mbit/s, téléphone quatre fois plus lent) : 0,5 s au lieu de 6,7 s d’écran blanc, et la carte PAC en 8,5 s au lieu de 11,8 s.
+- L’appli ne se télécharge plus trois fois : la vérification et la copie pour le hors-ligne passent après le premier écran.
+- L’écran de secours vient seulement si plus rien n’arrive pendant 12 s, et non plus au bout de 9 s dans tous les cas.
+- Premier écran : « Autour de moi » est l’action principale au téléphone, la commune juste dessous. À l’ordinateur, la commune d’abord. La ferme d’exemple, la présentation et les fichiers sont derrière « Autre façon ».
+
+**Saisie**
+
+- « + » : « Plus tard aujourd’hui » prévoit un travail pour le jour même, avec son heure, sans le compter comme fait.
+- Le champ date ne s’affiche que pour « Autre date ». Il restait visible et montrait la date du jour, même après « Hier » ; même correction dans la saisie d’un pâturage.
+
+**Semis à vérifier**
+
+- Les semis notés avec une autre culture que la leur (« Semis blé » noté en soja, possible avant la 10.62.17) sont retrouvés. Une carte de l’accueil le dit, seulement s’il y en a. L’agriculteur choisit, la culture de la parcelle et la rotation suivent, et tout s’annule d’un toucher. Rien n’est corrigé sans son accord.
+
+**Petits écrans (moins de 375 px)**
+
+- Fiche parcelle : les cinq onglets ne se chevauchent plus, le bouton « … » reste à l’écran.
+- Vérification du parcellaire, stocks, engins : le texte passe à la ligne au lieu de se réduire à « … ».
+- Fiche parcelle : les nombres des groupes sont alignés à droite.
+
+**Site**
+
+- Treize captures et la vidéo de la saisie refaites sur l’appli actuelle. Restent la carte et sa vidéo, qui demandent les photos aériennes de l’IGN.
+
+**Outils de développement**
+
+- Playwright 1.65.2, axe-core 4.14.1, globals 17.15.0, TypeScript 7.0.2 et actions GitHub à jour (les neuf propositions de Dependabot). Photos de référence refaites dans l’image correspondante.
+- `make-site-media.mjs` marche aussi sous Linux et écrit la ferme avant d’ouvrir l’appli.
+
 ## 10.68.0 · La parcelle en photo, le registre qui se complète — 2026-12-28
 
 Suite de l’audit complet (`test-parcel-photo.mjs`, `test-register-gaps.mjs`, `test-register-catchup.mjs`, `test-first-work.mjs`, `test-morning-listen.mjs`, `tests-visual/parcelle-carte.spec.mjs`, `registre-2027.spec.mjs`, `moments-forts.spec.mjs`).

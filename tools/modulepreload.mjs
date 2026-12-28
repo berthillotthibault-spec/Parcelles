@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // Préchargement des modules du démarrage (index.html). Sans lui, le navigateur ne découvre les imports qu'étage par
 // étage (app.js, puis ses 126 imports, puis les leurs…) : un aller-retour réseau par étage au premier chargement.
+// 10.69.0 : le bloc annonce aussi les feuilles de style et les scripts du corps de la page. Ils y sont placés après
+// l'écran d'attente pour ne pas le retarder ; sans annonce, le navigateur les demanderait un par un.
 // Usage : node tools/modulepreload.mjs          vérifie que le bloc d'index.html est à jour (code 1 sinon)
 //         node tools/modulepreload.mjs --write  réécrit le bloc entre les deux marqueurs
 // test-budget.mjs vérifie le bloc à chaque npm test.
@@ -29,8 +31,15 @@ export function preloadList(root) {
   return out;
 }
 
+/** Feuilles de style et scripts classiques du corps d'index.html, dans l'ordre. */
+export function bodyPreloads(html) {
+  const body = html.slice(html.indexOf('<body'));
+  return [...body.matchAll(/<link rel="stylesheet" href="([^"]+)">|<script src="([^"]+)"><\/script>/g)]
+    .map(m => `  <link rel="preload" as="${m[1] ? 'style' : 'script'}" href="${m[1] || m[2]}">`);
+}
+
 export function preloadBlock(root) {
-  return [BEGIN, ...preloadList(root).map(rel => `  <link rel="modulepreload" href="./${rel}">`), `  ${END}`].join('\n');
+  return [BEGIN, ...bodyPreloads(fs.readFileSync(path.join(root, 'index.html'), 'utf8')), ...preloadList(root).map(rel => `  <link rel="modulepreload" href="./${rel}">`), `  ${END}`].join('\n');
 }
 
 /** Bloc actuel d'index.html (null s'il manque). */

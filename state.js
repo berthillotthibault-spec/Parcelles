@@ -855,7 +855,7 @@ export class Store{
   list(type,{includeDeleted=false}={}){return(this.state[type]||[]).filter(item=>includeDeleted||!item.deletedAt);}
 
   upsert(type,entity,options={}){return this.enqueueWrite(()=>this._upsert(type,entity,options));}
-  /** @param {string} type @param {object} entity @param {{label?:string, queue?:boolean, historyAction?:string|null, reason?:string}} [options] */
+  /** @param {string} type @param {any} entity @param {{label?:string, queue?:boolean, historyAction?:string|null, reason?:string}} [options] */
   async _upsert(type,entity,{label,queue=true,historyAction=null,reason=''}={}){
     if(!ENTITY_TYPES.includes(type))throw new Error(`Type inconnu : ${type}`);
     const existing=entity.id?this.get(type,entity.id,{includeDeleted:true}):null;

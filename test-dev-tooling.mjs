@@ -80,7 +80,7 @@ test('n° 152 : no-restricted-syntax signale innerHTML = `…${x}…` mais pas l
 test('n° 143, 149, 150 : règles, hors connexion et budget de performance lancés par la CI', () => {
   const ci = read('.github/workflows/tests.yml');
   assert.ok(ci.endsWith('\n') && !ci.endsWith('\n\n'), 'YAML terminé par un seul saut de ligne');
-  assert.match(ci, /uses: actions\/setup-java@v4/);
+  assert.match(ci, /uses: actions\/setup-java@v6/);
   assert.match(ci, /firebase-tools@\d+\.\d+\.\d+ @firebase\/rules-unit-testing@\d+\.\d+\.\d+ firebase@\d+\.\d+\.\d+/);
   assert.match(ci, /emulators:exec --only firestore,storage --project demo-parcelles[\s\\]+"node --test tools\/test-rules\.mjs"/);
   assert.match(ci, /\n {2}hors-ligne:\n[\s\S]*?for essai in 1 2 3[\s\S]*?npm run offline-check/);
