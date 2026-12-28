@@ -32,6 +32,8 @@ html[data-style="champ"] .modal.page .modal-header h2{font-family:var(--font-dis
 .modal.page .modal-footer:empty,.modal-footer:empty{display:none}
 #modal-root .modal-footer:has(>.foot-more),#modal-root[data-nav] .modal.page .modal-footer:not(:empty){display:flex;flex-wrap:nowrap;align-items:stretch;overflow:visible}
 #modal-root .modal-footer:has(>.foot-more)>.button,#modal-root[data-nav] .modal.page .modal-footer>:is(button,a){flex:1 1 0;min-width:0;order:0;min-height:48px;height:auto;white-space:normal;line-height:1.2}
+/* Message de confirmation dans un outil : au-dessus de la barre et du bouton principal, jamais sur les onglets du haut. */
+@media (max-width:1023px){#modal-root[data-nav] .toast-region{top:auto;bottom:calc(var(--dock) + 20px)}#modal-root[data-nav]:has(.modal-footer:not(:empty)) .toast-region{bottom:calc(var(--dock) + 84px)}}
 .foot-more{position:relative;flex:none}
 .foot-more>summary{display:grid;place-items:center;width:56px;height:100%;min-height:48px;padding:0;font-size:22px;line-height:1;list-style:none;cursor:pointer}
 .foot-more>summary::-webkit-details-marker,#modal-root .foot-more>summary::after{display:none}

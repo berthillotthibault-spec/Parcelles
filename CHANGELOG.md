@@ -1,5 +1,40 @@
 # Changelog
 
+## 10.64.0 · Une seule règle pour tous les écrans — 2026-12-28
+
+Ce que l’audit complet recommandait et qui n’était pas encore fait. Le style ne change pas et le menu ne reçoit aucun outil de plus : le gain est dans le tri.
+
+**Navigation**
+
+- Un outil est une page, sur téléphone comme sur ordinateur. La barre du bas, ou la barre latérale, reste là. Une seule action principale au pied de l’écran, les autres dans « ⋯ ». Le bouton « Fermer » en double disparaît, et « ‹ » ramène à l’outil d’où l’on vient.
+- Un nom par écran, le même dans le menu, le titre et l’aide : Résultats, Ma ferme, Champs, Clients, Registre phytosanitaire. L’ancien « Replay de campagne » s’appelle « La ferme à une date ».
+- Une astuce par jour au plus. Aucune commande courante sous 44 px au doigt.
+- Téléphone, dans un outil : le message de confirmation se pose au-dessus de la barre du bas. Il couvrait les onglets.
+- Ordinateur : chaque appli a son nom sous son icône, et la barre latérale tient en entier sur un écran de 800 px de haut.
+
+**Parcelle et carte**
+
+- Fiche parcelle : la photo aérienne IGN de la parcelle, découpée à son contour. S’il existe des images satellite, le doigt sur la photo passe d’une date à l’autre. Sans réseau, le contour coloré reste à la même place.
+- Carte : la parcelle choisie reste entière au-dessus de sa fiche.
+- Maïs ensilage et maïs grain ont chacun leur couleur.
+
+**Registre phytosanitaire 2027**
+
+- Accueil : une carte « Registre 2027 », seulement quand il reste quelque chose à faire.
+- Registre officiel : l’état d’abord, puis une question par information manquante. Une réponse complète tous les traitements concernés.
+- Recopier un cahier papier : une ligne à la fois, plusieurs parcelles d’un coup. Rien n’est retiré du stock.
+- Prêt pour un contrôle : ce qui est à faire d’abord, le reste replié, et un dossier PDF avec le plan des parcelles.
+
+**Trois moments**
+
+- Première ouverture : une fois les parcelles choisies, « Et hier, qu’avez-vous fait ? » propose les travaux de saison. Le premier travail se note en quatre touchers.
+- Le matin, de 5 h à 11 h : « Écouter ma journée ». La météo, trois travaux au plus et un créneau de traitement, lus à voix haute.
+- « Ma campagne » : « Revoir en trente secondes » rejoue l’année sur le plan de la ferme, puis donne les hectares, les travaux et les tonnes. L’image à partager ne montre aucun montant, sauf si « Montrer la marge » est coché.
+
+**Site**
+
+- Le registre 2027 et les tarifs sont accessibles dès l’ouverture ; les tarifs suivent les applis.
+
 ## 10.63.0 · L’accueil dit quoi faire, la parcelle confirme — 2026-12-28
 
 Deuxième lot de l’audit d’interface (`test-accueil-jour.mjs`, `tests-visual/accueil-jour.spec.mjs`).

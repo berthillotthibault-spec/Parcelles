@@ -745,7 +745,7 @@ function modal(title,description,body,footer='',size='',{helpKey='',back=''}={})
   const dialog=root.querySelector('.modal');if(helpId)help().decorateModal(dialog,helpId);root.querySelectorAll('.segmented').forEach(list=>{if(list.querySelector(':scope>button[data-action]'))watchTabSemantics(list);});
   lendModalGuests(root,true);appsUI?.dock(root);showModalDialog(root);
   // Mode page sans croix : le focus va au corps (tabindex -1), pas à « ‹ Retour » (anneau visible à l'ouverture).
-  const focusTarget=()=>dialog.querySelector('[data-autofocus]')||dialog.querySelector('.modal-close')||(dialog.querySelector('.modal-body')?.setAttribute('tabindex','-1'),dialog.querySelector('.modal-body'));const initFocus=focusTarget();initFocus?.focus({preventScroll:true});if(initFocus?.matches?.('.modal-close')){initFocus.dataset.initFocus='';initFocus.addEventListener('keydown',()=>{delete initFocus.dataset.initFocus;},{once:true});}
+  const focusTarget=()=>dialog.querySelector('[data-autofocus]')||dialog.querySelector('.modal-close')||(dialog.querySelector('.modal-body')?.setAttribute('tabindex',dialog.querySelector('.modal-body :is(a[href],button,input,select,textarea,summary)')?'-1':'0'),dialog.querySelector('.modal-body'));const initFocus=focusTarget();initFocus?.focus({preventScroll:true});if(initFocus?.matches?.('.modal-close')){initFocus.dataset.initFocus='';initFocus.addEventListener('keydown',()=>{delete initFocus.dataset.initFocus;},{once:true});}
   setTimeout(()=>{
     if(!dialog?.isConnected||root.querySelector('.modal')!==dialog||dialog.contains(document.activeElement))return;
     focusTarget()?.focus({preventScroll:true});

@@ -129,7 +129,7 @@ export function createAppsUI({doc = document, refonte = null, catalog, isVisible
   function tidyFooter(foot, max) {
     const buttons = [...(foot?.children || [])].filter(el => el.matches('button, a'));
     if (buttons.length <= max) return;
-    const main = buttons.find(b => b.classList.contains('primary')) || buttons[0];
+    const main = buttons.find(b => b.classList.contains('primary')) || buttons.find(b => !/^(Retour|Annuler)$/.test(b.textContent.trim())) || buttons[0];
     const more = doc.createElement('details');
     more.className = 'foot-more';
     more.innerHTML = '<summary class="button secondary" aria-label="Autres actions" title="Autres actions">⋯</summary><div class="foot-more-list"></div>';

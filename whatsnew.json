@@ -1,6 +1,17 @@
 {
   "versions": [
     {
+      "version": "10.64.0",
+      "date": "2026-12-28",
+      "title": "Une seule règle pour tous les écrans",
+      "items": [
+        "Vos outils s’ouvrent tous de la même façon : une page, une action principale, et « ‹ » pour revenir.",
+        "Registre 2027 : l’appli dit ce qui manque et le complète d’un coup. Vous pouvez aussi recopier votre cahier papier.",
+        "Fiche parcelle : la photo aérienne de la parcelle, découpée à son contour.",
+        "Le matin, écoutez votre journée ; dans « Ma campagne », revoyez l’année en trente secondes."
+      ]
+    },
+    {
       "version": "10.63.0",
       "date": "2026-12-28",
       "title": "L’accueil dit quoi faire",

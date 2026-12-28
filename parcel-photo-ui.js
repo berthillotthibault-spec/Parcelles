@@ -43,8 +43,8 @@ export function createParcelPhotoUI({satellite = () => null, frames = parcel => 
     };
     const caption = document.createElement('p'); caption.className = 'hero-caption';
     const show = text => { caption.textContent = text; if (!caption.isConnected) box.append(caption); };
-    // Une dalle manquante laisserait un trou dans la photo : toutes, ou aucune. Le demi-pixel cache les joints.
-    const aerial = navigator.connection?.saveData ? Promise.resolve(false) : Promise.all(photoTiles(view).map(async t => ({...t, w: t.w + .5, h: t.h + .5, src: await loaded(t.url)})))
+    // Une dalle manquante laisserait un trou dans la photo : toutes, ou aucune. Elles se chevauchent d’un pixel : sinon la couleur de culture se voit aux joints.
+    const aerial = navigator.connection?.saveData ? Promise.resolve(false) : Promise.all(photoTiles(view).map(async t => ({...t, w: t.w + 1.2, h: t.h + 1.2, src: await loaded(t.url)})))
       .then(rects => { if (!current() || !rects.length) return false; layer(rects, 'aerial'); box.classList.add('is-photo'); show('Photo aérienne · IGN'); return true; }, () => false);
     const seasons = await frames(parcel).catch(() => null);
     const photo = await aerial;

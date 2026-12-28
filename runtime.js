@@ -41,6 +41,7 @@ const REQUIRED_ASSETS = [
   ,/* release */'./terrain-board-schema.js','./machine-sheet-page.js','./machine-sheet-publisher.js','./terrain-fiche.js'
   ,/* release */'./onboarding-ui.js'
   ,/* release */'./saved-parcel.js'
+  ,/* release */'./first-work.js','./client-detail-ui.js','./parcel-photo-ui.js','./parcel-photo.js','./register-gaps.js','./register-catchup.js','./register-catchup-ui.js','./morning-listen-ui.js','./morning-listen.js','./campaign-film-ui.js','./campaign-film.js','./register-home-ui.js'
 ];
 
 function sameOriginUrl(path){return new URL(path, location.href).href;}

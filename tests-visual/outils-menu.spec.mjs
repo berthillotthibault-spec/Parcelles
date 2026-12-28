@@ -184,3 +184,32 @@ test('barre du bas dans un outil : on change d’écran d’un toucher, et elle 
   await expect(page.locator('#modal-title')).toHaveText('Nouveau matériel');
   await expect(page.locator('#modal-root .primary-nav')).toHaveCount(0);
 });
+
+// 10.64 : les noms des applis poussaient « Modules » sous le pied de la barre latérale, à la hauteur d'un portable courant.
+test('ordinateur de 800 px de haut : applis nommées, toutes les entrées de la barre latérale visibles', async ({page}, info) => {
+  test.skip(!info.project.name.startsWith('bureau'), 'barre latérale : ordinateur seulement');
+  await page.setViewportSize({width: 1280, height: 800});
+  const {limite, entrees, coupes, rangees} = await page.evaluate(() => {
+    const vu = s => [...document.querySelectorAll(s)].filter(el => el.checkVisibility());
+    const apps = vu('#sidebar-apps .sidebar-app'), haut = el => Math.round(el.querySelector('.sidebar-app-icon').getBoundingClientRect().top);
+    return {limite: document.querySelector('.sidebar-foot').getBoundingClientRect().top, entrees: vu('.desktop-sidebar .nav-item').map(el => [el.textContent.trim(), Math.round(el.getBoundingClientRect().bottom)]),
+      coupes: apps.filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.textContent.trim()), rangees: [...new Set(apps.map(haut))].length, n: apps.length};
+  });
+  expect(entrees.length).toBeGreaterThan(3); expect(entrees.filter(([, bas]) => bas > limite + 1)).toEqual([]);
+  expect(coupes).toEqual([]); expect(rangees, 'pictogrammes alignés, trois par rangée').toBe(3);
+});
+
+// 10.64 : en-tête des outils sur une ligne, le message posé en haut recouvrait les onglets de la Facturation.
+test('téléphone : un message dans un outil ne couvre ni les onglets, ni le bouton principal, ni la barre', async ({page}, info) => {
+  test.skip(!info.project.name.startsWith('iphone14'), 'téléphone seulement');
+  for (const [id, dessous] of [['open-invoices', '.bh-tabs'], ['open-legal-register', '.modal-footer > .button']]) {
+    await ouvrir(page, id);
+    await expect(page.locator(`#modal-root ${dessous}`).first()).toBeVisible();
+    await page.evaluate(async () => { const {ctx} = await import('./app-context.js'); ctx.toast('Réglages enregistrés.'); });
+    const message = page.locator('.toast-region > *').first();
+    await expect(message).toBeInViewport({ratio: .98});
+    const couverts = await message.evaluate((el, cible) => { const m = el.getBoundingClientRect();
+      return ['.modal-header', cible, '.primary-nav', '.app-nav'].filter(s => [...document.querySelectorAll(`#modal-root ${s}`)].some(x => { const r = x.getBoundingClientRect(); return x.checkVisibility() && r.height && r.top < m.bottom && r.bottom > m.top; })); }, dessous);
+    expect(couverts, id).toEqual([]);
+  }
+});
