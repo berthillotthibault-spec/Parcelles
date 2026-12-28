@@ -17,7 +17,7 @@ export function createCampaignCardUI({role,today=()=>new Date(),onHideBilling=nu
   }
   function treasuryHtml(){
     const t=campaignTreasuryModel(low,{role:role()});if(!t)return'';
-    return`<p class="campaign-treasury"><span>Point bas de trésorerie</span> <button type="button" class="campaign-reveal" data-campaign-reveal aria-pressed="${revealed}" aria-label="${revealed?'Masquer les montants':'Afficher les montants'}">${e(money(t.balance))}</button> <small>fin ${e(t.label)}${t.negative?' · négatif':''}</small> <button type="button" class="text-button" data-action="open-treasury">Voir</button></p>`;
+    return`<p class="campaign-treasury"><span>Point bas de trésorerie</span> <button type="button" class="campaign-reveal" data-campaign-reveal aria-pressed="${revealed}" aria-label="${revealed?'Masquer les montants':'Afficher les montants'}">${e(money(t.balance))}</button> <small>fin ${e(String(t.label).replace(/ /g,' '))}${t.negative?' · négatif':''}</small> <button type="button" class="text-button" data-action="open-treasury">Voir</button></p>`;
   }
   const money=v=>revealed?`${v<0?'−':''}${n0.format(Math.abs(v))} €`:'•••• €';
   function ensureCard(){

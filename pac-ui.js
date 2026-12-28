@@ -6,6 +6,7 @@ import {
   PAC_CATEGORIES,PAC_CODES,PAC_DISCLAIMER,PAC_SOURCE,PAC_VERIFY,TELEPAC_URL,BCAE7_COLORS,
   bcae6Summary,bcae7Summary,declarationCsv,declarationRows,ecoRegime
 } from './pac.js';
+import {figuresHtml,foldHtml,indicativeHtml} from './result-first.js';
 
 const e=escapeHtml;
 const ha=v=>`${formatNumber(Math.round(v*100)/100)} ha`;
@@ -52,13 +53,16 @@ export function createPacUI({store,modal,toast,bindChipChoices,showMapMode}){
     const data=store.state,rows=declarationRows(data,campaign,{today:today()}),s=bcae7Summary(data,campaign,{today:today()}),b6=bcae6Summary(data,campaign,{today:today()}),eco=ecoRegime(data,campaign,{today:today()});
     const chips=[shift(campaignFor(),-1),campaignFor(),shift(campaignFor(),1)].map(c=>`<button type="button" class="choice-chip${c===campaign?' is-on':''}" data-pac="campaign" data-value="${e(c)}" aria-pressed="${c===campaign}">${e(c)}</button>`).join('');
     const declYear=eco.rules.exact?eco.rules.declaration:Number(String(campaign).slice(0,4))+1;
+    const coded=rows.filter(r=>r.code).length,faulty=s.faulty.length,b7={ok:['Respectée','good'],ko:[faulty?`${faulty} parcelle${faulty>1?'s':''}`:'À revoir','bad'],warn:['À vérifier','warn'],na:['Non concernée','']}[s.status];
+    const figures=figuresHtml([{value:eco.amountTotal?`${formatNumber(Math.round(eco.amountTotal))} €`:'0 €',label:`éco-régime estimé${eco.amountHa?` · ${eco.level===2?'niveau supérieur':'niveau standard'}`:', niveau non atteint'}`,tone:eco.amountHa?'good':'warn'},
+      {value:b7[0],label:faulty?'à la même culture depuis 3 ans (BCAE 7)':'rotation des cultures (BCAE 7)',tone:b7[1]},{value:`${coded}/${rows.length}`,label:'parcelles avec leur code culture',tone:coded===rows.length?'good':'warn'}]);
     modal('Assistant PAC',`Campagne ${campaign} · déclaration ${declYear}${eco.rules.exact?'':` (règles ${eco.rules.campaign})`}`,
       `<div class="pac">
         <div class="chip-choices pac-campaigns" role="group" aria-label="Campagne">${chips}</div>
-        <p class="compliance-disclaimer"><strong>Simulation.</strong> ${e(PAC_DISCLAIMER)}</p>
+        ${figures}${indicativeHtml(PAC_DISCLAIMER,'Simulation')}
         <section class="pac-block"><h3>Déclaration par îlot</h3><p class="form-note">À recopier dans Telepac. Code culture déduit de la culture, du RPG ou saisi.</p>${declarationHtml(rows)}</section>
-        <section class="pac-block"><h3>Contrôle BCAE 7</h3>${bcaeHtml(s,b6)}</section>
-        <section class="pac-block"><h3>Éco-régime, voie des pratiques</h3>${ecoHtml(eco)}</section>
+        <section class="pac-block">${foldHtml(`<h3>Contrôle BCAE 7</h3>${bcaeHtml(s,b6)}`,{hint:b7[0],open:s.status==='ko'})}</section>
+        <section class="pac-block">${foldHtml(`<h3>Éco-régime, voie des pratiques</h3>${ecoHtml(eco)}`,{hint:eco.level===2?'Niveau supérieur atteint':eco.levelLabel})}</section>
         <p class="nz-source">Règles ${e(eco.rules.version)} du ${e(eco.rules.date.split('-').reverse().join('/'))}. Source : ${e(PAC_SOURCE)} <strong>${e(PAC_VERIFY)}</strong></p>
       </div>`,
       `<a class="button secondary pac-telepac" href="${TELEPAC_URL}" target="_blank" rel="noopener noreferrer">Ouvrir Telepac</a><button class="button primary" type="button" data-pac="csv">Exporter le CSV</button>`,'large pac-modal');

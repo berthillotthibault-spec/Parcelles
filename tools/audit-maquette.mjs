@@ -82,16 +82,25 @@ await check('Aujourd’hui', 'résumé « N travaux · M en retard » égal à l
   const [, total, overdue = 0] = affiche('.agenda-sum')?.textContent.match(/^(\d+) trava(?:il|ux)(?: · (\d+) en retard)?$/) || [];
   return rows.length > 0 && Number(total) === rows.length && Number(overdue) === late;
 });
-await check('Aujourd’hui', 'carte météo', () => !!affiche('.weather-card'));
+// Sans réseau, pas de prévision : le message et son bouton la remplacent.
+await check('Aujourd’hui', 'météo sur une ligne, ou message sans prévision', () => {
+  const r = affiche('.weather-card .ws-line')?.getBoundingClientRect();
+  return r ? r.height >= 44 && r.height <= 60 : !!affiche('.weather-card :is(.ws-empty,.story-weather-empty) button');
+});
 await check('Aujourd’hui', 'case à cocher à gauche du texte : cible 48 px, rond 26 px', () => {
   const box = affiche('#today-work-list .home-check'); if (!box) return false;
   const r = box.getBoundingClientRect(), ring = getComputedStyle(box, '::before'), text = box.parentElement.querySelector('.home-row-text').getBoundingClientRect();
   return Math.round(r.width) === 48 && Math.round(r.height) === 48 && ring.width === '26px' && ring.borderRadius === '50%' && r.right <= text.left;
 });
-await check('Aujourd’hui', 'pastilles d’échéance', () => document.querySelectorAll('#today-work-list .when-pill').length > 0 || !document.querySelector('#today-work-list .work-row'));
+await check('Aujourd’hui', 'liste : un travail en retard écrit « Retard » en rouge', () => {
+  const late = affiche('#today-work-list .agenda-step.is-late .agenda-time'); if (!late) return false;
+  return /retard/i.test(late.textContent) && getComputedStyle(late).color !== getComputedStyle(late.closest('.agenda-step').querySelector('.home-row-text')).color;
+});
 await check('Aujourd’hui', '« Personnaliser l’accueil »', () => !!affiche('.home-personalize'));
-await page.click('#home-more > summary');
-await check('Aujourd’hui', 'carte prochaine action dans « Tout le reste »', () => !!affiche('#next-action .next-action-card'));
+await check('Aujourd’hui', 'prochaine action et ses boutons visibles sans défiler', () => {
+  const boutons = affiche('#next-action .next-done')?.getBoundingClientRect(), barre = affiche('.primary-nav')?.getBoundingClientRect();
+  return !!boutons && !!barre && scrollY === 0 && boutons.bottom <= barre.top;
+});
 
 // Carte + Couches + Outils
 await go('map'); await page.waitForTimeout(1000); await shot('02-carte');

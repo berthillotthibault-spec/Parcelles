@@ -344,7 +344,7 @@ test('mission machine différée : parcelles avec contour, contrôle des champs,
     modal: (title, description, body, footer) => { opened.push({title, body, footer}); nodes['#mission-form'] = {}; nodes['#mission-error'] = node(); nodes['#save-mission'] = {}; },
     closeModal: () => {}, toast: message => toasts.push(message), openZones: id => toasts.push(`zones ${id}`)});
   ui.open();
-  assert.equal(opened[0].title, 'Nouvelle mission');
+  assert.equal(opened[0].title, 'Nouvelle mission machine');
   assert.match(opened[0].body, /value="p1" checked> Les &lt;Noues&gt;/);
   assert.doesNotMatch(opened[0].body, /Sans contour|Archivée/);
   nodes['#save-mission'].onclick();
@@ -366,17 +366,17 @@ test('paramètres différés : formulaire échappé, recherche et enregistrement
   globalThis.FormData = class { constructor() {} [Symbol.iterator]() { return Object.entries({nom: ' ', commune: 'Brou', latitude: '46,1', longitude: '', mapLayer: 'osm', mapColorMode: 'culture', theme: 'system', routeProvider: 'apple', weatherDays: '14', weatherWindThreshold: '30', weatherRainThreshold: '4', defaultOperator: '', fuelPrice: '1.5', syncRetryMax: '40', syncRetryBaseSeconds: '1', remoteAiEndpoint: ' https://x.test '})[Symbol.iterator](); } };
   const ui = createSettingsUI({doc, state: () => ({exploitation: {nom: 'Ferme <A>'}, preferences: {}}),
     store: {setExploitation: async v => calls.push(['farm', v]), setPreferences: async v => calls.push(['prefs', v])}, sync: {init: async () => calls.push('sync')},
-    modal: (title, description, body) => { opened.push({title, body}); nodes['#settings-search'] = {}; nodes['#save-settings'] = {}; nodes['#settings-form'] = form; },
+    modal: (title, description, body) => { opened.push({title, body}); nodes['#settings-search'] = {}; nodes['#settings-form'] = form; },
     closeModal: () => calls.push('close'), toast: message => calls.push(message), renderAll: () => calls.push('render')});
   ui.open();
   assert.equal(opened[0].title, 'Paramètres');
   assert.match(opened[0].body, /value="Ferme &lt;A&gt;"/);
   nodes['#settings-search'].oninput({target: {value: 'pluie'}});
   assert.equal(sections[0].classList.hidden, true);
-  await nodes['#save-settings'].onclick();
+  await form.onchange({target: {name: 'syncRetryMax'}});
   assert.deepEqual(calls[0], ['farm', {nom: 'Mon exploitation', commune: 'Brou', latitude: 46.1, longitude: null}]);
   assert.deepEqual([calls[1][1].weatherDays, calls[1][1].syncRetryMax, calls[1][1].syncRetryBaseSeconds, calls[1][1].homeCards, calls[1][1].remoteAiEndpoint], [14, 12, 5, ['today', 'tasks', 'alerts', 'recent', 'campaign', 'calvings', 'weather'], 'https://x.test']); // les cartes absentes du formulaire restent affichées
-  assert.deepEqual(calls.slice(2), ['sync', 'close', 'render', 'Paramètres enregistrés.']);
+  assert.deepEqual(calls.slice(2), ['sync', 'render']);
   delete globalThis.FormData;
 });
 

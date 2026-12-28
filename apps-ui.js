@@ -59,7 +59,7 @@ export function createAppsUI({doc = document, refonte = null, catalog, isVisible
     if (side) side.innerHTML = a.id === DEFAULT_APP ? '' : String(desktopNavHtml());
     const apps = doc.getElementById('sidebar-apps');
     if (apps) apps.innerHTML = String(sidebarAppsHtml());
-    doc.querySelectorAll('[data-app-title]').forEach(el => { el.textContent = a.id === DEFAULT_APP ? 'Parcelles' : a.title; });
+    doc.querySelectorAll('[data-app-title]').forEach(el => { el.textContent = a.title; });
     // n° 162 : la tuile de marque reprend l’icône de l’appli affichée (carte pour Champs).
     doc.querySelectorAll('.desktop-brand .brand-mark').forEach(el => { el.innerHTML = icon(a.id === DEFAULT_APP ? 'map' : a.icon, {size: 22}); });
     doc.querySelectorAll('[data-app-return]').forEach(el => { el.innerHTML = String(chipHtml()); el.hidden = !back; });
@@ -67,12 +67,12 @@ export function createAppsUI({doc = document, refonte = null, catalog, isVisible
     if (currentView() === 'space') renderSpace();
   }
 
-  // 10.62.16 : un outil ouvert en fenêtre garde la barre du bas. La fenêtre rend le reste de la page inerte : les barres
-  // y sont donc prêtées, puis rendues à leur place. `asked` : outil touché, en attente de sa fenêtre (module à la demande) ;
-  // `titles` : titres de ces fenêtres, pour garder la barre quand l'outil se redessine ou qu'on y revient.
-  const bars = [...doc.querySelectorAll('.primary-nav')], barsHome = bars[0]?.parentNode, barsNext = bars.at(-1)?.nextSibling || null;
+  // 10.62.16 : un outil garde la barre du bas, prêtée à sa fenêtre (le reste est inerte) puis rendue.
+  // `asked` : outil touché, en attente de sa fenêtre ; `titles` : titres de ces fenêtres, pour un outil redessiné ou repris.
+  const bars = [...doc.querySelectorAll('.primary-nav, .desktop-sidebar')].map(bar => ({bar, home: bar.parentNode, next: bar.nextSibling})).reverse();
   const titles = new Map();
   let asked = null, tool = null;
+  const BACK_NAMES = {today: 'Accueil', map: 'Carte', parcels: 'Parcelles', parcel: 'Parcelle', work: 'Planning', herd: 'Troupeau'};
   const MARKET_TABS = {cours: 'open-markets', actus: 'open-market-news', forum: 'open-forum'};
   doc.addEventListener('click', event => {
     // Onglet intérieur de Facturation ou de Marchés : la barre suit.
@@ -89,14 +89,24 @@ export function createAppsUI({doc = document, refonte = null, catalog, isVisible
     try { const list = JSON.parse(readLocal(RECENT_KEY) || '[]'); return Array.isArray(list) ? list : []; } catch { return []; }
   }
 
+  /**
+   * Un outil s'ouvre toujours en page entière (10.65.0) ; la feuille est réservée à la saisie. Rend le nom de l'écran que
+   * la flèche retrouve, ou '' si cette fenêtre n'est pas un outil.
+   * @param {string} title
+   */
+  function toolBack(title) {
+    if (!asked && !titles.has(title)) return '';
+    const view = currentView();
+    return view === 'space' ? app().title : BACK_NAMES[view] || 'Retour';
+  }
+
   /** Fenêtre affichée (`root`) ou fermée (sans argument) : prête la barre à un outil, la rend sinon. */
   function dock(root = null) {
     const title = root?.querySelector('#modal-title')?.textContent;
     if (root && asked) { titles.set(title, asked); asked = null; }
     tool = titles.get(title) || null;
-    const host = tool ? root : barsHome;
     root?.toggleAttribute('data-nav', Boolean(tool));
-    if (bars.some(bar => bar.parentNode !== host)) bars.forEach(bar => host.insertBefore(bar, tool ? null : barsNext));
+    for (const {bar, home, next} of bars) if (bar.parentNode !== (tool ? root : home)) (tool ? root : home).insertBefore(bar, tool ? null : next);
     markActive(currentView());
   }
 
@@ -283,6 +293,6 @@ export function createAppsUI({doc = document, refonte = null, catalog, isVisible
     if (currentView() === 'space') renderSpace();
   }
 
-  return {apply, open, follow, dock, recent, visibleIds, syncView, goBack, renderSpace, openLauncher, start, refresh,
+  return {apply, open, follow, dock, toolBack, recent, visibleIds, syncView, goBack, renderSpace, openLauncher, start, refresh,
     setApp: id => setApp(id), current: () => current, hasReturn: () => Boolean(back)};
 }

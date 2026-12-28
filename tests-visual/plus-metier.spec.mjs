@@ -59,7 +59,7 @@ test.beforeEach(async ({page, context, baseURL}) => {
   });
   await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
-  await page.evaluate(() => document.querySelector('#modal-root .modal-close')?.click());
+  await page.evaluate(() => document.querySelector('#modal-root .modal-close, #modal-root .modal-back')?.click());
 });
 
 test('récolte : quantité et rendement, lot de récolte créé, entrée en stock proposée', async ({page}) => {
@@ -82,7 +82,8 @@ test('récolte : quantité et rendement, lot de récolte créé, entrée en stoc
 test('semis : culture semée, rotation et culture de la parcelle mises à jour', async ({page}) => {
   await tuile(page, 'Semis');
   await champ(page); await suivant(page);
-  await expect(feuille(page).locator('#qx-culture')).toHaveValue('Blé tendre');
+  // 10.62.17 : « Semis » ne dit pas quoi ; le blé en place, celui qu'on remplace, n'est plus proposé d'office.
+  await expect(feuille(page).locator('#qx-culture')).toHaveValue('');
   await feuille(page).locator('#qx-culture').fill('Maïs grain');
   await ouvrirDetails(page);
   await feuille(page).locator('#qw-product').fill('LG 31.272');

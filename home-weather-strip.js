@@ -141,6 +141,7 @@ export function weatherStripModel({weather = null, now = Date.now(), sky = '', r
     now,
     temperature: temperature === null ? null : Math.round(temperature),
     humidity: humidity === null ? null : Math.round(humidity),
+    wind,
     rain,
     surtitle: `Pluie ${rain === null ? '—' : nf1.format(rain)} mm/24 h · humidité ${humidity === null ? '—' : nf0.format(Math.round(humidity))} %`,
     sentence: sentenceCase(parts.join(', ')) + (parts.length ? '.' : ''),
@@ -213,6 +214,22 @@ export function renderWeatherStripA(model) {
     `</div>${OPEN_WEATHER}</section>`;
 }
 
+// Une colonne : la météo tient sur une ligne ; un appui déplie le bloc entier, et l’appareil retient le choix.
+export const WEATHER_FOLD_KEY = 'parcelles:home-weather';
+/** « −1° · sec · 8 km/h » et le créneau de traitement ; le libellé du bouton dit tout en toutes lettres. */
+export function weatherLineHTML(model, open = false) {
+  if (model.state === 'empty') return '';
+  const dry = model.rain === null ? '' : model.rain > 0 ? `${nf1.format(model.rain)} mm` : 'sec';
+  const facts = [model.temperature === null ? '' : `${model.temperature}°`, dry].filter(Boolean).join(' · ') || 'Météo';
+  const wind = model.wind === null ? '' : `<span class="ws-line-wind"> · ${esc(nf0.format(model.wind))} km/h</span>`;
+  const stale = model.state === 'stale';
+  const slot = stale ? 'À actualiser' : model.window ? `Traiter ${hourLabel(model.window.start).replace(/^0/, '')} – ${hourLabel(model.window.end).replace(/^0/, '')}` : 'Aucun créneau';
+  const full = [model.sentence, model.rain === null ? '' : `Pluie sur 24 h : ${nf1.format(model.rain)} mm.`, `${stale ? model.message : `${model.ariaWindow}.`}`].filter(Boolean).join(' ');
+  const glyph = model.hours?.[0]?.icon || (model.rain > 0.2 ? 'rain' : 'cloud');
+  return `<button type="button" class="ws-line" data-action="weather-fold" aria-expanded="${open ? 'true' : 'false'}" aria-controls="weather-detail" aria-label="${esc(`Météo. ${full} Prévisions`)}">` +
+    `${fcIcon(glyph)}<b>${esc(facts)}${wind}</b><span class="ws-line-slot${stale || !model.window ? '' : ' is-open'}">${esc(slot)}</span><span class="home-chevron" aria-hidden="true">›</span></button>`;
+}
+
 /** Style B « Plein champ » : carte compacte, température en grand, créneau 24 h en vert. */
 export function renderWeatherStripB(model) {
   if (model.state === 'empty') return emptyHTML(model, 'champ');
@@ -229,9 +246,11 @@ export function renderWeatherStripB(model) {
 
 /**
  * Point d'entrée unique pour app.js : HTML du bloc météo selon le style.
- * @param {{weather?:any, now?:number, sky?:string, rule?:string, style?:'terroir'|'champ'}} [options]
+ * `note` (HTML sûr) : date de la prévision, sous le bloc. `open` : bloc déplié sur une colonne (toujours visible au-delà).
+ * @param {{weather?:any, now?:number, sky?:string, rule?:string, style?:'terroir'|'champ', note?:string, open?:boolean}} [options]
  */
 export function weatherStripHTML(options = {}) {
-  const model = weatherStripModel(options);
-  return options.style === 'champ' ? renderWeatherStripB(model) : renderWeatherStripA(model);
+  const model = weatherStripModel(options), strip = options.style === 'champ' ? renderWeatherStripB(model) : renderWeatherStripA(model);
+  if (model.state === 'empty') return strip + (options.note || '');
+  return `${weatherLineHTML(model, options.open)}<div id="weather-detail" class="ws-detail${options.open ? ' is-open' : ''}">${strip}${options.note || ''}</div>`;
 }

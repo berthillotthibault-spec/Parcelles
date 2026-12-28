@@ -4,6 +4,7 @@
 // de l’exploitation servent, complétés par quelques types courants quand l’historique est vide.
 import {campaignFor} from './utils.js';
 import {locateParcels} from './field-ops.js';
+import {isCoverName, isCropName} from './crop-colors.js';
 
 export const QUICK_TYPE_LIMIT = 6;
 export const QUICK_PARCEL_LIMIT = 3;
@@ -127,6 +128,41 @@ export function rankParcels(data = {}, {gps = null, contextId = null, recentIds 
   return {selectedId, reason, accuracy, imprecise, chips};
 }
 
+// ——— Culture d'un semis : celle que le type nomme, jamais celle en place (c'est elle qu'on remplace). ———
+const SOWING_WORD = /^((re|sur)?-?(semis|semer)|implantations?|implanter|plantations?|planter|direct|simplifie|precoce|tardif|rapide|de|du|des|d|la|le|les|en|[^a-z0-9]+)$/;
+const cropWords = value => normalizeType(value).replace(/[^a-z0-9]+/g, ' ').trim().split(' ').map(w => w.replace(/(\w{3,})s$/, '$1')).filter(Boolean);
+/** La culture `label` précise-t-elle `named` ? « Blé tendre » précise « blé ». */
+export const cropFits = (label, named) => { const words = cropWords(label), asked = cropWords(named); return asked.length > 0 && asked.every(w => words.includes(w)); };
+/** Cultures de l'exploitation, des parcelles puis des rotations, les plus courantes d'abord. @param {any} data */
+export function farmCrops(data) {
+  const count = new Map(), add = name => { const label = String(name || '').trim(); if (label) count.set(label, (count.get(label) || 0) + 1); };
+  live(data?.parcelles).filter(p => !p.archived).forEach(p => add(p.culture));
+  live(data?.rotations).forEach(r => add(r.culture));
+  return [...count].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'fr')).map(([label]) => label);
+}
+/**
+ * Culture nommée par le type d'un semis : « Semis blé » → « Blé », ou « Blé tendre » si l'exploitation n'a que ce blé.
+ * '' si le type n'en nomme aucune de connue (« Semis », « Semis direct », « Semis couvert »).
+ * @param {string} type @param {string[]} [known]
+ */
+export function sownCropOf(type, known = []) {
+  if (typeFamily(type) !== 'seed') return '';
+  // « Semis blé sous couvert », « Semis blé + engrais », « Semis blé (îlot 3) » : seule la culture compte.
+  const words = String(type).split(/\s+sous\s|[+/(,;]/i)[0].trim().split(/\s+/);
+  const extra = word => SOWING_WORD.test(normalizeType(word).replace(/[:.]$/, ''));
+  while (words.length && extra(words[0])) words.shift();
+  while (words.length && extra(words[words.length - 1])) words.pop();
+  const named = words.join(' ').replace(/^[dl]['’]/i, '');
+  if (!named || isCoverName(named)) return '';
+  const mine = known.filter(label => cropFits(label, named));
+  if (mine.length === 1) return mine[0];
+  return mine.length || isCropName(named) ? named.charAt(0).toLocaleUpperCase('fr') + named.slice(1) : '';
+}
+/** Entre la culture nommée par le type et une culture déjà notée (prévu, rotation) : la notée, si elle ne la contredit pas. */
+export const agreedCrop = (named, noted) => !named || cropFits(noted, named) ? String(noted || '').trim() : named;
+/** Culture inscrite sur un travail quand rien n'est saisi : celle de la parcelle, sauf pour un semis. @param {any} parcel @param {any} data */
+export const defaultWorkCrop = (type, parcel, data) => typeFamily(type) === 'seed' ? sownCropOf(type, farmCrops(data)) : parcel?.culture || '';
+
 // Travail terminé, daté du jour, avec la surface de la parcelle et les derniers engin et opérateur du type.
 export function buildQuickWork({type, parcel, data = {}, today}) {
   const label = String(type || '').trim().replace(/\s+/g, ' ');
@@ -139,7 +175,7 @@ export function buildQuickWork({type, parcel, data = {}, today}) {
   const surfaceWorked = Number.isFinite(area) && area > 0 ? area : null;
   const work = {
     parcelId: parcel.id, type: label, status: 'Terminé', date, plannedDate: '',
-    culture: parcel.culture || '', surfaceWorked, operator, equipmentId,
+    culture: defaultWorkCrop(label, parcel, data), surfaceWorked, operator, equipmentId,
     campaignId: campaignFor(date), source: 'local',
     actualMetrics: {areaHa: surfaceWorked, dose: null, duration: null}
   };

@@ -129,7 +129,7 @@ test('alertes rangées par appli (lignes de computeNotifications)', () => {
 
 test('résumé de la facturation : compteurs non nuls, montant en retard', () => {
   assert.deepEqual(billingSummary({}), []);
-  const rows = billingSummary({reminders: [{}, {}], unbilled: [{}], quotes: [], recurring: [{}], lateTotal: 1080});
+  const rows = billingSummary({reminders: [{}, {}], unbilled: [{count: 1}], recent: [], quotes: [], recurring: [{}], lateTotal: 1080});
   assert.deepEqual(rows.map(r => [r.key, r.count]), [['reminders', 2], ['unbilled', 1], ['recurring', 1]]);
   assert.equal(rows[0].label, 'clients à relancer');
   assert.equal(rows[0].amount, 1080);
@@ -149,8 +149,8 @@ test('chantiers TP : en cours, planifiés, en pause ; les chantiers agricoles et
 // pour qu'un toucher à côté ne fasse pas perdre la saisie.
 test('barre du bas : gardée par tous les outils du menu, sauf les formulaires à enregistrer', () => {
   const actions = [...new Set(PROFILE_GROUPS.flatMap(g => g.ids).map(id => EXTRA_ITEMS[id] ? EXTRA_ITEMS[id].action : id).filter(Boolean))];
-  assert.deepEqual(actions.filter(a => !keepsNav(a)).sort(), ['new-machine-mission', 'open-app-lock', 'open-regulated-ops', 'open-settings', 'personalize']);
-  for (const app of APPS) for (const tab of app.tabs) if (tab.action && tab.action !== 'open-settings') assert.ok(keepsNav(tab.action), tab.action);
+  assert.deepEqual(actions.filter(a => !keepsNav(a)).sort(), ['new-machine-mission', 'open-app-lock', 'open-regulated-ops', 'personalize']);
+  for (const app of APPS) for (const tab of app.tabs) if (tab.action) assert.ok(keepsNav(tab.action), tab.action);
   for (const action of ['', 'new-work', 'new-invoice', 'close-modal', 'open-apps', 'open-profile-menu']) assert.equal(keepsNav(action), false, action);
 });
 

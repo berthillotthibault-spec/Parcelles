@@ -54,7 +54,7 @@ export function createSalesUI(host){
   const data=()=>store.snapshot();
   const writable=()=>!store.writeGuard||store.writeGuard({entity:'integrationImports',action:'create',farmKind:'salesContract'});
   let current=campaignFor();
-  const back=(campaign=current)=>{openStatistics(campaign);requestAnimationFrame(()=>document.querySelector('#sales-title')?.scrollIntoView({block:'start'}));};
+  const back=(campaign=current)=>{openStatistics(campaign);requestAnimationFrame(()=>{const title=document.querySelector('#sales-title'),fold=title?.closest?.('details');if(fold)fold.open=true;title?.scrollIntoView({block:'start'});});};
 
   function pilotageSection(campaign=campaignFor()){
     current=campaign;const state=data(),result=commercialisation(state,{campaign}),canWrite=writable();

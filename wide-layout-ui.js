@@ -1,13 +1,18 @@
 // n° 22 — Disposition en colonnes d’Aujourd’hui et de Travaux sur grand écran.
 // Déplace uniquement des éléments existants du DOM (aucune donnée modifiée) et les remet en place sous 1100 px.
-import {columnMode,slotForCard,orderCards,weekAgenda,pendingTasks,miniMapShapes,WIDE_TWO_COLUMNS,WIDE_THREE_COLUMNS} from './wide-layout.js';
+import {columnMode,slotForCard,orderCards,weekAgenda,pendingTasks,miniMapShapes,spreadMarks,WIDE_TWO_COLUMNS,WIDE_THREE_COLUMNS} from './wide-layout.js';
 import {dailySituation,localDay} from './home-priorities.js';
+import {dayNumbers} from './home-model.js';
+import {cultureColor} from './crop-colors.js';
+import {animateElement} from './motion.js';
 import {escapeHtml,localDate} from './utils.js';
 
 // Colonne principale : l’action, les tâches du jour et leurs raccourcis, pour garder « À faire maintenant » sans défiler.
 const TODAY_MAIN_IDS=['next-action','my-tasks-home','today-summary','today-quick-actions','backup-reminder','home-custom-empty'];
 // Le récit « Ce matin » et les mémos vocaux passent dans la colonne latérale, juste sous la météo.
 const TODAY_SIDE_IDS=['morning-brief','voice-memos-home'];
+// Une colonne (10.63.0) : le plan du jour et la prochaine action ouvrent l’accueil, juste sous la ligne météo.
+const LEAD_IDS=['home-plan','next-action'];
 // Blocs créés après coup par d’autres modules : remis à leur place d’origine au retour en une colonne.
 const RESTORE_AFTER=[['my-tasks-home','next-action'],['voice-memos-home','morning-brief']];
 
@@ -15,7 +20,7 @@ export function createWideLayoutUI({doc=globalThis.document,win=globalThis.windo
   if(!doc||!win)return {today(){},work(){},mode:()=>'single'};
   const queries=[WIDE_TWO_COLUMNS,WIDE_THREE_COLUMNS].map(w=>win.matchMedia?.(`(min-width:${w}px)`)).filter(Boolean);
   const mode=()=>columnMode(win.innerWidth||doc.documentElement.clientWidth||0);
-  let todayArgs=null,workArgs=null,todaySnapshot=null,originalGrid=null;
+  let todayArgs=null,workArgs=null,todaySnapshot=null,originalGrid=null,planKey='',planWidth=0,planDone=null;
 
   // ---------- Aujourd’hui ----------
   function todayPage(){return doc.querySelector('#view-today .today-page');}
@@ -49,7 +54,7 @@ export function createWideLayoutUI({doc=globalThis.document,win=globalThis.windo
     const page=todayPage();if(!page||!todayArgs)return;
     snapshot(page);
     const m=mode(),order=todayArgs.order||[];
-    if(m==='single'){restoreToday(page,order);return;}
+    if(m==='single'){restoreToday(page,order);renderDayPlan(todayArgs.data);placeLead();return;}
     let wrap=page.querySelector(':scope > .wide-cols');
     if(!wrap){
       wrap=doc.createElement('div');wrap.className='wide-cols';
@@ -79,10 +84,43 @@ export function createWideLayoutUI({doc=globalThis.document,win=globalThis.windo
     const review=doc.getElementById('day-review');if(review)side.append(review);
     extra.hidden=m!=='three';
   }
+  // Après la météo si elle ouvre l’accueil (réglage par défaut), sinon tout en haut : l’ordre choisi dans « Personnaliser » est gardé.
+  function placeLead(){
+    const lead=LEAD_IDS.map(id=>doc.getElementById(id)).filter(Boolean);if(!originalGrid||!lead.length)return;
+    const first=cards().find(c=>c.parentElement===originalGrid&&!c.classList.contains('hidden'));
+    if(first?.dataset.homeCard==='weather')first.after(...lead);else originalGrid.prepend(...lead);
+  }
+  // Parcelles du jour : à faire (numérotées dans l’ordre de la liste), puis faites.
+  function dayParcels(data){
+    const cockpit=todayArgs?.cockpit||dailySituation(data||{},localDay()),parcels=(data?.parcelles||[]).filter(p=>!p.deletedAt),byId=new Map(parcels.map(p=>[p.id,p]));
+    const numbers=dayNumbers(cockpit.actions,id=>Boolean(byId.get(id)?.geometry));
+    const todo=new Set(cockpit.actions.map(e=>e.item?.parcelId).filter(id=>byId.has(id))),done=new Set(cockpit.done.map(item=>item?.parcelId).filter(id=>byId.has(id)&&!todo.has(id)));
+    return {parcels,byId,numbers,todo,done};
+  }
+  // Parcelle du jour : teinte de sa culture, pâle si elle est à faire, pleine si elle est faite.
+  const tint=(s,byId,done)=>s.focus?` class="${done.has(s.id)?'plan-done':'plan-todo'}" data-plan="${escapeHtml(s.id)}" style="--crop:${cultureColor(byId.get(s.id)?.culture)}"`:'';
+  const marksHtml=({shapes,width,height},numbers)=>spreadMarks(shapes.filter(s=>numbers.has(s.id)).map(s=>({id:s.id,x:s.x,y:s.y})),{width,height})
+    .map(m=>`<g class="home-plan-mark" aria-hidden="true"><circle cx="${m.x}" cy="${m.y}" r="11"/><text x="${m.x}" y="${m.y}" dy=".36em">${numbers.get(m.id)}</text></g>`).join('');
+  // Plan du jour : les parcelles à faire à la teinte de leur culture, avec leur numéro ; une parcelle faite est pleine.
+  function renderDayPlan(data){
+    const root=doc.getElementById('home-plan');if(!root)return;
+    const {parcels,byId,numbers,done}=dayParcels(data),focus=[...numbers.keys(),...[...done].filter(id=>byId.get(id).geometry)];
+    const box=root.parentElement?.clientWidth||0,width=Math.min(Math.max(box||win.innerWidth-40,240),760),height=width>520?180:132;
+    const key=[localDay(),width,focus.map(id=>`${id}:${numbers.get(id)||'x'}`),parcels.map(p=>`${p.id}${p.version||0}${p.archived?'a':''}`)].join('|');
+    if(key===planKey)return;
+    planKey=key;planWidth=width;
+    const plan=focus.length?miniMapShapes(parcels,focus,{width,height,pad:14,frame:true}):null;
+    root.hidden=!plan?.focusCount;
+    if(root.hidden){root.innerHTML='';return;}
+    const name=id=>byId.get(id)?.nom||'Parcelle',todo=[...numbers].map(([id,n])=>`${n}, ${name(id)}`),filled=[...done].map(name);
+    root.innerHTML=`<button type="button" class="home-plan-open" data-view="map" aria-label="${escapeHtml(`Parcelles du jour${todo.length?`. À faire : ${todo.join(' ; ')}`:''}${filled.length?`. Fait : ${filled.join(', ')}`:''}. Ouvrir la carte`)}"><svg viewBox="0 0 ${width} ${height}" width="${width}" height="${height}" aria-hidden="true" focusable="false">`+
+      plan.shapes.map(s=>`<path${tint(s,byId,done)} d="${s.d}"/>`).join('')+marksHtml(plan,numbers)+'</svg></button>';
+    // Une parcelle qui vient d’être faite se remplit ; les autres rendus ne bougent pas.
+    for(const path of planDone?root.querySelectorAll('.plan-done'):[])if(!planDone.has(path.dataset.plan))animateElement(path,[{fillOpacity:.3},{fillOpacity:1}],{duration:420});
+    planDone=new Set(done);
+  }
   function renderMiniMap(root,data){
-    const today=localDay(),cockpit=dailySituation(data||{},today);
-    const focus=[...new Set([...cockpit.actions,...cockpit.done.map(item=>({item}))].map(e=>e.item?.parcelId).filter(Boolean))];
-    const parcels=(data?.parcelles||[]).filter(p=>!p.deletedAt);
+    const {parcels,byId,numbers,todo,done}=dayParcels(data),focus=[...new Set([...numbers.keys(),...todo,...done])];
     const shapes=miniMapShapes(parcels,focus,{width:300,height:190});
     const names=new Map(parcels.map(p=>[p.id,p.nom||'Parcelle']));
     const list=focus.filter(id=>names.has(id)).slice(0,5);
@@ -90,8 +128,8 @@ export function createWideLayoutUI({doc=globalThis.document,win=globalThis.windo
     root.hidden=!shapes&&!n;
     if(root.hidden){root.innerHTML='';return;}
     root.innerHTML=`<div class="panel-heading"><h2>Parcelles du jour</h2><button class="text-button" data-view="map">Carte</button></div>`+
-      (shapes?`<svg class="wide-minimap-svg" viewBox="0 0 ${shapes.width} ${shapes.height}" role="img" aria-label="${n?`${n} parcelle${n>1?'s':''} concernée${n>1?'s':''} aujourd’hui, en surbrillance sur le plan de l’exploitation`:'Plan de l’exploitation'}">${shapes.shapes.map(s=>`<path class="${s.focus?'is-focus':''}" d="${s.d}"${s.focus?` data-action="parcel-on-map" data-id="${escapeHtml(s.id)}"`:''}><title>${escapeHtml(s.nom)}</title></path>`).join('')}</svg>`:'')+
-      (n?`<div class="wide-minimap-list">${list.map(id=>`<button class="wide-chip" data-action="parcel-on-map" data-id="${escapeHtml(id)}"><span class="wide-dot" aria-hidden="true"></span>${escapeHtml(names.get(id))}</button>`).join('')}</div>`:'<p class="wide-note">Aucune parcelle concernée aujourd’hui.</p>');
+      (shapes?`<svg class="wide-minimap-svg" viewBox="0 0 ${shapes.width} ${shapes.height}" role="img" aria-label="${n?`${n} parcelle${n>1?'s':''} concernée${n>1?'s':''} aujourd’hui, en surbrillance sur le plan de l’exploitation`:'Plan de l’exploitation'}">${shapes.shapes.map(s=>`<path${tint(s,byId,done)} d="${s.d}"${s.focus?` data-action="parcel-on-map" data-id="${escapeHtml(s.id)}"`:''}><title>${escapeHtml(s.nom)}</title></path>`).join('')}${marksHtml(shapes,numbers)}</svg>`:'')+
+      (n?`<div class="wide-minimap-list">${list.map(id=>`<button class="wide-chip" data-action="parcel-on-map" data-id="${escapeHtml(id)}"><span class="wide-dot${numbers.has(id)?' is-num':''}" aria-hidden="true">${numbers.get(id)||''}</span>${escapeHtml(names.get(id))}</button>`).join('')}</div>`:'<p class="wide-note">Aucune parcelle concernée aujourd’hui.</p>');
   }
 
   // ---------- Travaux ----------
@@ -123,9 +161,11 @@ export function createWideLayoutUI({doc=globalThis.document,win=globalThis.windo
   }
 
   const onChange=()=>{applyToday();applyWork();};
+  // Rotation du téléphone ou de la tablette sans changer de colonne : le plan est redessiné à la nouvelle largeur.
+  win.addEventListener?.('resize',()=>{if(mode()==='single'&&todayArgs&&planWidth&&doc.getElementById('home-plan')?.parentElement?.clientWidth)renderDayPlan(todayArgs.data);});
   for(const q of queries){if(q.addEventListener)q.addEventListener('change',onChange);else q.addListener?.(onChange);}
   return {
-    today(data,order){todayArgs={data,order};applyToday();},
+    today(data,order,cockpit=null){todayArgs={data,order,cockpit};applyToday();},
     work(data){workArgs={data};applyWork();},
     mode
   };

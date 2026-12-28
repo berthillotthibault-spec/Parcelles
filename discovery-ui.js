@@ -19,7 +19,7 @@ export function createDiscoveryUI({store, modal, closeModal, doc = globalThis.do
     await loadSheet('help-center.css');
     if (store && !store.tabReadOnly) store.setPreferences({discoverySeenAt: new Date().toISOString()}).catch(() => {});
     const last = DISCOVERY_SLIDES.length - 1;
-    modal('Découverte de Parcelles', '', String(html`<div class="dc" data-dc-root aria-roledescription="carrousel" aria-label="Découverte de Parcelles">
+    modal('Découverte', '', String(html`<div class="dc" data-dc-root aria-roledescription="carrousel" aria-label="Découverte de Parcelles">
         <div class="dc-track">${DISCOVERY_SLIDES.map(slideHtml)}</div>
         <div class="dc-dots" role="tablist" aria-label="Écrans">${DISCOVERY_SLIDES.map((s, i) => html`<button type="button" role="tab" class="dc-dot" data-dc-go="${i}" aria-label="Écran ${i + 1} : ${s.title}" aria-controls="dc-slide-${s.id}" aria-selected="${i === index}"></button>`)}</div>
       </div>`),

@@ -39,7 +39,8 @@ export function createHelpUI({store, modal, doc = globalThis.document}) {
       bubble.className = 'help-tip'; bubble.setAttribute('role', 'note');
       bubble.innerHTML = `<span>${e(tip)}</span><button type="button" class="text-button">Compris</button>`;
       bubble.querySelector('button').addEventListener('click', () => bubble.remove());
-      body.prepend(bubble);
+      const lead = body.querySelector('.indicative, .lead-figures'); // le chiffre d'abord, l'astuce ensuite
+      if (lead) lead.after(bubble); else body.prepend(bubble);
       rememberTip(key);
     }
   }

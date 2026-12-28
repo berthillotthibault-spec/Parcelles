@@ -40,7 +40,7 @@ const toasts = page => page.locator('#toast-root, .toast-region');
 const pret = async page => {
   await page.goto('index.html', {waitUntil: 'load'});
   await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
-  await page.evaluate(() => document.querySelector('#modal-root .modal-close')?.click());
+  await page.evaluate(() => document.querySelector('#modal-root .modal-close, #modal-root .modal-back')?.click());
 };
 // Action du délégué de clics, comme un bouton de l'écran (fiche, carte, accueil).
 const action = (page, name, data = {}) => page.evaluate(([nom, champs]) => {
@@ -146,7 +146,7 @@ test('contexte connu : l’étape 2 affiche la parcelle cochée, « Changer » y
   await expect(feuille(page).locator('#qw-date-note')).toContainText('non terminé');
   await suivant(page);
   await expect(feuille(page)).toHaveCount(0);
-  await expect(toasts(page)).toContainText('prévu le 20/05/2026');
+  await expect(toasts(page)).toContainText('Prévu le 20/05/2026 : Semis');
   const neuf = (await lire(page)).works.filter(w => !avant.works.some(x => x.id === w.id));
   expect(neuf.map(w => [w.parcelId, w.type, w.status])).toEqual([['pz', 'Semis', 'À faire']]);
 });

@@ -24,7 +24,7 @@ export function createIftUI({store,modal,catalogLookup=()=>null}){
       `<div class="ift-view">${parcel?`<h3>Historique de la parcelle</h3><div class="ift-table-wrap"><table class="ift-table">${head}<tbody>${history.map(h=>row(h.campaign,h,miss(h))).join('')}</tbody></table></div>`:''}
       <h3>Campagne ${e(campaign)} par culture</h3><div class="ift-table-wrap"><table class="ift-table">${head}<tbody>${farm.cultures.map(c=>row(`${c.culture} (${fr(c.surface)} ha)`,c,miss(c))).join('')}${row('Exploitation',farm.farm,miss(farm.farm))}</tbody></table></div>
       <p class="phyto-disclaimer"><strong>Indicatif.</strong> ${e(IFT_REFERENCE_TABLE.method)}. Table de référence millésime ${e(IFT_REFERENCE_TABLE.vintage)} (embarquée vide : saisissez vos doses de référence dans la fiche produit), à défaut dose homologuée de l’usage. Le biocontrôle est exclu du total. Moyennes pondérées par la surface.</p></div>`,
-      '<button class="button primary" data-action="close-modal">Fermer</button>','large');
+      '<button class="button secondary" data-action="close-modal">Fermer</button>','large');
   }
   return{parcelHtml,open};
 }

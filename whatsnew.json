@@ -1,6 +1,69 @@
 {
   "versions": [
     {
+      "version": "10.67.0",
+      "date": "2026-12-28",
+      "title": "Rejouez votre campagne",
+      "items": [
+        "« Rejouer la campagne » : la carte se colore d’août à aujourd’hui, semis après semis.",
+        "Envoyez-la en image ou en vidéo à un associé, un propriétaire ou votre banquier.",
+        "Un bilan d’une page, sans aucun montant, à imprimer ou en PDF."
+      ]
+    },
+    {
+      "version": "10.66.0",
+      "date": "2026-12-28",
+      "title": "Des textes plus lisibles",
+      "items": [
+        "Les petits textes grandissent : dates, produits et consignes se lisent sans plisser les yeux.",
+        "Six tailles de texte au lieu de 80 : un titre a la même taille d’un écran à l’autre.",
+        "Planning sur téléphone : l’heure prend moins de place, le nom du travail en a davantage."
+      ]
+    },
+    {
+      "version": "10.65.0",
+      "date": "2026-12-28",
+      "title": "Le chiffre d’abord",
+      "items": [
+        "Azote, PAC, Chiffres verts et Pilotage s’ouvrent sur le résultat ; touchez une ligne pour le détail.",
+        "Paramètres : chaque réglage est enregistré dès que vous le changez.",
+        "Ordinateur : le menu de gauche reste affiché dans tous les outils.",
+        "Ordinateur : la liste des parcelles reste à côté de la fiche ouverte."
+      ]
+    },
+    {
+      "version": "10.64.0",
+      "date": "2026-12-28",
+      "title": "Un outil, un nom",
+      "items": [
+        "Chaque écran s’ouvre avec le nom que vous venez de toucher.",
+        "Quelques noms changent : « Pilotage avancé » devient « Agriculture de précision », le registre du troupeau devient « Registre des animaux ».",
+        "Tous les boutons d’action sont verts ; la couleur d’une appli reste sur son icône et son onglet."
+      ]
+    },
+    {
+      "version": "10.63.0",
+      "date": "2026-12-28",
+      "title": "L’accueil dit quoi faire",
+      "items": [
+        "Téléphone : la prochaine action est en haut de l’accueil, avec Démarrer, Demain et Fait.",
+        "Les parcelles du jour sont numérotées sur un petit plan ; elles se remplissent quand le travail est fait.",
+        "La météo tient sur une ligne : touchez-la pour les prévisions.",
+        "La pastille rouge ne compte que ce qui demande une décision, et revient à zéro une fois lue."
+      ]
+    },
+    {
+      "version": "10.62.17",
+      "date": "2026-12-27",
+      "title": "La bonne culture au semis",
+      "items": [
+        "« Semis blé » sur un soja note bien du blé. Vérifiez vos semis de cette campagne : les anciens ne sont pas modifiés.",
+        "Pilotage s’ouvre bien plus vite sur les grandes fermes.",
+        "Facturation : les prestations récentes sont dans « À faire », avec le même compte qu’à l’accueil.",
+        "Téléphone : les confirmations ne couvrent plus vos listes, et les noms des travaux se lisent en entier."
+      ]
+    },
+    {
       "version": "10.62.16",
       "date": "2026-12-27",
       "title": "La barre du bas partout, un menu court",

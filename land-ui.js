@@ -46,7 +46,7 @@ ${rem.length?`<ul class="stock-alerts">${rem.map(reminderHtml).join('')}</ul>`:'
   function open(){
     const d=data(),today=todayIso(),idx=fermageIndex(d,{today}),q=quintal(),notices=rentNotices(d,{today,index:idx,quintalPrice:q}),rem=leaseReminders(d,{today});
     const total=notices.reduce((s,n)=>s+n.total,0);
-    modal('Foncier et fermages',`${notices.length} bailleur(s) · total des échéances ${eur(total)}`,`
+    modal('Foncier',`Baux et fermages · ${notices.length} bailleur(s) · total des échéances ${eur(total)}`,`
 ${rem.length?`<h3>Échéances à moins de ${REMINDER_MONTHS} mois</h3><ul class="stock-alerts">${rem.map(reminderHtml).join('')}</ul>`:''}
 <details class="land-index"${idx.prefilled||idx.status!=='ok'?' open':''}><summary>Indice national des fermages ${e(idx.year||'')} : ${e(String(idx.value).replace('.',','))}${idx.prefilled?' (pré-rempli)':''}</summary>
 ${idx.status!=='ok'&&idx.statusMessage?`<div class="notice warning" role="status">${e(idx.statusMessage)}</div>`:''}<form id="land-index-form" class="form-grid"><label>Année<input name="year" type="number" min="2000" max="2100" step="1" required value="${e(idx.year||new Date().getFullYear())}"></label><label>Indice<input name="value" type="number" min="50" max="500" step="0.01" required inputmode="decimal" value="${e(idx.value)}"></label><label>Prix du quintal de blé fermage (€/q)<input name="quintalPrice" type="number" min="0" step="0.01" inputmode="decimal" value="${e(q??'')}"></label><p class="form-error span-2" id="land-index-error" role="alert" hidden></p></form>
@@ -54,7 +54,7 @@ ${idx.status!=='ok'&&idx.statusMessage?`<div class="notice warning" role="status
 <button type="button" class="button secondary" data-land="index-save">Enregistrer l’indice</button></details>
 <div class="stack-list">${notices.map((n,i)=>`<div class="list-row"><div><strong>${e(n.owner)}</strong><small>${n.parcels.length} parcelle(s) · ${e(String(n.area).replace('.',','))} ha · fermages ${e(eur(n.rent))} · taxe foncière ${e(eur(n.tax))}${n.missing?` · ${n.missing} non calculable(s)`:''}</small></div><div class="land-row-actions"><strong>${e(eur(n.total))}</strong><button type="button" class="small-button" data-land="pdf" data-index="${i}">Avis PDF</button></div></div>`).join('')||'<div class="empty-state">Aucun bail renseigné : ouvrez une parcelle, onglet « Foncier ».</div>'}</div>
 <p class="form-note">Calcul indicatif : fermage de base × indice de l’année / indice de référence du bail ; en quintaux, quintaux × prix fixé par arrêté préfectoral. Vérifiez les clauses de chaque bail.</p>`,
-      `<button type="button" class="button primary" data-action="close-modal">Fermer</button>`,'large');
+      `<button type="button" class="button secondary" data-action="close-modal">Fermer</button>`,'large');
   }
 
   async function action(name,control){

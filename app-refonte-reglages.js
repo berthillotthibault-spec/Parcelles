@@ -16,12 +16,12 @@ export const HUB_ITEMS = [
   {id: 'open-mcp', title: 'Piloter avec une IA', desc: 'Claude ou un autre assistant, par le protocole MCP', action: 'open-mcp', icon: 'sparkles'},
   {id: 'open-automations', title: 'Automatisations', desc: 'Règles Si → Alors', action: 'open-automations', icon: 'automation'},
   {id: 'open-integrations', title: 'Intégrations agricoles', desc: 'GPX, KML, traces machine et météo', action: 'open-integrations', icon: 'tools'},
-  {id: 'open-farm', title: 'Pilotage avancé', desc: 'Campagnes, précision, missions et connexions', action: 'open-farm', icon: 'plan'},
+  {id: 'open-farm', title: 'Agriculture de précision', desc: 'Campagnes, modulation, missions et connexions', action: 'open-farm', icon: 'plan'},
   {id: 'new-machine-mission', title: 'Nouvelle mission machine', desc: 'Parcelles, opération, dose · export ISOXML TASKDATA', action: 'new-machine-mission', icon: 'tractor'},
   {id: 'open-telepac-import', title: 'Import telepac', desc: 'ZIP SHP des parcelles déclarées, guidé en 3 étapes', action: 'open-telepac-import', icon: 'files'},
   {id: 'open-regulated-ops', title: 'Opérateurs et échéances', desc: 'Certiphyto, contrôle pulvérisateur, assurances, conseil stratégique', action: 'open-regulated-ops', icon: 'users'},
   {id: 'open-log', title: 'Activité', desc: 'Qui a modifié quoi, quand et sur quel appareil', action: 'open-log', icon: 'history'},
-  {id: 'gloves', title: 'Mode gants', desc: 'Boutons encore plus grands · dans Personnaliser', action: 'personalize', icon: 'settings'},
+  {id: 'gloves', title: 'Mode gants', desc: 'Boutons encore plus grands · dans Personnaliser', action: 'personalize', focus: 'glovesMode', icon: 'settings'},
   {id: 'open-pricing', title: 'Mon forfait', desc: 'Solo, Équipe ou ETA · 3 mois offerts', action: 'open-pricing', icon: 'wallet'},
   {id: 'open-privacy', title: 'Confidentialité', desc: 'Ce qui reste, ce qui part et vers qui', action: 'open-privacy', icon: 'account'},
   {id: 'open-app-lock', title: 'Verrouillage', desc: 'Code et Face ID après inactivité', action: 'open-app-lock', icon: 'shield'},
@@ -57,8 +57,8 @@ function openAffichage(ctx) {
     `<button type="button" class="theme-choice" data-action="reglages-theme" data-value="${option.id}" aria-pressed="${option.selected}"${option.disabled ? ' disabled' : ''}>${escapeHtml(option.label)}</button>`).join('');
   const comfort = comfortLine(prefs.pleinChamp);
   const more = settingsHubHtml({sections: [{id: 'more', title: 'Autres options', rows: [
-    {action: 'personalize', title: 'Mode gants', desc: 'Boutons encore plus grands', icon: 'settings', value: prefs.glovesMode ? 'Activé' : 'Désactivé'},
-    {action: 'personalize', title: 'Personnaliser l’accueil', desc: 'Blocs, raccourcis et activités', icon: 'settings', value: ''}
+    {action: 'personalize', focus: 'glovesMode', title: 'Mode gants', desc: 'Boutons encore plus grands', icon: 'settings', value: prefs.glovesMode ? 'Activé' : 'Désactivé'},
+    {action: 'personalize', title: 'Personnaliser', desc: 'Accueil : blocs, raccourcis et activités', icon: 'settings', value: ''}
   ]}], folded: []});
   const body = `<div class="reglages-affichage">` +
     `<section class="reglages-block" aria-labelledby="affichage-theme"><h2 id="affichage-theme" class="reglages-kicker">Thème</h2>` +

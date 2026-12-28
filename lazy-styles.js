@@ -7,22 +7,23 @@
 // ?v= : monté par tools/release.mjs quand la feuille change, comme ceux d'index.html (test-release.mjs).
 // Les feuilles restent dans CORE (sw.js) et REQUIRED_ASSETS (runtime.js) pour le hors connexion.
 export const LAZY_SHEETS = Object.freeze({
-  'billing-docs.css': '3',
-  'billing-hub.css': '10',
-  'markets.css': '2',
-  'pricing.css': '1',
-  'help-center.css': '1',
-  'client-requests.css': '2',
-  'mcp-bridge.css': '1',
-  'team-plan.css': '3',
-  'bale-stacks.css': '1',
-  'herd-lot.css': '1',
-  'phyto-register.css': '2',
-  'field-access.css': '2',
+  'billing-docs.css': '4',
+  'billing-hub.css': '11',
+  'markets.css': '3',
+  'pricing.css': '2',
+  'help-center.css': '2',
+  'client-requests.css': '3',
+  'mcp-bridge.css': '2',
+  'team-plan.css': '4',
+  'bale-stacks.css': '2',
+  'herd-lot.css': '2',
+  'phyto-register.css': '3',
+  'field-access.css': '3',
   'machine-sheets.css': '2',
-  'duer.css': '2',
-  'live-site.css': '2',
-  'bsv.css': '2'
+  'duer.css': '3',
+  'live-site.css': '3',
+  'bsv.css': '2',
+  'campaign-replay.css': '1'
 });
 export const LOAD_TIMEOUT = 2500;
 // Feuille chargée au démarrage avant laquelle les feuilles différées s'insèrent (la dernière d'index.html).

@@ -64,7 +64,7 @@ test('ligne Règles et indicateurs : fixe, ouvre les règles, compte 3', () => {
 test('corps : pilules de campagne, avertissement, liste et règles dans cet ordre', () => {
   const html = registerBodyHtml({campaigns: ['2026/27', '2025/26'], current: '2026/27', rows: [complete, incomplete], disclaimer: 'Vérifiez.'});
   const pills = html.indexOf('reg-campaign-pill is-on');
-  const warn = html.indexOf('reg-warning');
+  const warn = html.indexOf('class="indicative"');
   const list = html.indexOf('reg-register-list');
   const rules = html.indexOf('reg-rules-row');
   assert.ok(pills > 0 && warn > pills && list > warn && rules > list);

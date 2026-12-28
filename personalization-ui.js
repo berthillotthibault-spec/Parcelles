@@ -5,7 +5,7 @@ import {GLOVES_MODES,GLOVES_MODE_LABELS} from './personalization.js';
 
 export function openPersonalization({preferences,modal,closeModal,save,toast}){
   let draft=homeLayout(preferences);
-  modal('Personnaliser mon espace','Un accueil adapté à votre façon de travailler.',`
+  modal('Personnaliser','Un accueil adapté à votre façon de travailler.',`
     <form id="personalization-form" class="personalization-form">
       <fieldset id="personalization-activities"><legend>Mes activités</legend><p class="form-note">Le menu (pastille de vos initiales), les raccourcis et la recherche n’affichent que les outils utiles à vos activités. Tout cocher affiche tous les outils.</p>${activityChipsHtml(draft.activeModules)}</fieldset>
       <fieldset><legend>Un point de départ</legend><p class="form-note">Choisissez un profil, puis ajustez chaque élément.</p><div class="personalization-presets">${Object.entries(HOME_PRESETS).map(([id,preset])=>`<button type="button" class="button secondary" data-preset="${id}">${preset.label}</button>`).join('')}</div></fieldset>

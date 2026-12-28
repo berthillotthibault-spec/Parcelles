@@ -50,7 +50,7 @@ ${h.rows.map(r=>`<tr><th scope="row">${e(r.label)}</th>${r.cells.map((c,i)=>cell
 <p class="form-note">* valeur partielle (travaux sans coût ou produit inconnu). Touchez une valeur pour ouvrir les marges de la campagne. Moyenne olympique : sans la meilleure ni la pire année (référence utile pour l’assurance récolte).</p>
 <h3>${h.metric==='costHa'?'Charges régulièrement au-dessus de la moyenne':'Régulièrement sous la moyenne'}</h3>
 ${weak.length?`<ul class="stock-alerts">${weak.map(w=>`<li class="is-warning">${e(w.text)}</li>`).join('')}</ul>`:`<p class="form-note">Aucune ligne n’est sous la moyenne ${h.by==='parcel'?'des autres parcelles de même culture':'de l’exploitation'} plus d’une année sur deux.</p>`}${gapsHtml(h)}`,
-    '<button type="button" class="button primary" data-action="close-modal">Fermer</button>','large');
+    '<button type="button" class="button secondary" data-action="close-modal">Fermer</button>','large');
     // Sur téléphone, le tableau s’ouvre sur les campagnes récentes, la moyenne et la tendance.
     const wrap=document.querySelector('.ch-table')?.closest('.econ-table-wrap');if(wrap){const th=wrap.querySelectorAll('thead th');if(th.length>3)wrap.scrollLeft+=th[th.length-3].getBoundingClientRect().left-th[0].getBoundingClientRect().right;}
   }

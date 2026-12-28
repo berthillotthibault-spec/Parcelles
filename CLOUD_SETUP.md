@@ -55,7 +55,7 @@ Dans `Plus > Paramètres > Données et confidentialité` :
 
 Puis ouvrez :
 
-`Plus > Compte & équipe`
+`Plus > Compte et synchronisation`
 
 Vous pouvez :
 

@@ -61,6 +61,24 @@ export function computeNotifications(state,{uid='',now=Date.now(),today=localDay
   return rows.sort((a,b)=>(order[a.level]??9)-(order[b.level]??9));
 }
 
+/** Ce qui appelle une décision : ni les travaux et tâches du jour (dans la liste), ni la météo (sur sa ligne). « À surveiller » et la pastille comptent ainsi la même chose. */
+export const needsDecision=row=>!/^(?:work-today|task-today|weather)-/.test(String(row?.id||''));
+export const SEEN_ALERTS_KEY='parcelles:alertes-vues';
+/**
+ * Nombre d’alertes à décider pas encore vues : la pastille. Ouvrir la liste (`open`) les marque vues, la pastille retombe à zéro ;
+ * une alerte nouvelle, qui s’aggrave ou qui revient après avoir disparu compte de nouveau. Mémoire de l’appareil, par exploitation.
+ * @param {any[]} rows @param {{storage?: Storage|null, workspace?: string, open?: boolean}} [options]
+ */
+export function unseenAlerts(rows,{storage=null,workspace='local',open=false}={}){
+  const key=`${SEEN_ALERTS_KEY}:${workspace}`,ids=rows.filter(needsDecision).map(row=>`${row.id}:${row.level}`);
+  let saved=[];try{saved=JSON.parse(storage?.getItem(key)||'[]');}catch{/* stockage indisponible ou illisible : rien n’est vu */}
+  const seen=new Set(Array.isArray(saved)?saved:[]);
+  // Les bulletins (bsv-) arrivent après le premier calcul : les croire partis les annoncerait à chaque ouverture.
+  const next=open?ids:[...seen].filter(id=>ids.includes(id)||String(id).startsWith('bsv'));
+  if(next.length!==seen.size||next.some(id=>!seen.has(id)))try{storage?.setItem(key,JSON.stringify(next));}catch{/* idem */}
+  return open?0:ids.filter(id=>!seen.has(id)).length;
+}
+
 export async function requestNotificationPermission(){
   if(!('Notification'in window))return 'unsupported';
   if(Notification.permission==='granted')return 'granted';

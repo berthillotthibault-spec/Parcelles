@@ -68,7 +68,7 @@ const runtime=fs.readFileSync(path.join(root,'runtime.js'),'utf8');
 const sw=fs.readFileSync(path.join(root,'sw.js'),'utf8');
 const index=fs.readFileSync(path.join(root,'index.html'),'utf8');
 const fireRules=fs.readFileSync(path.join(root,'firestore.rules'),'utf8');
-assert.match(app,/Compte & équipe/);
+assert.match(app,/Compte et synchronisation/);
 assert.match(app,/openAccountTeam/);
 assert.match(app,/assistant-remote-action/);
 assert.match(sync,/async bootstrapWorkspace\(/);

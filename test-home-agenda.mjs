@@ -47,7 +47,7 @@ test('style A : « Prévu le » pour un retard, date courte en français', () =>
   assert.equal(agendaDayLabel('2026-11-21'), '21 nov.');
   assert.equal(agendaDayLabel(''), '');
   const out = String(agendaListHtml(lists(), parcels, {style: 'terroir'}));
-  assert.match(out, /La Côte · prévu le 21 nov\./);
+  assert.match(out, /La Côte · prévu\u00a0le\u00a021\u00a0nov\./, 'la date ne se coupe pas en fin de ligne');
   assert.match(out, /La Côte · 8,2 ha · à 8 h 30/);
 });
 

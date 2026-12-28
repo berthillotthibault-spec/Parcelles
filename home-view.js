@@ -106,9 +106,10 @@ export function recentListHtml(works, parcelNames, {today, dateOf, label}) {
 export function nextActionButtonsHtml(item, kind, parcel) {
   const a = homeActions({kind, item});
   if (!a.open) return html``; // élément déjà fait : rien à proposer ici
-  const btn = (cls, act, label) => html`<button type="button" class="${cls}" data-action="${act.action}" data-id="${item.id}">${label}</button>`;
-  return html`${a.start ? btn('button primary next-start', a.start, a.start.label) : ''}${a.postpone ? btn('button secondary next-postpone', a.postpone, a.postpone.label) : ''}${a.finish ? btn('button secondary next-done', a.finish, a.finish.label) : ''}${parcel
-    ? html`<button type="button" class="button secondary" data-action="parcel-on-map" data-id="${parcel.id}">Carte</button>`
+  // Sur une colonne, « Demain » et « Fait » tiennent sur la ligne de « Démarrer » ; le libellé entier reste celui du bouton.
+  const btn = (cls, act, label, short = '') => html`<button type="button" class="${cls}" data-action="${act.action}" data-id="${item.id}"${short ? html` aria-label="${label}"` : ''}>${short ? html`<span class="na-long">${label}</span><span class="na-short">${short}</span>` : label}</button>`;
+  return html`${a.start ? btn('button primary next-start', a.start, a.start.label) : ''}${a.postpone ? btn('button secondary next-postpone', a.postpone, a.postpone.label, 'Demain') : ''}${a.finish ? btn('button secondary next-done', a.finish, a.finish.label, 'Fait') : ''}${parcel
+    ? html`<button type="button" class="button secondary next-map" data-action="parcel-on-map" data-id="${parcel.id}">Carte</button>`
     : a.start?.action === a.open.action ? '' : btn('button secondary', a.open, 'Ouvrir')}`; // pas de second « Ouvrir » quand Démarrer ouvre déjà l’élément
 }
 

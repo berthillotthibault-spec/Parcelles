@@ -14,7 +14,10 @@ import {createForumUI} from './forum-ui.js';
 
 await loadSheet('markets.css');
 
-export const TABS = Object.freeze([['cours', 'Cours'], ['actus', 'Actus'], ['calendrier', 'Calendrier'], ['forum', 'Forum'], ['suggestions', 'Suggestions']]);
+// Troisième valeur : le nom de l'outil dans les menus, repris mot pour mot en titre (10.64.0).
+export const TABS = Object.freeze([['cours', 'Cours', 'Cours et prix'], ['actus', 'Actualités', 'Actualités officielles'],
+  ['calendrier', 'Échéances', 'Échéances et démarches'], ['forum', 'Forum', 'Forum'], ['suggestions', 'Suggestions', 'Suggestions']]);
+const titleOf = name => TABS.find(([k]) => k === name)?.[2] || 'Marchés';
 const GROUPS = [['intrants', 'Intrants · achat'], ['produits', 'Produits · vente'], ['cereales', 'Céréales €/t'], ['engrais', 'Engrais UE €/t']];
 const nf = (v, d = 1) => Number(v).toLocaleString('fr-FR', {maximumFractionDigits: d, minimumFractionDigits: d});
 const monthLabel = period => { const [y, m] = period.split('-'); return `${MONTHS[Number(m) - 1]} ${y}`; };
@@ -40,7 +43,7 @@ export function createMarketsUI(host = {}) {
     loadSheet('markets.css');
     tab = TABS.some(([k]) => k === name) ? name : 'cours';
     install();
-    modal('Marchés et veille', 'Cours, actualités, échéances, forum et suggestions. Sources officielles.', String(html`<div class="mk" data-mk-root>
+    modal(titleOf(tab), 'Cours, actualités, échéances, forum et suggestions. Sources officielles.', String(html`<div class="mk" data-mk-root>
       <div class="mk-tabs" role="tablist" aria-label="Sections">${TABS.map(([k, label]) => html`<button type="button" role="tab" class="mk-tab${k === tab ? ' is-on' : ''}" id="mk-tab-${k}" aria-selected="${k === tab}" aria-controls="mk-panel" data-mk="tab" data-value="${k}">${label}</button>`)}</div>
       <div id="mk-panel" class="mk-panel" role="tabpanel" aria-labelledby="mk-tab-${tab}" tabindex="-1"></div></div>`), '', 'page');
     showTab();
@@ -48,6 +51,8 @@ export function createMarketsUI(host = {}) {
   }
   function setTab(name) {
     tab = name;
+    const title = doc.getElementById('modal-title');
+    if (title && panel()) title.textContent = titleOf(name);
     doc.querySelectorAll('[data-mk="tab"]').forEach(b => { const on = b.dataset.value === name; b.classList.toggle('is-on', on); b.setAttribute('aria-selected', String(on)); });
     panel()?.setAttribute('aria-labelledby', `mk-tab-${name}`);
     showTab();

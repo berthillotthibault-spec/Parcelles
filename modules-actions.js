@@ -40,6 +40,7 @@ export const modulesActions = {
   'open-parcel-check'() { ctx.closeModal(); ctx.parcelCheck().open(); },
   'open-templates'() { ctx.templates().open(); },
   'open-itinerary'() { ctx.itinerary().open(); },
+  'open-replay'({control}) { ctx.campaignReplay().open(control.dataset.campaign || null); },
   'use-template'({id}) { const t = ctx.store.get('templates', id); if (!t) return; ctx.closeModal(); ctx.openWorkForm(templateToWork(t, ctx.todayIso())); },
   'rename-template'({id}) { ctx.templates().rename(id); },
   async 'delete-template'({id}) { await ctx.templates().remove(id); },

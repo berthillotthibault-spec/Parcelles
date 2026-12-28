@@ -19,7 +19,7 @@
 .cr-refuse{display:grid;gap:8px;margin-top:6px}
 .cr-refuse[hidden]{display:none}
 .cr-refuse textarea{width:100%}
-.cr-badge{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--tile,var(--line));font-size:.85em;font-weight:600}
+.cr-badge{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--tile,var(--line));font-size:13px;font-weight:600}
 .cr-badge.is-urgent,.cr-badge.is-refusee{background:var(--warning-soft);color:var(--c-umber)}
 .theme-dark .cr-badge.is-urgent,.theme-dark .cr-badge.is-refusee{color:var(--text-primary)}
 .cr-badge.is-nouvelle,.cr-badge.is-planifiee{background:var(--accent-soft)}

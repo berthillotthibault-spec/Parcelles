@@ -46,6 +46,12 @@ const MODALS = [
   {name: 'Notifications', action: 'open-notifications'},
   {name: 'Personnaliser', action: 'personalize'},
   {name: 'Forfaits', action: 'open-pricing'},
+  {name: 'Rejouer la campagne', action: 'open-replay'},
+  {name: 'Pilotage', action: 'open-statistics'},
+  {name: 'Trésorerie', action: 'open-treasury'},
+  {name: 'Azote', action: 'open-nitrogen'},
+  {name: 'Assistant PAC', action: 'open-pac'},
+  {name: 'Chiffres verts', action: 'open-green-indicators'},
   // Messages (v13, module différé) : boutons [data-msg] retenus puis rejoués une fois le module chargé.
   {name: 'Messages & SMS', action: 'open-messages'},
   {name: 'Nouveau message', msg: 'compose'},
@@ -124,7 +130,7 @@ async function clearView(page, name) {
 }
 
 async function closeAnyModal(page) {
-  await page.evaluate(() => { document.querySelector('.why-dialog[open] [data-why-close]')?.click(); document.querySelector('#modal-root .modal-close')?.click(); });
+  await page.evaluate(() => { document.querySelector('.why-dialog[open] [data-why-close]')?.click(); document.querySelector('#modal-root .modal-close, #modal-root .modal-back')?.click(); });
   await settle(page);
 }
 

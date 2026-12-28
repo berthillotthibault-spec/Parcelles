@@ -9,7 +9,7 @@ test.describe('ferme d’exemple', () => {
     await context.route(/^https?:\/\//, route => (new URL(route.request().url()).origin === origin ? route.continue() : route.abort()));
     await page.goto('index.html?ouvrir=exemple');
     await page.waitForFunction(() => document.documentElement.dataset.appReady === '1', null, {timeout: 30000});
-    await expect(page.locator('#demo-banner')).toBeVisible();
+    await expect(page.locator('#demo-banner')).toBeVisible({timeout: 20000}); // chargée après l'ouverture : suit une machine chargée
   });
 
   test('l’accueil a une météo d’exemple et des montants lisibles', async ({page}) => {

@@ -27,7 +27,7 @@ export function createProfileMenuUI({state, modal, catalog, visible, footerHtml,
 
   function rowHtml(item, first) {
     const desc = item.action === 'open-assistant' ? (first ? `« Qu’est-ce que je sème sur ${first.nom} ? »` : '« Résume ma journée »') : item.desc;
-    const target = item.view ? html`data-view="${item.view}"` : html`data-action="${item.action}"`;
+    const target = item.view ? html`data-view="${item.view}"` : html`data-action="${item.action}"${item.focus ? html` data-focus="${item.focus}"` : ''}`;
     return html`<button class="menu-row" ${target}><span>${raw(icon(item.icon, {size: 19}))}</span><span><strong>${item.title}</strong><small>${desc}</small></span><b aria-hidden="true">›</b></button>`;
   }
 

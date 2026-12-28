@@ -151,7 +151,7 @@ export function createDiagnosticUI(ctx) {
       '<button class="button secondary" id="clear-cache">Nettoyer cache</button><button class="button secondary" id="force-update">Mise à jour</button>',
       '<button class="button secondary" id="emergency-export">Export secours</button>',
       '<button class="button danger" id="reset-runtime">Réinitialiser cache/PWA</button>',
-      '<button class="button primary" data-action="close-modal">Fermer</button>'].join('');
+      '<button class="button secondary" data-action="close-modal">Fermer</button>'].join('');
     ctx.modal('Santé de l’application', 'État du build, du stockage et des composants essentiels.', body, footer, 'large');
     $('#copy-diagnostic').onclick = async () => {
       const copied = await ctx.copyText(JSON.stringify(diag, null, 2));

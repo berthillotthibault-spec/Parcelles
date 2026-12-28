@@ -23,11 +23,11 @@
 .fa-row-actions .button,.fa-buttons .button,.fa-submit{min-height:44px}
 .fa-code-panel{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--space-2,8px);min-width:0}
 .fa-code-panel>*{min-width:0;max-width:100%}
-.fa-code{margin:0;font-size:2.25rem;letter-spacing:.3em;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;color:var(--color-text)}
+.fa-code{margin:0;font-size:34px;letter-spacing:.3em;font-weight:700;text-align:center;font-variant-numeric:tabular-nums;color:var(--color-text)}
 .fa-qr{max-width:220px;margin:0 auto}
 .fa-message{overflow-wrap:anywhere;max-height:8.5em;overflow-y:auto}
 .fa-message.is-clipped{mask-image:linear-gradient(black calc(100% - 1.5em),transparent);-webkit-mask-image:linear-gradient(black calc(100% - 1.5em),transparent)}
-.fa-link{margin:0;font-size:13px;overflow-wrap:anywhere}
+.fa-link{margin:0;font-size:15px;overflow-wrap:anywhere}
 .fa-pick{align-items:flex-start;padding:var(--space-2,8px) 0;border-bottom:1px solid var(--border-subtle)}
 .fa-pick>span{display:grid;gap:2px;min-width:0}
 .fa-pick strong{font-size:15px;font-weight:600;color:var(--text-primary)}

@@ -31,14 +31,14 @@ test('tileRows : +1 Travail ouvre la saisie, vêlages ouvre le repli, plus de tu
   assert.equal(velages.value, '2');
 });
 
-test('watchHtml : au plus quatre tuiles et deux lignes, texte échappé', () => {
+test('watchHtml : deux lignes au plus, un pictogramme chacune, texte échappé', () => {
   const alerts = [
     {title: '<img src=x onerror=alert(1)>', message: 'Portance & pluie', tone: 'amber'},
     {title: 'Vêlage J-5', message: 'Marguerite n° 4521', tone: 'slate'},
     {title: 'Troisième', message: 'ignorée à l’affichage', tone: 'brick'},
   ];
   const out = String(watchHtml(alerts));
-  assert.equal((out.match(/home-minimap-tile/g) || []).length, 4);
+  assert.equal((out.match(/<svg/g) || []).length, 2);
   assert.equal((out.match(/class="home-watch-line"/g) || []).length, 2);
   assert.ok(!out.includes('<img'), 'le titre doit être échappé');
   assert.ok(out.includes('&lt;img'));

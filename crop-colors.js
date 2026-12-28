@@ -31,6 +31,15 @@ export const CROP_COLORS = Object.freeze([
 // Autres libellés (cultures rares, clients, types de travaux) : couleur stable tirée du nom.
 const FALLBACK = ['#2f7fe6', '#f04e23', '#14803c', '#a21caf', '#e8a200', '#00a79d', '#8a4b14', '#6a3fc7', '#d6247f', '#0e5f73', '#8f8f1f', '#8f1320'];
 
+// Couvert, jachère, « sans culture » : semés ou laissés, jamais la culture de la campagne. La moutarde se sème en couvert.
+const NOT_A_CROP = /couvert|cipan|interculture|jachere|\bgel\b|^(sans|aucune?)\b|moutarde/;
+export const isCoverName = (label = '') => NOT_A_CROP.test(normalize(label));
+/** Ce libellé nomme-t-il une culture connue (« blé », « pommes de terre ») ? */
+export function isCropName(label = '') {
+  const key = normalize(label), singular = key.replace(/(\w{4,})s\b/g, '$1');
+  return Boolean(key) && !isCoverName(label) && CROP_COLORS.some(([, rule]) => rule.test(key) || rule.test(singular));
+}
+
 export function cultureColor(culture = '') {
   const key = normalize(culture), known = CROP_COLORS.find(([, rule]) => rule.test(key));
   if (known) return known[2];

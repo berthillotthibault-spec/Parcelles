@@ -5,9 +5,9 @@
 // produit, dose apprise, matériel). L'enregistrement suit le modèle actuel : une intervention par parcelle,
 // reliées par un batchId ; un travail déjà prévu sur la parcelle est terminé plutôt que dupliqué, et les tâches
 // du jour du même genre sont cochées.
-import {rankTypes, typeFamily, normalizeType, defaultsFor, buildQuickWork} from './quick-entry.js';
+import {rankTypes, typeFamily, normalizeType, defaultsFor, buildQuickWork, sownCropOf, agreedCrop, farmCrops} from './quick-entry.js';
 import {agendaDate, isPending} from './home-priorities.js';
-import {isForageParcel} from './grazing.js';
+import {isMeadowParcel} from './grazing.js';
 import {campaignFor} from './utils.js';
 import {isModuleActive} from './activity-modules.js';
 import {trimCheck} from './hedges.js';
@@ -210,7 +210,7 @@ export function parcelChoices(data, {type, today, date = today, selected = [], q
   const q = normalizeType(query);
   const keep = p => {
     if (filter === 'favorites' && !p.favorite) return false;
-    if (filter === 'pasture' && !isForageParcel(p, data?.grazingSessions || [])) return false;
+    if (filter === 'pasture' && !isMeadowParcel(p, data?.grazingSessions || [])) return false;
     if (filter.startsWith('culture:') && (p.culture || '') !== filter.slice(8)) return false;
     return !q || normalizeType(`${p.nom} ${p.culture || ''} ${p.commune || ''}`).includes(q);
   };
@@ -228,7 +228,7 @@ export function parcelFilters(data) {
   const cultures = [...new Set(parcels.map(p => p.culture).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'fr'));
   return [{id: 'all', label: 'Toutes'},
     ...(parcels.some(p => p.favorite) ? [{id: 'favorites', label: 'Favoris'}] : []),
-    ...(parcels.some(p => isForageParcel(p, data?.grazingSessions || [])) ? [{id: 'pasture', label: 'Prairies'}] : []),
+    ...(parcels.some(p => isMeadowParcel(p, data?.grazingSessions || [])) ? [{id: 'pasture', label: 'Prairies'}] : []),
     ...cultures.map(c => ({id: `culture:${c}`, label: c}))];
 }
 
@@ -477,6 +477,19 @@ export function sowingWrites(data, {parcels, culture, cover = false, date, today
   return out;
 }
 
+/**
+ * Culture proposée à l'étape 3 d'un semis : celle que le type nomme (« Semis blé »), précisée par le semis prévu ou la
+ * rotation de la campagne ; sans type parlant, ce prévu ou cette rotation, si toutes les parcelles ont la même.
+ * Jamais la culture en place : c'est celle que le semis remplace.
+ * @param {any} data @param {{type: string, parcelIds: string[], campaign: string, planned?: any[]}} options
+ */
+export function sownCropChoice(data, {type, parcelIds, campaign, planned = []}) {
+  const named = sownCropOf(type, farmCrops(data)), rotations = live(data?.rotations);
+  const crops = new Set(parcelIds.map(id => agreedCrop(named, planned.find(w => w.parcelId === id)?.culture
+    || rotations.find(r => r.parcelId === id && r.campaignId === campaign)?.culture || '')));
+  return crops.size === 1 ? [...crops][0] : named;
+}
+
 /** Mode de destruction du couvert d'après le type de travail (DESTRUCTION_MODES), ou '' s'il ne détruit pas. @param {string} type @param {string} [kind] */
 export function destructionModeFor(type, kind = '') {
   const t = normalizeType(type), family = workFamily(type, kind);
@@ -598,6 +611,9 @@ export function buildQuickWorks(draft, data, {today, batchId = '', skip = [], in
     seed = res.value;
   }
   const sownCulture = sowing && !x.cover ? String(x.culture || '').trim() : '';
+  // Culture non saisie : celle que nomme le type du semis, sinon rien. Un couvert garde la culture de la parcelle.
+  const namedCulture = sowing && !x.cover ? sownCropOf(type, farmCrops(data)) : '';
+  const cropOf = (parcel, noted = '') => sowing && !x.cover ? agreedCrop(namedCulture, noted) : noted || parcel.culture || '';
   const depth = parseDose(x.depth);
   /** Champs de l'étape 3 communs à la création et à la clôture d'un prévu. @param {any} parcel @param {number} i @param {any} base */
   const extra = (parcel, i, base) => ({
@@ -623,6 +639,7 @@ export function buildQuickWorks(draft, data, {today, batchId = '', skip = [], in
   const closedOnly = [];
   for (const [index, parcel] of parcels.entries()) {
     const base = buildQuickWork({type, parcel, data, today: date});
+    base.culture = cropOf(parcel);
     if (kind) { base.kind = kind; if (spray) base.isPhytosanitary = true; else delete base.isPhytosanitary; }
     const equipmentId = draft.equipmentId ?? base.equipmentId;
     const targets = [...planned.works.filter(w => w.parcelId === parcel.id && !skipped.has(w.id)),
@@ -638,7 +655,7 @@ export function buildQuickWorks(draft, data, {today, batchId = '', skip = [], in
       const note = [String(existing.note || '').trim(), fields.note].filter(Boolean).join(' · ');
       const more = extra(parcel, index, existing);
       updates.push({...existing, status: 'Terminé', plannedDate: existing.plannedDate || existing.date || '', date,
-        campaignId: campaignFor(date), culture: existing.culture || parcel.culture || '',
+        campaignId: campaignFor(date), culture: cropOf(parcel, existing.culture),
         ...(fields.product ? {product: fields.product} : {}), ...(dose !== null ? {dose, doseUnit: fields.doseUnit} : {}),
         ...(note ? {note} : {}), ...(fields.startTime ? {startTime: fields.startTime} : {}),
         ...(equipmentId ? {equipmentId} : {}), ...(kind ? {kind} : {}), ...(spray ? {isPhytosanitary: true} : {}), ...more,

@@ -6,6 +6,7 @@ import {
   FERTILIZER_LIBRARY,FERTILIZER_TYPES,NITROGEN_DISCLAIMER,NITROGEN_REFERENCES,SEASON_LABELS,
   nitrogenOverview,nitrogenReferences,normalizeComposition,num,parcelPlan,planPdfBlocks,registerPdfBlocks,rotationFor,zvParcelNote,zvStaleWarning
 } from './nitrogen.js';
+import {figuresHtml,foldHtml,indicativeHtml} from './result-first.js';
 
 const e=escapeHtml;
 const n0=v=>v===null||v===undefined?'—':formatNumber(v);
@@ -45,17 +46,22 @@ export function createNitrogenUI({store,modal,toast,bindChipChoices,zvAuto}){
     if(options.campaign)campaign=options.campaign;
     const o=nitrogenOverview(store.state,{today:today(),campaign,zvAuto:zvOpt});
     const chips=[shift(campaignFor(),-1),campaignFor(),shift(campaignFor(),1)].map(c=>`<button type="button" class="choice-chip${c===campaign?' is-on':''}" data-nz="campaign" data-value="${e(c)}" aria-pressed="${c===campaign}">${e(c)}</button>`).join('');
-    const alerts=o.alerts.length?`<ul class="nz-alerts" role="list">${o.alerts.map(a=>`<li class="nz-alert">${a.workId?`<button type="button" class="nz-alert-button" data-action="edit-work" data-id="${e(a.workId)}">`:'<div>'}<strong>${e(a.label)}</strong><small>${e(a.note)}</small>${a.workId?'</button>':'</div>'}</li>`).join('')}</ul>`:`<p class="nz-ok">Aucun épandage prévu ou réalisé en période d’interdiction · ${formatNumber(o.organic.perHa)} kg N organique/ha SAU (plafond ${formatNumber(o.organic.cap)})${o.organic.grazing?`, dont ${formatNumber(o.organic.grazingPerHa)} kg N/ha déposés au pâturage (${formatNumber(o.organic.grazing)} kg N au total)`:''}.</p>`;
-    modal('Azote : PPF et cahier',`Méthode du bilan simplifiée, campagne ${campaign}.`,
+    const todo=o.plans.filter(p=>p.dose!==null&&p.dose-p.realized>=5),kg=todo.reduce((s,p)=>s+(p.dose-p.realized)*(Number(p.parcel.surfaceHa)||0),0);
+    const figures=figuresHtml([
+      o.plans.length?{value:kg>0?`${formatNumber(Math.round(kg/10)*10)} kg N`:'Rien',label:kg>0?`à apporter sur ${todo.length} parcelle${todo.length>1?'s':''}`:'de plus à apporter',tone:kg>0?'':'good'}:null,
+      {value:`${formatNumber(o.organic.perHa)} kg/ha`,label:`d’azote organique, plafond ${formatNumber(o.organic.cap)}`,tone:o.organic.perHa>o.organic.cap?'bad':'good'},
+      {value:String(o.alerts.length),label:o.alerts.length>1?'alertes à traiter':o.alerts.length?'alerte à traiter':'épandage en période interdite',tone:o.alerts.length?'bad':'good'}]);
+    const alerts=o.alerts.length?`<h3>Alertes</h3><ul class="nz-alerts" role="list">${o.alerts.map(a=>`<li class="nz-alert">${a.workId?`<button type="button" class="nz-alert-button" data-action="edit-work" data-id="${e(a.workId)}">`:'<div>'}<strong>${e(a.label)}</strong><small>${e(a.note)}</small>${a.workId?'</button>':'</div>'}</li>`).join('')}</ul>`:'';
+    const grazed=o.organic.grazing?`<p class="form-note">Azote organique : dont ${formatNumber(o.organic.grazingPerHa)} kg/ha déposés au pâturage (${formatNumber(o.organic.grazing)} kg au total).</p>`:'';
+    modal('Azote (PPF)',`Plan de fumure et cahier, méthode du bilan simplifiée, campagne ${campaign}.`,
       `<div class="nitrogen">
         <div class="chip-choices nz-campaigns" role="group" aria-label="Campagne">${chips}</div>
-        <p class="compliance-disclaimer"><strong>Indicatif.</strong> ${e(NITROGEN_DISCLAIMER)}</p>
-        <h3>Alertes</h3>${alerts}
+        ${figures}${indicativeHtml(NITROGEN_DISCLAIMER)}${alerts}
         <h3>Plan prévisionnel par parcelle</h3>
         ${o.plans.length?`<ul class="nz-cards" role="list">${o.plans.map(planCard).join('')}</ul>`:'<div class="empty-state">Aucune culture renseignée pour cette campagne : complétez l’assolement.</div>'}
-        <h3>Cahier d’enregistrement</h3>
+        ${foldHtml(`<h3>Cahier d’enregistrement</h3>
         <p class="form-note">Rempli automatiquement à partir des travaux de fertilisation terminés de la campagne.</p>
-        ${o.register.length?`<ul class="nz-register" role="list">${o.register.map(registerRow).join('')}</ul>`:'<div class="empty-state">Aucun apport terminé pour cette campagne.</div>'}
+        ${o.register.length?`<ul class="nz-register" role="list">${o.register.map(registerRow).join('')}</ul>`:'<div class="empty-state">Aucun apport terminé pour cette campagne.</div>'}`,{hint:`${o.register.length} apport${o.register.length>1?'s':''} enregistré${o.register.length>1?'s':''}`})}${grazed}
         <p class="nz-source">Table de références ${e(o.refs.label)}. Source : ${e(o.refs.source)} <strong>${e(o.refs.verify)}</strong></p>
       </div>`,
       `<button class="button secondary" type="button" data-nz="references">Références</button><button class="button secondary" type="button" data-nz="pdf-register">PDF du cahier</button><button class="button primary" type="button" data-nz="pdf-plan">PDF du PPF</button>`,'large nitrogen-modal');

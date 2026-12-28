@@ -120,6 +120,6 @@ test('barre de commercialisation accessible et publication',()=>{
   const html=salesBar({volume:80,sold:30,contracted:40,remaining:10});assert.match(html,/role="img"/);assert.match(html,/aria-label="38\s%\svendu, 50\s%\ssous contrat, 10\st restant à vendre sur 80\st"/);
   assert.equal(salesBar({volume:0,sold:0,contracted:0,remaining:0}),'');
   const sw=read('sw.js');for(const f of ['./sales.js','./sales-ui.js'])assert.ok(sw.includes(`'${f}'`),`${f} dans CORE`);
-  assert.match(read('app.js'),/salesUI\.pilotageSection\(p\.campaign\)/);
+  assert.match(read('pilotage-ui.js'),/sales\.pilotageSection\(p\.campaign\)/);
   assert.match(read('harvest-ui.js'),/name="contractId"/);
 });
