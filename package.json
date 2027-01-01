@@ -29,7 +29,7 @@
     "eslint": "10.13.0",
     "globals": "17.15.0",
     "http-server": "^14.1.1",
-    "playwright": "1.65.2",
+    "playwright": "1.66.1",
     "typescript": "7.0.2"
   }
 }
